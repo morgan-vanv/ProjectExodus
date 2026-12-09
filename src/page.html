@@ -165,6 +165,42 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .mapcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid rgba(241,228,200,.16);background:var(--panel)}.mapcard svg{width:100%;height:auto;display:block;background:#1b3038}.mapcard b{font-weight:500;font-size:18px}.mapcard span{font-size:14px;line-height:1.25;color:var(--ink-dim)}.mapcard:hover{border-color:rgba(241,228,200,.4)}.mapcard.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 .badge{min-width:20px;width:auto;padding:0 3px;border-radius:10px}
 .score{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:16px}.score td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line,#3a3226);vertical-align:baseline}.score td.num{text-align:right;font-family:var(--mono);white-space:nowrap;padding-right:0}.score td.dim{font-size:14px}.score .total td{border-bottom:0;font-size:19px;padding-top:8px}.score .total td.num{color:var(--amber-hi);font-size:24px}
+.veil{align-items:safe center}
+#techCard{background:#14110e;max-width:min(1500px,calc(100vw - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+#techHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#techHead h2{font-size:26px;margin:0}
+#techStatus{margin:2px 0 6px;font-size:16px}
+#techLegend{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13.5px;margin-bottom:6px}
+.lg{padding:1px 8px;border:1px solid;font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.lg.known{border-color:#5d7a4c;background:rgba(92,128,72,.3);color:#cfe6b8}.lg.can{border-color:var(--amber);color:var(--amber-hi)}.lg.short{border-color:var(--amber);border-style:dashed;color:var(--ink-dim)}.lg.queued{border-color:#6fc3e0;color:#a9dcf5}.lg.locked{border-color:rgba(241,228,200,.25);border-style:dashed;color:var(--ink-faint)}
+#techScroll{overflow:auto;flex:1 1 auto;min-height:220px;border:1px solid rgba(241,228,200,.1);background:rgba(8,7,6,.55);cursor:grab;overscroll-behavior:contain}#techScroll.grab{cursor:grabbing;user-select:none}
+#techCanvas{position:relative}#techLines{position:absolute;left:0;top:0;pointer-events:none}
+#techLines path{fill:none;stroke:rgba(241,228,200,.16);stroke-width:1.4;stroke-linejoin:round}
+#techLines path.open{stroke:rgba(241,228,200,.5)}#techLines path.known{stroke:#7fa35a;stroke-width:1.8}
+#techCanvas.focus #techLines path{opacity:.25}#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.2}
+.tera{position:absolute;top:8px;text-align:left;color:var(--ink-faint)}
+.tlane{position:absolute;left:0;right:0;border-top:1px solid rgba(241,228,200,.07);background:linear-gradient(90deg,color-mix(in srgb,var(--side) 9%,transparent),transparent 55%)}
+.tlane span{position:sticky;left:10px;display:inline-block;margin-top:8px;color:var(--side);writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px}
+.tnode{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;padding:5px 9px 5px 11px;background:#17130f;border:1px solid rgba(241,228,200,.2);border-left:4px solid var(--side);transition:opacity .12s}
+.tnode .tn{display:flex;align-items:center;gap:6px}.tnode b{font-weight:500;font-size:16px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tnode .ship{width:13px;height:13px;flex:none;stroke:#6fc3e0;fill:none;stroke-width:1.8}
+.tnode .tm{margin-left:auto;font:700 14px var(--mono);font-style:normal;min-width:16px;text-align:center}
+.tnode .tr{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:15px}
+.tnode .ti{display:flex;gap:3px}.tnode .ti svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
+.tc{font:500 12px var(--mono);color:var(--c);white-space:nowrap}.tc::before{content:'';display:inline-block;width:7px;height:7px;background:var(--c);margin:0 3px 0 5px;border-radius:1px}
+.tc.short{color:var(--bad);text-decoration:underline dotted}.tc.short::before{background:var(--bad)}
+.tnode.known{background:#26331f;border-color:#5d7a4c}.tnode.known .tm{color:#a6d382}.tnode.known b{color:#dcecc9}
+.tnode.can{border-color:var(--amber);box-shadow:0 0 12px rgba(232,163,61,.35)}.tnode.can:hover{background:#2a2011}
+.tnode.short{border-color:var(--amber);border-style:dashed;border-left-style:solid}
+.tnode.active{border-color:var(--amber-hi);background:#2a2011}
+.tnode.queued{border-color:#6fc3e0}.tnode.queued .tm{color:#0c1114;background:#6fc3e0;border-radius:8px;padding:0 4px}
+.tnode.locked{border-style:dashed;border-left-style:solid;border-color:rgba(241,228,200,.18)}.tnode.locked b,.tnode.locked .ti svg{color:var(--ink-faint);stroke:var(--ink-faint)}.tnode.locked .tc{opacity:.6}
+.tnode .tb{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(241,228,200,.12)}.tnode .tb i{display:block;height:100%;background:var(--amber-hi)}
+#techCanvas.focus .tnode{opacity:.35}#techCanvas.focus .tnode.hl{opacity:1}
+#techDetail{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:6px 24px;margin-top:8px;min-height:86px}
+#techDetail h3{font-family:var(--serif,inherit);font-weight:500;font-size:21px;margin:0}#techDetail p{margin:2px 0;font-size:15.5px;line-height:1.3}
+#techDetail .tu{display:inline-flex;align-items:center;gap:3px;margin-right:8px;white-space:nowrap}#techDetail .tu svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
+#techDetail .amber{color:var(--amber-hi)}
+@media(max-width:760px){#techDetail{grid-template-columns:1fr}}
 .mark{position:absolute;left:0;top:0;color:#ffcf86;font-size:24px;line-height:1;text-shadow:0 0 10px #e8a33d,0 2px 3px #000;pointer-events:none}
 .chipf{font:700 12px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(16,13,11,.9)}.chipf.good{color:var(--good);border:1px solid var(--good)}.chipf.bad{color:var(--bad);border:1px solid var(--bad)}
 .floatf{font:700 15px var(--mono);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8);color:var(--amber-hi)}.floatf.good{color:var(--good)}.floatf.bad{color:var(--bad)}
@@ -174,20 +210,6 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .trow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}
 #tip .num{font-size:16px}
 .card.xwide{width:min(1280px,100%)}
-#techTree{position:relative;margin:10px 0}#techLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-#techCols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px;position:relative}
-#techCols .era{display:flex;flex-direction:column;gap:6px}.veil{align-items:safe center}.card.xwide{padding:14px 22px}.card.xwide h2{font-size:26px;margin:0 0 2px}.card.xwide>p{margin:0 0 4px}#techTree{margin:6px 0 4px!important}
-#techCols button{text-align:left;padding:4px 8px 4px 10px;border:1px solid rgba(241,228,200,.14);border-left:3px solid var(--side);display:block;width:100%;background:rgba(16,13,11,.9);position:relative}
-#techCols button b{font-weight:500;font-size:15.5px;display:block;line-height:1.1}
-#techCols button>span{font-size:12.5px;color:var(--ink-dim);display:block;line-height:1.2}
-#techCols button em .cost{display:inline;font-size:11.5px}
-#techCols button em{font-style:normal;font-size:11.5px;color:var(--ink-faint);display:block;margin-top:3px}
-#techCols button .side{font-style:normal;font-family:var(--caps);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--side);display:block}
-#techCols button.can{border-color:var(--amber);border-left-color:var(--side);box-shadow:0 0 10px rgba(232,163,61,.25)}#techCols button.can:hover{background:rgba(232,163,61,.12)}
-#techCols button.done{border-color:var(--good);border-left-color:var(--side)}#techCols button.done em{color:var(--good)}
-#techCols button.active{border-color:var(--amber)}#techCols button.no{cursor:default}#techCols button.locked{opacity:.5}
-#techCols .tb{height:3px;background:rgba(241,228,200,.12);margin-top:5px}#techCols .tb i{display:block;height:100%;background:var(--amber)}
-@media (max-width:900px){#techCols{grid-template-columns:1fr}#techLines{display:none}}
 </style>
 </head>
 <body>
@@ -255,12 +277,18 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
   <p class="faint" style="font-size:15px">Drag to turn the island, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
   <button class="cta" id="beginBtn">Begin</button>
 </div></div>
-<div class="veil" id="techVeil"><div class="card xwide panel">
-  <div class="caps">Research</div>
-  <h2>What will you learn?</h2>
-  <p>Labs produce knowledge. You have <b class="num" id="knowNow">0</b>. One project at a time. Each costs knowledge and some of what the era before it makes. <span id="techNow"></span></p>
-  <div id="techTree"><svg id="techLines"></svg><div id="techCols"></div></div>
-  <button class="link" id="techClose">Back to the island</button>
+<div class="veil" id="techVeil"><div class="card panel" id="techCard">
+  <div id="techHead">
+    <div><div class="caps">Research</div><h2>What will you learn?</h2></div>
+    <button class="key" id="techClose">Back to the island</button>
+  </div>
+  <p id="techStatus"></p>
+  <div id="techLegend">
+    <span class="lg known">Known</span><span class="lg can">Ready</span><span class="lg short">Ready, cannot pay yet</span><span class="lg queued">Queued</span><span class="lg locked">Locked</span>
+    <span class="faint">Click any project to research or queue it, with everything it stands on. Drag or scroll to move along.</span>
+  </div>
+  <div id="techScroll"><div id="techCanvas"><svg id="techLines"></svg><div id="techNodes"></div></div></div>
+  <div id="techDetail"></div>
 </div></div>
 <div class="veil" id="boardVeil"><div class="card panel">
   <div class="caps">Boarding</div>

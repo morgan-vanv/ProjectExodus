@@ -19,7 +19,7 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **The sea:** three rings of open water with shoals and oil fields. Boats work it and cannot be drowned. Fish thin as the world warms and where the water is fouled. Rigs give the most oil and spill.
 - **Warming:** people and industry warm the world, forests and marsh cool it, and past three thresholds it feeds itself.
 - **Chains:** timber, stone, ore, steel, electronics, crude oil, fuel, helium, propellant, knowledge.
-- **Research:** five eras. Projects cost knowledge and goods from the era before.
+- **Research:** 29 projects in five columns and four lanes (Society, Ecology, Industry, Space). Every prerequisite sits in an earlier column, and goods costs do most of the gating, so few projects have two parents. Asking for any project queues everything it stands on.
 - **Terrain:** engineering (sea walls, fill, canals, levelling) or land care (marsh, terraces, replanting).
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
