@@ -1,9 +1,11 @@
 // Browser check for the sea build: every map draws, boats/wells/rigs place and work, a spill shows, the score screen adds up.
 export default async function (p) {
   const shot = n => p.screenshot({ path: `sea-${n}.png` });
-  for (const m of ['archipelago', 'crescent', 'ridge', 'island']) { await p.click(`#intro .maps [data-m="${m}"]`); await p.waitForTimeout(700); if (m !== 'island') { await p.evaluate(() => { document.getElementById('intro').classList.remove('show'); }); await shot(m); await p.evaluate(() => { document.getElementById('intro').classList.add('show'); }); } }
-  await shot('intro');
-  await p.click('#beginBtn'); await p.waitForTimeout(400);
+  await p.click('#beginBtn'); await p.waitForTimeout(300);
+  for (const m of ['archipelago', 'crescent', 'ridge', 'island']) {
+    await p.click(`#mapCards [data-m="${m}"]`); await p.click('#mapGo'); await p.waitForTimeout(700); await shot(m);
+    if (m !== 'island') { await p.click('#newBtn'); await p.waitForTimeout(300); }
+  }
   console.log(await p.evaluate(() => {
     const T = window.__tidefall, { st, S } = T, out = [];
     for (const k of Object.keys(st.res)) st.res[k] = 280;
