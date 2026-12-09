@@ -13,7 +13,7 @@ function run(seed,style,verbose){
  const build=t=>{let x=best(t);if(!x&&D[t].need&&!st.tech.grid){if(st.bld.some(b=>false))return null;powerFor(t);x=best(t)}const b=x&&S.place(st,t,x);if(b&&D[t].modes&&t!=='farm'&&t!=='pasture'&&t!=='dock')S.setMode(st,b,rush&&t==='mine');return b};
  const up=t=>{const b=st.bld.filter(b=>b.type===t&&S.canUpgrade(st,b.tile).ok&&!((t==='mine'||t==='pit')&&b.tile.ore<60)).sort((a,b)=>a.level-b.level)[0];return b&&S.upgrade(st,b.tile)};
  const grow=t=>up(t)||build(t);
- const order=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','automation','lifesupport','coal','carpentry','boats','rotation','masonry','wind','replant','rationing','biofuel','quarrying','arc','training','rewild','grid'];
+ const order=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','automation','lifesupport','carpentry','boats','rotation','construction','wind','replant','rationing','biofuel','masonry','arc','training','rewild','grid'];
  const marks={};const LABS=+process.env.LABS||4;const f0=st.stats.startForests;
  for(let i=0;i<60*90*4&&!st.over;i++){
   S.tick(st,0.25);
@@ -37,7 +37,7 @@ function run(seed,style,verbose){
   else if(st.idle>=2||st.pop>=wantPop){
    const fuelNeed=st.tech.charcoal&&(net('fuel')<0.05&&st.res.fuel<120);
    const steps=[()=>lv('camp')<5&&(build('camp')||up('camp')),()=>lv('lab')<LABS&&grow('lab'),
-    ()=>fuelNeed&&rush&&st.tech.coal&&lv('pit')<2&&(build('pit')||up('pit')),()=>fuelNeed&&lv('kiln')<1&&grow('kiln'),()=>fuelNeed&&st.tech.biofuel&&lv('still')<3&&grow('still'),
+    ()=>fuelNeed&&rush&&st.tech.mining&&lv('pit')<2&&(build('pit')||up('pit')),()=>fuelNeed&&lv('kiln')<1&&grow('kiln'),()=>fuelNeed&&st.tech.biofuel&&lv('still')<3&&grow('still'),
     ()=>st.tech.mining&&lv('mine')<3&&(build('mine')||up('mine')),()=>st.tech.smelting&&lv('smelter')<2&&grow('smelter'),
     ()=>st.tech.electronics&&lv('factory')<Math.min(3,st.bld.reduce((n,b)=>n+(b.type==='mine'&&b.tile.feat==='vein'?b.level:0),0))&&grow('factory'),()=>st.tech.survey&&lv('bore')<2&&(build('bore')||up('bore')),()=>st.tech.cryo&&lv('cryo')<2&&grow('cryo'),()=>lv('lab')<LABS+3&&st.tech.smelting&&grow('lab'),()=>st.tech.rocketry&&!st.pad&&build('pad'),
     ()=>cnt('storehouse')<2&&build('storehouse'),()=>st.pad&&lv('pad')<2&&up('pad'),()=>lv('smelter')<3&&grow('smelter'),()=>lv('mine')<4&&grow('mine'),()=>lv('lab')<5&&grow('lab')];

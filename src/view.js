@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v7', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v8', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -522,7 +522,7 @@
         + known.map(r => `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`).join('')
         + `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>`
         + `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
-      $('techBtn').onclick = () => { techSig = ''; veil('techVeil', true); renderTech(); };
+      $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
     $('sPop').innerHTML = `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
@@ -976,40 +976,125 @@
 
   // ---------- research ----------
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
-  let techSig = '';
+  const veil = (id, on) => $(id).classList.toggle('show', on);
+  // ---------- research: a tree read left to right, lanes top to bottom ----------
+  const TT = { w: 196, h: 50, gapX: 78, pitch: 56, laneGap: 14, left: 92, top: 34 };
+  let techSig = '', techHover = null, techPos = null;
+  function techLayout() {
+    const rows = {}, laneY = {};
+    for (const t of Object.values(TECH)) rows[t.side] = Math.max(rows[t.side] || 0, t.row + 1);
+    let y = TT.top;
+    for (const l of S.LANES) { laneY[l] = y; y += rows[l] * TT.pitch + TT.laneGap; }
+    const pos = {};
+    for (const [k, t] of Object.entries(TECH)) pos[k] = { x: TT.left + t.era * (TT.w + TT.gapX), y: laneY[t.side] + t.row * TT.pitch };
+    return { pos, laneY, rows, width: TT.left + S.ERAS.length * (TT.w + TT.gapX) - TT.gapX + 24, height: y - TT.laneGap + 12 };
+  }
+  // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
+  function techKind(k) {
+    const s = S.techState(st, k);
+    if (s === 'known') return 'known';
+    if (s === 'active') return 'active';
+    if (st.queue.includes(k)) return 'queued';
+    if (s === 'locked') return 'locked';
+    return S.missing(st, TECH[k].cost) ? 'short' : 'can';
+  }
+  const techUnlocks = k => Object.keys(DEFS).filter(d => DEFS[d].tech === k).concat(Object.keys(LW).filter(d => LW[d].tech === k));
+  const techChips = k => Object.entries(TECH[k].cost).map(([r, q]) => `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join('');
   function renderTech() {
-    $('knowNow').textContent = Math.floor(st.res.know);
-    const rs = st.research;
-    $('techNow').textContent = rs ? `Working on ${TECH[rs.id].name}: ${fmtT(rs.left)} left.` : 'The lab is free.';
-    const state = k => { const s = S.techState(st, k), why = S.whyNotResearch(st, k); return s === 'known' ? 'done' : s === 'active' ? 'active' : !why ? 'can' : s === 'locked' ? 'no locked' : 'no'; };
-    const sig = Object.keys(TECH).map(k => state(k)).join();
+    const L = techPos || (techPos = techLayout()), rs = st.research;
+    const kinds = Object.keys(TECH).map(k => techKind(k) + Object.entries(TECH[k].cost).map(([r, q]) => (st.res[r] < q ? 0 : 1)).join(''));
+    const sig = kinds.join() + '|' + st.queue.join();
     if (sig !== techSig) {
       techSig = sig;
-      $('techCols').innerHTML = S.ERAS.map((era, i) => `<div class="era"><div class="caps">${era}</div>` + Object.entries(TECH).filter(([, t]) => t.era === i).map(([k, t]) => {
-        const s = S.techState(st, k), why = S.whyNotResearch(st, k);
-        const tag = s === 'known' ? 'Known' : s === 'active' ? 'In progress' : s === 'locked' ? esc(why) : '';
-        return `<button data-k="${k}" class="${state(k)}" style="--side:${SIDE[t.side]}" title="${esc(why)}"><i class="side">${S.BRANCHES[t.side]}</i><b>${t.name}</b><span>${t.blurb}</span><em>${costHtml(t.cost)} · ${t.time}s${tag ? ` · ${tag}` : ''}</em>${s === 'active' ? '<div class="tb"><i id="techProg"></i></div>' : ''}</button>`;
-      }).join('') + '</div>').join('');
-      requestAnimationFrame(drawTechLines);
+      const canvas = $('techCanvas'); canvas.style.width = L.width + 'px'; canvas.style.height = L.height + 'px';
+      let h = S.ERAS.map((e, i) => `<div class="tera caps" style="left:${TT.left + i * (TT.w + TT.gapX)}px;width:${TT.w}px">${e}</div>`).join('');
+      for (const l of S.LANES) h += `<div class="tlane" style="top:${L.laneY[l] - 8}px;height:${L.rows[l] * TT.pitch + 4}px;--side:${SIDE[l]}"><span class="caps">${S.BRANCHES[l]}</span></div>`;
+      for (const [k, t] of Object.entries(TECH)) {
+        const kind = techKind(k), p = L.pos[k], qi = st.queue.indexOf(k);
+        const mark = kind === 'known' ? '✓' : kind === 'active' ? '' : kind === 'queued' ? String(qi + 1) : kind === 'locked' ? '' : '';
+        const icons = techUnlocks(k).slice(0, 5).map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`).join('');
+        h += `<button class="tnode ${kind}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">`
+          + `<span class="tn"><b>${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm">${mark}</i></span>`
+          + `<span class="tr"><span class="ti">${icons}</span><span class="tcs">${kind === 'known' ? '' : techChips(k)}</span></span>`
+          + (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') + '</button>';
+      }
+      $('techNodes').innerHTML = h;
+      drawTechLines(L);
+      techHighlight();
     }
     if (rs && $('techProg')) $('techProg').style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
+    const wait = S.queueWait(st);
+    $('techStatus').innerHTML = `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round((st.rates.know.made) * 60)} a minute)</span> · `
+      + (rs ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left` : wait ? `<span class="bad">Waiting to start ${TECH[st.queue[0]].name}: ${esc(wait).toLowerCase()}</span>` : 'The lab is free')
+      + (st.queue.length > (wait ? 1 : 0) ? ` · then ${st.queue.slice(wait ? 1 : 0).map(k => TECH[k].name).join(', ')}` : '');
+    techDetail();
   }
-  function drawTechLines() {
-    const box = $('techTree').getBoundingClientRect(), svg = $('techLines');
-    let h = '';
-    for (const [k, t] of Object.entries(TECH)) for (const p of t.pre) {
-      const a = document.querySelector(`#techCols [data-k="${p}"]`), b = document.querySelector(`#techCols [data-k="${k}"]`);
-      if (!a || !b) continue;
-      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      const x1 = ra.right - box.left, y1 = ra.top + ra.height / 2 - box.top, x2 = rb.left - box.left, y2 = rb.top + rb.height / 2 - box.top, mx = (x1 + x2) / 2;
-      const on = st.tech[p];
-      h += `<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="${on ? '#e8a33d' : 'rgba(241,228,200,.22)'}" stroke-width="${on ? 1.6 : 1}"/>`;
+  // Right-angled connectors: out of the parent's right edge, down a trunk in the gap, into the child's left edge.
+  function drawTechLines(L) {
+    const parents = {};
+    for (const [k, t] of Object.entries(TECH)) for (const p of t.pre) (parents[p] = parents[p] || []).push(k);
+    const trunk = {};
+    for (let c = 0; c < S.ERAS.length; c++) {
+      const ps = Object.keys(parents).filter(p => TECH[p].era === c).sort((a, b) => L.pos[a].y - L.pos[b].y);
+      ps.forEach((p, i) => { trunk[p] = L.pos[p].x + TT.w + 14 + i * Math.min(10, (TT.gapX - 28) / Math.max(1, ps.length - 1)); });
     }
-    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`); svg.innerHTML = h;
+    let h = '';
+    for (const [k, t] of Object.entries(TECH)) {
+      const pre = t.pre.slice().sort((a, b) => L.pos[a].y - L.pos[b].y);
+      pre.forEach((p, i) => {
+        const x1 = L.pos[p].x + TT.w, y1 = L.pos[p].y + TT.h / 2, x2 = L.pos[k].x, y2 = L.pos[k].y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 14 : 0), tx = trunk[p];
+        const cls = st.tech[k] ? 'known' : st.tech[p] ? 'open' : 'shut', r = Math.min(6, Math.abs(y2 - y1) / 2), dir = y2 > y1 ? 1 : -1;
+        const d = Math.abs(y2 - y1) < 1 ? `M${x1} ${y1}H${x2}` : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
+        h += `<path class="${cls}" data-a="${p}" data-b="${k}" d="${d}"/>`;
+      });
+    }
+    const svg = $('techLines'); svg.setAttribute('width', L.width); svg.setAttribute('height', L.height); svg.innerHTML = h;
   }
-  addEventListener('resize', () => { if ($('techVeil').classList.contains('show')) drawTechLines(); });
-  $('techVeil').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (b && S.startResearch(st, b.dataset.k)) { drainEvents(); renderTech(); hud(true); } });
-  const veil = (id, on) => $(id).classList.toggle('show', on);
+  // Light the chain a project stands on, and dim the rest.
+  function techHighlight() {
+    const on = new Set();
+    const visit = k => { if (on.has(k)) return; on.add(k); TECH[k].pre.forEach(visit); };
+    if (techHover) visit(techHover);
+    $('techCanvas').classList.toggle('focus', !!techHover);
+    for (const n of $('techNodes').querySelectorAll('.tnode')) n.classList.toggle('hl', on.has(n.dataset.k));
+    for (const p of $('techLines').children) p.classList.toggle('hl', on.has(p.dataset.b) && on.has(p.dataset.a));
+  }
+  function techDetail() {
+    const k = techHover || (st.research && st.research.id) || st.queue[0] || Object.keys(TECH).find(id => techKind(id) === 'can') || Object.keys(TECH).find(id => techKind(id) === 'short');
+    const el = $('techDetail');
+    if (!k) { el.innerHTML = '<p class="dim">Everything is known.</p>'; return; }
+    const t = TECH[k], kind = techKind(k), un = techUnlocks(k), path = S.techPath(st, k).filter(x => x !== k);
+    const costs = Object.entries(t.cost).map(([r, q]) => `<span class="tc${kind !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}">${q} ${RES[r].name.toLowerCase()}</span>${kind === 'known' ? '' : ` <small class="${st.res[r] < q ? 'bad' : 'faint'}">(you have ${Math.floor(st.res[r])})</small>`}`).join(' &nbsp; ');
+    const what = kind === 'known' ? '<span class="good">Known.</span>'
+      : kind === 'active' ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
+      : kind === 'queued' ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
+      : kind === 'can' ? (st.research ? 'Click to queue it next.' : '<span class="good">Ready.</span> Click to begin.')
+      : kind === 'short' ? '<span class="bad">Ready, but you cannot pay for it yet.</span> Click to queue it; it starts when you can.'
+      : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path.map(x => TECH[x].name).join(', then ')}, then this.`;
+    const sig = k + kind + costs + what;
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.innerHTML = `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>`
+      + `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
+  }
+  {
+    const sc = $('techScroll');
+    sc.addEventListener('pointerover', ev => { const b = ev.target.closest('.tnode'), k = b ? b.dataset.k : null; if (k !== techHover) { techHover = k; techHighlight(); techDetail(); } });
+    sc.addEventListener('pointerleave', () => { if (techHover) { techHover = null; techHighlight(); techDetail(); } });
+    sc.addEventListener('click', ev => { const b = ev.target.closest('.tnode'); if (!b || dragged) return; if (S.queueResearch(st, b.dataset.k)) { snd('tick'); drainEvents(); renderTech(); hud(true); } });
+    // drag the canvas, or turn the wheel, to move along it
+    let grab = null, dragged = false;
+    sc.addEventListener('pointerdown', ev => { grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop }; dragged = false; });
+    addEventListener('pointermove', ev => { if (!grab) return; const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y; if (Math.abs(dx) + Math.abs(dy) > 6) { dragged = true; sc.classList.add('grab'); } if (dragged) { sc.scrollLeft = grab.l - dx; sc.scrollTop = grab.t - dy; } });
+    addEventListener('pointerup', () => { grab = null; sc.classList.remove('grab'); setTimeout(() => { dragged = false; }, 0); });
+    sc.addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && sc.scrollHeight <= sc.clientHeight + 1) { sc.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
+  }
+  function openTech() {
+    techSig = ''; techHover = null; veil('techVeil', true); renderTech();
+    // open on the frontier: the leftmost project you could be working towards
+    const live = Object.keys(TECH).filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k))).map(k => techPos.pos[k].x);
+    $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
+  }
   $('techClose').onclick = () => veil('techVeil', false);
   $('helpBtn').onclick = () => { $('beginBtn').textContent = started ? 'Back to the island' : 'Begin'; veil('intro', true); };
   $('beginBtn').onclick = () => { if (started) veil('intro', false); else openMaps(true); snd('tick'); };
@@ -1026,6 +1111,7 @@
     if (e.key === ' ') { e.preventDefault(); if (started) { paused = !paused; syncCtl(); } }
     else if (e.key === 'Escape') { setTool(null); sel = null; renderInsp(); for (const id of ['techVeil', 'boardVeil']) veil(id, false); }
     else if (e.key === '1' || e.key === '2' || e.key === '3') { speed = [1, 2, 4][+e.key - 1]; syncCtl(); }
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) { $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' }); }
     else if (e.key === 'r' || e.key === 'R') { if ($('techVeil').classList.contains('show')) veil('techVeil', false); else $('techBtn').click(); }
     else if (e.key === 'c' || e.key === 'C') toggleColony();
   });
