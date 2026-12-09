@@ -8,7 +8,7 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 
 - Decay is shown on the island, not in a number. The sea rises tile by tile.
 - Elegant and opt-in. The opening is five people and three resources. Depth arrives through research.
-- Adjacency is the core mechanic. Neighbour bonuses stack without limit, and power reaches only the tiles beside its source.
+- Adjacency is the core mechanic. Neighbour bonuses stack without limit, and power reaches only the tiles beside its source. A storehouse is a hub: everything touching it counts as a neighbour of everything else touching it, at half, three-quarter, then full strength by level. Only bonuses travel through it; power, smoke and crowding do not.
 - Clean alternatives exist for every dirty one, and cost more or come later.
 - No population control. Births follow housing and food.
 - Losing the island ends the run. A stable, content colony of 80 is a hard but valid ending.
@@ -24,3 +24,4 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
 - **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
+- **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.

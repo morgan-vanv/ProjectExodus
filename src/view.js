@@ -67,18 +67,30 @@
   }
 
   let world, water, st, tileMeshes = [], views = new Map(), seaVis = 0.5, seaPrev = 0.5, seaSpeed = 0;
-  let seed = (Date.now() % 100000) | 0, mapId = 'island', mapArmed = '';
+  let seed = (Date.now() % 100000) | 0, mapId = 'island';
   try { const m = localStorage.getItem(MAP_KEY); if (S.MAPS[m]) mapId = m; } catch (e) { /* no storage */ }
-  function renderMaps() {
-    for (const el of document.querySelectorAll('.maps')) {
-      el.innerHTML = Object.keys(S.MAPS).map(k => `<button class="key${st && st.map === k ? ' on' : ''}" data-m="${k}" title="${S.MAPS[k].blurb}">${mapArmed === k ? 'Start over here?' : S.MAPS[k].name}</button>`).join('') + `<p class="faint" style="font-size:15px;margin:6px 0 0">${st ? S.MAPS[st.map].blurb : ''}</p>`;
-      el.onclick = ev => {
-        const b = ev.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m;
-        if (st.over || st.t < 2 || mapArmed === k) { mapArmed = ''; const fresh = !!st.over || st.t >= 2; newGame(fresh ? ((seed * 7 + 13) % 99991) | 0 : seed, k); if (fresh) { started = true; paused = false; syncCtl(); veil('intro', false); } }
-        else { mapArmed = k; renderMaps(); setTimeout(() => { if (mapArmed === k) { mapArmed = ''; renderMaps(); } }, 3000); }
-      };
-    }
+  // ---------- choosing a map: every new colony starts here ----------
+  let pickSeed = 0, pickMap = 'island';
+  const MAPCOL = { sea: '#2c4f5a', meadow: '#a8c66c', forest: '#3b7046', hill: '#b08c5a', peak: '#8f8d96', lake: '#58b4e0', barren: '#c0a56f', marsh: '#6f8f5a' };
+  function mapSvg(k) {
+    const w = S.create(pickSeed, k);
+    let h = '';
+    for (const t of w.list) { let pts = ''; for (let c = 0; c < 6; c++) pts += `${(t.x + Math.sin(c * Math.PI / 3) * 0.98).toFixed(2)},${(t.z + Math.cos(c * Math.PI / 3) * 0.98).toFixed(2)} `; h += `<polygon points="${pts}" fill="${t.river ? MAPCOL.lake : MAPCOL[t.terrain]}"/>`; }
+    return `<svg viewBox="-17 -15 34 30" aria-hidden="true">${h}</svg>`;
   }
+  function drawMaps() {
+    $('mapCards').innerHTML = Object.keys(S.MAPS).map(k => `<button class="mapcard${k === pickMap ? ' on' : ''}" data-m="${k}">${mapSvg(k)}<b>${S.MAPS[k].name}</b><span>${S.MAPS[k].blurb}</span></button>`).join('');
+    $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`;
+  }
+  function openMaps(keepSeed) {
+    pickSeed = keepSeed ? seed : ((seed * 7 + 13) % 99991) | 0; pickMap = mapId;
+    $('mapBack').textContent = started && !st.over ? 'Back to this colony' : 'Back';
+    drawMaps(); veil('endVeil', false); veil('intro', false); veil('mapVeil', true);
+  }
+  $('mapCards').onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; pickMap = b.dataset.m; snd('tick'); for (const c of $('mapCards').children) c.classList.toggle('on', c.dataset.m === pickMap); $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`; };
+  $('mapRoll').onclick = () => { pickSeed = ((pickSeed * 7 + 13) % 99991) | 0; drawMaps(); };
+  $('mapGo').onclick = () => { veil('mapVeil', false); newGame(pickSeed, pickMap); started = true; paused = false; syncCtl(); snd('tick'); };
+  $('mapBack').onclick = () => { veil('mapVeil', false); if (st.over) veil('endVeil', true); else if (!started) veil('intro', true); };
   let speed = 1, paused = true, started = false, tool = null, sel = null, hover = null, launching = null, acc = 0, saveAcc = 0, drawer = false;
   const topY = t => S.groundLevel(t) * H;
   const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch (e) { return null; } })();
@@ -402,7 +414,7 @@
   }
   function newGame(s, map) {
     seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
-    st = S.create(seed, mapId); buildWorld(); renderMaps();
+    st = S.create(seed, mapId); buildWorld();
     $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('The lander is down. Five of you, and a quiet island.'); cat = 'Live';
     renderInsp(); hud(true); save();
   }
@@ -452,6 +464,7 @@
       else if (e.type === 'burned') { decorate(e.tile); logLine('A stand of forest burns to ash.'); }
       else if (e.type === 'spread') logLine('The fire jumps to the next stand.');
       else if (e.type === 'grown') { decorate(e.tile); logLine('Saplings have grown into forest.'); }
+      else if (e.type === 'consumed') { reshape(e.tile); pulse(e.tile, 0xffcf86); refreshOverlay(); }
       else if (e.type === 'planted') { decorate(e.tile); snd('land'); }
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
@@ -722,7 +735,8 @@
     for (const l of e.links) {
       (l.good ? linkGood : linkBad).add(l.i);
       const n = st.list[l.i], c = l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35];
-      pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c);
+      if (l.via !== undefined) { const h = st.list[l.via]; (l.good ? linkGood : linkBad).add(h.i); pos.push(t.x, topY(t) + 0.25, t.z, h.x, topY(h) + 0.25, h.z, h.x, topY(h) + 0.25, h.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c, ...c, ...c); }
+      else { pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c); }
     }
     for (const r of S.ripple(st, tool, t, lvl)) {
       const n = st.list[r.i];
@@ -847,7 +861,7 @@
       case 'idle': return 'Standing empty. There is no one to work it.';
       case 'nofuel': return 'Out of fuel to burn.';
       case 'noinput': return `Short of ${Object.keys(d.inp).map(r => RES[r].name.toLowerCase()).join(' or ')}.`;
-      case 'novein': return 'Not enough mine levels on a vein. The works runs at a quarter speed without vein ore.';
+      case 'novein': { const have = st.bld.reduce((n, m) => n + (m.type === 'mine' && m.tile.feat === 'vein' && m.workers > 0 ? m.level : 0), 0), need = S.levels(st, 'factory'); return `Electronics need ore from a vein: one working mine level on a vein for each works level. You have ${have} for ${need}. Without it the works runs at a quarter speed.`; }
       case 'nothing': return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still': return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
     }
@@ -886,6 +900,12 @@
     return '';
   }
   const MODE_NOTE = { farm: 'Hard: 60% more, and the soil tires three times as fast.', pasture: 'Hard: slaughter for much more food, until the herd is gone.', dock: 'Hard: fish out the shoal for much more food, until it is gone.', camp: 'Hard: fell a stand at a time for all 120 of its timber. Many times faster, and the forest is gone.', mine: 'Hard: 80% more ore and half as much pollution again. The deposit is finite either way.' };
+  function takeRow(t) {
+    const c = S.consumable(st, t);
+    if (!c || c.kind === 'vein' || t.b) return '';
+    const note = c.kind === 'forest' ? 'By hand, for 60% of its timber. A lumber camp felling it would get it all. The stand is gone and the world warms a little.' : c.kind === 'herd' ? 'All at once, and the herd is gone for good.' : 'All at once, and the shoal is gone for good.';
+    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
+  }
   function landRow(t) {
     let h = '';
     if (t.poll > 0.08) h += `<p class="bad">Polluted: ${Math.round(t.poll * 100)}%.</p>`;
@@ -928,7 +948,7 @@
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
         : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
-      h += consumeRow(t) + landRow(t);
+      h += consumeRow(t) + takeRow(t) + landRow(t);
     }
     if (soft && (el.dataset.h === h || inspHover)) return;
     el.dataset.h = h; el.innerHTML = h;
@@ -939,6 +959,7 @@
   $('insp').onclick = ev => {
     const a = ev.target.closest('[data-a]'); if (!a || !sel) return;
     const b = sel.b, act = a.dataset.a;
+    if (act === 'take' && !b) { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine(c.kind === 'forest' ? 'You fell a stand by hand.' : c.kind === 'herd' ? 'The herd is taken for meat.' : 'The shoal is fished out.'); } }
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
@@ -991,12 +1012,8 @@
   const veil = (id, on) => $(id).classList.toggle('show', on);
   $('techClose').onclick = () => veil('techVeil', false);
   $('helpBtn').onclick = () => { $('beginBtn').textContent = started ? 'Back to the island' : 'Begin'; veil('intro', true); };
-  $('beginBtn').onclick = () => { veil('intro', false); if (!started) { started = true; paused = false; syncCtl(); } snd('tick'); };
-  let newArmed = 0;
-  $('newBtn').onclick = () => {
-    if (performance.now() < newArmed) { newArmed = 0; $('newBtn').textContent = 'New'; newGame(((seed * 7 + 13) % 99991) | 0); started = true; paused = false; syncCtl(); }
-    else { newArmed = performance.now() + 3000; $('newBtn').textContent = 'Sure?'; setTimeout(() => { $('newBtn').textContent = 'New'; }, 3000); }
-  };
+  $('beginBtn').onclick = () => { if (started) veil('intro', false); else openMaps(true); snd('tick'); };
+  $('newBtn').onclick = () => openMaps();
   function syncCtl() {
     $('pauseBtn').textContent = paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', paused);
     document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', +b.dataset.s === speed));
@@ -1074,7 +1091,7 @@
     $('endFacts').innerHTML = facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     save(); veil('endVeil', true);
   }
-  $('againNew').onclick = () => { newGame(((seed * 7 + 13) % 99991) | 0); started = true; paused = false; syncCtl(); };
+  $('againNew').onclick = () => openMaps();
   $('againSame').onclick = () => { newGame(seed); paused = false; syncCtl(); };
 
   // ---------- pointer ----------
@@ -1090,9 +1107,11 @@
   const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
   function showTip(ev) {
     const tip = $('tip');
-    if (!tool || !hover) { tip.style.display = 'none'; return; }
+    const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
+    if (!hover || (!tool && !trouble)) { tip.style.display = 'none'; return; }
     let h;
-    if (LW[tool]) { const ok = S.canWork(st, tool, hover); h = `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` + (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`); }
+    if (trouble) h = `<b>${DEFS[hover.b.type].name}: ${BADGE[hover.b.status][1].toLowerCase()}</b><br><small>${describe(hover.b)}</small>`;
+    else if (LW[tool]) { const ok = S.canWork(st, tool, hover); h = `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` + (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`); }
     else if (hover.b && hover.b.type === tool) { const ok = S.canUpgrade(st, hover); h = ok.ok ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}` : `<span class="bad">${ok.why}</span>`; }
     else { const ok = S.canPlace(st, tool, hover), e = S.effect(st, tool, hover, 1), y = yieldText(tool, e.val); h = ok.ok || /^Need \d/.test(ok.why || '') ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}` : `<span class="bad">${ok.why}</span>`; }
     tip.innerHTML = h; tip.style.display = 'block';
@@ -1129,7 +1148,7 @@
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---------- frame ----------
-  const BADGE = { unplugged: ['ϟ', 'No power beside it'], spent: ['∅', 'Worked out'], idle: ['z', 'No workers'], nopower: ['ϟ', 'Short of power'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['∅', 'Out of fuel'], noinput: ['∅', 'Short of inputs'], novein: ['∅', 'Needs a mined vein'], nothing: ['∅', 'Nothing left in reach'], still: ['–', 'Standing still'] };
+  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], novein: ['V', 'Needs a mined vein'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
   const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
   function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2()}px,${(1 - proj.y) / 2 * H2()}px) translate(-50%,-50%)`; }
@@ -1254,8 +1273,7 @@
   }
 
   $('ladder').innerHTML = '<i><b></b></i>'.repeat(8);
-  renderMaps();
-  if (loadGame()) { mapId = st.map; renderMaps(); started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
+  if (loadGame()) { mapId = st.map; started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
   else newGame(seed);
   syncCtl();
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
