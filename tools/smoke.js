@@ -38,5 +38,37 @@ for (const id of Object.keys(S.EVENTS)) {
     ran++;
   }
 }
+// a storehouse links what stands around it; felling by hand pays 60% of the stand
+{
+  const st = S.create(3);
+  for (const k in st.res) st.res[k] = 500;
+  for (const t in S.TECH) st.tech[t] = true;
+  st.pop = 40;
+  let spot = null;
+  for (const h of st.list) {
+    if (spot || !S.canPlace(st, 'storehouse', h).ok) continue;
+    const ns = S.nbrs(st, h).filter(n => n && !n.b);
+    for (const a of ns) for (const b of ns) if (!spot && a !== b && !S.nbrs(st, a).includes(b) && S.canPlace(st, 'mine', a).ok && S.canPlace(st, 'smelter', b).ok) spot = { h, a, b };
+  }
+  check(spot, 'hub: found a line of three tiles to test on');
+  if (spot) {
+    const { h, a, b } = spot;
+    S.place(st, 'mine', a);
+    const apart = S.effect(st, 'smelter', b, 1).val;
+    const rip = S.ripple(st, 'storehouse', h, 1);
+    S.place(st, 'storehouse', h);
+    const l1 = S.effect(st, 'smelter', b, 1);
+    S.upgrade(st, h); S.upgrade(st, h);
+    const l3 = S.effect(st, 'smelter', b, 1);
+    check(l1.val > apart * 1.15, `hub level 1 lifts a linked smelter (${apart.toFixed(3)} to ${l1.val.toFixed(3)})`);
+    check(l3.val > l1.val, 'hub level 3 lifts it further');
+    check(l3.links.some(l => l.i === a.i && l.via === h.i), 'the link to the mine is reported as passing through the storehouse');
+    check(rip.some(r => r.i === b.i || r.i === a.i), 'placing the storehouse shows a gain on what it would link');
+    console.log(`hub: smelter ${apart.toFixed(3)} apart, ${l1.val.toFixed(3)} linked at level 1, ${l3.val.toFixed(3)} at level 3`);
+  }
+  const f = st.list.find(t => t.terrain === 'forest' && !t.b && t.stand > 0.9), c = S.consumable(st, f), had = st.res.timber;
+  check(c && c.kind === 'forest' && c.res.timber === Math.round(S.WOOD * f.stand * S.HAND), 'felling by hand offers 60% of the stand');
+  check(S.consume(st, f) && f.terrain === 'meadow' && st.res.timber > had, 'felling by hand clears the stand and pays timber');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

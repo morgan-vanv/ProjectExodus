@@ -161,7 +161,9 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .lab.good{color:var(--ink);border-color:rgba(232,163,61,.5)}
 .lab.best{color:#1a1006;background:var(--amber-hi);border-color:var(--amber-hi);font-weight:700;font-size:13.5px;box-shadow:0 0 12px rgba(255,207,134,.7)}
 .lab.nil{opacity:.45}.lab.poor{opacity:.5}.lab.up{color:var(--good);border-color:var(--good)}
-.maps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.maps p{flex-basis:100%}
+#mapCards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}@media(max-width:760px){#mapCards{grid-template-columns:repeat(2,1fr)}}
+.mapcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid rgba(241,228,200,.16);background:var(--panel)}.mapcard svg{width:100%;height:auto;display:block;background:#1b3038}.mapcard b{font-weight:500;font-size:18px}.mapcard span{font-size:14px;line-height:1.25;color:var(--ink-dim)}.mapcard:hover{border-color:rgba(241,228,200,.4)}.mapcard.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.badge{min-width:20px;width:auto;padding:0 3px;border-radius:10px}
 .score{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:16px}.score td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line,#3a3226);vertical-align:baseline}.score td.num{text-align:right;font-family:var(--mono);white-space:nowrap;padding-right:0}.score td.dim{font-size:14px}.score .total td{border-bottom:0;font-size:19px;padding-top:8px}.score .total td.num{color:var(--amber-hi);font-size:24px}
 .mark{position:absolute;left:0;top:0;color:#ffcf86;font-size:24px;line-height:1;text-shadow:0 0 10px #e8a33d,0 2px 3px #000;pointer-events:none}
 .chipf{font:700 12px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(16,13,11,.9)}.chipf.good{color:var(--good);border:1px solid var(--good)}.chipf.bad{color:var(--bad);border:1px solid var(--bad)}
@@ -245,14 +247,12 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
   <p>Five of you have landed on a quiet island. <b>Nothing here is against you yet.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
   <p><b>Pick a building, then read the island.</b> Every spot shows what it would yield there, and the best ones glow. Most of a site's worth comes from what stands beside it, so hover to see the lines. Click a site you already have with the same tool to add a level.</p>
   <p><b>Everything renewable has a limit.</b> Worked carefully, a forest, herd, shoal or field lasts but gives little. Worked hard, it gives many times more and then it is gone. Ore is finite either way, and industry fouls the ground and water below it.</p>
-  <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts.</p>
+  <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it.</p>
   <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
   <p><b>Two ways to finish.</b> Build the ship on high ground and choose who boards. Or raise eighty contented people and hold the world steady. Past the point of no return, only the ship is left.</p>
   <p class="faint" style="font-size:15px">Drag to turn the island, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
-  <div class="caps" style="margin-top:10px">The map</div>
-  <div class="maps"></div>
   <button class="cta" id="beginBtn">Begin</button>
 </div></div>
 <div class="veil" id="techVeil"><div class="card xwide panel">
@@ -269,14 +269,19 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
   <div class="board" id="boardRows"></div>
   <div class="row"><button class="cta" id="launchBtn">Launch</button><button class="link" id="boardFill">Fill the seats</button><button class="link" id="boardClose">Not yet</button></div>
 </div></div>
+<div class="veil" id="mapVeil"><div class="card panel" style="max-width:900px">
+  <div class="caps">A new colony</div>
+  <h2>Where will you land?</h2>
+  <div id="mapCards"></div>
+  <p class="faint" style="font-size:15px;margin:8px 0 0">Each picture is the island you would get. What lies under the ground is still to be found.</p>
+  <div class="row"><button class="cta" id="mapGo">Land here</button><button class="link" id="mapRoll">Show me other islands</button><button class="link" id="mapBack">Back</button></div>
+</div></div>
 <div class="veil" id="endVeil"><div class="card panel">
   <div class="caps" id="endCaps"></div>
   <h2 id="endTitle"></h2>
   <p id="endLead"></p>
   <div id="endScore"></div>
   <dl class="facts" id="endFacts"></dl>
-  <div class="caps" style="margin-top:10px">Next, on</div>
-  <div class="maps"></div>
   <div class="row"><button class="cta" id="againNew">A new island</button><button class="link" id="againSame">Try this island again</button></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

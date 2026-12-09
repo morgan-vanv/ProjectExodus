@@ -3,7 +3,7 @@
   const R = 6, SEA = 3; // land radius, and the rings of open sea beyond it
   const MAPS = {
     island: { name: 'Lone island', blurb: 'One mountain, one river, forest to the shore. The high ground is the middle.' },
-    archipelago: { name: 'Archipelago', blurb: 'A home island and a scatter of islets. What you need is across the water, and power does not cross it.' },
+    archipelago: { name: 'Archipelago', blurb: 'A small home island and a scatter of islets. The room you need is across the water, and power does not cross it.' },
     crescent: { name: 'Crescent', blurb: 'A broken ring around a lagoon. The high ground is the rim, with sea on both sides of it.' },
     ridge: { name: 'The Spine', blurb: 'One long ridge. Nowhere is far from the shore, and nowhere is wide.' },
   };
@@ -47,7 +47,7 @@
     camp: { modes: true, name: 'Lumber camp', cost: { timber: 10 }, jobs: 2, out: 'timber', on: LAND, blurb: 'Takes timber from the stands around it. Carefully, it takes only what grows back, which is little. Hard, it fells a stand at a time for all its wood.' },
     wheel: { name: 'Water wheel', cost: { timber: 20 }, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry.' },
     lab: { name: 'Lab', cost: { timber: 25 }, jobs: 2, need: 1, out: 'know', on: LAND, blurb: 'Produces knowledge for research. Needs a power source beside it. Labs side by side work faster.' },
-    storehouse: { name: 'Storehouse', cost: { timber: 20 }, on: LAND, blurb: 'Room for 250 more of every stock a level, and every producer beside it works 15% better a level.' },
+    storehouse: { name: 'Storehouse', cost: { timber: 20 }, on: LAND, blurb: 'A hub. Every site touching it counts as a neighbour of every other, at half strength, then three-quarters, then full as it grows. Producers beside it work 10% better a level, and it holds 250 more of every stock a level.' },
     mine: { modes: true, name: 'Mine', cost: { timber: 20 }, jobs: 2, need: 1, out: 'ore', on: ['hill'], tech: 'mining', warm: 0.0015, blurb: 'Ore from the hills, until the deposit runs out. Richer on a vein, and electronics need a mined vein. Best with a smelter beside it.' },
     smelter: { name: 'Smelter', cost: { timber: 30 }, jobs: 2, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
     arc: { name: 'Electric smelter', cost: { steel: 40, elec: 20 }, jobs: 2, need: 4, out: 'steel', inp: { ore: 0.45 }, on: LAND, tech: 'arc', blurb: 'Smelts ore with power alone: no fuel, no smoke. Needs a great deal of power beside it.' },
@@ -245,10 +245,11 @@
     { at: TIP2, name: 'No return', desc: 'Stewardship is lost, and the warming runs away.' },
     { at: COLLAPSE, name: 'Collapse', desc: 'Farms fail by a further third.' },
   ];
+  const LINK = [0.5, 0.75, 1], HAND = 0.6; // how much of a neighbour bonus a storehouse carries by level; how much timber felling by hand saves
   const CONSUME = {
-    forest: { verb: 'Clear the forest', res: { timber: 40 }, warm: 1 },
-    herd: { verb: 'Slaughter the herd', res: { food: 60 }, warm: 0.4 },
-    shoal: { verb: 'Trawl the shoal', res: { food: 70 }, warm: 0.6 },
+    forest: { verb: 'Fell this stand', res: {}, warm: 1 },
+    herd: { verb: 'Take the herd for meat', res: { food: 60 }, warm: 0.4 },
+    shoal: { verb: 'Fish the shoal out', res: { food: 70 }, warm: 0.6 },
     vein: { verb: 'Strip the vein', res: { ore: 120 }, warm: 3, tech: 'mining' },
   };
 
@@ -300,8 +301,8 @@
     // each map is a height field; anything under half a level is sea
     let height;
     if (M === 'archipelago') {
-      const isles = [{ x: Math.cos(a0) * 3.6, z: Math.sin(a0) * 3.6, h: 8.5, s: 1.75 }];
-      for (let k = 1; k <= 4; k++) { const a = a0 + k * Math.PI * 0.4 + (rnd() - 0.5) * 0.35, d = 7.2 + rnd() * 2.2; isles.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 4.6 + rnd() * 1.6, s: 2.0 }); }
+      const isles = [{ x: Math.cos(a0) * 4.2, z: Math.sin(a0) * 4.2, h: 8.6, s: 1.95 }];
+      for (let k = 1; k <= 4; k++) { const a = a0 + k * Math.PI * 0.4 + (rnd() - 0.5) * 0.25, d = 9.6 + rnd() * 1.6; isles.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: 4.9 + rnd() * 1.3, s: 2.5 }); }
       height = (x, z) => Math.max(...isles.map(c => c.h - c.s * Math.hypot(x - c.x, z - c.z) / 1.7));
     } else if (M === 'crescent') {
       height = (x, z) => { const d = Math.hypot(x, z), a = Math.atan2(z, x); let gap = Math.abs(((a - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return 6.5 - 2.6 * Math.abs(d - 7.0) / 1.7 + 1.6 * Math.cos(a - a0 - Math.PI) - Math.max(0, 7 * (1 - gap / 0.75)); };
@@ -416,10 +417,25 @@
   function effect(st, type, tile, level) {
     level = level || 1;
     const ns = nbrs(st, tile), pips = [], links = [];
-    const of = ty => ns.filter(n => n && n.b && !n.flooded && n.b.type === ty);
-    const lv = list => list.reduce((a, n) => a + n.b.level, 0);
+    // A storehouse is a hub: sites that touch the same one count as neighbours of each other, at a strength set by its level.
+    // Only good things travel this way. Smoke, crowding and power do not.
+    const wt = new Map(), via = new Map();
+    for (const h of ns) if (h && h.b && !h.flooded && h.b.type === 'storehouse' && !h.b.down) {
+      const w = LINK[Math.min(LINK.length, h.b.level) - 1];
+      for (const f of nbrs(st, h)) if (f && f !== tile && f.b && !f.flooded && f.b.type !== 'storehouse' && !ns.includes(f) && (wt.get(f) || 0) < w) { wt.set(f, w); via.set(f, h); }
+    }
+    const beside = ty => ns.filter(n => n && n.b && !n.flooded && n.b.type === ty);
+    const of = ty => beside(ty).concat([...wt.keys()].filter(f => f.b.type === ty));
+    const wOf = n => wt.get(n) || 1;
+    const lv = list => list.reduce((a, n) => a + n.b.level * wOf(n), 0);
+    const cnt = list => list.reduce((a, n) => a + wOf(n), 0);
     let mult = 1, val = 0;
-    const add = (pct, text, tiles) => { if (!pct) return; mult += pct / 100; pips.push({ good: pct > 0, text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}` }); for (const n of tiles || []) links.push({ i: n.i, good: pct > 0 }); };
+    const add = (pct, text, tiles) => {
+      if (!pct) return;
+      const hub = (tiles || []).filter(n => via.has(n)).length;
+      mult += pct / 100; pips.push({ good: pct > 0, text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}${hub ? (hub === tiles.length ? ', through the storehouse' : ', partly through the storehouse') : ''}` });
+      for (const n of tiles || []) links.push(via.has(n) ? { i: n.i, good: pct > 0, via: via.get(n).i } : { i: n.i, good: pct > 0 });
+    };
     const per = (list, each, text) => add(lv(list) * each, text, list);
     const seaPips = sh => {
       for (const n of sh) links.push({ i: n.i, good: n.poll < 0.2 });
@@ -433,7 +449,7 @@
       const fw = freshTiles(st, tile);
       if (fw.length) add(20 * fw.length, 'fresh water', fw); else if (tainted(st, tile)) pips.push({ good: false, text: 'the river here is tainted' });
       per(of('pasture'), 20, 'manure from the pasture');
-      const farms = of('farm'); add(farms.length * 15, 'fields together', farms);
+      const farms = of('farm'); add(cnt(farms) * 15, 'fields together', farms);
       if (tile.terrain === 'hill') { mult *= 0.8; pips.push({ good: true, text: 'terraced: a fifth less, but the soil never tires' }); }
       if (tile.terrain === 'barren') { mult *= 0.5; pips.push({ good: false, text: 'half yield on parched ground' }); }
       if (tile.soil < 0.85) { mult *= 0.4 + 0.6 * tile.soil; pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% tired soil` }); }
@@ -521,27 +537,28 @@
       const fw = freshTiles(st, tile), f = ns.filter(liveForest), hab = of('habitat');
       const ind = ns.filter(n => n && n.b && INDUSTRY.includes(n.b.type));
       const foul = tile.poll > 0.3 ? 1 : 0, village = tile.b && tile.b.type === 'habitat' && tile.b.combo ? 1 : 0;
-      const near = f.length + hab.length;
+      const near = f.length + cnt(hab);
       val = level * Math.max(1, Math.round(4 + (has(st, 'carpentry') ? 1 : 0) + (fw.length ? 1 : 0) + 0.5 * near + village - ind.length - foul));
       if (fw.length) { pips.push({ good: true, text: '+1 room a level by fresh water' }); for (const n of fw) links.push({ i: n.i, good: true }); }
       if (f.length) { pips.push({ good: true, text: `+½ room a level for each forest beside it (${f.length})` }); for (const n of f) links.push({ i: n.i, good: true }); }
-      if (hab.length) { pips.push({ good: true, text: `+½ room a level for each habitat beside it (${hab.length})` }); for (const n of hab) links.push({ i: n.i, good: true }); }
+      if (hab.length) { pips.push({ good: true, text: `+½ room a level for each habitat beside it${hab.some(n => via.has(n)) ? ' or linked by a storehouse' : ''} (${hab.length})` }); for (const n of hab) links.push(via.has(n) ? { i: n.i, good: true, via: via.get(n).i } : { i: n.i, good: true }); }
       if (village) pips.push({ good: true, text: 'Village: +1 room a level' });
       if (ind.length) { pips.push({ good: false, text: `−${ind.length} room a level beside industry` }); for (const n of ind) links.push({ i: n.i, good: false }); }
       if (foul) pips.push({ good: false, text: '−1 room a level on polluted ground' });
       return { val, pips, links };
     } else if (type === 'wheel') val = st.fx.drought || st.dam > st.t ? 0 : [2, 4, 5][level - 1];
     else if (type === 'turbine') {
-      const up = Math.min(3, Math.max(0, tile.elev - 3)), tb = of('turbine');
+      const up = Math.min(3, Math.max(0, tile.elev - 3)), tb = beside('turbine');
       val = st.fx.calm ? 0 : level * (2 + up + tb.length);
       pips.push(up ? { good: true, text: `+${up} power a level from height` } : { good: false, text: 'low ground, weak wind' });
       if (tb.length) { pips.push({ good: true, text: `+${tb.length} power a level from turbines together` }); for (const n of tb) links.push({ i: n.i, good: true }); }
     } else if (type === 'burner') val = 8 * level;
     else if (type === 'storehouse') {
       val = STORE * level;
-      const prod = ns.filter(n => n && n.b && DEFS[n.b.type].out);
+      const prod = ns.filter(n => n && n.b && DEFS[n.b.type].out), all = ns.filter(n => n && n.b && !n.flooded && n.b.type !== 'storehouse');
       pips.push({ good: true, text: `lifts ${prod.length} producer${prod.length === 1 ? '' : 's'} beside it by ${10 * level}%` });
-      for (const n of prod) links.push({ i: n.i, good: true });
+      pips.push({ good: all.length > 1, text: all.length > 1 ? `links the ${all.length} sites around it as neighbours, at ${LINK[level - 1] === 1 ? 'full' : LINK[level - 1] === 0.5 ? 'half' : 'three-quarter'} strength` : 'links nothing yet: it needs two sites or more around it' });
+      for (const n of all) links.push({ i: n.i, good: true });
     } else if (type === 'pad') {
       val = 1 + 0.5 * (level - 1);
       pips.push({ good: true, text: `level ${tile.elev} ground` });
@@ -562,7 +579,7 @@
     }
     if (tile.b && tile.b.type === type && tile.b.combo && type !== 'habitat') { mult *= COMBO; pips.push({ good: true, text: `${tile.b.combo}: +${Math.round((COMBO - 1) * 100)}%` }); }
     if (INDUSTRY.includes(type)) {
-      const hab = of('habitat');
+      const hab = beside('habitat');
       if (hab.length) { pips.push({ good: false, text: `crowds ${hab.length} habitat${hab.length > 1 ? 's' : ''}` }); for (const n of hab) links.push({ i: n.i, good: false }); }
       pips.push({ good: false, text: 'pollutes this ground and what lies below it' });
     }
@@ -572,6 +589,7 @@
   // What placing a site here would do to the sites already beside it: [{ i, pct }]
   function ripple(st, type, tile, level) {
     const around = nbrs(st, tile).filter(n => n && n.b && !n.flooded);
+    for (const h of around.slice()) if (h.b.type === 'storehouse') for (const f of nbrs(st, h)) if (f && f !== tile && f.b && !f.flooded && !around.includes(f)) around.push(f);
     const before = around.map(n => effect(st, n.b.type, n, n.b.level).val);
     const keep = tile.b, fake = { type, level: level || 1, combo: null };
     tile.b = fake;
@@ -670,7 +688,7 @@
     if (kf && CONSUME[kf] && !(kf !== 'shoal' && tile.flooded)) kind = kf;
     else if (tile.terrain === 'forest' && !tile.flooded && !tile.b && tile.burn <= 0) kind = 'forest';
     if (!kind) return null;
-    const c = CONSUME[kind];
+    const c = kind === 'forest' ? { ...CONSUME.forest, res: { timber: Math.round(WOOD * tile.stand * HAND) } } : CONSUME[kind];
     return { kind, ...c, ok: !c.tech || has(st, c.tech), why: c.tech && !has(st, c.tech) ? `Needs ${TECH[c.tech].name}` : '' };
   }
   function consume(st, tile) {
@@ -678,7 +696,7 @@
     if (!c || !c.ok) return false;
     for (const [r, q] of Object.entries(c.res)) gain(st, r, q);
     st.warm = Math.min(100, st.warm + c.warm); st.stats.consumed++;
-    if (c.kind === 'forest') { tile.terrain = 'meadow'; st.stats.cleared++; }
+    if (c.kind === 'forest') { tile.terrain = 'meadow'; tile.stand = 0; st.stats.cleared++; }
     else {
       tile.feat = null;
       if (c.kind === 'herd' && tile.b) { const b = tile.b; removeBuilding(st, b); st.events.push({ type: 'removed', b }); }
@@ -1310,7 +1328,7 @@
   }
 
   G.Sim = {
-    R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
+    LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
     PLANT_COST, TIP1, TIP2, COLLAPSE, STEWARD_POP, STEWARD_TIME,
     HARD, EMIT, CROWD, ERAS, SOURCES, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, setMode, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
