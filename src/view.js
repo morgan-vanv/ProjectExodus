@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v6', BEST_KEY = 'tidefall-best-v1';
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v7', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -13,12 +13,13 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
+    boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3', canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6', level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = { meadow: 'Meadow', forest: 'Forest', hill: 'Hills', peak: 'Peak', barren: 'Parched ground', sea: 'Open sea', lake: 'Pond', marsh: 'Marsh' };
-  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket' };
+  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', oil: 'Oil' };
   const COLOR = { meadow: 0x86ab5c, forest: 0x557f49, hill: 0xa3956c, peak: 0x8b8a91, barren: 0xc0a56f, sea: 0x3f6f78, lake: 0x6d6753, marsh: 0x6f8f5a };
-  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', propellant: '#f58fb0' };
+  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', propellant: '#f58fb0', oil: '#8f8496' };
   const LW = S.LANDWORK;
   const costHtml = c => Object.entries(c).map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,8 +30,8 @@
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 240);
-  const cam = { theta: 0.55, phi: 0.9, dist: 44, target: new THREE.Vector3(0, 1.1, 0.8) };
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 320);
+  const cam = { theta: 0.55, phi: 0.9, dist: 56, target: new THREE.Vector3(0, 1.1, 0.8) };
   function placeCam() {
     camera.position.set(cam.target.x + cam.dist * Math.sin(cam.phi) * Math.sin(cam.theta), cam.target.y + cam.dist * Math.cos(cam.phi), cam.target.z + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta));
     camera.lookAt(cam.target);
@@ -39,7 +40,7 @@
   const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
   sun.position.set(11, 18, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 60 });
   sun.shadow.bias = -0.0015;
   scene.add(sun);
   const SUN0 = new THREE.Color(0xffdfae), SUN1 = new THREE.Color(0xff8a5c);
@@ -52,6 +53,8 @@
   const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf7, transparent: true, opacity: 0.8 });
   const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
   const capMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+  const slickMat = [0.34, 0.62].map(o => new THREE.MeshBasicMaterial({ color: 0x1a1512, transparent: true, opacity: o, depthWrite: false }));
+  const oilMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.15, metalness: 0.6, flatShading: true });
   const pipMat = glow(0xe8a33d);
   const GEO = {
     hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.ConeGeometry(1, 1, 6), roof: new THREE.ConeGeometry(1, 1, 4),
@@ -64,7 +67,18 @@
   }
 
   let world, water, st, tileMeshes = [], views = new Map(), seaVis = 0.5, seaPrev = 0.5, seaSpeed = 0;
-  let seed = (Date.now() % 100000) | 0;
+  let seed = (Date.now() % 100000) | 0, mapId = 'island', mapArmed = '';
+  try { const m = localStorage.getItem(MAP_KEY); if (S.MAPS[m]) mapId = m; } catch (e) { /* no storage */ }
+  function renderMaps() {
+    for (const el of document.querySelectorAll('.maps')) {
+      el.innerHTML = Object.keys(S.MAPS).map(k => `<button class="key${st && st.map === k ? ' on' : ''}" data-m="${k}" title="${S.MAPS[k].blurb}">${mapArmed === k ? 'Start over here?' : S.MAPS[k].name}</button>`).join('') + `<p class="faint" style="font-size:15px;margin:6px 0 0">${st ? S.MAPS[st.map].blurb : ''}</p>`;
+      el.onclick = ev => {
+        const b = ev.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m;
+        if (st.over || st.t < 2 || mapArmed === k) { mapArmed = ''; const fresh = !!st.over || st.t >= 2; newGame(fresh ? ((seed * 7 + 13) % 99991) | 0 : seed, k); if (fresh) { started = true; paused = false; syncCtl(); veil('intro', false); } }
+        else { mapArmed = k; renderMaps(); setTimeout(() => { if (mapArmed === k) { mapArmed = ''; renderMaps(); } }, 3000); }
+      };
+    }
+  }
   let speed = 1, paused = true, started = false, tool = null, sel = null, hover = null, launching = null, acc = 0, saveAcc = 0, drawer = false;
   const topY = t => S.groundLevel(t) * H;
   const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch (e) { return null; } })();
@@ -138,6 +152,10 @@
     if (feat === 'shoal') {
       const g = new THREE.Group(); d.add(g); t.v.shoal = g;
       for (let i = 0; i < 5; i++) { const a = i * 1.257, f = part(g, 'cone', glow(0xd8eef2), 0.05, 0.2, 0.02, Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36); f.rotation.x = Math.PI / 2; f.rotation.z = a; f.castShadow = false; }
+    }
+    if (feat === 'oil') {
+      if (t.terrain === 'sea' || t.flooded) { const g = new THREE.Group(); d.add(g); t.v.shoal = g; for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = i ? 0.38 : 0; part(g, 'cyl', oilMat, 0.2 + hash(t, i + 3) * 0.14, 0.012, 0.16 + hash(t, i + 8) * 0.1, Math.cos(a) * r, 0, Math.sin(a) * r).castShadow = false; } }
+      else for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = t.b ? 0.66 : i ? 0.36 : 0; part(d, 'cyl', oilMat, 0.1 + hash(t, i + 3) * 0.1, 0.012, 0.09 + hash(t, i + 8) * 0.08, Math.cos(a) * r, 0.008, Math.sin(a) * r).castShadow = false; }
     }
     if (feat === 'coal') for (let i = 0; i < 5; i++) { const a = i * 1.3 + hash(t, 6) * 2, r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3); part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
     if (t.sapling > 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
@@ -296,6 +314,24 @@
     } else if (ty === 'lab') {
       part(g, 'cyl', 0xb9c2c4, 0.36, 0.1, 0.36, 0, 0.05, 0); part(g, 'dome', 0xe9f0f1, 0.32, 0.32, 0.32, 0, 0.1, 0);
       part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.2, 0.45, 0.1); part(g, 'box', glow(0x7fe0d8), 0.16, 0.08, 0.02, 0, 0.2, 0.31);
+    } else if (ty === 'boat') {
+      v.afloat = true;
+      part(g, 'box', 0x8a5a34, 0.62, 0.13, 0.24, 0, 0.05, 0); part(g, 'box', 0x6b4a2e, 0.2, 0.1, 0.18, -0.36, 0.08, 0); part(g, 'box', 0x6b4a2e, 0.16, 0.08, 0.14, 0.36, 0.07, 0);
+      part(g, 'box', 0xe8e2d2, 0.2, 0.14, 0.18, -0.16, 0.19, 0); part(g, 'cyl', 0x55402a, 0.018, 0.7, 0.018, 0.08, 0.45, 0);
+      const sail = part(g, 'box', 0xf2ede2, 0.3, 0.42, 0.02, 0.24, 0.5, 0); sail.rotation.y = 0.25; part(g, 'box', 0xd9a441, 0.07, 0.05, 0.02, 0.08, 0.83, 0);
+    } else if (ty === 'rig') {
+      v.afloat = true; turn = 0;
+      for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
+      part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0); part(g, 'box', 0x8f979b, 0.34, 0.2, 0.3, -0.22, 0.56, -0.2);
+      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; const l = part(g, 'box', 0xb23b2e, 0.03, 0.8, 0.03, 0.16 + Math.cos(a) * 0.12, 0.85, 0.12 + Math.sin(a) * 0.12); l.rotation.z = Math.cos(a) * 0.13; l.rotation.x = -Math.sin(a) * 0.13; }
+      const boom = part(g, 'box', 0x6c7378, 0.6, 0.03, 0.03, -0.5, 0.62, 0.3); boom.rotation.z = -0.5;
+      v.flame = part(g, 'cone', new THREE.MeshBasicMaterial({ color: 0xffb44a }), 0.05, 0.2, 0.05, -0.76, 0.86, 0.3);
+    } else if (ty === 'well') {
+      part(g, 'box', 0x55524c, 0.6, 0.06, 0.4, 0, 0.03, 0);
+      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, 0.1); part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, -0.1);
+      const beam = new THREE.Group(); beam.position.set(0, 0.48, 0); g.add(beam); v.nod = beam;
+      part(beam, 'box', 0xb23b2e, 0.62, 0.05, 0.06, 0, 0, 0); part(beam, 'box', 0x2b2927, 0.1, 0.18, 0.1, 0.3, -0.05, 0);
+      part(g, 'cyl', 0x2b2927, 0.035, 0.3, 0.035, 0.3, 0.2, 0); part(g, 'cyl', 0x3a3632, 0.12, 0.22, 0.12, -0.34, 0.14, 0);
     } else if (ty === 'quarry') {
       part(g, 'box', 0x9a968c, 0.7, 0.14, 0.6, 0, 0.07, 0); part(g, 'box', 0xb0aca0, 0.46, 0.14, 0.4, 0.1, 0.21, 0.06); part(g, 'box', 0xc4c0b4, 0.22, 0.12, 0.2, 0.18, 0.34, 0.1);
       part(g, 'box', 0x6b4a2e, 0.04, 0.5, 0.04, -0.4, 0.25, -0.3); part(g, 'box', 0x6b4a2e, 0.5, 0.035, 0.035, -0.2, 0.5, -0.3).rotation.z = 0.25;
@@ -349,13 +385,14 @@
       m.scale.y = top - BOT; m.position.set(t.x, (top + BOT) / 2, t.z); m.castShadow = true; m.receiveShadow = true; m.userData.tile = t;
       const decor = new THREE.Group(); decor.position.set(t.x, top, t.z);
       t.v = { mesh: m, decor, wet: t.flooded ? 1 : 0, base: new THREE.Color() };
+      { const k = new THREE.Mesh(GEO.hex, slickMat[0]); k.scale.set(1.03, 0.004, 1.03); k.position.set(t.x, 0, t.z); k.renderOrder = 3; k.visible = false; world.add(k); t.v.slick = k; }
       if (t.terrain !== 'sea') { const c = new THREE.Mesh(GEO.hex, capMat); c.scale.set(1.04, 0.02, 1.04); c.position.set(t.x, 0, t.z); c.renderOrder = 1; c.visible = false; world.add(c); t.v.cap = c; }
       world.add(m); world.add(decor); tileMeshes.push(m);
     }
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1, 0.5, 14.1, 0, BOT - 0.25, 0); slab.rotation.y = Math.PI / 6; slab.castShadow = false;
+    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); slab.rotation.y = Math.PI / 6; slab.castShadow = false;
     water = new THREE.Mesh(GEO.hex, new THREE.MeshPhongMaterial({ color: 0x2f86a6, transparent: true, opacity: 0.72, shininess: 90, specular: 0x9fd8ee, depthWrite: false, flatShading: true }));
     water.rotation.y = Math.PI / 6; water.renderOrder = 2; world.add(water);
     seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; launching = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
@@ -363,8 +400,9 @@
     $('toasts').innerHTML = '';
     for (const id of ['endVeil', 'boardVeil', 'techVeil']) $(id).classList.remove('show');
   }
-  function newGame(s) {
-    seed = s; st = S.create(seed); buildWorld();
+  function newGame(s, map) {
+    seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
+    st = S.create(seed, mapId); buildWorld(); renderMaps();
     $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('The lander is down. Five of you, and a quiet island.'); cat = 'Live';
     renderInsp(); hud(true); save();
   }
@@ -427,7 +465,8 @@
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
       else if (e.type === 'herdGone') { decorate(e.tile); note('The last of a herd is slaughtered.', 'warn'); }
       else if (e.type === 'fishedOut') { decorate(e.tile); note('A shoal is fished out.', 'warn'); }
-      else if (e.type === 'poisoned') { decorate(e.tile); note('A shoal dies in fouled water.', 'bad'); }
+      else if (e.type === 'poisoned') { decorate(e.tile); note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad'); }
+      else if (e.type === 'spill') { pulse(e.tile, 0x2b2420); pulse(e.tile, 0x2b2420, 0.3); }
       else if (e.type === 'spent') { decorate(e.tile); note('A mine has worked out its deposit.', 'warn'); }
       else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') { /* shown where it happens */ }
@@ -439,8 +478,8 @@
         const un = e.unlocks;
         snd('research'); note(`Research complete: ${TECH[e.id].name}.`, 'good');
         const found = st.list.filter(t => t.feat && S.featTech[t.feat] === e.id && !t.flooded);
-        found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium' }[t.feat], 'good', i * 0.15); });
-        if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : `Helium under ${found.length} of the peaks.`);
+        found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil' }[t.feat], 'good', i * 0.15); });
+        if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : e.id === 'drilling' ? `Oil: ${found.filter(t => t.terrain !== 'sea').length} seeps on land, ${found.filter(t => t.terrain === 'sea').length} fields under the sea.` : `Helium under ${found.length} of the peaks.`);
         say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
         fresh = e.id; sigTools = '';
       } else if (e.type === 'tip') {
@@ -510,11 +549,12 @@
     const cells = $('ladder').children;
     for (let i = 0; i < 8; i++) cells[i].firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, st.sea - i))})`;
     let low = null;
-    for (const b of st.bld) if (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile)) low = b;
+    for (const b of st.bld) if (!b.tile.flooded && (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile))) low = b;
     const homes = st.bld.filter(b => b.type === 'habitat' || b.type === 'lander').sort((a, b) => a.tile.elev - b.tile.elev)[0];
     $('marks').innerHTML = (homes ? `<span style="left:${homes.tile.elev / 8 * 100 - 6}%" title="Your lowest home">⌂</span>` : '') + (st.pad ? `<span style="left:${st.pad.tile.elev / 8 * 100 - 2}%" title="The launch pad">▲</span>` : '');
     const rising = seaSpeed > 0.0005;
-    $('seaWords').textContent = `Level ${st.sea.toFixed(1)}${rising ? ', rising.' : ' and holding.'}` + (rising && low ? ` Reaches your ${DEFS[low.type].name.toLowerCase()} in about ${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}.` : '');
+    const fh = S.fishHealth(st), foul = S.seaFoul(st), fishWords = fh > 0.97 && foul < 0.03 ? '' : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
+    $('seaWords').textContent = `Level ${st.sea.toFixed(1)}${rising ? ', rising.' : ' and holding.'}` + (rising && low ? ` Reaches your ${DEFS[low.type].name.toLowerCase()} in about ${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}.` : '') + fishWords;
     // stewardship
     const SP = S.STEWARD_POP;
     $('stewBar').hidden = st.closed || pop < SP;
@@ -597,8 +637,9 @@
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${22 + 44 * k | 0},${32 - 6 * k | 0},${46 - 24 * k | 0}) 0%,rgb(${10 + 14 * k | 0},14,22) 55%,#07090e 100%)`;
   }
 
-  const LABEL = { quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
-  const CATS = { Live: ['habitat', 'farm', 'pasture', 'dock'], Gather: ['camp', 'mine', 'pit', 'quarry', 'bore', 'storehouse'], Power: ['wheel', 'kiln', 'burner', 'turbine', 'refinery', 'still'], Make: ['lab', 'smelter', 'arc', 'factory', 'cryo', 'pad'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const CATS = { Live: ['habitat', 'farm', 'pasture', 'dock', 'boat'], Gather: ['camp', 'mine', 'pit', 'quarry', 'bore', 'storehouse'], Fuel: ['kiln', 'well', 'rig', 'refinery', 'still'], Power: ['wheel', 'burner', 'turbine'], Make: ['lab', 'smelter', 'arc', 'factory', 'cryo', 'pad'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Live';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
@@ -647,7 +688,7 @@
     const have = new Map(overlay.map(o => [o.t.i, o])), next = [];
     let best = 0; const vals = [];
     for (const t of st.list) {
-      if (t.flooded || (t.terrain === 'peak' && tool !== 'bore')) continue;
+      if (t.flooded !== onWater(tool) || (t.terrain === 'peak' && tool !== 'bore')) continue;
       const same = t.b && t.b.type === tool;
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
@@ -822,11 +863,13 @@
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'burner': case 'wheel': case 'turbine': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
+      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
+      case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc': return `Smelting steel with power alone${pct}.${short}`;
       case 'storehouse': return `Room for ${e.val} more of every stock.`;
       case 'lab': return `Studying${pct}.${short}`;
-      case 'refinery': return `Cracking ore into fuel${pct}.${short}`;
+      case 'refinery': return `Cracking crude into fuel${pct}.${short}`;
       case 'still': return `Fermenting fuel from food${pct}.${short}`;
       case 'pad': return S.shipReady(st) ? 'The ship is built.' : `Hauling and assembling the ship${pct}.${short}`;
     }
@@ -835,6 +878,7 @@
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded) return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} hold${t.stand < 0.3 ? '' : 's'} about ${Math.round(t.stand * S.WOOD)} timber${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
+    if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
     if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal pit digs it straight into fuel.</p>`;
     if (kf === 'herd' || kf === 'shoal') return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
@@ -880,7 +924,7 @@
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
-      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts it richly, and electronics need a mined vein.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
+      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts it richly, and electronics need a mined vein.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
         : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
@@ -1005,7 +1049,7 @@
   };
   function showEnd() {
     const o = st.over, s = st.stats, forests = st.list.filter(S.liveForest).length;
-    const facts = [], known = Object.keys(st.tech).map(k => TECH[k].name).join(', ') || 'none';
+    const facts = [], known = `${Object.keys(st.tech).length} of ${Object.keys(TECH).length} projects`;
     if (o.win && o.steward) {
       $('endCaps').textContent = 'Stewardship'; $('endTitle').textContent = 'The island holds';
       $('endLead').innerHTML = `<b>${Math.floor(st.pop)} people</b>, living within what this world can give. No one needs to leave.`;
@@ -1019,19 +1063,18 @@
       $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one got away';
       $('endLead').innerHTML = st.pad ? 'The ship stands unfinished on the pad.' : 'The ship was never begun.';
     }
-    if (o.win) {
-      const rt = S.rating(st);
-      facts.unshift(['Score', `<b style="color:var(--amber-hi);font-size:20px">${rt.score}</b> · ${rt.title}` + (rt.badges.length ? ' · ' + rt.badges.map(x => `<span class="good">${x}</span>`).join(' · ') : '')], ['How it adds up', rt.parts.map(p => `${p[0]} ${typeof p[1] === 'number' ? '+' + p[1] : p[1]}`).join(' · ')]);
-      let best = [];
-      try { best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]'); } catch (e) { best = []; }
-      if (!st.scored) { st.scored = true; best.push({ s: rt.score, t: rt.title, m: fmtT(st.t), p: o.steward ? Math.floor(st.pop) : o.saved }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
-      if (best.length > 1) facts.push(['Best runs here', best.map(x => `${x.s} (${x.t}, ${x.p} people, ${x.m})`).join('<br>')]);
-    }
-    facts.push(['Time on the island', fmtT(st.t)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', s.starved + s.exposed]);
+    const rt = S.rating(st), sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+    $('endScore').innerHTML = `<table class="score"><tbody>` + rt.parts.map(p => `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.mult ? '' : p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.mult ? '×' + p.mult.toFixed(2) : p.pts === undefined ? '' : sign(p.pts)}</td></tr>`).join('')
+      + `<tr class="total"><td>Score</td><td>${rt.title}${rt.badges.length ? ' · ' + rt.badges.map(x => `<span class="good">${x}</span>`).join(' · ') : ''}</td><td class="num">${rt.score}</td></tr></tbody></table>`;
+    let best = [];
+    try { best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]'); } catch (e) { best = []; }
+    if (o.win && !st.scored) { st.scored = true; best.push({ s: rt.score, t: rt.title, m: fmtT(st.t), p: rt.people, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
+    if (best.length) facts.push(['Best runs here', best.map(x => `${x.s} · ${x.t}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>')]);
+    facts.push(['Map', S.MAPS[st.map].name], ['Most people at once', s.peakPop || Math.floor(st.pop)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', `${rt.deaths}` + (rt.deaths ? ` (${[['starved', s.starved], ['of exposure', s.exposed], ['of fever', s.sick], ['underground', s.buried], ['at sea', s.drowned]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}`).join(', ')})` : '')], ['Spills at sea', s.spills || 0]);
     $('endFacts').innerHTML = facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     save(); veil('endVeil', true);
   }
-  $('againNew').onclick = () => { newGame(((seed * 7 + 13) % 99991) | 0); paused = false; syncCtl(); };
+  $('againNew').onclick = () => { newGame(((seed * 7 + 13) % 99991) | 0); started = true; paused = false; syncCtl(); };
   $('againSame').onclick = () => { newGame(seed); paused = false; syncCtl(); };
 
   // ---------- pointer ----------
@@ -1083,7 +1126,7 @@
   canvas.addEventListener('pointerleave', () => { hover = null; $('tip').style.display = 'none'; clearLinks(); });
   canvas.addEventListener('pointercancel', () => { down = null; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(64, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---------- frame ----------
   const BADGE = { unplugged: ['ϟ', 'No power beside it'], spent: ['∅', 'Worked out'], idle: ['z', 'No workers'], nopower: ['ϟ', 'Short of power'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['∅', 'Out of fuel'], noinput: ['∅', 'Short of inputs'], novein: ['∅', 'Needs a mined vein'], nothing: ['∅', 'Nothing left in reach'], still: ['–', 'Standing still'] };
@@ -1116,7 +1159,7 @@
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
-    water.scale.set(13.6, wy - BOT, 13.6); water.position.y = (wy + BOT) / 2;
+    water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE); water.position.y = (wy + BOT) / 2;
 
     // tiles
     const pulse = 0.5 + 0.5 * Math.sin(time * 4), rising = seaSpeed > 0.0005;
@@ -1130,6 +1173,7 @@
       m.color.copy(v.base).lerp(WET, v.wet * 0.75);
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.8, t.poll * 1.3));
+      if (v.slick) { v.slick.visible = t.flooded && t.poll > 0.12; if (v.slick.visible) { v.slick.material = slickMat[t.poll > 0.45 ? 1 : 0]; v.slick.position.y = wy + 0.012; } }
       if (v.cap) { v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t); if (v.cap.visible) v.cap.position.y = wy + 0.02; }
       if (v.flow) v.flow.m.forEach((s, i) => { const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1, off = (i - 1) * 0.26, a = (k - 0.5) * 1.5; s.visible = !droughtOn; s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off); s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k); });
       if (v.shoal) { v.shoal.position.y = wy - topY(t) + 0.03; v.shoal.rotation.y = time * 0.5 + t.q; }
@@ -1137,7 +1181,7 @@
       const wash = S.awash(st, t), near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
       if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
-      if (tool && !t.flooded && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : 0x120d03; flick = 1; }
+      if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
       if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
       if (linkBad.has(t.i)) { e = 0x4a1c14; flick = 1; }
@@ -1162,6 +1206,8 @@
       if (v.level !== b.level) { if (v.level) v.born = 0.6; setPips(v); }
       const size = 1 + 0.15 * (b.level - 1);
       if (v.born < 1) { v.born = Math.min(1, v.born + dt * 3.5); const s = 1 + Math.sin(v.born * Math.PI) * 0.18; g.scale.setScalar(v.born * s * size); } else if (g.scale.x !== size) g.scale.setScalar(size);
+      if (v.afloat) { const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025; g.position.y = wy + (b.type === 'rig' ? 0.02 : bob); if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05; v.pips.position.y = wy; }
+      if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
       if (v.flame) { v.flame.visible = b.out > 0; v.flame.scale.y = 0.16 + Math.random() * 0.1; }
       if (v.smoke) v.smoke.forEach((p, i) => {
@@ -1208,11 +1254,12 @@
   }
 
   $('ladder').innerHTML = '<i><b></b></i>'.repeat(8);
-  if (loadGame()) { started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
+  renderMaps();
+  if (loadGame()) { mapId = st.map; renderMaps(); started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
   else newGame(seed);
   syncCtl();
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   addEventListener('pagehide', save);
-  window.__tidefall = { get st() { return st; }, S, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
+  window.__tidefall = { get st() { return st; }, S, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
   requestAnimationFrame(frame);
 })();

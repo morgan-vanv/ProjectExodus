@@ -15,10 +15,12 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 
 ## Systems
 
-- **Map:** hex tiles with elevation, a river, ponds, forests, herds, shoals, and deposits that research reveals.
+- **Maps:** four height fields on the same hex grid: Lone island, Archipelago, Crescent, The Spine. Each has a river, ponds, forests, herds, and deposits that research reveals.
+- **The sea:** three rings of open water with shoals and oil fields. Boats work it and cannot be drowned. Fish thin as the world warms and where the water is fouled. Rigs give the most oil and spill.
 - **Warming:** people and industry warm the world, forests and marsh cool it, and past three thresholds it feeds itself.
-- **Chains:** timber, stone, ore, steel, electronics, fuel, helium, propellant, knowledge.
+- **Chains:** timber, stone, ore, steel, electronics, crude oil, fuel, helium, propellant, knowledge.
 - **Research:** five eras. Projects cost knowledge and goods from the era before.
 - **Terrain:** engineering (sea walls, fill, canals, levelling) or land care (marsh, terraces, replanting).
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
+- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.

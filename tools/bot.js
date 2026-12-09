@@ -1,6 +1,6 @@
 require('../src/sim.js');const S=Sim;const D=S.DEFS;
 function run(seed,style,verbose){
- const st=S.create(seed);const lv=t=>S.levels(st,t),cnt=t=>S.count(st,t);const rush=style==='rush';
+ const st=S.create(seed,process.env.MAP);const lv=t=>S.levels(st,t),cnt=t=>S.count(st,t);const rush=style==='rush';
  const geo=(type,t)=>{const c=S.canPlace(st,type,t);return c.ok||/^Need \d/.test(c.why||'')};
  const score=(type,t)=>{let v=S.effect(st,type,t,1).val*(type==='habitat'?0.05:1)+t.elev*0.01;for(const r of S.ripple(st,type,t,1))v+=Math.max(-100,Math.min(100,r.pct))*0.002;
    if(!['pad','mine','pit','turbine','burner'].includes(type)&&t.terrain==='hill')v-=0.5;if(type==='mine')v+=t.ore/2000+(t.feat==='vein'?5:0);if(t.terrain==='forest')v-=0.6;if(S.floodLevel(t)-st.sea<0.8)v-=3;return v};
@@ -13,14 +13,14 @@ function run(seed,style,verbose){
  const build=t=>{let x=best(t);if(!x&&D[t].need&&!st.tech.grid){if(st.bld.some(b=>false))return null;powerFor(t);x=best(t)}const b=x&&S.place(st,t,x);if(b&&D[t].modes&&t!=='farm'&&t!=='pasture'&&t!=='dock')S.setMode(st,b,rush&&t==='mine');return b};
  const up=t=>{const b=st.bld.filter(b=>b.type===t&&S.canUpgrade(st,b.tile).ok&&!((t==='mine'||t==='pit')&&b.tile.ore<60)).sort((a,b)=>a.level-b.level)[0];return b&&S.upgrade(st,b.tile)};
  const grow=t=>up(t)||build(t);
- const order=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','automation','lifesupport','coal','carpentry','rotation','masonry','wind','replant','rationing','biofuel','quarrying','arc','training','rewild','grid'];
+ const order=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','automation','lifesupport','coal','carpentry','boats','rotation','masonry','wind','replant','rationing','biofuel','quarrying','arc','training','rewild','grid'];
  const marks={};const LABS=+process.env.LABS||4;const f0=st.stats.startForests;
  for(let i=0;i<60*90*4&&!st.over;i++){
   S.tick(st,0.25);
   for(const e of st.events){if(e.type==='tip')marks['tip'+e.n]=(st.t/60).toFixed(0)}st.events.length=0;
   if(st.dilemma){const n=S.EVENTS[st.dilemma.id].options.length;S.resolveDilemma(st,n-1)}
   if(i%8)continue;
-  if(!st.research)for(const id of order)if(S.startResearch(st,id))break;
+  if(!st.research){const PATH=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','automation','lifesupport'];const nx=PATH.find(id=>!st.tech[id]);for(const id of PATH)if(S.startResearch(st,id))break;if(!st.research&&(!nx||st.res.know>S.TECH[nx].cost.know+60))for(const id of order)if(S.startResearch(st,id))break;}
   const net=k=>st.rates[k].made-st.rates[k].used;
   const wantPop=48;const forests=st.list.filter(S.liveForest).length;
   for(const b of st.bld)if(((b.type==='mine'||b.type==='pit')&&b.tile.ore<=0)||(b.type==='camp'&&b.status==='nothing')){S.demolish(st,b);break}
