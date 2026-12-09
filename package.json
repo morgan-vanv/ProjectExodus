@@ -1,0 +1,14 @@
+{
+  "name": "project-exodus",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Tidefall: get your people off a dying world. A playable prototype.",
+  "scripts": {
+    "build": "node build.js",
+    "bots": "node tools/bot.js 3,1,5,7,2,4,6",
+    "test": "node tools/smoke.js"
+  },
+  "devDependencies": {
+    "three": "0.128.0"
+  }
+}
