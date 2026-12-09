@@ -10,7 +10,7 @@ Play it at the GitHub Pages URL for this repository. `Tidefall.html` at the same
 npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html
 npm test          # rules smoke test
-npm run bots      # two scripted play styles on seven islands, for balance
+npm run bots      # two scripted play styles on seven islands, for balance (MAP=archipelago etc. picks the map)
 ```
 
 Pushing to `main` builds and deploys `dist/` to GitHub Pages.

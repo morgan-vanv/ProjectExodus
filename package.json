@@ -1,6 +1,6 @@
 {
   "name": "project-exodus",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Tidefall: get your people off a dying world. A playable prototype.",
   "scripts": {

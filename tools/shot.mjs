@@ -1,6 +1,6 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 import fs from 'fs';
-const three=fs.readFileSync('node_modules/three/build/three.min.js','utf8');
+const three=fs.readFileSync(new URL('../node_modules/three/build/three.min.js',import.meta.url),'utf8');
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const w=+(process.env.W||1440),h=+(process.env.H||900);
 const p=await b.newPage({viewport:{width:w,height:h}});

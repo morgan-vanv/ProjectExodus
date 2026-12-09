@@ -4,7 +4,7 @@ const S = Sim;
 let fails = 0;
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg); } };
 for (let seed = 1; seed <= 10; seed++) {
-  const st = S.create(seed);
+  const st = S.create(seed, Object.keys(S.MAPS)[seed % 4]);
   for (let i = 0; i < 4000; i++) {
     S.tick(st, 0.25);
     if (st.dilemma) { const n = S.EVENTS[st.dilemma.id].options.length; S.resolveDilemma(st, Math.floor(Math.random() * n)) || S.resolveDilemma(st, n - 1); }
@@ -24,6 +24,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const put = ty => { const t = st.list.find(t => S.canPlace(st, ty, t).ok); return t && S.place(st, ty, t); };
     for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter']) put(ty);
     const herd = st.list.find(t => t.feat === 'herd'); if (herd) S.place(st, 'pasture', herd);
+    const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => S.canPlace(st, 'rig', t).ok); if (oil) S.place(st, 'rig', oil);
     const wall = st.list.find(t => S.canWork(st, 'levee', t).ok && S.nbrs(st, t).some(S.isWater)); if (wall) S.work(st, 'levee', wall);
     const reach = st.list.find(t => t.river && !t.flooded); if (reach) reach.poll = 0.5;
     for (let k = 0; k < 20; k++) S.tick(st, 0.25);
