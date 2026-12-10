@@ -23,26 +23,41 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .caps{font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:var(--amber)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
+#hud,#labels,#badges,#tip,#climAlert,.veil{zoom:var(--ui,1)}
 #hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
-#tide{grid-column:1;grid-row:1/3;align-self:start;width:280px}
-#tide h1{margin:0;font-size:22px;font-weight:500;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-#ladder{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:8px 0 4px;position:relative}
-#ladder i{height:10px;background:rgba(241,228,200,.1);position:relative;overflow:hidden}
-#ladder i b{position:absolute;inset:0;background:var(--sea);transform-origin:left;transform:scaleX(0)}
-#marks{position:relative;height:14px;font-size:11px}
-#marks span{position:absolute;top:0;transform:translateX(-50%);color:var(--amber-hi)}
-#tideWords,#seaWords,#stewWords{font-size:15px}
-#tide .sec{margin-top:8px;padding-top:8px;border-top:1px solid rgba(241,228,200,.1)}
-#warmBar{height:10px;background:rgba(241,228,200,.1);margin:8px 0 3px;position:relative}
-#warmBar b{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#d9b24a,#e8705a)}
-#warmBar s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
-#warmTicks{position:relative;height:13px;font-family:var(--caps);font-size:10.5px;letter-spacing:.08em;color:var(--ink-faint)}
+#lefttop{grid-column:1;grid-row:1/3;align-self:start;display:flex;flex-direction:column;gap:10px;width:316px;pointer-events:none}#lefttop>*{pointer-events:auto}
+#tide{border-top-width:3px;border-top-color:var(--good);transition:border-color .6s,box-shadow .6s;padding-bottom:10px}
+#tide.s1{border-top-color:var(--amber)}#tide.s2{border-top-color:#f08a4a}#tide.s3{border-top-color:var(--bad)}
+.ghead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ghead .num{font-size:13.500px;color:var(--ink-dim)}
+#tide h1{margin:0;font-size:30px;line-height:1.1;font-weight:500;display:flex;align-items:baseline;gap:12px}
+#tideName{color:var(--good);transition:color .6s}#tide.s1 #tideName{color:var(--amber-hi)}#tide.s2 #tideName{color:#ff9d5c}#tide.s3 #tideName{color:#ff8a78}
+#tideRate{font:500 14px var(--mono);white-space:nowrap}#tideRate.up{color:var(--amber-hi)}#tideRate.dn{color:var(--good)}
+.notches{display:flex;gap:2px;margin:9px 0 3px}
+.notches i{flex:1 1 0;height:18px;background:rgba(241,228,200,.09);border-radius:1px;transition:background .25s}
+.notches i.gap{margin-left:5px}
+.notches i.new{animation:notch .7s ease-out}
+@keyframes notch{0%{transform:scaleY(1.9);filter:brightness(2.2)}100%{transform:scaleY(1);filter:brightness(1)}}
+.notches.sea i{height:14px}.notches.sea i.on{background:var(--sea)}.notches.sea i.half{background:linear-gradient(90deg,var(--sea) 50%,rgba(241,228,200,.09) 50%)}
+#seaWrap{position:relative}
+#marks{position:absolute;left:0;right:0;top:-3px;height:20px;pointer-events:none}
+#marks span{position:absolute;top:0;transform:translateX(-50%);width:16px;height:20px;display:grid;place-items:center;pointer-events:auto}
+#marks svg{width:14px;height:14px;stroke:#fff3d6;fill:rgba(16,13,11,.75);stroke-width:2;filter:drop-shadow(0 0 2px #000)}
+#warmTicks{position:relative;height:13px;font-family:var(--caps);font-size:10.500px;letter-spacing:.08em;color:var(--ink-faint)}
 #warmTicks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#tideLead,#seaLead{font-size:17px;line-height:1.25;margin:6px 0 2px}#tideLead b,#seaLead b{font-weight:500;font-family:var(--mono);font-size:16px}
+#tideLead b{color:var(--amber-hi)}#tide.s3 #tideLead b{color:#ff8a78}#seaLead b{color:#9fdcf2}
+#heatChips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
+#heatChips button{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:1px 8px 2px;border:1px solid rgba(241,228,200,.22);border-radius:11px;color:var(--ink);background:rgba(232,112,90,.08)}
+#heatChips button:hover{border-color:var(--amber);background:rgba(232,163,61,.16)}
+#heatChips svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.800}#heatChips b{font:500 12px var(--mono);color:var(--amber-hi)}
+#tideWords,#seaWords{font-size:13.500px;line-height:1.3}#stewWords{font-size:14.500px}
+#seaState{color:#9fdcf2!important}
+#tide .sec{margin-top:9px;padding-top:8px;border-top:1px solid rgba(241,228,200,.1)}
 .bar2{height:8px;background:rgba(241,228,200,.1);margin:5px 0;position:relative}.bar2 b{position:absolute;inset:0;background:var(--amber);transform-origin:left;transform:scaleX(0)}.bar2.fuel b{background:var(--sea)}
 #event{grid-column:2;grid-row:2;justify-self:center;align-self:start;max-width:520px;font-size:15px;display:flex;gap:10px;align-items:baseline;border-top-color:var(--bad)}#event.good{border-top-color:var(--good)}#event .caps{color:var(--bad);white-space:nowrap}#event.good .caps{color:var(--good)}
-#ship{margin-top:8px;padding-top:8px;border-top:1px solid rgba(241,228,200,.1)}
+#ship{border-top-color:#6fc3e0}#ship.bare #shipList,#ship.bare #shipBar,#ship.bare #shipPct{display:none}#shipPct{color:var(--amber-hi)!important}
 #shipBar{height:8px;background:rgba(241,228,200,.1);margin:6px 0;position:relative}
 #shipBar b{position:absolute;inset:0;background:var(--amber);transform-origin:left}
 #shipBar s{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--bg)}
@@ -56,7 +71,20 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .store .v{font-size:19px;white-space:nowrap}
 .store .v small{font-size:12px;color:var(--ink-dim)}
 /* controls */
-#ctl{grid-column:3;grid-row:1;align-self:start;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:262px}
+#ctl{grid-column:3;grid-row:1;align-self:start;display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:relative;pointer-events:none}#ctl>*{pointer-events:auto}
+.seg{display:inline-flex;background:var(--panel);border:1px solid rgba(241,228,200,.22)}
+.seg button{font:500 15px var(--mono);padding:7px 13px;color:var(--ink-dim);border-right:1px solid rgba(241,228,200,.12);min-width:44px;display:grid;place-items:center}
+.seg button:last-child{border-right:0}.seg button:hover{color:var(--ink);background:rgba(241,228,200,.06)}
+.seg button.on{background:var(--amber);color:#1a1006}
+.seg svg,.key.ico svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pauseBtn.on{background:var(--bad);color:#1a0906;animation:paused 1.4s ease-in-out infinite}
+@keyframes paused{50%{filter:brightness(1.25)}}
+.ctlrow{display:flex;gap:6px}
+.key.ico{display:inline-flex;align-items:center;gap:7px;padding:7px 11px}
+#menu{position:absolute;right:0;top:100%;margin-top:6px;display:flex;flex-direction:column;min-width:210px;padding:4px 0;z-index:8}
+#menu[hidden]{display:none!important}
+#menu button{text-align:left;padding:7px 14px;font-size:16px;color:var(--ink)}#menu button:hover{background:rgba(232,163,61,.14)}
+#menu button:last-child{border-top:1px solid rgba(241,228,200,.12);margin-top:4px;padding-top:9px}
 .key{font-family:var(--caps);letter-spacing:.1em;text-transform:uppercase;font-size:13px;padding:6px 10px;border:1px solid rgba(241,228,200,.16);color:var(--ink-dim);background:var(--panel)}
 .key:hover{color:var(--ink);border-color:var(--line)}
 .key.on{color:var(--amber-hi);border-color:var(--amber)}
@@ -168,7 +196,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .badge{min-width:20px;width:auto;padding:0 3px;border-radius:10px}
 .score{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:16px}.score td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line,#3a3226);vertical-align:baseline}.score td.num{text-align:right;font-family:var(--mono);white-space:nowrap;padding-right:0}.score td.dim{font-size:14px}.score .total td{border-bottom:0;font-size:19px;padding-top:8px}.score .total td.num{color:var(--amber-hi);font-size:24px}
 .veil{align-items:safe center}
-#techCard{background:#14110e;max-width:min(1500px,calc(100vw - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+#techCard{background:#14110e;max-width:min(1500px,calc(100vw / var(--ui,1) - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh / var(--ui,1) - 24px)}
 #techHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#techHead h2{font-size:26px;margin:0}
 #techStatus{margin:2px 0 6px;font-size:16px}
 #techLegend{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13.5px;margin-bottom:6px}
@@ -239,8 +267,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 @keyframes throb{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
 @keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 #tide.hot{border-top-color:var(--bad);box-shadow:0 0 0 1px rgba(232,112,90,.35),0 0 24px rgba(232,112,90,.25)}
-#tide.hot #tideName{color:#ffb4a6}
-#tide.hot #warmBar b{animation:barGlow 1.2s ease-in-out infinite}
+#tide.hot #warmN{animation:barGlow 1.2s ease-in-out infinite}
 #tide.wet #ladder{animation:barGlow 1.2s ease-in-out infinite;filter:drop-shadow(0 0 5px rgba(111,195,224,.7))}
 @keyframes barGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) saturate(1.3)}}
 #heatWhy{font-size:13.5px;margin-top:3px;color:#e9b9a6}
@@ -256,43 +283,55 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 <div id="edge"></div>
 <div id="climAlert" role="alert" hidden><span class="ico"></span><span class="caps"></span><p></p><i></i></div>
 <div id="hud">
+  <div id="lefttop">
   <section id="tide" class="panel">
-    <div class="caps">The world</div>
-    <h1><span id="tideName">Steady</span><span class="num dim" id="clock" style="font-size:14px">0:00</span></h1>
-    <div id="warmBar"><b></b><s style="left:30%"></s><s style="left:60%"></s><s style="left:80%"></s></div>
-    <div id="warmTicks"><span style="left:30%" title="From 30: the planet starts warming itself, and farms lose up to a quarter.">tipping</span><span style="left:60%" title="From 60: stewardship is lost and the warming builds until it runs away.">no return</span><span style="left:84%" title="From 80: farms lose up to a further third.">collapse</span></div>
-    <div id="tideWords" class="dim"></div>
+    <div class="ghead"><span class="caps">The world</span><span class="num dim" id="clock">0:00</span></div>
+    <h1><span id="tideName">Steady</span><span id="tideRate"></span></h1>
+    <div id="warmN" class="notches" title="Warming. From 30 the planet starts warming itself. From 60 there is no return. From 80 the farms begin to fail."></div>
+    <div id="warmTicks"><span style="left:30%">tipping</span><span style="left:60%">no return</span><span style="left:83%">collapse</span></div>
+    <div id="tideLead"></div>
+    <div id="heatChips"></div>
+    <div id="tideWords" class="faint"></div>
     <div id="heatWhy" hidden></div>
     <div class="sec">
-      <div class="caps">The sea</div>
-      <div id="ladder"></div>
-      <div id="marks"></div>
-      <div id="seaWords" class="dim"></div>
+      <div class="ghead"><span class="caps">The sea</span><span id="seaState" class="num"></span></div>
+      <div id="seaWrap"><div id="ladder" class="notches sea"></div><div id="marks"></div></div>
+      <div id="seaLead"></div>
+      <div id="seaWords" class="faint"></div>
     </div>
-    <div class="sec">
-      <div class="caps">Stewardship</div>
+    <div class="sec" id="stewSec">
+      <div class="ghead"><span class="caps">Stewardship</span></div>
       <div class="bar2" id="stewBar" hidden><b style="background:var(--good)"></b></div>
       <div id="stewWords" class="dim"></div>
     </div>
-    <div class="sec" id="ship" hidden>
-      <div class="caps">The ship</div>
-      <div class="bar2" id="shipBar"><b></b></div>
-      <div id="shipList"></div>
-      <div id="shipWords" class="dim" style="font-size:15px"></div>
-      <button class="cta" id="boardBtn" hidden>Board and launch</button>
-    </div>
   </section>
+  <section id="ship" class="panel" hidden>
+    <div class="ghead"><span class="caps">The ship</span><span id="shipPct" class="num"></span></div>
+    <div class="bar2" id="shipBar"><b></b></div>
+    <div id="shipList"></div>
+    <div id="shipWords" class="dim" style="font-size:14.5px"></div>
+    <button class="cta" id="boardBtn" hidden>Board and launch</button>
+  </section>
+  </div>
   <section id="stores" class="panel"></section>
   <nav id="ctl">
-    <button class="key" id="pauseBtn" title="Space">Pause</button>
-    <button class="key spd on" data-s="1" title="Key 1">1×</button>
-    <button class="key spd" data-s="2" title="Key 2">2×</button>
-    <button class="key spd" data-s="4" title="Key 3">4×</button>
-    <button class="key" id="colonyBtn" title="Priorities, keep-back and the ledger (C)">Colony</button>
-    <button class="key" id="muteBtn" title="Sound on or off">Sound</button>
-    <button class="key" id="guideBtn" title="Clusters and good neighbours">Clusters</button>
-    <button class="key" id="helpBtn">Help</button>
-    <button class="key" id="newBtn" title="Start over on a new island">New</button>
+    <div class="seg" id="timeSeg" role="group" aria-label="Time">
+      <button id="pauseBtn" title="Pause or resume (Space)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <button class="spd on" data-s="1" title="Key 1">1×</button>
+      <button class="spd" data-s="2" title="Key 2">2×</button>
+      <button class="spd" data-s="4" title="Key 3">4×</button>
+    </div>
+    <div class="ctlrow">
+      <button class="key ico" id="colonyBtn" title="Who works where, and what is in the stores (C)"><svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.3 2.7-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5"/></svg>Colony</button>
+      <button class="key ico" id="guideBtn" title="Clusters and good neighbours"><svg viewBox="0 0 24 24"><path d="M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z"/></svg>Clusters</button>
+      <button class="key ico" id="menuBtn" title="Sound, help, interface size, new colony" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+    <div id="menu" class="panel" hidden>
+      <button id="muteBtn">Sound on</button>
+      <button id="sizeBtn" title="Make every panel larger or smaller">Interface size: normal</button>
+      <button id="helpBtn">How to play</button>
+      <button id="newBtn">New colony</button>
+    </div>
   </nav>
   <div id="mid"><div id="event" class="panel" hidden><span class="caps" id="evName"></span><span id="evText"></span><span class="num dim" id="evTime"></span></div><div id="card" class="panel" hidden></div></div>
   <div id="toasts" aria-live="polite"></div>

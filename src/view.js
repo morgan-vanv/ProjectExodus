@@ -255,7 +255,7 @@
     if (AC.state === 'suspended') AC.resume();
     try { CUES[name](); } catch (e) { /* sound is a nicety */ }
   }
-  function syncMute() { const b = $('muteBtn'); b.textContent = muted ? 'Muted' : 'Sound'; b.classList.toggle('on', muted); if (master) master.gain.value = muted ? 0 : 0.5; }
+  function syncMute() { const b = $('muteBtn'); b.textContent = muted ? 'Sound off' : 'Sound on'; if (master) master.gain.value = muted ? 0 : 0.5; }
   $('muteBtn').onclick = () => { muted = !muted; if (store) try { store.setItem('tidefall-mute', muted ? '1' : '0'); } catch (e) { /* fine */ } syncMute(); if (!muted) snd('tick'); };
   syncMute();
 
@@ -502,6 +502,21 @@
   }
   $('climAlert').onclick = dropClim;
   // which buildings are doing the warming, in a few words
+  // The gauge: what is heating the world, as shares of everything that warms it.
+  const NOTCHES = 40;
+  let litWas = -1, hiTypes = null, hiUntil = 0;
+  const notchCol = k => { const f = k / (NOTCHES - 1); return f < 0.3 ? '#e9c15a' : f < 0.6 ? '#f09a4a' : f < 0.8 ? '#ee7448' : '#e5503f'; };
+  function heatParts(w) {
+    const by = {};
+    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
+    const list = Object.entries(by).filter(e => e[1] > 0).map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
+    if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat', 'lander'], icon: ICON.habitat });
+    if (w.feedback > 0) list.push({ v: w.feedback, label: 'The planet itself', types: [], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' });
+    const total = list.reduce((a, x) => a + x.v, 0);
+    return total > 0 ? list.sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, share: Math.round(x.v / total * 100) })).filter(x => x.share >= 5) : [];
+  }
+  const plural = name => (/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's');
+  $('heatChips').onclick = ev => { const b = ev.target.closest('[data-h]'); if (!b) return; hiTypes = new Set(b.dataset.h.split(',').filter(Boolean)); hiUntil = performance.now() + 4500; snd('tick'); for (const s of st.bld) if (hiTypes.has(s.type)) pulse(s.tile, 0xff8a5c); };
   function heatCauses(w) {
     const by = {};
     for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; const x = by[b.type] || (by[b.type] = { n: 0, v: 0 }); x.n++; x.v += d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
@@ -668,7 +683,13 @@
     // the world
     const rate = st.warmRate || 0;
     $('tideName').textContent = W >= S.TIP2 ? 'Runaway' : rate > 4 ? 'Warming fast' : rate > 0.15 ? 'Warming' : rate < -0.15 && W > 0.5 ? 'Cooling' : 'Steady';
-    $('warmBar').firstElementChild.style.transform = `scaleX(${Math.min(1, W / 100)})`;
+    const stage = W >= S.TIP2 ? 3 : W >= S.TIP1 ? 2 : rate > 0.15 ? 1 : 0, gauge = $('tide');
+    for (let k = 1; k <= 3; k++) gauge.classList.toggle('s' + k, stage === k);
+    const tr = $('tideRate'); tr.className = rate > 0.15 ? 'up' : rate < -0.15 && W > 0.5 ? 'dn' : '';
+    tr.textContent = rate > 0.15 ? `▲ ${rate.toFixed(1)} a minute` : rate < -0.15 && W > 0.5 ? `▼ ${(-rate).toFixed(1)} a minute` : '';
+    // one notch for every two and a half points of warming; a notch that lights says so
+    const lit = Math.min(NOTCHES, Math.floor(W / (100 / NOTCHES) + 1e-6)), wn = $('warmN').children;
+    if (lit !== litWas) { for (let k = 0; k < NOTCHES; k++) { wn[k].style.background = k < lit ? notchCol(k) : ''; wn[k].classList.toggle('new', k === lit - 1 && lit > litWas && litWas >= 0); } if (lit > litWas && litWas >= 0 && started) snd('tick'); litWas = lit; }
     const nextT = S.THRESHOLDS.find(t => W < t.at);
     let words;
     if (rate > 0.15 && nextT) words = `${nextT.name} in about ${fmtT((nextT.at - W) / rate * 60)} at this pace.`;
@@ -676,24 +697,30 @@
     else if (W >= S.TIP1) words = rate < -0.15 ? 'Past the tipping point, but cooling.' : 'Past the tipping point, and holding.';
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
-    $('tideWords').textContent = `${words} ${w.forests} forest${w.forests === 1 ? '' : 's'} standing.`;
-    const why = rate > 0.15 && W < S.TIP2 ? heatCauses(w) : '';
-    $('heatWhy').hidden = !why; if (why) $('heatWhy').textContent = `Most heat: ${why}.`;
+    $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT((nextT.at - W) / rate * 60)}</b> at this rate` : words;
+    $('tideWords').textContent = `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.`;
+    const parts = rate > 0.15 || W >= S.TIP1 ? heatParts(w) : [], chips = parts.map(x => `<button data-h="${x.types.join(',')}" title="Show ${x.label.toLowerCase()} on the island"><svg viewBox="0 0 24 24"><path d="${x.icon}"/></svg>${x.label} <b>${x.share}%</b></button>`).join('');
+    if ($('heatChips').dataset.sig !== chips) { $('heatChips').dataset.sig = chips; $('heatChips').innerHTML = chips; }
     const cw = climateWatch(W, rate, w);
     $('tide').classList.toggle('hot', cw.hot); $('tide').classList.toggle('wet', cw.wet);
     $('tideWords').title = `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
     // the sea
-    const cells = $('ladder').children;
-    for (let i = 0; i < 8; i++) cells[i].firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, st.sea - i))})`;
+    const cells = $('ladder').children, half = Math.floor(st.sea * 4 + 1e-6);
+    for (let i = 0; i < 16; i++) { cells[i].classList.toggle('on', half >= (i + 1) * 2); cells[i].classList.toggle('half', half === i * 2 + 1); }
     let low = null;
     for (const b of st.bld) if (!b.tile.flooded && (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile))) low = b;
     const homes = st.bld.filter(b => b.type === 'habitat' || b.type === 'lander').sort((a, b) => a.tile.elev - b.tile.elev)[0];
-    $('marks').innerHTML = (homes ? `<span style="left:${homes.tile.elev / 8 * 100 - 6}%" title="Your lowest home">⌂</span>` : '') + (st.pad ? `<span style="left:${st.pad.tile.elev / 8 * 100 - 2}%" title="The launch pad">▲</span>` : '');
+    const mk = (b, what) => `<span style="left:${Math.min(97, Math.max(3, S.floodLevel(b.tile) / 8 * 100))}%" title="${what}: the sea takes it at level ${S.floodLevel(b.tile).toFixed(1)}"><svg viewBox="0 0 24 24"><path d="${ICON[b.type] || ICON.habitat}"/></svg></span>`;
+    const marks = (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') + (homes && homes !== low ? mk(homes, 'Your lowest home') : '') + (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
+    if ($('marks').dataset.sig !== marks) { $('marks').dataset.sig = marks; $('marks').innerHTML = marks; }
     const rising = seaSpeed > 0.0005;
     const fh = S.fishHealth(st), foul = S.seaFoul(st), fishWords = fh > 0.97 && foul < 0.03 ? '' : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
-    $('seaWords').textContent = `Level ${st.sea.toFixed(1)}${rising ? ', rising.' : ' and holding.'}` + (rising && low ? ` Reaches your ${DEFS[low.type].name.toLowerCase()} in about ${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}.` : '') + fishWords;
+    $('seaState').textContent = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}`;
+    $('seaLead').innerHTML = rising && low ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>` : low ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}` : 'Holding';
+    $('seaWords').textContent = fishWords.trim();
     // stewardship
     const SP = S.STEWARD_POP;
+    $('stewSec').hidden = !!st.closed;
     $('stewBar').hidden = st.closed || pop < SP;
     $('stewBar').firstElementChild.style.transform = `scaleX(${Math.min(1, st.balance / S.STEWARD_TIME)})`;
     $('stewWords').textContent = st.closed ? 'Lost. Only the ship remains.'
@@ -702,9 +729,10 @@
       : st.pop > st.house ? `${pop} people, but not all are housed.` : st.hunger > 0 ? `${pop} people, but they are hungry.` : st.mood < 0.5 ? `${pop} people, but they are not content.` : `${pop} people, but the world is still warming.`;
     // the ship
     const showShip = !!st.pad || S.has(st, 'rocketry');
+    $('ship').classList.toggle('bare', !st.pad);
     $('ship').hidden = !showShip;
     if (showShip) {
-      $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`;
+      $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`; $('shipPct').textContent = `${Math.round(S.readiness(st) * 100)}%`;
       const allDone = COMP_ORDER.every(c => st.ship.comp[c].done);
       const rows = COMP_ORDER.map(c => { const cs = st.ship.comp[c], can = !cs.done && !!st.pad && S.has(st, COMPONENTS[c].req), state = S.compState(st, c);
         return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${can && !cs.on ? ` · ${S.costText(Object.fromEntries(Object.entries(COMPONENTS[c].cost).map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))]).filter(x => x[1] > 0)))}` : ''}</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`; }).join('')
@@ -1262,8 +1290,25 @@
   $('helpBtn').onclick = () => { $('beginBtn').textContent = started ? 'Back to the island' : 'Begin'; veil('intro', true); };
   $('beginBtn').onclick = () => { if (started) veil('intro', false); else openMaps(true); snd('tick'); };
   $('newBtn').onclick = () => openMaps();
+  // the menu, and how large the interface is drawn: it follows the window, times a size you choose
+  const SIZES = [['small', 0.85], ['normal', 1], ['large', 1.2], ['larger', 1.45]];
+  let sizeAt = 1, UI = 1;
+  try { const k = +localStorage.getItem('tidefall-size'); if (k >= 0 && k < SIZES.length && localStorage.getItem('tidefall-size') !== null) sizeAt = k; } catch (e) { /* no storage */ }
+  function syncSize() {
+    const fit = Math.min(innerWidth / 1440, innerHeight / 860);
+    UI = Math.max(0.8, Math.min(3, fit > 1 ? Math.pow(fit, 0.8) : fit)) * SIZES[sizeAt][1]; // large screens get larger panels and a little more island
+    UI = Math.max(0.75, Math.round(UI * 20) / 20);
+    document.documentElement.style.setProperty('--ui', UI);
+    $('sizeBtn').textContent = `Interface size: ${SIZES[sizeAt][0]}`;
+  }
+  $('sizeBtn').onclick = ev => { ev.stopPropagation(); sizeAt = (sizeAt + 1) % SIZES.length; try { localStorage.setItem('tidefall-size', sizeAt); } catch (e) { /* fine */ } syncSize(); };
+  addEventListener('resize', syncSize); syncSize();
+  const menuShow = on => { $('menu').hidden = !on; $('menuBtn').classList.toggle('on', on); $('menuBtn').setAttribute('aria-expanded', on); };
+  $('menuBtn').onclick = ev => { ev.stopPropagation(); menuShow($('menu').hidden); };
+  $('menu').addEventListener('click', ev => { if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn') menuShow(false); });
+  addEventListener('pointerdown', ev => { if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false); });
   function syncCtl() {
-    $('pauseBtn').textContent = paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', paused);
+    $('pauseBtn').innerHTML = paused ? '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; $('pauseBtn').classList.toggle('on', paused); $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
     document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', +b.dataset.s === speed));
   }
   $('pauseBtn').onclick = () => { paused = !paused; syncCtl(); };
@@ -1365,8 +1410,8 @@
     else if (hover.b && hover.b.type === tool) { const ok = S.canUpgrade(st, hover); h = ok.ok ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}` : `<span class="bad">${ok.why}</span>`; }
     else { const ok = S.canPlace(st, tool, hover), e = S.effect(st, tool, hover, 1), y = yieldText(tool, e.val); h = ok.ok || /^Need \d/.test(ok.why || '') ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}` : `<span class="bad">${ok.why}</span>`; }
     tip.innerHTML = h; tip.style.display = 'block';
-    const w = tip.offsetWidth, x = Math.min(innerWidth - w - 8, ev.clientX + 18);
-    tip.style.left = x + 'px'; tip.style.top = Math.max(8, ev.clientY - tip.offsetHeight - 14) + 'px';
+    const box = tip.getBoundingClientRect(), x = Math.min(innerWidth - box.width - 8, ev.clientX + 18);
+    tip.style.left = x / UI + 'px'; tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
   canvas.addEventListener('pointerdown', ev => { down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button }; try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ } });
   canvas.addEventListener('pointermove', ev => {
@@ -1401,7 +1446,7 @@
   const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
   const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
-  function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2()}px,${(1 - proj.y) / 2 * H2()}px) translate(-50%,-50%)`; }
+  function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2() / UI}px,${(1 - proj.y) / 2 * H2() / UI}px) translate(-50%,-50%)`; }
   let last = performance.now(), hudT = 0, time = 0, droughtOn = null;
   const markEl = document.createElement('div'); markEl.className = 'mark'; markEl.textContent = '◆';
   function resize() {
@@ -1460,6 +1505,7 @@
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
       if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
+      if (hiTypes && t.b && hiTypes.has(t.b.type)) { if (performance.now() > hiUntil) hiTypes = null; else { e = 0x8a3210; flick = 0.5 + 0.5 * pulse; } }
       if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
       if (linkBad.has(t.i)) { e = 0x4a1c14; flick = 1; }
       if (t === hover && !down) { e = tool ? 0x6a4a10 : 0x33291a; flick = 1; }
@@ -1501,7 +1547,7 @@
         if (!v.badge) { v.badge = document.createElement('div'); v.badge.className = 'badge'; $('badges').appendChild(v.badge); }
         if (v.badge.textContent !== bd[0]) { v.badge.textContent = bd[0]; v.badge.title = bd[1]; }
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
-        v.badge.style.transform = `translate(${(proj.x + 1) / 2 * canvas.clientWidth}px,${(1 - proj.y) / 2 * canvas.clientHeight}px)`;
+        v.badge.style.transform = `translate(${(proj.x + 1) / 2 * canvas.clientWidth / UI}px,${(1 - proj.y) / 2 * canvas.clientHeight / UI}px)`;
       } else if (v.badge) { v.badge.remove(); v.badge = null; }
     });
 
@@ -1530,7 +1576,8 @@
     requestAnimationFrame(frame);
   }
 
-  $('ladder').innerHTML = '<i><b></b></i>'.repeat(8);
+  $('ladder').innerHTML = '<i></i>'.repeat(16);
+  $('warmN').innerHTML = Array.from({ length: NOTCHES }, (_, k) => `<i${k === 12 || k === 24 || k === 32 ? ' class="gap"' : ''}></i>`).join('');
   if (loadGame()) { mapId = st.map; started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
   else newGame(seed);
   syncCtl();

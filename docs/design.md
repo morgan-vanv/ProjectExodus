@@ -31,3 +31,10 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Neighbours are data.** `PAIRS` in `src/sim.js` lists who likes whom; most links run both ways. The Clusters guide is drawn from it.
 - **Clusters:** three or more touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make a cluster; touching through a storehouse counts. Members count each other as neighbours at half strength when they do not touch. Each family has a gift at three and another at five, and none of them is a plain rate bonus.
 - **Events** scale with the colony. Each is a trade, a windfall (all upside, choose one) or a blow (all downside, choose what it costs). The last option is always open and is what happens if you wait.
+
+## Interface
+
+- **The pacing gauge** (top left) is the clock of the game. A notched warming bar with gaps at the three thresholds, the stage in large type with its trend, and one headline: the next threshold and when it lands at this rate. Under it, what is heating the world as chips (click one to light those sites), then the sea in half levels with the lowest sites marked on it and when the first is taken. The panel border heats with the stage.
+- **The ship** has its own tracker under the gauge, and only once Rocketry is known.
+- **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters), and a menu for the rare things (sound, interface size, how to play, new colony).
+- **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.
