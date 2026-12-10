@@ -37,6 +37,9 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **The reactor** must have fresh water beside it. Without water it runs hot and melts down after 45 seconds; if the sea reaches it, it melts down at once. A meltdown poisons its tile and every tile beside it for good. The hot-core decision asks for steel and electronics, or the same happens.
 - **The reef:** sunk in open sea for steel, it becomes a shoal that warm seas cannot kill.
 - **Six eras:** Horizon comes after Departure, for the colony that stays.
+- **The greenhouse** (4 crew, 2 power a level) makes steady food on any open ground. Soil, dry spells and warming do not touch it.
+- **Society's late projects:** Schooling (a working site beside a lab makes a tenth more), Apartments (a fourth level for habitats), Shift work (every site runs in full on three-quarters of its crew, for a little mood).
+- **Industry's late projects:** Recycling (taking a site down returns all it cost; the electronics works uses a quarter less steel), Rail (a storehouse links sites two tiles from it, for neighbour bonuses and for clusters).
 - **Endings:** the colony runs until everyone is dead or the ship launches. There is no stewardship ending. A running score for long, balanced play is an open question.
 - **Score (ship only, for now):** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.
