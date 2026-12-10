@@ -645,7 +645,7 @@
   const fmtT = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const net = r => st.rates[r].made - st.rates[r].used;
   const trend = r => r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '';
-  let sigStores = '', sigTools = '', sigCol = '', sigCard = '', fresh = null, hintLock = false;
+  let sigStores = '', sigTools = '', sigCol = '', sigCard = '', fresh = null;
   function hud(force) {
     const p = st.power, w = st.warmInfo || S.warming(st), W = st.warm, pop = Math.floor(st.pop);
     // stores: a stock appears once you can make it
@@ -776,11 +776,10 @@
       const c = b.querySelector('.c'), h = costHtml(cost); if (c._h !== h) { c.innerHTML = h; c._h = h; }
     }
     // one plain sentence of guidance
-    if (!hintLock) {
+    {
       let h = '', bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
-      else if (tool) h = LW[tool] ? `${LW[tool].name}: the tiles it can go on are lit. Esc puts it away.` : `${DEFS[tool].name}: click a tile, or one you already have to add a level. Esc puts it away.`;
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) { h = 'Your people are going hungry. Build for food, or use up a herd or shoal.'; bad = true; }
       else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
@@ -795,7 +794,9 @@
       else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or add a level to a site.`;
       else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
       else if (!S.has(st, 'rocketry') && st.t > 480 && pop < SP) h = 'Two ways to finish: research Rocketry and build the ship, or eighty contented people living in balance.';
-      $('hint').textContent = h; $('hint').className = bad ? 'bad' : '';
+      const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
+      if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
+      syncToolCard();
     }
     if (sel && (force || Math.floor(st.t * 2) % 2 === 0)) renderInsp(true);
     if ($('techVeil').classList.contains('show')) renderTech();
@@ -811,32 +812,66 @@
   }
 
   const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
-  const CATS = { Live: ['habitat', 'farm', 'pasture', 'dock', 'boat'], Gather: ['camp', 'mine', 'pit', 'quarry', 'bore', 'storehouse'], Fuel: ['kiln', 'well', 'rig', 'refinery', 'still'], Power: ['wheel', 'burner', 'turbine'], Make: ['lab', 'smelter', 'arc', 'factory', 'cryo', 'pad'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
-  let cat = 'Live';
+  let cat = 'Food', cardFor = null, sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
+  const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
   function buildTools() {
     if (fresh) { const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh)); if (c) cat = c; }
-    const cats = Object.keys(CATS).filter(k => CATS[k].some(open));
+    const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
-    $('tools').innerHTML = `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}" data-cat="${k}">${k}</button>`).join('')}</div><div class="trow">` + CATS[cat].filter(open).map(ty => {
+    $('tools').innerHTML = `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` + CATS[cat].filter(open).map(ty => {
       const n = LABEL[ty] || DEFS[ty].name;
       const isNew = fresh && techOf(ty) === fresh;
       return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
     }).join('') + '</div>';
     for (const b of $('tools').querySelectorAll('.catb')) b.onclick = () => { cat = b.dataset.cat; fresh = null; buildTools(); hud(); };
     for (const b of $('tools').querySelectorAll('.tool')) {
-      const ty = b.dataset.t, d = DEFS[ty];
+      const ty = b.dataset.t;
       b.onclick = () => setTool(tool === ty ? null : ty);
-      b.onpointerenter = () => { hintLock = true; $('hint').className = ''; $('hint').textContent = LW[ty] ? LW[ty].blurb : d.blurb + (d.jobs ? ` ${d.jobs} worker${d.jobs > 1 ? 's' : ''} a level.` : '') + (d.need ? ` ${d.need} power a level.` : ''); };
-      b.onpointerleave = () => { hintLock = false; };
+      b.onpointerenter = () => { cardFor = ty; syncToolCard(); };
+      b.onpointerleave = () => { if (cardFor === ty) cardFor = null; syncToolCard(); };
     }
+  }
+  // A group's letter opens it; the same letter again steps through what is in it.
+  function catKey(k) {
+    const c = openCats().find(x => CATKEY[x] === k); if (!c || !started) return false;
+    const list = CATS[c].filter(open);
+    if (cat !== c) { cat = c; fresh = null; buildTools(); setTool(list[0]); }
+    else setTool(list[(list.indexOf(tool) + 1) % list.length]);
+    hud(); return true;
+  }
+  // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
+  const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
+  function syncToolCard() {
+    const ty = cardFor || tool, el = $('toolCard');
+    if (!ty || !started) { if (sigTCard) { sigTCard = ''; el.hidden = true; } return; }
+    const lw = LW[ty], d = DEFS[ty], cost = lw ? lw.cost : S.placeCost(st, ty), held = tool === ty && !cardFor || tool === ty;
+    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
+    if (d) {
+      const facts = [];
+      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
+      if (d.need) facts.push(`<span><i>power</i> ${d.need} a level</span>`);
+      if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
+      if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
+      const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
+      if (likes.length) h += `<div class="tcl"><i>beside</i>${likes.slice(0, 5).map(x => `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`).join('')}</div>`;
+      const F = S.FAMILIES[S.FAM_OF[ty]];
+      if (F) h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
+    }
+    if (held) h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
+    if (h !== sigTCard) { sigTCard = h; el.innerHTML = h; el.hidden = false; }
   }
   function setTool(t) {
     if (t !== tool) snd('tick');
     tool = t; $('tip').style.display = 'none';
+    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) { const c = Object.keys(CATS).find(k => CATS[k].includes(t)); if (c && c !== cat) { cat = c; buildTools(); } }
     for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t);
+    syncToolCard();
     if (t) { sel = null; renderInsp(); refreshOverlay(); } else clearOverlay();
   }
 
@@ -1322,6 +1357,7 @@
     else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) { $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' }); }
     else if (e.key === 'r' || e.key === 'R') { if ($('techVeil').classList.contains('show')) veil('techVeil', false); else $('techBtn').click(); }
     else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.veil.show') && catKey(e.key.toLowerCase())) e.preventDefault();
   });
 
   // ---------- boarding and endings ----------
