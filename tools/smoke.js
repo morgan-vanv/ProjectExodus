@@ -266,5 +266,32 @@ for (const id of Object.keys(S.EVENTS)) {
   const rt = S.deserialize(S.serialize(st)); check(rt && rt.list[sea.i].reef && rt.res.uranium !== undefined, 'power: saves round trip');
   console.log('power ladder checked');
 }
+// the second half of the tree: greenhouse, schooling, apartments, shift work, recycling, rail
+{
+  const st = S.create(12); S.settle(st);
+  const fill = () => { for (const k in st.res) st.res[k] = 280; };
+  fill(); for (const id of ['smelting', 'electronics', 'construction', 'steam', 'charcoal', 'mining', 'masonry', 'training', 'rotation', 'carpentry', 'greenhouses']) st.tech[id] = true; st.pop = 60; st.house = 100;
+  const open = () => st.list.find(t => S.canPlace(st, 'greenhouse', t).ok && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && (n.b || n.river)));
+  const gt = open(), g = S.place(st, 'greenhouse', gt); fill(); S.place(st, 'burner', S.nbrs(st, gt).find(n => n && S.canPlace(st, 'burner', n).ok)); S.setPriority(st, 'greenhouse', 3); S.tick(st, 0.25);
+  const v0 = S.effect(st, 'greenhouse', gt, 1).val; st.warm = 50; const v1 = S.effect(st, 'greenhouse', gt, 1).val * S.outMult(st, 'greenhouse') / S.outMult(st, 'camp'); st.warm = 0;
+  check(g.out > 0.9 && v0 === 0.4 && Math.abs(v1 - v0) < 1e-9, `greenhouse: steady food that warming does not touch (${g.status}, ${v0}, ${v1})`);
+  fill(); const lt = S.nbrs(st, gt).find(n => n && S.canPlace(st, 'lab', n).ok); S.place(st, 'lab', lt);
+  const before = S.effect(st, 'greenhouse', gt, 1).val; st.tech.schooling = true; const after = S.effect(st, 'greenhouse', gt, 1).val;
+  check(after > before * 1.09, `schooling: a lab beside a site adds a tenth (${before} to ${after.toFixed(3)})`);
+  const hab = st.bld.find(b => b.type === 'habitat'); fill(); S.upgrade(st, hab.tile); fill(); S.upgrade(st, hab.tile); fill();
+  check(hab.level === 3 && !S.canUpgrade(st, hab.tile).ok, 'apartments: three levels without it'); st.tech.apartments = true; fill();
+  const r3 = S.effect(st, 'habitat', hab.tile, 3).val; check(S.upgrade(st, hab.tile) && hab.level === 4 && S.effect(st, 'habitat', hab.tile, 4).val > r3 && !S.canUpgrade(st, hab.tile).ok, 'apartments: a fourth level for habitats, and no fifth');
+  check(S.topLevel(st, g) === 3, 'apartments: only habitats');
+  const c0 = S.crewOf(st, g); st.tech.shifts = true; check(S.crewOf(st, g) === Math.ceil(c0 * 0.75), 'shift work: three-quarters of the crew'); S.tick(st, 0.25); check(g.staff === 1 && g.workers === S.crewOf(st, g), `shift work: and the site still runs in full (${g.workers})`);
+  const half = S.refund(g, st).steel; st.tech.recycling = true; check(S.refund(g, st).steel === half * 2, 'recycling: taking a site down returns all it cost');
+  // rail: two farms two tiles either side of a storehouse
+  fill(); let hub = null, pair = null;
+  for (const h of st.list) { if (!S.canPlace(st, 'storehouse', h).ok) continue; const far = st.list.filter(t => t !== h && !S.nbrs(st, h).includes(t) && S.nbrs(st, t).some(n => S.nbrs(st, h).includes(n)) && S.canPlace(st, 'farm', t).ok && !S.nbrs(st, t).some(n => n && n.b)); const a = far[0], b = far.find(t => t !== a && !S.nbrs(st, a).includes(t)); if (a && b) { hub = h; pair = [a, b]; break; } }
+  S.place(st, 'storehouse', hub); fill(); S.place(st, 'farm', pair[0]); fill(); S.place(st, 'farm', pair[1]);
+  const lone = S.effect(st, 'farm', pair[0], 1).val; st.tech.rail = true; const linked = S.effect(st, 'farm', pair[0], 1).val;
+  check(S.ripple(st, 'farm', pair[0], 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works');
+  check(linked > lone, `rail: a storehouse links sites two tiles from it (${lone.toFixed(3)} to ${linked.toFixed(3)})`);
+  console.log('second half of the tree checked');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

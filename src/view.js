@@ -13,6 +13,7 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
@@ -329,6 +330,8 @@
       part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0); part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
       for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
+    } else if (ty === 'greenhouse') {
+      part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0); part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0); part(g, 'box', 0xdff5ee, 0.72, 0.05, 0.3, 0, 0.36, 0); part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0); part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
     } else if (ty === 'tidal') {
       part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, -0.22, 0.2, 0); part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, 0.22, 0.2, 0); part(g, 'box', 0x8a7350, 0.6, 0.06, 0.3, 0, 0.44, 0);
       part(g, 'cyl', 0xd9c9a3, 0.2, 0.08, 0.2, 0, 0.22, 0.17); part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, 0, 0.5, 0.15);
@@ -852,7 +855,7 @@
 
   const LABEL = { tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'reef'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -1066,7 +1069,7 @@
     }
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
-      const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + DEFS[ty].jobs * b.level, 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
+      const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + S.crewOf(st, b), 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
       const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slotsOf(ty);
       const pips = jobs <= 14 ? '<i class="on"></i>'.repeat(w) + '<i></i>'.repeat(Math.max(0, jobs - w)) : `<em>${w} of ${jobs}</em>`;
       const pe = $('pp_' + ty); if (pe._h !== pips) { pe.innerHTML = pips; pe._h = pips; }
@@ -1175,14 +1178,14 @@
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type], e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${d.name}${b.type !== 'lander' ? ` <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(S.MAXLVL - b.level)}</span>` : ''}</h2><p>${describe(b)}</p>`;
+      h += `<h2>${d.name}${b.type !== 'lander' ? ` <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span>` : ''}</h2><p>${describe(b)}</p>`;
       if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
       if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       if (b.type !== 'lander') {
         const u = S.canUpgrade(st, t);
-        h += b.level >= S.MAXLVL ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
+        h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
       }
       if (d.modes) h += `<div class="row"><span class="caps">Work it</span><span class="pr"><button class="${b.hard ? '' : 'on'}" data-a="careful">Carefully</button><button class="${b.hard ? 'on' : ''}" data-a="hard">Hard</button></span></div><p class="faint" style="font-size:13px">${MODE_NOTE[b.type]}</p>`;
       h += landRow(t);
@@ -1191,7 +1194,7 @@
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
       h += takeRow(t);
-      if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
@@ -1218,7 +1221,7 @@
       if (act === 'hard') S.setMode(st, b, true);
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
-      if (act === 'more') b.cap = Math.min(d.jobs * b.level, b.cap + 1);
+      if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'pin') b.pin = !b.pin;
       if (act === 'raze') { S.demolish(st, b); logLine(`You take down the ${d.name.toLowerCase()}.`); }
     }
