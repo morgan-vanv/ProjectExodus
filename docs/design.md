@@ -70,3 +70,12 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Alerts** are chips. Clicking one goes to what it is about: the site, the drawer, research, or the right group in the tray.
 - **The chronicle** shows its last two lines; the rest opens on request, with times.
 - **The inspector** is a card beside the tile it describes, not a panel in the corner.
+
+## Performance
+
+- **Welding.** Everything on a tile that never moves (trees, rocks, flat detail) is welded into one mesh, with colour carried on the mesh. The same is done for the still parts of each building, its level pips and its extras. Moving parts (wheels, smoke, flames, the rocket) stay separate.
+- **Shadows** are redrawn ten times a second, and at once when something is built or reshaped, not on every frame.
+- **Tool highlights** (which tiles a tool may go on) are worked out four times a second, not for every tile on every frame.
+- **Graphics setting** in the menu. Low: about 1.3 million pixels and no shadows. Balanced (the default): sharp up to 2560×1440, drawn at that and scaled up beyond it, with shadows. High: full resolution and the soft blurred edges at the top and bottom of the screen.
+- **Measuring.** `node tools/shot.mjs perf.mjs` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed.
+
