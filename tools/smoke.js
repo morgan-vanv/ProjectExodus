@@ -93,5 +93,42 @@ for (const id of Object.keys(S.EVENTS)) {
   const f = st.list.find(t => S.canPlace(st, 'farm', t).ok), e1 = S.effect(st, 'farm', f, 1).val, e2 = S.effect(st, 'farm', f, 2).val, e3 = S.effect(st, 'farm', f, 3).val;
   check(Math.abs(e2 / e1 - 2.5) < 0.01 && Math.abs(e3 / e1 - 4.5) < 0.01, `levels are worth 1, 2.5, 4.5 (${(e2 / e1).toFixed(2)}, ${(e3 / e1).toFixed(2)})`);
 }
+// growing a site is never worth less than its extra crews: level 2 and 3 give at least 2.5 and 4.5 times level 1 in the same spot
+{
+  const st = S.create(4);
+  for (const k in st.res) st.res[k] = 500;
+  for (const t in S.TECH) st.tech[t] = true;
+  st.pop = 60;
+  const got = [];
+  for (const ty of Object.keys(S.DEFS)) {
+    const d = S.DEFS[ty];
+    if (ty === 'lander' || ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
+    const [t, v1] = spots[0], v2 = S.effect(st, ty, t, 2).potential, v3 = S.effect(st, ty, t, 3).potential;
+    check(v2 >= v1 * 2.45 && v3 >= v1 * 4.4, `levels: ${d.name} gives ${(v2 / v1).toFixed(2)} and ${(v3 / v1).toFixed(2)} times at levels 2 and 3`);
+    got.push(ty);
+  }
+  console.log(`levels: ${got.length} kinds of site checked`);
+}
+// a project, and what it unlocks, may only cost goods that its own line of research can make
+{
+  const before = id => { const out = new Set(), visit = k => { out.add(k); S.TECH[k].pre.forEach(visit); }; visit(id); return out; };
+  const makeable = (r, line) => !S.RES[r].tech || S.RES[r].tech.some(t => line.has(t));
+  for (const id of Object.keys(S.TECH)) {
+    const line = before(id), own = new Set(line); own.delete(id);
+    for (const r of Object.keys(S.TECH[id].cost)) check(makeable(r, own), `research: ${S.TECH[id].name} costs ${r}, which nothing before it unlocks`);
+    for (const [ty, d] of Object.entries(S.DEFS)) if (d.tech === id) for (const r of Object.keys(d.cost).concat(Object.keys(d.inp || {}))) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks the ${d.name}, which needs ${r}`);
+    for (const [k, L] of Object.entries(S.LANDWORK)) if (L.tech === id) for (const r of Object.keys(L.cost)) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks ${L.name}, which needs ${r}`);
+  }
+  for (const [c, d] of Object.entries(S.COMPONENTS)) for (const r of Object.keys(d.cost)) check(makeable(r, before(d.req)), `ship: ${d.name} needs ${r}, which ${S.TECH[d.req].name} does not lead to`);
+  // the queue starts what it can, and does not wait behind a project that is short of goods
+  const st = S.create(6);
+  st.res.know = 500; st.res.timber = 0;
+  S.queueResearch(st, 'carpentry'); S.queueResearch(st, 'charcoal');
+  check(st.research && st.research.id === 'charcoal' && st.queue[0] === 'carpentry', 'queue: skips a project it cannot pay for and starts the next');
+  const blk = S.queueBlock(st);
+  check(blk && blk.id === 'carpentry' && blk.short.includes('timber'), 'queue: says which project is waiting and on what');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

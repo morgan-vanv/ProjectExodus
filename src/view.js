@@ -694,7 +694,7 @@
         return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${can && !cs.on ? ` · ${S.costText(Object.fromEntries(Object.entries(COMPONENTS[c].cost).map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))]).filter(x => x[1] > 0)))}` : ''}</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`; }).join('')
         + (allDone && st.ship.seats < S.SHIP.maxSeats ? `<button class="comp${st.ship.seatsOn ? ' on' : ' hold'}" data-c="seats" title="Each cabin ring is ${S.SHIP.seatStep} more seats for ${S.SHIP.seatCost} steel."><span>More seats</span><b>${st.ship.seats} of ${S.SHIP.maxSeats}${st.ship.seatsOn ? ', adding' : ''}</b><i>${st.ship.seatsOn ? 'Pause' : 'Start'}</i></button>` : '');
       if ($('shipList').dataset.sig !== rows) { $('shipList').dataset.sig = rows; $('shipList').innerHTML = rows; }
-      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats.` : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) && !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done) ? 'Nothing is being built. Start a part when you can spare what it costs.' : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st) ? 'The pad has no crew.' : st.queue.length ? `The crew leaves alone what ${TECH[st.queue[0]].name} will cost.` : '';
+      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats.` : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) && !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done) ? 'Nothing is being built. Start a part when you can spare what it costs.' : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st) ? 'The pad has no crew.' : st.queue.length ? `The crew leaves alone what ${TECH[(S.queueBlock(st) || { id: st.queue[0] }).id].name} will cost.` : '';
       $('boardBtn').hidden = !S.shipReady(st);
     }
     // weather banner
@@ -1146,10 +1146,12 @@
       techHighlight();
     }
     if (rs && $('techProg')) $('techProg').style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
-    const wait = S.queueWait(st);
+    const blk = !st.research ? S.queueBlock(st) : null, wait = blk ? blk.why : '';
+    const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     $('techStatus').innerHTML = `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round((st.rates.know.made) * 60)} a minute)</span> · `
-      + (rs ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left` : wait ? `<span class="bad">Waiting to start ${TECH[st.queue[0]].name}: ${esc(wait).toLowerCase()}</span>` : 'The lab is free')
-      + (st.queue.length > (wait ? 1 : 0) ? ` · then ${st.queue.slice(wait ? 1 : 0).map(k => TECH[k].name).join(', ')}` : '');
+      + (rs ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left` : wait ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>` : 'The lab is free')
+      + (st.queue.filter(k => !blk || k !== blk.id).length ? ` · then ${st.queue.filter(k => !blk || k !== blk.id).map(k => TECH[k].name).join(', ')}` : '')
+      + (st.research && S.queueBlock(st) ? ` · <span class="bad">${TECH[S.queueBlock(st).id].name} is waiting: ${esc(S.queueBlock(st).why).toLowerCase()}.${dry(S.queueBlock(st))}</span>` : '');
     techDetail();
   }
   // Right-angled connectors: out of the parent's right edge, down a trunk in the gap, into the child's left edge.
@@ -1192,7 +1194,7 @@
       : kind === 'active' ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
       : kind === 'queued' ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
       : kind === 'can' ? (st.research ? 'Click to queue it next.' : '<span class="good">Ready.</span> Click to begin.')
-      : kind === 'short' ? '<span class="bad">Ready, but you cannot pay for it yet.</span> Click to queue it; it starts when you can.'
+      : kind === 'short' ? `<span class="bad">Ready, but you cannot pay for it yet.${Object.entries(t.cost).filter(([r, q]) => st.res[r] < q && !(st.rates[r] && st.rates[r].made > 0)).map(([r]) => ` You make no ${RES[r].name.toLowerCase()} yet.`).join('')}</span> Click to queue it; it starts when you can, and does not hold up the rest of the queue.`
       : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path.map(x => TECH[x].name).join(', then ')}, then this.`;
     const sig = k + kind + costs + what;
     if (el.dataset.sig === sig) return;
