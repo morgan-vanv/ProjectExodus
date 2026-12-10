@@ -219,5 +219,19 @@ for (const id of Object.keys(S.EVENTS)) {
   S.setPriority(st, 'pump', 0); S.tick(st, 0.25); check(S.floodLevel(shore) === lvl, 'pump: stopped, the sea is free to come back');
   console.log('climate tools checked');
 }
+// buildings sustain, the hand takes: no site has a hard setting, and taking by hand pays a lot, once
+{
+  const st = S.create(7); S.settle(st);
+  check(!Object.values(S.DEFS).some(d => d.modes), 'modes: no site has a careful or hard setting');
+  const wood = st.list.find(t => (S.consumable(st, t) || {}).kind === 'forest' && t.stand === 1); st.res.timber = 0; const t0 = 0; S.consume(st, wood);
+  check(st.res.timber - t0 === Math.round(S.WOOD * S.HAND) && S.HAND >= 1.5 && wood.terrain === 'meadow', `hand: felling pays half as much again as the stand held (${st.res.timber - t0})`);
+  st.res.timber = 100; st.res.food = 0;
+  const spot = st.list.find(t => S.canPlace(st, 'farm', t).ok && t.terrain === 'meadow'); S.place(st, 'farm', spot);
+  const c = S.consumable(st, spot); check(c && c.kind === 'field' && c.res.food >= 100, `hand: a farm can be burned for one last harvest (${c && c.res.food})`);
+  S.consume(st, spot); check(!spot.b && spot.terrain === 'barren' && st.res.food >= 100, 'hand: burning the stubble takes the farm and leaves parched ground');
+  const herd = st.list.find(t => t.feat === 'herd' && !t.flooded); st.res.food = 0; S.place(st, 'pasture', herd); S.consume(st, herd);
+  check(!herd.feat && !herd.b && st.res.food >= 200, `hand: taking a herd pays a lot and takes the pasture with it (${st.res.food})`);
+  console.log('hand taking checked');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

@@ -806,7 +806,7 @@
       else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
       else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock')) h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
-      else if (!cnt('camp')) h = 'A lumber camp beside forest brings timber. The numbers on the tiles show the best spots.';
+      else if (!cnt('camp')) h = "A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a stand by hand.";
       else if (!cnt('lab')) h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
@@ -831,7 +831,7 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
@@ -1095,15 +1095,15 @@
     switch (b.type) {
       case 'lander': return 'Shelters five and gives a little power.';
       case 'habitat': return `Shelters ${e.val}.`;
-      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
-      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
-      case 'camp': return b.hard ? `Felling the stands around it, one at a time, for all their wood${pct}.` : `Taking only what the stands around it grow back${pct}. It is not much, and it lasts.`;
+      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
+      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
+      case 'camp': return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
       case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'burner': case 'wheel': case 'turbine': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
-      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
+      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc': return `Smelting steel with power alone${pct}.${short}`;
@@ -1130,8 +1130,9 @@
   const MODE_NOTE = { farm: 'Hard: 60% more, and the soil tires three times as fast.', pasture: 'Hard: slaughter for much more food, until the herd is gone.', dock: 'Hard: fish out the shoal for much more food, until it is gone.', camp: 'Hard: fell a stand at a time for all 120 of its timber. Many times faster, and the forest is gone.', mine: 'Hard: 80% more ore and half as much pollution again. The deposit is finite either way.' };
   function takeRow(t) {
     const c = S.consumable(st, t);
-    if (!c || c.kind === 'vein' || t.b) return '';
-    const note = c.kind === 'forest' ? 'By hand, for 60% of its timber. A lumber camp felling it would get it all. The stand is gone and the world warms a little.' : c.kind === 'herd' ? 'All at once, and the herd is gone for good.' : 'All at once, and the shoal is gone for good.';
+    if (!c) return '';
+    if (!c.ok) return `<p class="faint">${c.verb}: ${c.why.toLowerCase()}.</p>`;
+    const note = { forest: 'By hand, roots and all. The stand is gone for good and the world warms a little.', herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`, shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.', vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.', field: 'One last harvest. The farm is gone and the ground is left parched.' }[c.kind];
     return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
   }
   function landRow(t) {
@@ -1168,13 +1169,14 @@
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) { const why = S.whyNotMachine(st, b); h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`; }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
+      h += takeRow(t);
       if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
       const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
+        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
@@ -1187,7 +1189,7 @@
   $('insp').onclick = ev => {
     const a = ev.target.closest('[data-a]'); if (!a || !sel) return;
     const b = sel.b, act = a.dataset.a;
-    if (act === 'take' && !b) { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine(c.kind === 'forest' ? 'You fell a stand by hand.' : c.kind === 'herd' ? 'The herd is taken for meat.' : 'The shoal is fished out.'); } }
+    if (act === 'take') { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine({ forest: 'You fell a stand by hand.', herd: 'The herd is taken for meat.', shoal: 'The shoal is fished out.', vein: 'The vein is blasted out.', field: 'The stubble is burned for one last harvest.' }[c.kind]); } }
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
