@@ -117,12 +117,13 @@ for (const id of Object.keys(S.EVENTS)) {
 // a project, and what it unlocks, may only cost goods that its own line of research can make
 {
   const before = id => { const out = new Set(), visit = k => { out.add(k); S.TECH[k].pre.forEach(visit); }; visit(id); return out; };
+  const common = (r, id) => S.RES[r].tech.some(t => S.TECH[t].era < S.TECH[id].era); // a good from an earlier era is common stock by then
   const makeable = (r, line) => !S.RES[r].tech || S.RES[r].tech.some(t => line.has(t));
   for (const id of Object.keys(S.TECH)) {
     const line = before(id), own = new Set(line); own.delete(id);
     for (const r of Object.keys(S.TECH[id].cost)) check(makeable(r, own), `research: ${S.TECH[id].name} costs ${r}, which nothing before it unlocks`);
-    for (const [ty, d] of Object.entries(S.DEFS)) if (d.tech === id) for (const r of Object.keys(d.cost).concat(Object.keys(d.inp || {}))) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks the ${d.name}, which needs ${r}`);
-    for (const [k, L] of Object.entries(S.LANDWORK)) if (L.tech === id) for (const r of Object.keys(L.cost)) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks ${L.name}, which needs ${r}`);
+    for (const [ty, d] of Object.entries(S.DEFS)) if (d.tech === id) for (const r of Object.keys(d.cost).concat(Object.keys(d.inp || {}))) check(makeable(r, line) || common(r, id), `research: ${S.TECH[id].name} unlocks the ${d.name}, which needs ${r}`);
+    for (const [k, L] of Object.entries(S.LANDWORK)) if (L.tech === id) for (const r of Object.keys(L.cost)) check(makeable(r, line) || common(r, id), `research: ${S.TECH[id].name} unlocks ${L.name}, which needs ${r}`);
   }
   for (const [c, d] of Object.entries(S.COMPONENTS)) for (const r of Object.keys(d.cost)) check(makeable(r, before(d.req)), `ship: ${d.name} needs ${r}, which ${S.TECH[d.req].name} does not lead to`);
   // the queue starts what it can, and does not wait behind a project that is short of goods
@@ -354,6 +355,17 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const ty of S.BUILD_ORDER) for (const t of st.list) { if (!S.canPlace(st, ty, t).ok) continue; try { S.effect(st, ty, t, 1); S.ripple(st, ty, t, 1); n++; } catch (e) { bad = bad || `${ty}: ${e.message}`; } }
   for (const b of st.bld) { try { S.effect(st, b.type, b.tile, b.level); S.ripple(st, b.type, b.tile, Math.min(S.topLevel(st, b), b.level + 1)); n++; } catch (e) { bad = bad || `${b.type} upgrade: ${e.message}`; } }
   check(!bad && n > 500, `previews: ${n} placements and upgrades previewed without error${bad ? ' — ' + bad : ''}`);
+}
+// costs make sense: nothing takes timber that would not be built of it, and a sawmill lifts the camps beside it
+{
+  const woodless = ['well', 'refinery', 'dam', 'factory', 'pad', 'turbine', 'pump', 'greenhouse', 'substation', 'oilplant', 'rig', 'bore', 'arc', 'cryo', 'capture', 'reactor', 'umine'];
+  check(woodless.every(ty => !S.DEFS[ty].cost.timber), `costs: steel, stone and electronics sites take no timber (${woodless.filter(ty => S.DEFS[ty].cost.timber).join()})`);
+  check(S.DEFS.burner.cost.ore > 0 && S.DEFS.smelter.cost.ore > 0, 'costs: the first engines and smelters are built of ore and timber');
+  const st = S.create(15); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.tech.sawmills = true; st.pop = 20;
+  let spot = null; for (const t of st.list) { if (!S.canPlace(st, 'camp', t).ok || t.terrain === 'forest') continue; const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest'); if (mill && S.effect(st, 'camp', t, 1).val > 0) { spot = [t, mill]; break; } }
+  S.place(st, 'camp', spot[0]); const v0 = S.effect(st, 'camp', spot[0], 1); fill(); S.place(st, 'sawmill', spot[1]); const v1 = S.effect(st, 'camp', spot[0], 1);
+  check(Math.abs(v1.x.neighbours - v0.x.neighbours - 0.5) < 1e-9, `sawmill: a camp beside one cuts half as much again (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
+  st.tech.construction = true; fill(); S.upgrade(st, spot[1]); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 1) < 1e-9, 'sawmill: and as much again at level 2');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
