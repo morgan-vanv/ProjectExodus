@@ -70,5 +70,28 @@ for (const id of Object.keys(S.EVENTS)) {
   check(c && c.kind === 'forest' && c.res.timber === Math.round(S.WOOD * f.stand * S.HAND), 'felling by hand offers 60% of the stand');
   check(S.consume(st, f) && f.terrain === 'meadow' && st.res.timber > had, 'felling by hand clears the stand and pays timber');
 }
+// nothing is hauled to the ship until a part is commissioned, and the research queue's next cost is left alone
+{
+  const st = S.create(2);
+  for (const k in st.res) st.res[k] = 280;
+  for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
+  st.pop = 30;
+  const pad = st.list.find(t => S.canPlace(st, 'pad', t).ok); S.place(st, 'pad', pad);
+  const src = S.nbrs(st, pad).find(n => n && S.canPlace(st, 'burner', n).ok); if (src) S.place(st, 'burner', src);
+  S.setPriority(st, 'pad', 3);
+  for (let k = 0; k < 400; k++) { S.tick(st, 0.25); st.res.food = 280; }
+  check(S.COMP_ORDER.every(c => !Object.keys(st.ship.comp[c].got).length), 'ship: nothing hauled while every part is on hold');
+  check(S.commission(st, 'hull') && st.ship.comp.hull.on, 'ship: the hull can be commissioned');
+  delete st.tech.grid; st.queue = ['grid']; st.res.know = 0; st.res.steel = 280;
+  for (let k = 0; k < 800; k++) { S.tick(st, 0.25); st.res.food = 280; }
+  check((st.ship.comp.hull.got.steel || 0) > 50, `ship: the hull takes steel once commissioned (${Math.round(st.ship.comp.hull.got.steel || 0)})`);
+  check(st.res.steel >= S.TECH.grid.cost.steel + st.keep.steel - 1, `ship: steel for the queued project is left alone (${Math.round(st.res.steel)} kept)`);
+  const boatSea = st.list.find(t => t.flooded && !t.feat && !t.b), shoal = st.list.find(t => t.feat === 'shoal' && !t.b);
+  check(!S.canPlace(st, 'boat', boatSea).ok && S.canPlace(st, 'boat', shoal).ok, 'boats go on shoals and nowhere else');
+  const seam = st.list.find(t => t.feat === 'coal' && !t.b);
+  check(seam && S.canPlace(st, 'storehouse', seam).ok && S.effect(st, 'storehouse', seam, 1).pips.some(p => /coal seam/.test(p.text)), 'a storehouse can stand on a coal seam, with a warning');
+  const f = st.list.find(t => S.canPlace(st, 'farm', t).ok), e1 = S.effect(st, 'farm', f, 1).val, e2 = S.effect(st, 'farm', f, 2).val, e3 = S.effect(st, 'farm', f, 3).val;
+  check(Math.abs(e2 / e1 - 2.5) < 0.01 && Math.abs(e3 / e1 - 4.5) < 0.01, `levels are worth 1, 2.5, 4.5 (${(e2 / e1).toFixed(2)}, ${(e3 / e1).toFixed(2)})`);
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

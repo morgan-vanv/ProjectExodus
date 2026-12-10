@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v8', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v9', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -581,8 +581,12 @@
     $('ship').hidden = !showShip;
     if (showShip) {
       $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`;
-      $('shipList').innerHTML = COMP_ORDER.map(c => `<div class="${st.ship.comp[c].done ? 'ok' : ''}"><span>${COMPONENTS[c].name}</span><b>${esc(S.compState(st, c))}</b></div>`).join('');
-      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats${st.ship.seats < S.SHIP.maxSeats ? '. The crew adds more from spare steel.' : '.'}` : st.pad.workers === 0 && !st.pad.machines ? 'The pad has no crew.' : '';
+      const allDone = COMP_ORDER.every(c => st.ship.comp[c].done);
+      const rows = COMP_ORDER.map(c => { const cs = st.ship.comp[c], can = !cs.done && !!st.pad && S.has(st, COMPONENTS[c].req), state = S.compState(st, c);
+        return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${can && !cs.on ? ` · ${S.costText(Object.fromEntries(Object.entries(COMPONENTS[c].cost).map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))]).filter(x => x[1] > 0)))}` : ''}</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`; }).join('')
+        + (allDone && st.ship.seats < S.SHIP.maxSeats ? `<button class="comp${st.ship.seatsOn ? ' on' : ' hold'}" data-c="seats" title="Each cabin ring is ${S.SHIP.seatStep} more seats for ${S.SHIP.seatCost} steel."><span>More seats</span><b>${st.ship.seats} of ${S.SHIP.maxSeats}${st.ship.seatsOn ? ', adding' : ''}</b><i>${st.ship.seatsOn ? 'Pause' : 'Start'}</i></button>` : '');
+      if ($('shipList').dataset.sig !== rows) { $('shipList').dataset.sig = rows; $('shipList').innerHTML = rows; }
+      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats.` : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) && !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done) ? 'Nothing is being built. Start a part when you can spare what it costs.' : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st) ? 'The pad has no crew.' : st.queue.length ? `The crew leaves alone what ${TECH[st.queue[0]].name} will cost.` : '';
       $('boardBtn').hidden = !S.shipReady(st);
     }
     // weather banner
@@ -774,7 +778,15 @@
       if (was > 0 && Math.abs(now - was) / was > 0.005) { const pct = Math.round((now / was - 1) * 100); k++; pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05); floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05); const v = views.get(n.b.id); if (v && pct > 0) v.born = 0.72; }
     }
   }
-  function act(t, fn, big) { const before = snapshot(t); const ok = fn(); if (ok) { snd(big ? 'up' : 'place'); drainEvents(); celebrate(t, before, big); } return ok; }
+  function act(t, fn, big) {
+    const before = snapshot(t), was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
+    const ok = fn();
+    if (ok) {
+      snd(big ? 'up' : 'place'); drainEvents(); celebrate(t, before, big);
+      if (big && t.b) { const now = yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential); if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good'); pulse(t, 0xfff0c2, 0.36); pulse(t, 0xffcf86, 0.54); const v = views.get(t.b.id); if (v) v.born = 0.55; }
+    }
+    return ok;
+  }
   const MILES = [
     ['steel', s => s.res.steel >= 1, 'First steel. Upgrades, industry and the hull are now within reach.'],
     ['elec', s => s.res.elec >= 1, 'First electronics.'],
@@ -861,7 +873,6 @@
       case 'idle': return 'Standing empty. There is no one to work it.';
       case 'nofuel': return 'Out of fuel to burn.';
       case 'noinput': return `Short of ${Object.keys(d.inp).map(r => RES[r].name.toLowerCase()).join(' or ')}.`;
-      case 'novein': { const have = st.bld.reduce((n, m) => n + (m.type === 'mine' && m.tile.feat === 'vein' && m.workers > 0 ? m.level : 0), 0), need = S.levels(st, 'factory'); return `Electronics need ore from a vein: one working mine level on a vein for each works level. You have ${have} for ${need}. Without it the works runs at a quarter speed.`; }
       case 'nothing': return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still': return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
     }
@@ -932,7 +943,7 @@
       if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       if (b.type !== 'lander') {
         const u = S.canUpgrade(st, t);
-        h += b.level >= S.MAXLVL ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}</button>`;
+        h += b.level >= S.MAXLVL ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
       }
       if (d.modes) h += `<div class="row"><span class="caps">Work it</span><span class="pr"><button class="${b.hard ? '' : 'on'}" data-a="careful">Carefully</button><button class="${b.hard ? 'on' : ''}" data-a="hard">Hard</button></span></div><p class="faint" style="font-size:13px">${MODE_NOTE[b.type]}</p>`;
       h += landRow(t);
@@ -944,7 +955,7 @@
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
-      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts it richly, and electronics need a mined vein.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
+      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
         : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
@@ -1133,6 +1144,7 @@
     $('boardRows').innerHTML = S.ROLES.filter(r => have[r.id].n > 0).map(r => `<span>${r.name}${have[r.id].vets ? ` <small class="good">${have[r.id].vets} veteran${have[r.id].vets > 1 ? 's' : ''}</small>` : ''}</span><span class="ctl"><button class="step" data-r="${r.id}" data-d="-1" aria-label="Fewer ${r.name}">−</button><span class="num">${manifest[r.id]} of ${have[r.id].n}</span><button class="step" data-r="${r.id}" data-d="1" aria-label="More ${r.name}">+</button></span>`).join('');
     $('launchBtn').textContent = `Launch with ${u}`;
   }
+  $('shipList').onclick = ev => { const b = ev.target.closest('[data-c]'); if (b && S.commission(st, b.dataset.c)) { snd('tick'); drainEvents(); hud(true); } };
   $('boardBtn').onclick = () => { paused = true; syncCtl(); fillSeats(); renderBoard(); veil('boardVeil', true); };
   $('boardFill').onclick = () => { fillSeats(); renderBoard(); };
   $('boardClose').onclick = () => { veil('boardVeil', false); paused = false; syncCtl(); };
@@ -1234,7 +1246,7 @@
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---------- frame ----------
-  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], novein: ['V', 'Needs a mined vein'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
+  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
   const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
   function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2()}px,${(1 - proj.y) / 2 * H2()}px) translate(-50%,-50%)`; }
