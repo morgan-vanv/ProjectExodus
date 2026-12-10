@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.blur{position:absolute;left:0;right:0;height:26%;pointer-events:none;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.blur{display:none;position:absolute;left:0;right:0;height:26%;pointer-events:none;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}body.soft .blur{display:block}
 .blur.t{top:0;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
 .blur.b{bottom:0;mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
 .panel{background:var(--panel);border:1px solid rgba(241,228,200,.1);border-top:2px solid var(--line);padding:10px 12px}
@@ -371,6 +371,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
     </div>
     <div id="menu" class="panel" hidden>
       <button id="muteBtn">Sound on</button>
+      <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution and soft edges.">Graphics: balanced</button>
       <button id="sizeBtn" title="Make every panel larger or smaller">Interface size: normal</button>
       <button id="helpBtn">How to play</button>
       <button id="newBtn">New colony</button>

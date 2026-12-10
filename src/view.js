@@ -31,8 +31,13 @@
   // ---------- three ----------
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Graphics: how many pixels are drawn (the picture is scaled up to the window), whether shadows are cast, and the soft top and bottom edges.
+  const GFX = [['low', 1.3e6, false, false], ['balanced', 3.7e6, true, false], ['high', 9e6, true, true]];
+  let gfxAt = 1;
+  try { const k = localStorage.getItem('tidefall-gfx'); if (k !== null && +k >= 0 && +k < GFX.length) gfxAt = +k; } catch (e) { /* no storage */ }
+  const pixelRatio = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1); return Math.max(0.5, Math.min(dpr, Math.sqrt(GFX[gfxAt][1] / Math.max(1, w * h)))); };
+  renderer.setPixelRatio(pixelRatio());
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 320);
   const cam = { theta: 0.55, phi: 0.9, dist: 56, target: new THREE.Vector3(0, 1.1, 0.8) };
@@ -51,7 +56,8 @@
   const SUN0 = new THREE.Color(0xffdfae), SUN1 = new THREE.Color(0xff8a5c);
 
   const mats = new Map();
-  const mat = c => { let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0, flatShading: true }); mats.set(c, m); } return m; };
+  const mat = c => { let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0, flatShading: true }); m.userData.plain = true; mats.set(c, m); } return m; };
+  const PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true }); // one material for every plain-coloured part, with the colour carried by the mesh
   const glow = c => new THREE.MeshBasicMaterial({ color: c });
   const riverMat = new THREE.MeshStandardMaterial({ color: 0x58b4e0, roughness: 0.4, metalness: 0, flatShading: true });
   const lakeMat = new THREE.MeshStandardMaterial({ color: 0x4fa6d8, roughness: 0.3, metalness: 0, flatShading: true });
@@ -125,9 +131,30 @@
   function hash(t, n) { const x = Math.sin(t.q * 127.1 + t.r * 311.7 + n * 74.7) * 43758.5453; return x - Math.floor(x); }
 
   const standQ = t => (t.stand < 0.3 ? 0 : Math.ceil(t.stand * 4));
+  // Trees, rocks and the like never move, so each tile's are welded into one mesh a material. A forest tile draws in two calls, not thirty.
+  const flat = new Map(), _m4 = new THREE.Matrix4(), _n3 = new THREE.Matrix3(), _v = new THREE.Vector3();
+  let shadowDirty = true;
+  function flatGeo(g) { let f = flat.get(g); if (!f) { const n = g.index ? g.toNonIndexed() : g; f = { pos: n.attributes.position.array, nor: n.attributes.normal.array }; flat.set(g, f); } return f; }
+  function bake(group, keep) {
+    const by = new Map();
+    for (const c of group.children) if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) { const m0 = c.material.userData.plain ? PAINT : c.material, key = m0.uuid + (c.castShadow ? 's' : 'f'); let a = by.get(key); if (!a) by.set(key, a = { material: m0, cast: c.castShadow, list: [] }); a.list.push(c); }
+    for (const { material, cast, list } of by.values()) {
+      if (list.length < 2 && material !== PAINT) continue;
+      if (list.length < 2 && list[0].material.userData.plain) continue;
+      let total = 0; for (const c of list) total += flatGeo(c.geometry).pos.length;
+      const pos = new Float32Array(total), nor = new Float32Array(total), col = material === PAINT ? new Float32Array(total) : null; let o = 0;
+      for (const c of list) {
+        c.updateMatrix(); _m4.copy(c.matrix); _n3.getNormalMatrix(_m4); const f = flatGeo(c.geometry);
+        for (let k = 0; k < f.pos.length; k += 3) { _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4); pos[o + k] = _v.x; pos[o + k + 1] = _v.y; pos[o + k + 2] = _v.z; _v.set(f.nor[k], f.nor[k + 1], f.nor[k + 2]).applyMatrix3(_n3).normalize(); nor[o + k] = _v.x; nor[o + k + 1] = _v.y; nor[o + k + 2] = _v.z; if (col) { const cc = c.material.color; col[o + k] = cc.r; col[o + k + 1] = cc.g; col[o + k + 2] = cc.b; } }
+        o += f.pos.length; group.remove(c);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; m.userData.baked = true; group.add(m);
+    }
+  }
   function decorate(t) {
     const d = t.v.decor;
-    while (d.children.length) d.remove(d.children[0]);
+    while (d.children.length) { const c = d.children[0]; if (c.userData.baked) c.geometry.dispose(); d.remove(c); }
     t.v.shoal = null; t.v.flow = null;
     const feat = S.knownFeat(st, t), wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.base.setHex(wetT ? 0x6d6753 : COLOR[t.terrain]).offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
@@ -200,6 +227,8 @@
     }
     if (feat === 'coal') for (let i = 0; i < 5; i++) { const a = i * 1.3 + hash(t, 6) * 2, r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3); part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
     if (t.sapling > 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
+    bake(d, t.v.flow ? t.v.flow.m : []);
+    shadowDirty = true;
   }
   // Ground that has been raised, cut or dug needs its column redrawn.
   function reshape(t) {
@@ -424,6 +453,7 @@
       v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
       v.rflame.scale.set(0.14, 0.7, 0.14); v.rflame.rotation.x = Math.PI; v.rflame.position.y = -0.1; v.rflame.visible = false; r.add(v.rflame);
     }
+    { const keep = []; for (const x of Object.values(v)) { if (x && x.isObject3D) keep.push(x); else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y); } bake(g, keep); shadowDirty = true; } // weld the parts of the model that never move
     g.position.set(b.tile.x, topY(b.tile), b.tile.z);
     g.rotation.y = turn;
     g.scale.setScalar(0.01);
@@ -433,13 +463,15 @@
   }
   function setPips(v) {
     const n = v.b.level; v.level = n;
-    while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
+    const scrap = grp => { for (const c of grp.children) if (c.userData.baked) c.geometry.dispose(); };
+    scrap(v.pips); while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
     if (v.b.type === 'lander') return;
-    if (v.extras) v.g.remove(v.extras);
+    if (v.extras) { scrap(v.extras); v.g.remove(v.extras); }
     v.extras = new THREE.Group(); v.g.add(v.extras);
     if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
     if (n >= 3) { part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42); part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42); }
     for (let i = 0; i < n; i++) { const a = 2.1 + (i - (n - 1) / 2) * 0.3; const p = new THREE.Mesh(GEO.box, pipMat); p.scale.set(0.11, 0.05, 0.11); p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8); p.rotation.y = -a; v.pips.add(p); }
+    bake(v.extras, []); bake(v.pips, []); shadowDirty = true;
   }
 
   function buildWorld() {
@@ -1414,11 +1446,14 @@
     document.documentElement.style.setProperty('--ui', UI);
     $('sizeBtn').textContent = `Interface size: ${SIZES[sizeAt][0]}`;
   }
+  function syncGfx() { const g = GFX[gfxAt]; sun.castShadow = g[2]; shadowDirty = true; document.body.classList.toggle('soft', g[3]); $('gfxBtn').textContent = `Graphics: ${g[0]}`; }
+  $('gfxBtn').onclick = ev => { ev.stopPropagation(); gfxAt = (gfxAt + 1) % GFX.length; try { localStorage.setItem('tidefall-gfx', gfxAt); } catch (e) { /* fine */ } syncGfx(); };
+  syncGfx();
   $('sizeBtn').onclick = ev => { ev.stopPropagation(); sizeAt = (sizeAt + 1) % SIZES.length; try { localStorage.setItem('tidefall-size', sizeAt); } catch (e) { /* fine */ } syncSize(); };
   addEventListener('resize', syncSize); syncSize();
   const menuShow = on => { $('menu').hidden = !on; $('menuBtn').classList.toggle('on', on); $('menuBtn').setAttribute('aria-expanded', on); };
   $('menuBtn').onclick = ev => { ev.stopPropagation(); menuShow($('menu').hidden); };
-  $('menu').addEventListener('click', ev => { if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn') menuShow(false); });
+  $('menu').addEventListener('click', ev => { if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false); });
   addEventListener('pointerdown', ev => { if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false); });
   function syncCtl() {
     $('pauseBtn').innerHTML = paused ? '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; $('pauseBtn').classList.toggle('on', paused); $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -1575,6 +1610,7 @@
   let last = performance.now(), hudT = 0, time = 0, droughtOn = null;
   const markEl = document.createElement('div'); markEl.className = 'mark'; markEl.textContent = '◆';
   function resize() {
+    const want = pixelRatio(); if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
     const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
     if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 46 : 30; camera.updateProjectionMatrix(); }
   }
@@ -1587,22 +1623,25 @@
     try { toast(`Something went wrong: ${msg}. The game carries on. Please pass this message on.`, 'bad'); } catch (x) { /* nothing to show it with */ }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
+  let shadowTick = 0, fitsFor = null, fitsAt = -1; const fits = new Set();
+  const PERF = { tick: 0, ticks: 0, hud: 0, huds: 0, render: 0, frame: 0, frames: 0, calls: 0, tris: 0 };
   function frame(now) { try { frameBody(now); } catch (e) { reportError(e); } requestAnimationFrame(frame); }
   function frameBody(now) {
+    const pf0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
     resize();
     const blocked = paused || launching || st.over || document.querySelector('.veil.show');
     if (!blocked) {
       acc += dt * speed; let n = 0;
       while (acc >= 0.25 && n++ < 8) {
-        acc -= 0.25; S.tick(st, 0.25);
+        acc -= 0.25; { const p0 = performance.now(); S.tick(st, 0.25); PERF.tick += performance.now() - p0; PERF.ticks++; }
         seaSpeed += ((st.sea - seaPrev) / 0.25 - seaSpeed) * 0.05; seaPrev = st.sea;
       }
       if (acc > 1) acc = 0;
       drainEvents();
       saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; save(); }
     }
-    hudT += dt; if (hudT > 0.25) { hudT = 0; hud(); }
+    hudT += dt; if (hudT > 0.25) { hudT = 0; const p0 = performance.now(); hud(); PERF.hud += performance.now() - p0; PERF.huds++; }
     if (climCur) { const held = !!document.querySelector('.veil.show'); $('climAlert').querySelector('i').style.animationPlayState = held ? 'paused' : 'running'; if (held) climT += dt * 1000; else if (performance.now() > climT) dropClim(); }
     if (droughtOn !== !!st.fx.drought) { droughtOn = !!st.fx.drought; riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0); fallMat.opacity = droughtOn ? 0 : 0.8; }
 
@@ -1622,6 +1661,7 @@
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
     for (const el of cluLabels) { let x = 0, z = 0, y = 0; for (const i of el.c.tiles) { const t = st.list[i]; x += t.x; z += t.z; y = Math.max(y, topY(t)); } const n = el.c.tiles.length; place2d(el, x / n, Math.max(y, wy) + 1.25, z / n); }
+    if (tool !== fitsFor || time - fitsAt > 0.25) { fitsFor = tool; fitsAt = time; fits.clear(); if (tool) for (const t of st.list) if (t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) fits.add(t); }
     for (const t of st.list) {
       const v = t.v, m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
@@ -1639,7 +1679,7 @@
       const wash = S.awash(st, t), near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
       if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
-      if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
+      if (tool && fits.has(t)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
       if (hiTypes && t.b && hiTypes.has(t.b.type)) { if (performance.now() > hiUntil) hiTypes = null; else { e = 0x8a3210; flick = 0.5 + 0.5 * pulse; } }
       if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
@@ -1716,7 +1756,8 @@
     }
 
     placeCam();
-    renderer.render(scene, camera);
+    if (shadowDirty || ++shadowTick >= 6) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowTick = 0; }
+    { const p0 = performance.now(); renderer.render(scene, camera); PERF.render += performance.now() - p0; PERF.frames++; PERF.calls = renderer.info.render.calls; PERF.lo = Math.min(PERF.lo || 1e9, PERF.calls); PERF.hi = Math.max(PERF.hi || 0, PERF.calls); PERF.tris = renderer.info.render.triangles; PERF.frame += performance.now() - pf0; }
   }
 
   $('ladder').innerHTML = '<i></i>'.repeat(16);
@@ -1726,6 +1767,6 @@
   syncCtl();
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   addEventListener('pagehide', save);
-  window.__tidefall = { get st() { return st; }, S, settle() { S.settle(st); drainEvents(); hud(true); }, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
+  window.__tidefall = { get st() { return st; }, S, census() { const o = {}; const viewRoots = new Map(); for (const x of views.values()) { viewRoots.set(x.g, 'site'); if (x.pips) viewRoots.set(x.pips, 'pips'); } scene.traverse(x => { if (!x.isMesh) return; for (let y = x; y; y = y.parent) if (!y.visible) return; let kind = 'other'; if (tileMeshes.includes(x)) kind = 'tile'; else for (let y = x; y; y = y.parent) { if (viewRoots.has(y)) { kind = viewRoots.get(y) + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested'); break; } if (st.list.some(t => t.v.decor === y)) { kind = 'decor' + (x.userData.baked ? ' welded' : x.castShadow ? ' loose' : ' flat'); break; } } o[kind] = (o[kind] || 0) + 1; }); return o; }, perf(reset) { const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries }; o.seen = 0; o.tiles = tileMeshes.length; o.casters = 0; scene.traverse(x => { if (x.isMesh) { o.meshes++; let vis = true; for (let y = x; y; y = y.parent) if (!y.visible) { vis = false; break; } if (vis) { o.seen++; if (x.castShadow) o.casters++; } } }); if (reset) for (const k of Object.keys(PERF)) PERF[k] = 0; return o; }, settle() { S.settle(st); drainEvents(); hud(true); }, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
   requestAnimationFrame(frame);
 })();
