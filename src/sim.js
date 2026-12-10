@@ -131,7 +131,7 @@
   const CLUSTER_AT = [3, 5], FAR = 0.5;
   // Growing a site is worth more than building a second one: output by level, against 1, 2, 3 crews.
   // Good neighbours count for half as much again as their listed worth.
-  const LEVELUP = [1, 2.5, 4.5], ADJ = 1.5;
+  const LEVELUP = [1, 2, 3], ADJ = 1.5;
   const MAXLVL = 3, UP_GROWTH = 1.6, WIDE_GROWTH = 1.08, STORE = 250;
 
   const BRANCHES = { industry: 'Industry', ecology: 'Ecology', society: 'Society', space: 'Space' };
@@ -1425,7 +1425,7 @@
 
   // How a run is remembered: who lived, how fast, who was lost on the way, and what was in the stores at the end.
   const WORTH = { food: 0.03, timber: 0.03, stone: 0.03, ore: 0.03, oil: 0.05, fuel: 0.08, know: 0.1, steel: 0.15, helium: 0.15, elec: 0.3, propellant: 0.3 };
-  const DEATH_COST = 15, PAR_MIN = 38;
+  const DEATH_COST = 15, PAR_MIN = 45;
   const deaths = st => st.stats.starved + st.stats.exposed + (st.stats.sick || 0) + (st.stats.buried || 0) + (st.stats.drowned || 0);
   function rating(st) {
     const o = st.over || {}, min = Math.max(1, st.t / 60), clock = `${Math.floor(st.t / 60)}:${String(Math.floor(st.t % 60)).padStart(2, '0')}`;

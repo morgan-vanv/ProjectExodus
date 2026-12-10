@@ -91,9 +91,9 @@ for (const id of Object.keys(S.EVENTS)) {
   const seam = st.list.find(t => t.feat === 'coal' && !t.b);
   check(seam && S.canPlace(st, 'storehouse', seam).ok && S.effect(st, 'storehouse', seam, 1).pips.some(p => /coal seam/.test(p.text)), 'a storehouse can stand on a coal seam, with a warning');
   const f = st.list.find(t => S.canPlace(st, 'farm', t).ok), e1 = S.effect(st, 'farm', f, 1).val, e2 = S.effect(st, 'farm', f, 2).val, e3 = S.effect(st, 'farm', f, 3).val;
-  check(Math.abs(e2 / e1 - 2.5) < 0.01 && Math.abs(e3 / e1 - 4.5) < 0.01, `levels are worth 1, 2.5, 4.5 (${(e2 / e1).toFixed(2)}, ${(e3 / e1).toFixed(2)})`);
+  check(Math.abs(e2 / e1 - 2) < 0.01 && Math.abs(e3 / e1 - 3) < 0.01, `levels are worth 1, 2, 3 (${(e2 / e1).toFixed(2)}, ${(e3 / e1).toFixed(2)})`);
 }
-// growing a site is never worth less than its extra crews: level 2 and 3 give at least 2.5 and 4.5 times level 1 in the same spot
+// growing a site is never worth less than its extra crews: level 2 and 3 give at least 2 and 3 times level 1 in the same spot
 {
   const st = S.create(4);
   for (const k in st.res) st.res[k] = 500;
@@ -106,7 +106,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
     const [t, v1] = spots[0], v2 = S.effect(st, ty, t, 2).potential, v3 = S.effect(st, ty, t, 3).potential;
-    check(v2 >= v1 * 2.45 && v3 >= v1 * 4.4, `levels: ${d.name} gives ${(v2 / v1).toFixed(2)} and ${(v3 / v1).toFixed(2)} times at levels 2 and 3`);
+    check(v2 >= v1 * 1.95 && v3 >= v1 * 2.9, `levels: ${d.name} gives ${(v2 / v1).toFixed(2)} and ${(v3 / v1).toFixed(2)} times at levels 2 and 3`);
     got.push(ty);
   }
   console.log(`levels: ${got.length} kinds of site checked`);
