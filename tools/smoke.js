@@ -22,7 +22,9 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const t in S.TECH) st.tech[t] = true;
     st.pop = 30; st.warm = 30;
     const put = ty => { const t = st.list.find(t => S.canPlace(st, ty, t).ok); return t && S.place(st, ty, t); };
-    for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
+    for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
+    put('coalplant'); put('nuclear'); // one of the engines, grown into a nuclear plant
+    for (const k in st.res) st.res[k] = 250;
     const herd = st.list.find(t => t.feat === 'herd'); if (herd) S.place(st, 'pasture', herd);
     const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => S.canPlace(st, 'rig', t).ok); if (oil) S.place(st, 'rig', oil);
     const wall = st.list.find(t => S.canWork(st, 'levee', t).ok && S.nbrs(st, t).some(S.isWater)); if (wall) S.work(st, 'levee', wall);
@@ -70,22 +72,12 @@ for (const id of Object.keys(S.EVENTS)) {
   check(c && c.kind === 'forest' && c.res.timber === Math.round(S.WOOD * f.stand * S.HAND), 'felling by hand offers 60% of the stand');
   check(S.consume(st, f) && f.terrain === 'meadow' && st.res.timber > had, 'felling by hand clears the stand and pays timber');
 }
-// nothing is hauled to the ship until a part is commissioned, and the research queue's next cost is left alone
+// boats, seams, and the data behind clusters and neighbours
 {
   const st = S.create(2); S.settle(st);
   for (const k in st.res) st.res[k] = 280;
-  for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
+  for (const t in S.TECH) st.tech[t] = true;
   st.pop = 30;
-  const pad = st.list.find(t => S.canPlace(st, 'pad', t).ok); S.place(st, 'pad', pad);
-  const src = S.nbrs(st, pad).find(n => n && S.canPlace(st, 'burner', n).ok); if (src) S.place(st, 'burner', src);
-  S.setPriority(st, 'pad', 3);
-  for (let k = 0; k < 400; k++) { S.tick(st, 0.25); st.res.food = 280; }
-  check(S.COMP_ORDER.every(c => !Object.keys(st.ship.comp[c].got).length), 'ship: nothing hauled while every part is on hold');
-  check(S.commission(st, 'hull') && st.ship.comp.hull.on, 'ship: the hull can be commissioned');
-  delete st.tech.grid; st.queue = ['grid']; st.res.know = 0; st.res.steel = 280;
-  for (let k = 0; k < 800; k++) { S.tick(st, 0.25); st.res.food = 280; }
-  check((st.ship.comp.hull.got.steel || 0) > 50, `ship: the hull takes steel once commissioned (${Math.round(st.ship.comp.hull.got.steel || 0)})`);
-  check(st.res.steel >= S.TECH.grid.cost.steel + st.keep.steel - 1, `ship: steel for the queued project is left alone (${Math.round(st.res.steel)} kept)`);
   const boatSea = st.list.find(t => t.flooded && !t.feat && !t.b), shoal = st.list.find(t => t.feat === 'shoal' && !t.b);
   check(!S.canPlace(st, 'boat', boatSea).ok && S.canPlace(st, 'boat', shoal).ok, 'boats go on shoals and nowhere else');
   const seam = st.list.find(t => t.feat === 'coal' && !t.b);
@@ -102,8 +94,11 @@ for (const id of Object.keys(S.EVENTS)) {
   const got = [];
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
-    if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
-    const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat')) continue;
+    // a refit is measured where its first site could stand; a site that must stand beside another, wherever the ground allows
+    let root = ty; while (S.DEFS[root].from) root = S.DEFS[root].from;
+    const fits = t => { const c = S.canPlace(st, root, t); return c.ok || /^Must stand beside/.test(c.why || ''); };
+    const spots = st.list.filter(fits).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
     const [t, v1] = spots[0], v2 = S.effect(st, ty, t, 2).potential, v3 = S.effect(st, ty, t, 3).potential;
     check(v2 >= v1 * 1.95 && v3 >= v1 * 2.9, `levels: ${d.name} gives ${(v2 / v1).toFixed(2)} and ${(v3 / v1).toFixed(2)} times at levels 2 and 3`);
@@ -121,7 +116,6 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const [ty, d] of Object.entries(S.DEFS)) if (d.tech === id) for (const r of Object.keys(d.cost).concat(Object.keys(d.inp || {}))) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks the ${d.name}, which needs ${r}`);
     for (const [k, L] of Object.entries(S.LANDWORK)) if (L.tech === id) for (const r of Object.keys(L.cost)) check(makeable(r, line), `research: ${S.TECH[id].name} unlocks ${L.name}, which needs ${r}`);
   }
-  for (const [c, d] of Object.entries(S.COMPONENTS)) for (const r of Object.keys(d.cost)) check(makeable(r, before(d.req)), `ship: ${d.name} needs ${r}, which ${S.TECH[d.req].name} does not lead to`);
   // the queue starts what it can, and does not wait behind a project that is short of goods
   const st = S.create(6); S.settle(st);
   st.res.know = 500; st.res.timber = 0;
@@ -136,8 +130,13 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k in st.res) st.res[k] = 900;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 60;
-  const chain = [st.list.find(t => S.canPlace(st, 'lab', t).ok)];
-  while (chain.length < 5) { const nx = S.nbrs(st, chain[chain.length - 1]).find(n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n))); if (!nx) break; chain.push(nx); }
+  // a row of five that never touches itself except end to end, from the first start that allows one
+  let chain = [];
+  for (const start of st.list.filter(t => S.canPlace(st, 'lab', t).ok)) {
+    chain = [start];
+    while (chain.length < 5) { const nx = S.nbrs(st, chain[chain.length - 1]).find(n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n))); if (!nx) break; chain.push(nx); }
+    if (chain.length === 5) break;
+  }
   check(chain.length === 5, 'clusters: found a row of five tiles for labs');
   const seen = [];
   for (const t of chain) { S.place(st, 'lab', t); S.tick(st, 0.25); for (const e of st.events) if (e.type === 'combo') seen.push(e.name); st.events.length = 0; }
@@ -154,7 +153,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(S.optCost(large, S.EVENTS.storm.options[0]).timber > S.optCost(small, S.EVENTS.storm.options[0]).timber, 'events: costs scale with the colony');
   for (const [id, E] of Object.entries(S.EVENTS)) if (E.decision) { const last = E.options[E.options.length - 1]; check(!last.need && !Object.keys(S.optCost(large, last)).length, `events: the last option of ${id} is always open`); }
 }
-// the zero start: nothing and nobody until a tree is felled and the first habitat stands; no ending but death or the ship
+// the zero start: nothing and nobody until a tree is felled and the first habitat stands; no ending but death
 {
   const st = S.create(8);
   check(st.pop === 0 && st.res.timber === 0 && st.res.food === 0 && st.bld.length === 0, 'start: nothing and nobody');
@@ -168,6 +167,76 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 120; st.house = 200; for (let i = 0; i < 400 && !st.over; i++) { st.res.food = 300; S.tick(st, 1); }
   check(!st.over, 'endless: a large, fed colony never ends the game by itself');
   console.log('start: zero start and endless play checked');
+}
+// lineages: a refit keeps the site and its level, a beside-build needs its neighbour, and big plants reach further
+{
+  const st = S.create(3); S.settle(st);
+  for (const k in st.res) st.res[k] = 300;
+  for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
+  st.pop = 60;
+  for (const [ty, d] of Object.entries(S.DEFS)) {
+    if (d.from) check(S.DEFS[d.from] && S.NEXT[d.from].includes(ty), `lineage: ${ty} refits a real site`);
+    if (d.beside) for (const x of d.beside) check(S.DEFS[x], `lineage: ${ty} stands beside a real site`);
+    check(!d.tech || S.TECH[d.tech], `lineage: ${ty} is unlocked by a real project`);
+  }
+  // camp to sawmill to mill, in place
+  const spot = st.list.filter(t => S.canPlace(st, 'camp', t).ok).sort((a, b) => S.effect(st, 'camp', b, 1).val - S.effect(st, 'camp', a, 1).val)[0];
+  const camp = S.place(st, 'camp', spot); S.upgrade(st, spot);
+  const id = camp.id, v0 = S.effect(st, 'camp', spot, 2).val;
+  check(!S.canPlace(st, 'sawmill', st.list.find(t => !t.b && !t.flooded && t.terrain === 'meadow')).ok, 'lineage: a sawmill needs a camp under it');
+  check(!!S.place(st, 'sawmill', spot) && spot.b.id === id && spot.b.type === 'sawmill' && spot.b.level === 2, 'lineage: a camp refits into a sawmill on the same tile, keeping its level');
+  const v1 = S.effect(st, 'sawmill', spot, 2).val;
+  check(v1 > v0 * 1.5, `lineage: the sawmill cuts much more than the camp (${(v0 * 60).toFixed(1)} to ${(v1 * 60).toFixed(1)} a minute)`);
+  check(st.stats.reached.sawmill && S.tierOfType('mill') === 3 && S.tierOfType('fusion') === 4, 'lineage: tiers are counted');
+  // a plantation must stand beside the timber line
+  const lone = st.list.find(t => S.DEFS.plantation.on.includes(t.terrain) && !t.b && !t.river && !t.feat && !S.nbrs(st, t).some(n => n && n.b));
+  const near = S.nbrs(st, spot).find(n => n && !n.b && S.DEFS.plantation.on.includes(n.terrain) && !n.river && !n.feat);
+  check(lone && !S.canPlace(st, 'plantation', lone).ok, 'lineage: a plantation alone is refused');
+  check(!near || S.canPlace(st, 'plantation', near).ok, 'lineage: a plantation beside a sawmill is allowed');
+  // a coal plant reaches two tiles; a steam engine only one
+  const lone2 = t => !S.powerAt(st, t).length && !S.within(st, t, 3).some(n => n.b && S.SOURCES.includes(n.b.type));
+  const site = st.list.find(t => S.canPlace(st, 'burner', t).ok && lone2(t) && S.within(st, t, 2).some(n => S.hexDist(n, t) === 2 && S.canPlace(st, 'lab', n).ok));
+  check(!!site, 'power: found room to test reach');
+  const eng = S.place(st, 'burner', site);
+  const two = S.within(st, site, 2).find(n => S.hexDist(n, site) === 2 && S.canPlace(st, 'lab', n).ok);
+  const lab = two && S.place(st, 'lab', two);
+  check(lab && S.effect(st, 'lab', two, 1).unplugged, 'power: a steam engine does not reach two tiles');
+  check(!!S.place(st, 'coalplant', site) && eng.type === 'coalplant' && !S.effect(st, 'lab', two, 1).unplugged, 'power: a coal plant does');
+  st.res.fuel = 300; S.recompute(st); for (let k = 0; k < 20; k++) S.tick(st, 0.25);
+  check(lab.out > 0 && st.power.supply >= 30, `power: the lab two tiles away runs (${st.power.supply.toFixed(0)} supply)`);
+  // nuclear burns uranium, and a meltdown can happen
+  st.res.uranium = 50; check(!!S.place(st, 'nuclear', site), 'power: a coal plant refits into a nuclear plant'); S.recompute(st);
+  for (let k = 0; k < 40; k++) S.tick(st, 0.25);
+  check(st.res.uranium < 50 && st.power.supply >= 90, `power: the nuclear plant burns uranium (${st.res.uranium.toFixed(2)} left, ${st.power.supply.toFixed(0)} supply)`);
+  check(st.list.some(t => t.feat === 'uranium'), 'map: uranium seams are laid down');
+  const sc = S.rating(st);
+  check(sc.parts.some(p => p.label === 'Built up the lines' && p.pts > 0) && sc.score > 0, `score: building up the lines counts (${sc.score})`);
+  console.log(`lineage: camp ${(v0 * 60).toFixed(1)} → sawmill ${(v1 * 60).toFixed(1)} timber a minute at level 2; score ${sc.score} ${sc.title}`);
+}
+// what each person adds to the warming: less in better homes, and less with enough clean power for them
+{
+  const st = S.create(4); S.settle(st);
+  for (const k in st.res) st.res[k] = 300;
+  for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
+  const home = st.bld.find(b => b.type === 'habitat'); st.pop = 6; S.recompute(st);
+  const w0 = S.warming(st).people, r0 = home.rooms;
+  check(S.place(st, 'apartments', home.tile) && home.type === 'apartments', 'homes: a habitat refits into apartments');
+  S.recompute(st); const w1 = S.warming(st).people, r1 = home.rooms;
+  check(r1 > r0 * 1.8 && w1 < w0 * 0.75, `homes: apartments hold more and their people warm less (rooms ${r0} to ${r1}, ${(w0 * 60).toFixed(3)} to ${(w1 * 60).toFixed(3)} a minute)`);
+  for (const k in st.res) st.res[k] = 300;
+  check(S.place(st, 'arcology', home.tile) && home.type === 'arcology', 'homes: apartments refit into an arcology');
+  S.recompute(st); const w2 = S.warming(st).people;
+  check(w2 < w1 * 0.6, `homes: an arcology's people warm less again (${(w2 * 60).toFixed(3)} a minute)`);
+  // clean power per person: a wind turbine helps a little, a lot of clean power helps a lot, steam engines not at all
+  const before = S.footprint(st).power;
+  const eng = st.list.find(t => S.canPlace(st, 'burner', t).ok); S.place(st, 'burner', eng); st.pop = 6; S.recompute(st);
+  check(Math.abs(S.footprint(st).power - before) < 1e-9, 'power: a steam engine does not cut the footprint');
+  const site = st.list.find(t => S.canPlace(st, 'turbine', t).ok && t.elev >= 6) || st.list.find(t => S.canPlace(st, 'turbine', t).ok); S.place(st, 'turbine', site); S.recompute(st);
+  const fpw = S.footprint(st);
+  check(fpw.power < 1 && fpw.power >= 1 - S.CLEAN_CUT, `power: clean power cuts the footprint (${fpw.perHead.toFixed(2)} clean power a head, footprint ×${fpw.power.toFixed(2)})`);
+  st.pop = 200; S.recompute(st);
+  check(S.footprint(st).power > fpw.power, 'power: the same clean power spread over more people cuts less');
+  console.log(`footprint: habitat ${(w0 * 60).toFixed(3)}, apartments ${(w1 * 60).toFixed(3)}, arcology ${(w2 * 60).toFixed(3)} warming a minute for 6 people`);
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

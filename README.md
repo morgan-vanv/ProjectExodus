@@ -1,6 +1,6 @@
 # Project Exodus
 
-**Tidefall** is a playable prototype: land five colonists on a quiet island, build a colony, and get your people off the world before the sea you raised takes it. Nothing is wrong with the island until you industrialise. How hard you push is up to you.
+**Tidefall** is a playable prototype: land on a quiet island, build a colony, and grow it into an industrial power before the sea you raised takes it. There is no way off: the score is how far you got. Nothing is wrong with the island until you industrialise. How hard you push is up to you.
 
 Play it at the GitHub Pages URL for this repository. `Tidefall.html` at the same address is the whole game in one file, for passing around.
 

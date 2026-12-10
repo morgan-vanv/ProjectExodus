@@ -1,25 +1,31 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
-  const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
+  const { DEFS, RES, TECH, EVENTS } = S;
   const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v11', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
-    habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
+    habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', apartments: 'M5 21V5h9v16M14 21V9h5v12M3 21h18M8 8h3M8 12h3M8 16h3M16 12h1M16 16h1', arcology: 'M12 2l5 6v13H7V8ZM9 21v-4h6v4M10 11h4M10 14h4M4 21h16M12 5v2', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
     wheel: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7',
     mine: 'M3 19 9 8l4 6 3-4 5 9Z', pit: 'M3 20h18M6 20 12 6l6 14M9 13h6M12 6V3', kiln: 'M5 20V12a7 7 0 0 1 14 0v8ZM10 20v-4h4v4M12 5V2', arc: 'M4 20V10h16v10ZM13 3 9 11h4l-2 6', smelter: 'M4 20V11l5 3v-3l5 3V5h4v15Z', factory: 'M7 7h10v10H7ZM10 10h4v4h-4ZM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
     burner: 'M13 2 5 14h6l-1 8 8-12h-6Z', turbine: 'M12 12v9M12 12V3M12 12l8 4M12 12l-8 4', storehouse: 'M3 10 12 4l9 6v10H3Z M8 20v-6h8v6M8 17h8',
     lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3', refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
-    still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6', pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
+    still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6',
+    sawmill: 'M3 20h18M5 20v-8h9v8M14 14a4 4 0 1 0 8 0 4 4 0 0 0-8 0M18 10v8', mill: 'M3 20h18M4 20V11l4-3v3l4-3v3l4-3v12M18 20V5h2v15M7 15h2M11 15h2',
+    plantation: 'M5 20v-4M5 16l-2-4h4ZM12 20v-4M12 16l-2-4h4ZM19 20v-4M19 16l-2-4h4ZM5 10l-2-4h4ZM12 10l-2-4h4ZM19 10l-2-4h4Z', grove: 'M12 21V9M12 9c-5 0-7-3-7-6 4 0 7 2 7 6ZM12 13c4 0 7-2 7-6-4 0-7 2-7 6ZM8 21h8',
+    coalplant: 'M3 20h18M4 20v-8h10v8M6 12V4h2v8M10 12V6h2v6M15 20v-5h5v5', nuclear: 'M5 20c1-4 1-8 0-14h7c-1 6-1 10 0 14ZM14 20v-5a3 3 0 0 1 6 0v5M3 20h18M8 3c0-1 2-1 2 0',
+    fusion: 'M12 12m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 3a9 4 0 1 0 0.1 0M3 12a9 4 90 1 0 0 0.1M5 19l14-14', dam: 'M3 6h18M3 6l3 14h12l3-14M8 10h8M9 14h6M2 20h20',
+    windfarm: 'M6 21v-9M6 12l-4-3M6 12l4-3M6 12v-5M17 21v-11M17 10l-4-3M17 10l4-3M17 10V5M3 21h18', tidal: 'M2 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 13V5h10v8M12 5V2M10 9h4',
+    umine: 'M3 19 9 8l4 6 3-4 5 9ZM12 4a2 2 0 1 0 0.1 0',
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
-    quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
+    quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3', canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6', level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = { meadow: 'Meadow', forest: 'Forest', hill: 'Hills', peak: 'Peak', barren: 'Parched ground', sea: 'Open sea', lake: 'Pond', marsh: 'Marsh' };
-  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', oil: 'Oil' };
+  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', oil: 'Oil', uranium: 'A uranium seam' };
   const COLOR = { meadow: 0x86ab5c, forest: 0x557f49, hill: 0xa3956c, peak: 0x8b8a91, barren: 0xc0a56f, sea: 0x3f6f78, lake: 0x6d6753, marsh: 0x6f8f5a };
-  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', propellant: '#f58fb0', oil: '#8f8496' };
+  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', uranium: '#c4f27a', oil: '#8f8496' };
   const LW = S.LANDWORK;
   const costHtml = c => Object.entries(c).map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -113,7 +119,7 @@
   $('mapRoll').onclick = () => { pickSeed = ((pickSeed * 7 + 13) % 99991) | 0; drawMaps(); };
   $('mapGo').onclick = () => { veil('mapVeil', false); newGame(pickSeed, pickMap); started = true; paused = false; syncCtl(); snd('tick'); };
   $('mapBack').onclick = () => { veil('mapVeil', false); if (st.over) veil('endVeil', true); else if (!started) veil('intro', true); };
-  let speed = 1, paused = true, started = false, tool = null, sel = null, hover = null, launching = null, acc = 0, saveAcc = 0, drawer = false;
+  let speed = 1, paused = true, started = false, tool = null, sel = null, hover = null, acc = 0, saveAcc = 0, drawer = false;
   const topY = t => S.groundLevel(t) * H;
   const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch (e) { return null; } })();
   function save() { if (!store || !st || !started) return; try { if (st.over) store.removeItem(SAVE_KEY); else store.setItem(SAVE_KEY, S.serialize(st)); } catch (e) { /* saving is a convenience only */ } }
@@ -192,6 +198,7 @@
       else for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = t.b ? 0.66 : i ? 0.36 : 0; part(d, 'cyl', oilMat, 0.1 + hash(t, i + 3) * 0.1, 0.012, 0.09 + hash(t, i + 8) * 0.08, Math.cos(a) * r, 0.008, Math.sin(a) * r).castShadow = false; }
     }
     if (feat === 'coal') for (let i = 0; i < 5; i++) { const a = i * 1.3 + hash(t, 6) * 2, r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3); part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
+    if (feat === 'uranium') for (let i = 0; i < 4; i++) { const a = i * 1.5 + hash(t, 6) * 2, r = (t.b ? 0.64 : 0.22) + hash(t, i + 30) * (t.b ? 0.08 : 0.28); part(d, 'rock', i % 2 ? glow(0xc4f27a) : 0x4e5a3a, 0.09, 0.08, 0.09, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
     if (t.sapling > 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
   }
   // Ground that has been raised, cut or dug needs its column redrawn.
@@ -241,7 +248,6 @@
     bad() { tone(196, 0, 0.55, 'triangle', 0.26); tone(185, 0.02, 0.55, 'triangle', 0.2); },
     flood() { hiss(0, 1.1, 240, 0.55); tone(70, 0, 0.9, 'sine', 0.3, 45); },
     land() { hiss(0, 0.3, 500, 0.4); tone(110, 0, 0.22, 'sine', 0.4, 70); },
-    launch() { hiss(0, 4, 260, 0.7); tone(60, 0, 4, 'sawtooth', 0.12, 240); },
     tick() { tone(1200, 0, 0.04, 'sine', 0.06); },
   };
   function snd(name, soft) {
@@ -259,9 +265,9 @@
   $('muteBtn').onclick = () => { muted = !muted; if (store) try { store.setItem('tidefall-mute', muted ? '1' : '0'); } catch (e) { /* fine */ } syncMute(); if (!muted) snd('tick'); };
   syncMute();
 
-  function addSmoke(v, g, x, y, z) {
+  function addSmoke(v, g, x, y, z, color) {
     v.smoke = []; v.smokeAt = [x, y, z];
-    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(GEO.puff, new THREE.MeshBasicMaterial({ color: 0x4b4743, transparent: true, opacity: 0 })); p.position.set(x, y, z); g.add(p); v.smoke.push(p); }
+    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(GEO.puff, new THREE.MeshBasicMaterial({ color: color || 0x4b4743, transparent: true, opacity: 0 })); p.position.set(x, y, z); g.add(p); v.smoke.push(p); }
   }
   function model(b) {
     const g = new THREE.Group(), v = { g, b, born: 0, level: 0 };
@@ -375,21 +381,73 @@
       for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; const l = part(g, 'box', 0xb8862e, 0.035, 0.95, 0.035, Math.cos(a) * 0.17, y0 + 0.45, Math.sin(a) * 0.17); l.rotation.z = Math.cos(a) * 0.16; l.rotation.x = -Math.sin(a) * 0.16; }
       part(g, 'box', 0x55524c, 0.2, 0.05, 0.2, 0, y0 + 0.92, 0); part(g, 'cyl', 0xd8dde0, 0.025, 0.9, 0.025, 0, y0 + 0.42, 0);
       part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12); part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
-    } else if (ty === 'cryo') {
-      part(g, 'box', 0x8f979b, 0.74, 0.08, 0.62, 0, 0.04, 0);
-      for (const [x, z, h] of [[-0.24, -0.1, 0.5], [0.06, 0.14, 0.62], [0.3, -0.16, 0.42]]) { part(g, 'cyl', 0xf1f4f5, 0.13, h, 0.13, x, 0.08 + h / 2, z); part(g, 'dome', 0xf1f4f5, 0.13, 0.13, 0.13, x, 0.08 + h, z); part(g, 'cyl', glow(0x9fd8ff), 0.134, 0.03, 0.134, x, 0.2, z); }
-      part(g, 'box', 0x55524c, 0.56, 0.03, 0.03, 0.03, 0.36, 0);
-    } else if (ty === 'pad') {
+    } else if (ty === 'apartments') {
+      part(g, 'box', 0xd8c8a8, 0.46, 0.62, 0.4, -0.14, 0.31, -0.06); part(g, 'box', 0xcbb894, 0.34, 0.42, 0.34, 0.3, 0.21, 0.22);
+      part(g, 'box', 0x8a4a34, 0.5, 0.04, 0.44, -0.14, 0.64, -0.06); part(g, 'box', 0x8a4a34, 0.38, 0.04, 0.38, 0.3, 0.44, 0.22);
+      for (const y of [0.18, 0.34, 0.5]) part(g, 'box', glow(0xffcf86), 0.3, 0.05, 0.02, -0.14, y, 0.15);
+      for (const y of [0.16, 0.3]) part(g, 'box', glow(0xffcf86), 0.2, 0.05, 0.02, 0.3, y, 0.395);
+    } else if (ty === 'arcology') {
       turn = 0;
-      part(g, 'cyl', 0x3b3e45, 0.86, 0.08, 0.86, 0, 0.04, 0);
-      part(g, 'box', 0xb8862e, 0.07, 1.3, 0.07, 0.52, 0.7, 0); part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 1.0, 0); part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 0.55, 0);
-      const r = v.rocket = new THREE.Group(); g.add(r);
-      v.body = part(r, 'cyl', 0xf0ece2, 0.17, 1, 0.17, 0, 0.5, 0);
-      v.nose = part(r, 'cone', 0xc9553a, 0.17, 0.32, 0.17, 0, 1, 0);
-      v.fins = [0, 1, 2].map(i => part(r, 'box', 0xc9553a, 0.04, 0.26, 0.2, Math.cos(i * 2.09) * 0.2, 0.2, Math.sin(i * 2.09) * 0.2));
-      v.fins.forEach((f, i) => { f.rotation.y = -i * 2.09 + Math.PI / 2; });
-      v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
-      v.rflame.scale.set(0.14, 0.7, 0.14); v.rflame.rotation.x = Math.PI; v.rflame.position.y = -0.1; v.rflame.visible = false; r.add(v.rflame);
+      part(g, 'cyl', 0x9aa6ad, 0.62, 0.12, 0.62, 0, 0.06, 0);
+      part(g, 'cyl', 0xd9dfe0, 0.34, 0.9, 0.34, 0, 0.55, 0); part(g, 'cyl', 0xc6cfd1, 0.26, 0.5, 0.26, 0, 1.25, 0); part(g, 'cone', 0xe9f0f1, 0.26, 0.3, 0.26, 0, 1.65, 0);
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; part(g, 'box', glow(0xffcf86), 0.02, 0.6, 0.06, Math.cos(a) * 0.345, 0.55, Math.sin(a) * 0.345).rotation.y = -a; }
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; part(g, 'cone', 0x5f9a5a, 0.1, 0.18, 0.1, Math.cos(a) * 0.5, 0.2, Math.sin(a) * 0.5); }
+    } else if (ty === 'sawmill' || ty === 'mill') {
+      const big = ty === 'mill';
+      part(g, 'box', big ? 0x7d8a90 : 0x8a6238, 0.62, big ? 0.34 : 0.26, 0.42, -0.1, big ? 0.17 : 0.13, -0.12);
+      if (big) { for (let i = -1; i <= 1; i++) part(g, 'box', 0x5f6a70, 0.2, 0.12, 0.42, -0.1 + i * 0.2, 0.4, -0.12).rotation.z = 0.5; part(g, 'cyl', 0x3f3a36, 0.06, 0.8, 0.06, 0.3, 0.4, -0.3); part(g, 'box', glow(0xffcf86), 0.36, 0.06, 0.02, -0.1, 0.16, 0.1); addSmoke(v, g, 0.3, 0.82, -0.3, 0xb9b2a6); }
+      else part(g, 'roof', 0x4f6b3a, 0.46, 0.22, 0.32, -0.1, 0.38, -0.12).rotation.y = Math.PI / 4;
+      v.spin = new THREE.Group(); v.spin.position.set(0.34, 0.24, 0.24); g.add(v.spin);
+      part(v.spin, 'cyl', 0xcfd6d8, 0.2, 0.02, 0.2, 0, 0, 0).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 4; i++) part(g, 'cyl', 0xa87440, 0.07, 0.6, 0.07, -0.32 + (i % 2) * 0.07, 0.07 + Math.floor(i / 2) * 0.13, 0.34).rotation.z = Math.PI / 2;
+    } else if (ty === 'plantation' || ty === 'grove') {
+      turn = 0; const gr = ty === 'grove';
+      part(g, 'cyl', 0x6d5a3a, 0.84, 0.03, 0.84, 0, 0.015, 0);
+      for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) {
+        const x = c * 0.36 + (r % 2 ? 0.1 : 0), z = r * 0.34, h = gr ? 0.5 + hash(b.tile, r * 3 + c + 9) * 0.15 : 0.3;
+        part(g, 'cyl', 0x5b4128, 0.025, h * 0.4, 0.025, x, h * 0.2, z);
+        part(g, 'cone', gr ? 0x3f9a7a : 0x6fa84f, gr ? 0.13 : 0.1, h * 0.8, gr ? 0.13 : 0.1, x, h * 0.4 + h * 0.4, z);
+      }
+      if (gr) part(g, 'box', glow(0x9ff2c8), 0.05, 0.05, 0.05, 0, 0.75, 0);
+    } else if (ty === 'coalplant') {
+      part(g, 'box', 0x5f5852, 0.66, 0.4, 0.46, -0.08, 0.2, 0.05); part(g, 'box', 0xc9553a, 0.68, 0.05, 0.48, -0.08, 0.38, 0.05);
+      part(g, 'cyl', 0x3f3a36, 0.1, 1.15, 0.1, 0.26, 0.58, -0.25); part(g, 'cyl', 0x3f3a36, 0.08, 0.9, 0.08, 0.02, 0.45, -0.3);
+      part(g, 'box', glow(0xff8a3a), 0.4, 0.06, 0.02, -0.08, 0.16, 0.29); part(g, 'cone', 0x1f1d22, 0.22, 0.16, 0.22, -0.36, 0.08, 0.42);
+      addSmoke(v, g, 0.26, 1.18, -0.25);
+    } else if (ty === 'nuclear') {
+      turn = 0;
+      for (const [x, z] of [[-0.24, -0.2], [0.16, -0.3]]) { part(g, 'cyl', 0xd8d4cc, 0.2, 0.62, 0.2, x, 0.31, z); part(g, 'cyl', 0xe6e2da, 0.17, 0.12, 0.17, x, 0.66, z); }
+      part(g, 'dome', 0xb9c2c4, 0.26, 0.3, 0.26, 0.2, 0, 0.26); part(g, 'cyl', 0x8f979b, 0.27, 0.08, 0.27, 0.2, 0.04, 0.26);
+      part(g, 'box', glow(0x9ff2c8), 0.1, 0.06, 0.02, 0.2, 0.1, 0.53);
+      addSmoke(v, g, -0.24, 0.76, -0.2, 0xe8e6e0);
+    } else if (ty === 'fusion') {
+      turn = 0;
+      part(g, 'cyl', 0x8f979b, 0.66, 0.1, 0.66, 0, 0.05, 0); part(g, 'dome', 0xe9f0f1, 0.42, 0.42, 0.42, 0, 0.1, 0);
+      v.spin = new THREE.Group(); v.spin.position.set(0, 0.32, 0); v.spin.rotation.x = Math.PI / 2; g.add(v.spin);
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; part(v.spin, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.08, Math.cos(a) * 0.52, Math.sin(a) * 0.52, 0); }
+      part(g, 'cyl', glow(0xbfe8ff), 0.05, 0.9, 0.05, 0, 0.6, 0);
+    } else if (ty === 'dam') {
+      const r = S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
+      turn = r ? Math.atan2(-(r.z - b.tile.z), r.x - b.tile.x) + Math.PI / 2 : 0;
+      part(g, 'box', 0xb9b4a8, 1.2, 0.5, 0.22, 0, 0.25, 0); part(g, 'box', 0x9a968c, 1.22, 0.06, 0.26, 0, 0.5, 0);
+      for (const x of [-0.3, 0, 0.3]) part(g, 'box', 0x58b4e0, 0.12, 0.36, 0.02, x, 0.2, 0.12);
+      part(g, 'box', 0xdccdb0, 0.24, 0.2, 0.2, -0.42, 0.62, 0); part(g, 'box', glow(0x7fe0d8), 0.1, 0.05, 0.02, -0.42, 0.62, 0.105);
+    } else if (ty === 'windfarm') {
+      turn = 0; v.spins = [];
+      for (const [x, z, h] of [[-0.32, -0.22, 1.0], [0.3, -0.12, 1.2], [0, 0.34, 0.9]]) {
+        part(g, 'cyl', 0xeeeae0, 0.03, h, 0.03, x, h / 2, z);
+        const s = new THREE.Group(); s.position.set(x, h, z + 0.06); g.add(s); v.spins.push(s);
+        for (let i = 0; i < 3; i++) { const k = new THREE.Group(); k.rotation.z = i * 2.094; part(k, 'box', 0xf5f2ea, 0.05, 0.4, 0.02, 0, 0.2, 0); s.add(k); }
+      }
+    } else if (ty === 'tidal') {
+      v.afloat = true; turn = 0;
+      part(g, 'box', 0x9a968c, 0.86, 0.12, 0.5, 0, 0.06, 0);
+      for (const x of [-0.26, 0.26]) { part(g, 'cyl', 0x6c7378, 0.12, 0.3, 0.12, x, 0.2, 0); part(g, 'box', glow(0x7fe0d8), 0.08, 0.04, 0.02, x, 0.24, 0.13); }
+      part(g, 'box', 0xdccdb0, 0.2, 0.16, 0.16, 0, 0.2, -0.1);
+    } else if (ty === 'umine') {
+      part(g, 'box', 0x6b6a5c, 0.7, 0.14, 0.7, 0, 0.07, 0); part(g, 'box', 0x3b3632, 0.3, 0.2, 0.26, -0.12, 0.2, -0.1);
+      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.3, 0.38, 0.28); part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.1, 0.38, 0.28); part(g, 'box', 0xd0a23a, 0.3, 0.05, 0.05, 0.2, 0.68, 0.28);
+      for (const [x, z] of [[0.3, -0.24], [0.18, -0.36]]) { part(g, 'cyl', 0xd9c23a, 0.07, 0.16, 0.07, x, 0.22, z); part(g, 'cyl', glow(0xc4f27a), 0.072, 0.02, 0.072, x, 0.24, z); }
     }
     g.position.set(b.tile.x, topY(b.tile), b.tile.z);
     g.rotation.y = turn;
@@ -404,7 +462,7 @@
     if (v.b.type === 'lander') return;
     if (v.extras) v.g.remove(v.extras);
     v.extras = new THREE.Group(); v.g.add(v.extras);
-    if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
+    if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'plantation', 'grove', 'windfarm', 'tidal', 'dam', 'arcology'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
     if (n >= 3) { part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42); part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42); }
     for (let i = 0; i < n; i++) { const a = 2.1 + (i - (n - 1) / 2) * 0.3; const p = new THREE.Mesh(GEO.box, pipMat); p.scale.set(0.11, 0.05, 0.11); p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8); p.rotation.y = -a; v.pips.add(p); }
   }
@@ -430,11 +488,11 @@
     const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); slab.rotation.y = Math.PI / 6; slab.castShadow = false;
     water = new THREE.Mesh(GEO.hex, new THREE.MeshPhongMaterial({ color: 0x2f86a6, transparent: true, opacity: 0.72, shininess: 90, specular: 0x9fd8ee, depthWrite: false, flatShading: true }));
     water.rotation.y = Math.PI / 6; water.renderOrder = 2; world.add(water);
-    seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; launching = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
+    seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
     $('labels').innerHTML = ''; cluSig = 'x'; cluLabels = [];
     $('toasts').innerHTML = '';
     climQ = []; climCur = null; reach = new Map(); $('climAlert').hidden = true;
-    for (const id of ['endVeil', 'boardVeil', 'techVeil']) $(id).classList.remove('show');
+    for (const id of ['endVeil', 'techVeil']) $(id).classList.remove('show');
   }
   function newGame(s, map) {
     seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
@@ -518,9 +576,9 @@
   const notchCol = k => { const f = k / (NOTCHES - 1); return f < 0.3 ? '#e9c15a' : f < 0.6 ? '#f09a4a' : f < 0.8 ? '#ee7448' : '#e5503f'; };
   function heatParts(w) {
     const by = {};
-    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
+    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (S.FIRED[b.type] ? Math.max(0.1, b.load || 0) : 1); }
     const list = Object.entries(by).filter(e => e[1] > 0).map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
-    if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat'], icon: ICON.habitat });
+    if (w.people > 0) { const k = w.foot ? w.foot.home * w.foot.power : 1; list.push({ v: w.people, label: k < 0.97 ? `People, ${Math.round((1 - k) * 100)}% less each` : 'People', types: S.HOMES, icon: ICON.habitat }); }
     if (w.feedback > 0) list.push({ v: w.feedback, label: 'The planet itself', types: [], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' });
     const total = list.reduce((a, x) => a + x.v, 0);
     return total > 0 ? list.sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, share: Math.round(x.v / total * 100) })).filter(x => x.share >= 5) : [];
@@ -578,7 +636,7 @@
     reach.forEach((eta, t) => { if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) { st.miles['cw-sea' + t.b.id] = 1; soon.push([t.b, eta]); } });
     if (soon.length) {
       soon.sort((a, b) => a[1] - b[1]);
-      const [b, eta] = soon[0], home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
+      const [b, eta] = soon[0], home = soon.some(([x]) => S.HOMES.includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
       climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
@@ -615,6 +673,12 @@
       }
       else if (e.type === 'resolved') { sigCard = ''; }
       else if (e.type === 'built') decorate(e.b.tile);
+      else if (e.type === 'refit') {
+        const v = views.get(e.b.id);
+        if (v) { world.remove(v.g); world.remove(v.pips); if (v.badge) v.badge.remove(); views.delete(e.b.id); }
+        decorate(e.b.tile); snd('combo'); pulse(e.b.tile, 0xffcf86); pulse(e.b.tile, 0xffcf86, 0.35); floater(e.b.tile, DEFS[e.b.type].name, 'good');
+        { const n = DEFS[e.b.type].name.toLowerCase(); note(`The ${DEFS[e.from].name.toLowerCase()} is refitted into ${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n}.`, 'good'); }
+      }
       else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
@@ -640,13 +704,12 @@
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
         climate(null, 'bad', `${T.name} passed`, T.desc);
-        say(e.n === 1 ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.' : e.n === 2 ? 'Point of no return. The sea will not stop now. Only the ship remains.' : 'Collapse. The land is failing.', 10);
+        say(e.n === 1 ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.' : e.n === 2 ? 'Point of no return. The sea will not stop now. Build up, and build clean.' : 'Collapse. The land is failing.', 10);
       } else if (e.type === 'log') logLine(e.text);
       else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
     }
     if (lost.length) {
-      const pad = lost.find(b => b.type === 'pad');
-      climate(null, 'bad', 'The sea takes ground', pad ? 'The launch pad drowns, and the ship with it.' : lost.length > 1 ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.` : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`, SEA);
+      climate(null, 'bad', 'The sea takes ground', lost.length > 1 ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.` : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`, SEA);
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
     st.events.length = 0;
@@ -720,29 +783,15 @@
     for (let i = 0; i < 16; i++) { cells[i].classList.toggle('on', half >= (i + 1) * 2); cells[i].classList.toggle('half', half === i * 2 + 1); }
     let low = null;
     for (const b of st.bld) if (!b.tile.flooded && (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile))) low = b;
-    const homes = st.bld.filter(b => b.type === 'habitat').sort((a, b) => a.tile.elev - b.tile.elev)[0];
+    const homes = st.bld.filter(b => S.HOMES.includes(b.type)).sort((a, b) => a.tile.elev - b.tile.elev)[0];
     const mk = (b, what) => `<span style="left:${Math.min(97, Math.max(3, S.floodLevel(b.tile) / 8 * 100))}%" title="${what}: the sea takes it at level ${S.floodLevel(b.tile).toFixed(1)}"><svg viewBox="0 0 24 24"><path d="${ICON[b.type] || ICON.habitat}"/></svg></span>`;
-    const marks = (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') + (homes && homes !== low ? mk(homes, 'Your lowest home') : '') + (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
+    const marks = (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') + (homes && homes !== low ? mk(homes, 'Your lowest home') : '');
     if ($('marks').dataset.sig !== marks) { $('marks').dataset.sig = marks; $('marks').innerHTML = marks; }
     const rising = seaSpeed > 0.0005;
     const fh = S.fishHealth(st), foul = S.seaFoul(st), fishWords = fh > 0.97 && foul < 0.03 ? '' : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
     $('seaState').textContent = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}`;
     $('seaLead').innerHTML = rising && low ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>` : low ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}` : 'Holding';
     $('seaWords').textContent = fishWords.trim();
-    // the ship
-    const showShip = !!st.pad || S.has(st, 'rocketry');
-    $('ship').classList.toggle('bare', !st.pad);
-    $('ship').hidden = !showShip;
-    if (showShip) {
-      $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`; $('shipPct').textContent = `${Math.round(S.readiness(st) * 100)}%`;
-      const allDone = COMP_ORDER.every(c => st.ship.comp[c].done);
-      const rows = COMP_ORDER.map(c => { const cs = st.ship.comp[c], can = !cs.done && !!st.pad && S.has(st, COMPONENTS[c].req), state = S.compState(st, c);
-        return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${can && !cs.on ? ` · ${S.costText(Object.fromEntries(Object.entries(COMPONENTS[c].cost).map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))]).filter(x => x[1] > 0)))}` : ''}</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`; }).join('')
-        + (allDone && st.ship.seats < S.SHIP.maxSeats ? `<button class="comp${st.ship.seatsOn ? ' on' : ' hold'}" data-c="seats" title="Each cabin ring is ${S.SHIP.seatStep} more seats for ${S.SHIP.seatCost} steel."><span>More seats</span><b>${st.ship.seats} of ${S.SHIP.maxSeats}${st.ship.seatsOn ? ', adding' : ''}</b><i>${st.ship.seatsOn ? 'Pause' : 'Start'}</i></button>` : '');
-      if ($('shipList').dataset.sig !== rows) { $('shipList').dataset.sig = rows; $('shipList').innerHTML = rows; }
-      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats.` : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) && !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done) ? 'Nothing is being built. Start a part when you can spare what it costs.' : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st) ? 'The pad has no crew.' : st.queue.length ? `The crew leaves alone what ${TECH[(S.queueBlock(st) || { id: st.queue[0] }).id].name} will cost.` : '';
-      $('boardBtn').hidden = !S.shipReady(st);
-    }
     // weather banner
     const ev = st.ev, cur = ev.active || ev.pending;
     $('event').hidden = !cur;
@@ -776,7 +825,7 @@
     if (tsig !== sigTools) { sigTools = tsig; buildTools(); }
     for (const b of $('tools').querySelectorAll('.tool')) {
       const ty = b.dataset.t, cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
-      b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
+      b.classList.toggle('poor', !S.afford(st, cost));
       const c = b.querySelector('.c'), h = costHtml(cost); if (c._h !== h) { c.innerHTML = h; c._h = h; }
     }
     // one plain sentence of guidance
@@ -797,7 +846,6 @@
       else if (starved) h = 'A power source is overloaded. Add a level to it, or put another beside the hungry site.';
       else if (st.pop >= st.house) h = 'No room to grow. Children come when there are habitats and food to spare.';
       else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or add a level to a site.`;
-      else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
       const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
@@ -815,10 +863,10 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc', apartments: 'Apartments', arcology: 'Arcology', sawmill: 'Sawmill', mill: 'Mill', plantation: 'Plantation', grove: 'Grove', coalplant: 'Coal plant', nuclear: 'Nuclear', fusion: 'Fusion', dam: 'Dam', windfarm: 'Wind farm', tidal: 'Tidal', umine: 'Uranium' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
-  const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'apartments', 'arcology', 'lab', 'storehouse'], Materials: ['camp', 'sawmill', 'mill', 'plantation', 'grove', 'quarry', 'mine', 'umine', 'bore'], Power: ['wheel', 'dam', 'burner', 'coalplant', 'nuclear', 'fusion', 'turbine', 'windfarm', 'tidal'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
@@ -851,6 +899,19 @@
   }
   // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
   const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
+  // The line a site belongs to, from its first site to the furthest refit, with this one marked.
+  function lineOf(ty) {
+    let root = ty; while (DEFS[root].from) root = DEFS[root].from;
+    const out = [root];
+    for (let k = root; S.NEXT[k];) { k = S.NEXT[k][0]; out.push(k); }
+    return out;
+  }
+  function lineHtml(ty) {
+    const line = lineOf(ty), d = DEFS[ty];
+    const beside = d.beside ? `<span class="faint">beside a ${d.beside.map(x => DEFS[x].name.toLowerCase()).join(' or ')}</span>` : '';
+    if (line.length < 2 && !beside) return '';
+    return `<div class="tcl"><i>line</i>${line.map(k => `<span class="${k === ty ? 'lnow' : open(k) ? 'good' : 'faint'}">${DEFS[k].name}</span>`).join(' → ')}${beside ? ' ' + beside : ''}</div>`;
+  }
   function syncToolCard() {
     const ty = cardFor || tool, el = $('toolCard');
     if (!ty || !started) { if (sigTCard) { sigTCard = ''; el.hidden = true; } return; }
@@ -860,6 +921,7 @@
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
       if (d.need) facts.push(`<span><i>power</i> ${d.need} a level</span>`);
+      if (S.SOURCES.includes(ty) && S.reachOf(ty) > 1) facts.push(`<span class="good"><i>reach</i> ${S.reachOf(ty)} tiles</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
@@ -867,7 +929,8 @@
       const F = S.FAMILIES[S.FAM_OF[ty]];
       if (F) h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
     }
-    if (held) h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
+    if (d) h += lineHtml(ty);
+    if (held) h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : d.from ? `Click one of your ${plural(DEFS[d.from].name.toLowerCase())} to refit it. It keeps its level and crew.` : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
     if (h !== sigTCard) { sigTCard = h; el.innerHTML = h; el.hidden = false; }
   }
   function setTool(t) {
@@ -884,14 +947,13 @@
   const moodWord = m => MOODS.find(x => m > x[0])[1];
   function yieldText(type, val) {
     const d = DEFS[type];
-    if (type === 'habitat') return `${Math.round(val)}`;
-    if (type === 'wheel' || type === 'turbine' || type === 'burner') return `${Math.round(val)}`;
+    if (S.HOMES.includes(type)) return `${Math.round(val)}`;
+    if (S.SOURCES.includes(type)) return `${Math.round(val)}`;
     if (type === 'storehouse') return '';
-    if (type === 'pad') return `×${val.toFixed(1)}`;
     if (d.out) return `${Math.round(val * 60)}`;
     return '';
   }
-  const yieldUnit = type => (type === 'habitat' ? 'rooms' : type === 'wheel' || type === 'turbine' || type === 'burner' ? 'power' : type === 'pad' ? 'build speed' : DEFS[type].out ? `${RES[DEFS[type].out].name.toLowerCase()} a minute` : '');
+  const yieldUnit = type => (S.HOMES.includes(type) ? 'rooms' : S.SOURCES.includes(type) ? 'power' : DEFS[type].out ? `${RES[DEFS[type].out].name.toLowerCase()} a minute` : '');
   let overlay = [], chips = [], linkGood = new Set(), linkBad = new Set(), linkLines = null, lastHoverKey = '';
   function clearOverlay() { for (const o of overlay) o.el.remove(); overlay = []; clearLinks(); }
   function clearLinks() { for (const c of chips) c.el.remove(); chips = []; linkGood = new Set(); linkBad = new Set(); if (linkLines) { world.remove(linkLines); linkLines = null; } lastHoverKey = ''; }
@@ -904,7 +966,7 @@
       const same = t.b && t.b.type === tool;
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
-      const lvl = same ? t.b.level + 1 : 1;
+      const lvl = same ? t.b.level + 1 : t.b && DEFS[tool].from ? t.b.level : 1;
       const ef = S.effect(st, tool, t, lvl), isSrc = S.SOURCES.includes(tool);
       const val = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val + 10 * ef.links.length : ef.unplugged ? -1 : ef.val;
       t._ov = isSrc ? `${Math.round(ef.val)}` : null;
@@ -983,12 +1045,16 @@
     return ok;
   }
   const MILES = [
-    ['steel', s => s.res.steel >= 1, 'First steel. Upgrades, industry and the hull are now within reach.'],
+    ['steel', s => s.res.steel >= 1, 'First steel. Upgrades and industry are now within reach.'],
     ['elec', s => s.res.elec >= 1, 'First electronics.'],
     ['fuel', s => s.res.fuel >= 1, 'First fuel.'],
     ['pop10', s => s.pop >= 10, 'Ten of you now.'], ['pop20', s => s.pop >= 20, 'Twenty. The island is a village.'], ['pop40', s => s.pop >= 40, 'Forty. A town.'],
     ['lvl3', s => s.bld.some(b => b.level >= 3), 'A site reaches level 3.'],
-    ['comp', s => S.COMP_ORDER.some(c => s.ship.comp[c].done), 'The first part of the ship is finished.'],
+    ['refit', s => s.stats.refits > 0, 'The first refit. Every site can grow into something bigger.'],
+    ['tier3', s => Object.keys(s.stats.reached).some(ty => S.tierOfType(ty) >= 3), 'A third-generation site stands on the island.'],
+    ['atom', s => !!s.stats.reached.nuclear, 'The first nuclear plant. Ninety power a level, and a crew that has to stay awake.'],
+    ['star', s => !!s.stats.reached.fusion, 'Fusion. A star in a bottle, on an island the sea is taking.'],
+    ['pop80', s => s.pop >= 80, 'Eighty. A city.'],
   ];
   function milestones() { if (!started) return; for (const [k, test, text] of MILES) if (!st.miles[k] && test(st)) { st.miles[k] = 1; toast(text, 'mile'); logLine(text); } }
 
@@ -1077,13 +1143,17 @@
     switch (b.type) {
       case 'lander': return 'Shelters five and gives a little power.';
       case 'habitat': return `Shelters ${e.val}.`;
+      case 'apartments': case 'arcology': return `Shelters ${e.val}. The people here warm the world ${Math.round((1 - S.FOOT[b.type]) * 100)}% less than in a habitat.`;
       case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
       case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
       case 'camp': return b.hard ? `Felling the stands around it, one at a time, for all their wood${pct}.` : `Taking only what the stands around it grow back${pct}. It is not much, and it lasts.`;
       case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
-      case 'burner': case 'wheel': case 'turbine': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
+      case 'burner': case 'coalplant': case 'nuclear': case 'fusion': case 'wheel': case 'dam': case 'turbine': case 'windfarm': case 'tidal': { const R = S.reachOf(b.type), f = S.FIRED[b.type]; return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites ${R > 1 ? `within ${R === 2 ? 'two' : 'three'} tiles` : 'beside it'}. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (f ? ` Burns ${RES[f.res].name.toLowerCase()} as it is drawn on.` : ''); }
+      case 'sawmill': case 'mill': return `Working the forest within two tiles${pct}.${short}`;
+      case 'plantation': case 'grove': return `Growing timber${pct}, and cooling the world.`;
+      case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'kiln': return `Burning timber down to fuel${pct}.`;
       case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
@@ -1093,9 +1163,20 @@
       case 'lab': return `Studying${pct}.${short}`;
       case 'refinery': return `Cracking crude into fuel${pct}.${short}`;
       case 'still': return `Fermenting fuel from food${pct}.${short}`;
-      case 'pad': return S.shipReady(st) ? 'The ship is built.' : `Hauling and assembling the ship${pct}.${short}`;
     }
     return d.blurb;
+  }
+  // What a site can be refitted into: a button for each one research has opened, and a quiet line for the rest.
+  function refitRows(b) {
+    const next = S.NEXT[b.type] || [];
+    if (!next.length) return '';
+    return next.map(to => {
+      const D = DEFS[to];
+      if (!S.has(st, D.tech)) return `<p class="faint" style="font-size:13px">Grows into ${/^[AEIOU]/.test(D.name) ? 'an' : 'a'} ${D.name.toLowerCase()} after ${TECH[D.tech].name}.</p>`;
+      const c = S.canPlace(st, to, sel), now = S.effect(st, b.type, sel, b.level).potential, then = S.effect(st, to, sel, b.level).potential;
+      const a = yieldText(b.type, now), z = yieldText(to, then);
+      return `<button class="build refit${c.ok ? '' : ' no'}" data-a="refit:${to}" title="${esc(c.why || '')}"><svg viewBox="0 0 24 24"><path d="${ICON[to]}"/></svg>Refit to ${D.name} ${c.ok || /Need/.test(c.why) ? costHtml(S.placeCost(st, to)) : `<small class="faint">${esc(c.why)}</small>`}${a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(to)}</small>` : ''}</button>`;
+    }).join('');
   }
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded) return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} hold${t.stand < 0.3 ? '' : 's'} about ${Math.round(t.stand * S.WOOD)} timber${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
@@ -1142,19 +1223,20 @@
         const u = S.canUpgrade(st, t);
         h += b.level >= S.MAXLVL ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
       }
+      h += refitRows(b);
       if (d.modes) h += `<div class="row"><span class="caps">Work it</span><span class="pr"><button class="${b.hard ? '' : 'on'}" data-a="careful">Carefully</button><button class="${b.hard ? 'on' : ''}" data-a="hard">Hard</button></span></div><p class="faint" style="font-size:13px">${MODE_NOTE[b.type]}</p>`;
       h += landRow(t);
       if (d.jobs) h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) { const why = S.whyNotMachine(st, b); h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`; }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
-      if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
-      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
+      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Fusion runs on it. A deep bore goes here, with a power source near the peak.' : kf === 'uranium' ? 'A uranium mine here digs fuel for nuclear plants.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
+        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and quarries go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
@@ -1171,6 +1253,7 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
+      if (act.startsWith('refit:')) { const to = act.slice(6); act2(sel, () => S.place(st, to, sel), false); }
       if (act === 'careful') S.setMode(st, b, false);
       if (act === 'hard') S.setMode(st, b, true);
       if (act === 'mach') S.buyMachine(st, b);
@@ -1183,7 +1266,7 @@
   };
 
   // ---------- research ----------
-  const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
+  const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', power: '#f0c04a' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
   const TT = { w: 196, h: 50, gapX: 78, pitch: 56, laneGap: 14, left: 92, top: 34 };
@@ -1222,7 +1305,7 @@
         const mark = kind === 'known' ? '✓' : kind === 'active' ? '' : kind === 'queued' ? String(qi + 1) : kind === 'locked' ? '' : '';
         const icons = techUnlocks(k).slice(0, 5).map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`).join('');
         h += `<button class="tnode ${kind}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">`
-          + `<span class="tn"><b>${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm">${mark}</i></span>`
+          + `<span class="tn"><b>${t.name}</b><i class="tm">${mark}</i></span>`
           + `<span class="tr"><span class="ti">${icons}</span><span class="tcs">${kind === 'known' ? '' : techChips(k)}</span></span>`
           + (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') + '</button>';
       }
@@ -1284,7 +1367,7 @@
     const sig = k + kind + costs + what;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
-    el.innerHTML = `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>`
+    el.innerHTML = `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}</h3><p>${t.blurb}</p></div>`
       + `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
   }
   {
@@ -1363,7 +1446,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (ARROWS.includes(e.key) && !document.querySelector('.veil.show')) { e.preventDefault(); held.add(e.key); return; }
     if (e.key === ' ') { e.preventDefault(); if (started) { paused = !paused; syncCtl(); } }
-    else if (e.key === 'Escape') { setTool(null); sel = null; renderInsp(); for (const id of ['techVeil', 'boardVeil']) veil(id, false); }
+    else if (e.key === 'Escape') { setTool(null); sel = null; renderInsp(); veil('techVeil', false); }
     else if (e.key === '1' || e.key === '2' || e.key === '3') { speed = [1, 2, 4][+e.key - 1]; syncCtl(); }
     else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) { $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' }); }
     else if (e.key === 'r' || e.key === 'R') { if ($('techVeil').classList.contains('show')) veil('techVeil', false); else $('techBtn').click(); }
@@ -1371,61 +1454,21 @@
     else if (!e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.veil.show') && catKey(e.key.toLowerCase())) e.preventDefault();
   });
 
-  // ---------- boarding and endings ----------
-  let manifest = {};
-  const used = () => Object.values(manifest).reduce((a, b) => a + b, 0);
-  function fillSeats() {
-    const have = S.roles(st); let left = Math.min(st.ship.seats, Math.floor(st.pop));
-    manifest = {}; for (const r of S.ROLES) manifest[r.id] = 0;
-    while (left > 0) { let any = false; for (const r of S.ROLES) if (left > 0 && manifest[r.id] < have[r.id].n) { manifest[r.id]++; left--; any = true; } if (!any) break; }
-  }
-  function renderBoard() {
-    const have = S.roles(st), pop = Math.floor(st.pop);
-    for (const r of S.ROLES) manifest[r.id] = Math.min(manifest[r.id], have[r.id].n);
-    const u = used();
-    $('boardTitle').textContent = pop > st.ship.seats ? 'Not everyone can go' : 'Everyone can go';
-    $('boardLead').innerHTML = `<b>${st.ship.seats} seats</b> and <b>${pop} colonists</b>. ${u} seat${u === 1 ? '' : 's'} taken. Whoever you bring is who you start the next world with, and veterans board first.`;
-    $('boardRows').innerHTML = S.ROLES.filter(r => have[r.id].n > 0).map(r => `<span>${r.name}${have[r.id].vets ? ` <small class="good">${have[r.id].vets} veteran${have[r.id].vets > 1 ? 's' : ''}</small>` : ''}</span><span class="ctl"><button class="step" data-r="${r.id}" data-d="-1" aria-label="Fewer ${r.name}">−</button><span class="num">${manifest[r.id]} of ${have[r.id].n}</span><button class="step" data-r="${r.id}" data-d="1" aria-label="More ${r.name}">+</button></span>`).join('');
-    $('launchBtn').textContent = `Launch with ${u}`;
-  }
-  $('shipList').onclick = ev => { const b = ev.target.closest('[data-c]'); if (b && S.commission(st, b.dataset.c)) { snd('tick'); drainEvents(); hud(true); } };
-  $('boardBtn').onclick = () => { paused = true; syncCtl(); fillSeats(); renderBoard(); veil('boardVeil', true); };
-  $('boardFill').onclick = () => { fillSeats(); renderBoard(); };
-  $('boardClose').onclick = () => { veil('boardVeil', false); paused = false; syncCtl(); };
-  $('boardRows').onclick = ev => {
-    const b = ev.target.closest('[data-r]'); if (!b) return;
-    const have = S.roles(st), id = b.dataset.r, d = +b.dataset.d;
-    if (d > 0 && (used() >= st.ship.seats || manifest[id] >= have[id].n)) return;
-    manifest[id] = Math.max(0, manifest[id] + d); renderBoard();
-  };
-  $('launchBtn').onclick = () => {
-    const pad = st.pad;
-    if (!S.launch(st, manifest)) return;
-    st.events.length = 0;
-    veil('boardVeil', false); setTool(null); sel = null; renderInsp(); toggleColony(false);
-    launching = { t: 0, v: pad && views.get(pad.id) }; snd('launch');
-    logLine('Ignition.'); save();
-  };
+  // ---------- the ending ----------
   function showEnd() {
-    const o = st.over, s = st.stats, forests = st.list.filter(S.liveForest).length;
-    const facts = [], known = `${Object.keys(st.tech).length} of ${Object.keys(TECH).length} projects`;
-    if (o.win) {
-      $('endCaps').textContent = 'Off-world'; $('endTitle').textContent = `${o.saved} ${o.saved === 1 ? 'soul reaches' : 'souls reach'} orbit`;
-      $('endLead').innerHTML = o.left > 0 ? `<b>${o.left} stayed behind</b> on the island, watching the ship go.` : 'No one was left on the island.';
-      const crew = S.ROLES.filter(r => o.manifest[r.id]).map(r => `${o.manifest[r.id]} ${r.name.toLowerCase()}`).join(', ');
-      facts.push(['Next world starts with', crew || 'an empty ship'], ['Veterans aboard', o.vets], ['Knowledge carried', known]);
-    } else {
-      $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one is left';
-      $('endLead').innerHTML = st.pad ? 'The ship stands unfinished on the pad.' : 'The ship was never begun.';
-    }
+    const s = st.stats, forests = st.list.filter(S.liveForest).length;
+    const facts = [];
+    $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one is left';
+    const top = S.advanced(st)[0];
+    $('endLead').innerHTML = `The colony lasted <b>${fmtT(st.t)}</b>` + (top ? `, and built as far as the <b>${DEFS[top].name.toLowerCase()}</b>.` : '.');
     const rt = S.rating(st), sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
     $('endScore').innerHTML = `<table class="score"><tbody>` + rt.parts.map(p => `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.mult ? '' : p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.mult ? '×' + p.mult.toFixed(2) : p.pts === undefined ? '' : sign(p.pts)}</td></tr>`).join('')
       + `<tr class="total"><td>Score</td><td>${rt.title}${rt.badges.length ? ' · ' + rt.badges.map(x => `<span class="good">${x}</span>`).join(' · ') : ''}</td><td class="num">${rt.score}</td></tr></tbody></table>`;
     let best = [];
     try { best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]'); } catch (e) { best = []; }
-    if (o.win && !st.scored) { st.scored = true; best.push({ s: rt.score, t: rt.title, m: fmtT(st.t), p: rt.people, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
+    if (!st.scored) { st.scored = true; best.push({ s: rt.score, t: rt.title, m: fmtT(st.t), p: rt.people, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
     if (best.length) facts.push(['Best runs here', best.map(x => `${x.s} · ${x.t}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>')]);
-    facts.push(['Map', S.MAPS[st.map].name], ['Most people at once', s.peakPop || Math.floor(st.pop)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', `${rt.deaths}` + (rt.deaths ? ` (${[['starved', s.starved], ['of exposure', s.exposed], ['of fever', s.sick], ['underground', s.buried], ['at sea', s.drowned]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}`).join(', ')})` : '')], ['Spills at sea', s.spills || 0]);
+    facts.push(['Map', S.MAPS[st.map].name], ['Most people at once', s.peakPop || Math.floor(st.pop)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', `${rt.deaths}` + (rt.deaths ? ` (${[['starved', s.starved], ['of exposure', s.exposed], ['of fever', s.sick], ['underground', s.buried], ['at sea', s.drowned], ['in a meltdown', s.irradiated]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}`).join(', ')})` : '')], ['Spills at sea', s.spills || 0]);
     $('endFacts').innerHTML = facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     save(); veil('endVeil', true);
   }
@@ -1467,14 +1510,14 @@
   });
   canvas.addEventListener('pointerup', ev => {
     const d = down; down = null;
-    if (!d || d.moved || launching || st.over) return;
+    if (!d || d.moved || st.over) return;
     if (d.btn === 2) { setTool(null); return; }
     const t = pick(ev);
     if (!t) { sel = null; renderInsp(); return; }
     if (tool) {
       const up = t.b && t.b.type === tool;
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
-      if (done) { drainEvents(); lastHoverKey = ''; hud(true); showTip(ev); showLinks(t); if (tool === 'pad') setTool(null); }
+      if (done) { drainEvents(); lastHoverKey = ''; hud(true); showTip(ev); showLinks(t); }
       else if (t.b && t.b.type !== tool) { setTool(null); sel = t; renderInsp(); }
       return;
     }
@@ -1509,7 +1552,7 @@
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
     resize();
-    const blocked = paused || launching || st.over || document.querySelector('.veil.show');
+    const blocked = paused || st.over || document.querySelector('.veil.show');
     if (!blocked) {
       acc += dt * speed; let n = 0;
       while (acc >= 0.25 && n++ < 8) {
@@ -1558,7 +1601,7 @@
       if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
       if (t.b && t.b.status === 'spent') { e = 0x8a5a0c; flick = 0.35 + 0.65 * pulse; } // worked out: glows until it is taken down
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
-      if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
+      if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? (t.b.type === tool ? S.canUpgrade(st, t).ok : DEFS[tool].from === t.b.type && S.canPlace(st, tool, t).ok) : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
       if (hiTypes && t.b && hiTypes.has(t.b.type)) { if (performance.now() > hiUntil) hiTypes = null; else { e = 0x8a3210; flick = 0.5 + 0.5 * pulse; } }
       if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
@@ -1586,17 +1629,13 @@
       if (v.born < 1) { v.born = Math.min(1, v.born + dt * 3.5); const s = 1 + Math.sin(v.born * Math.PI) * 0.18; g.scale.setScalar(v.born * s * size); } else if (g.scale.x !== size) g.scale.setScalar(size);
       if (v.afloat) { const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025; g.position.y = wy + (b.type === 'rig' ? 0.02 : bob); if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05; v.pips.position.y = wy; }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
-      if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
+      if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : b.type === 'fusion' ? 0.8 : 2.2) : 0);
+      if (v.spins) v.spins.forEach((s, i) => { s.rotation.z += dt * (b.out > 0 ? 1.8 + i * 0.3 : 0); });
       if (v.flame) { v.flame.visible = b.out > 0; v.flame.scale.y = 0.16 + Math.random() * 0.1; }
       if (v.smoke) v.smoke.forEach((p, i) => {
         const k = (time * 0.35 + i / 4) % 1, a = v.smokeAt;
         p.position.y = a[1] + k * 1.1; p.position.x = a[0] + k * 0.25; p.scale.setScalar(0.06 + k * 0.14); p.material.opacity = b.out > 0 ? 0.55 * (1 - k) : 0;
       });
-      if (v.rocket && !launching) {
-        const p = S.readiness(st), hb = 0.12 + 0.72 * p + (st.ship.seats - S.SHIP.baseSeats) / 40 * 0.4;
-        v.rocket.visible = p > 0.01; v.body.scale.y = hb; v.body.position.y = 0.3 + hb / 2;
-        v.nose.visible = p >= 0.66; v.nose.position.y = 0.3 + hb + 0.16; v.fins.forEach(f => { f.visible = p >= 0.33; f.position.y = 0.32; });
-      }
       const bd = BADGE[b.status];
       if (bd && started) {
         if (!v.badge) { v.badge = document.createElement('div'); v.badge.className = 'badge'; $('badges').appendChild(v.badge); }
@@ -1619,12 +1658,7 @@
       return true;
     });
 
-    if (launching) {
-      launching.t += dt;
-      const v = launching.v;
-      if (v) { v.rflame.visible = true; v.rflame.scale.y = 0.6 + Math.random() * 0.3; v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6); v.rocket.position.x = (Math.random() - 0.5) * 0.02; }
-      if (launching.t > 3.6 && !launching.done) { launching.done = true; showEnd(); }
-    } else if (!started) cam.theta += dt * 0.04;
+    if (!started) cam.theta += dt * 0.04;
     if (held.size && !document.querySelector('.veil.show')) {
       const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0), side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
       const step = dt * cam.dist * 0.16, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);

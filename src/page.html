@@ -57,10 +57,6 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #tide .sec{margin-top:9px;padding-top:8px;border-top:1px solid rgba(241,228,200,.1)}
 .bar2{height:8px;background:rgba(241,228,200,.1);margin:5px 0;position:relative}.bar2 b{position:absolute;inset:0;background:var(--amber);transform-origin:left;transform:scaleX(0)}.bar2.fuel b{background:var(--sea)}
 #event{grid-column:2;grid-row:2;justify-self:center;align-self:start;max-width:520px;font-size:15px;display:flex;gap:10px;align-items:baseline;border-top-color:var(--bad)}#event.good{border-top-color:var(--good)}#event .caps{color:var(--bad);white-space:nowrap}#event.good .caps{color:var(--good)}
-#ship{border-top-color:#6fc3e0}#ship.bare #shipList,#ship.bare #shipBar,#ship.bare #shipPct{display:none}#shipPct{color:var(--amber-hi)!important}
-#shipBar{height:8px;background:rgba(241,228,200,.1);margin:6px 0;position:relative}
-#shipBar b{position:absolute;inset:0;background:var(--amber);transform-origin:left}
-#shipBar s{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--bg)}
 .cta{display:block;width:100%;margin-top:6px;padding:8px 10px;background:var(--amber);color:#1a1006;font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;font-weight:700;font-size:14px}
 .cta:hover{background:var(--amber-hi)}
 /* stores */
@@ -104,7 +100,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #toolCard p{margin:3px 0 6px;color:var(--ink-dim)}
 #toolCard i{font-style:normal;font-family:var(--caps);font-size:10.500px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-right:6px}
 .tcf,.tcl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-top:3px;font-size:13.500px}
-.tcl .good{color:var(--good)}.tcl .bad,.tcf .bad{color:var(--bad)}.tcl .clu{color:#d9c3ff}
+.tcl .good{color:var(--good)}.tcl .lnow{color:var(--amber-hi);font-weight:500}.tcl .bad,.tcf .bad{color:var(--bad)}.tcl .clu{color:#d9c3ff}
 .tck{margin-top:7px;padding-top:6px;border-top:1px solid rgba(241,228,200,.1);color:var(--ink-dim);font-size:13.500px}
 kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-radius:3px;padding:0 4px;color:var(--ink-dim);margin-left:5px;letter-spacing:0}
 #tools{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;padding:6px 8px 8px;max-width:min(100%,980px)}
@@ -151,9 +147,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .tech button.can:hover{border-color:var(--amber)}
 .tech button.done{border-color:var(--good)}.tech button.done em{color:var(--good)}
 .tech button.no{opacity:.45;cursor:default}
-.board{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;margin:12px 0;font-size:18px}
-.board .ctl{display:flex;align-items:center;gap:8px}
-.board .ctl .num{min-width:64px;text-align:center}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:12px 0;font-size:16px}
 .facts dt{color:var(--ink-faint)}.facts dd{margin:0}
 @media (max-width:820px){
@@ -167,7 +160,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 #stores{gap:4px 16px}.store{min-width:56px}#stores{padding:8px 12px}.store .caps{color:var(--c,var(--amber))}.store .v.fullv::after{content:' full';font-size:10px;color:var(--amber)}
 #techBtn .rb{height:3px;background:rgba(241,228,200,.14);margin-top:3px}#techBtn .rb i{display:block;height:100%;background:var(--amber-hi);width:0}
 #warmTicks span{font-size:10px}
-#shipList{font-size:14px;margin:4px 0;display:flex;flex-direction:column;gap:2px}
 .comp{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;text-align:left;padding:2px 6px;border:1px solid transparent;width:100%}.comp b{font-weight:400;color:var(--ink-dim);text-align:right;font-size:13px}.comp i{font-style:normal;font-family:var(--caps);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;min-width:38px;text-align:right;color:var(--amber-hi)}
 .comp.ok b,.comp.ok i{color:var(--good)}.comp.hold{border-color:rgba(232,163,61,.5);border-style:dashed}.comp.hold:hover,.comp.on:hover{background:rgba(232,163,61,.12)}.comp.on{border-color:var(--amber)}.comp.on b{color:var(--ink)}.comp.shut{opacity:.6;cursor:default}
 .cost{white-space:nowrap;font-family:var(--mono);font-size:12.500px;color:var(--c)}.cost::before{content:'';display:inline-block;width:6px;height:6px;background:var(--c);margin:0 3px 1px 0;border-radius:1px}
@@ -245,7 +237,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .tlane span{position:sticky;left:10px;display:inline-block;margin-top:8px;color:var(--side);writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px}
 .tnode{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;padding:5px 9px 5px 11px;background:#17130f;border:1px solid rgba(241,228,200,.2);border-left:4px solid var(--side);transition:opacity .12s}
 .tnode .tn{display:flex;align-items:center;gap:6px}.tnode b{font-weight:500;font-size:16px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tnode .ship{width:13px;height:13px;flex:none;stroke:#6fc3e0;fill:none;stroke-width:1.8}
 .tnode .tm{margin-left:auto;font:700 14px var(--mono);font-style:normal;min-width:16px;text-align:center}
 .tnode .tr{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:15px}
 .tnode .ti{display:flex;gap:3px}.tnode .ti svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
@@ -305,6 +296,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 @keyframes barGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) saturate(1.3)}}
 #heatWhy{font-size:13.5px;margin-top:3px;color:#e9b9a6}
 @media (max-width:820px){#climAlert{top:64px}}
+.build.refit{border-color:#7a5a20;background:rgba(70,52,18,.45)}.build.refit:hover:not(.no){border-color:var(--amber-hi)}.build.refit svg{width:15px;height:15px;stroke:var(--amber-hi);fill:none;stroke-width:1.6;vertical-align:-3px;margin-right:5px}
 </style>
 </head>
 <body>
@@ -332,13 +324,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
       <div id="seaLead"></div>
       <div id="seaWords" class="faint"></div>
     </div>
-  </section>
-  <section id="ship" class="panel" hidden>
-    <div class="ghead"><span class="caps">The ship</span><span id="shipPct" class="num"></span></div>
-    <div class="bar2" id="shipBar"><b></b></div>
-    <div id="shipList"></div>
-    <div id="shipWords" class="dim" style="font-size:14.5px"></div>
-    <button class="cta" id="boardBtn" hidden>Board and launch</button>
   </section>
   </div>
   <section id="stores" class="panel"></section>
@@ -377,11 +362,11 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   <p><b>Pick a building, then read the island.</b> Every spot shows what it would yield there, and the best ones glow. Most of a site's worth comes from what stands beside it, so hover to see the lines. Click a site you already have with the same tool to add a level.</p>
   <p><b>Everything renewable has a limit.</b> Worked carefully, a forest, herd, shoal or field lasts but gives little. Worked hard, it gives many times more and then it is gone. Ore is finite either way, and industry fouls the ground and water below it.</p>
   <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it. <b>Three of a family touching make a cluster</b>, with a gift of its own; the Clusters button lists them.</p>
-  <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
+  <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later uranium under them and helium under the peaks. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
   <p><b>You start with nothing.</b> Fell a forest by hand, raise a habitat, and four colonists move in. From there the colony runs as long as you can keep it alive.</p>
-  <p><b>The ship is the way out.</b> If the world turns, build it on high ground and choose who boards. Launching ends the game.</p>
+  <p><b>Every site can grow.</b> Research opens bigger sites that refit what you already have: a lumber camp becomes a sawmill, then a timber mill; a steam engine becomes a coal plant, a nuclear plant, then a fusion reactor. Some new sites must stand beside the one they grow from. There is no way off the island: see how far you can build before the sea takes it.</p>
   <p class="faint" style="font-size:15px">Drag to turn the island, arrow keys to move around it, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
   <button class="cta" id="beginBtn">Begin</button>
 </div></div>
@@ -397,13 +382,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   </div>
   <div id="techScroll"><div id="techCanvas"><svg id="techLines"></svg><div id="techNodes"></div></div></div>
   <div id="techDetail"></div>
-</div></div>
-<div class="veil" id="boardVeil"><div class="card panel">
-  <div class="caps">Boarding</div>
-  <h2 id="boardTitle">Who goes?</h2>
-  <p id="boardLead"></p>
-  <div class="board" id="boardRows"></div>
-  <div class="row"><button class="cta" id="launchBtn">Launch</button><button class="link" id="boardFill">Fill the seats</button><button class="link" id="boardClose">Not yet</button></div>
 </div></div>
 <div class="veil" id="guideVeil"><div class="card panel" style="width:min(1040px,100%);max-width:none;background:#14110e">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><h2 style="margin:0">What goes well together</h2><button class="key" id="guideClose">Back to the island</button></div>
