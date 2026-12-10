@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v9', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v10', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -73,6 +73,22 @@
   const SEA0 = new THREE.Color(0x2f86a6), SEA1 = new THREE.Color(0x5e7d5c), PARCH = new THREE.Color(0xc4a265);
   const tideMat = [0.28, 0.5, 0.8].map(o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }));
   const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2); RING.rotateX(-Math.PI / 2);
+  const FAMCOL = { fields: 0xcfe07a, homes: 0xf2b27a, learning: 0xc9a3f5, metal: 0xa9c4d8, fuel: 0xf0b040, power: 0xfff0a0, sea: 0x7fd0e8 };
+  const cluMat = Object.fromEntries(Object.entries(FAMCOL).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false })]));
+  let cluSig = '', cluLabels = [];
+  function syncClusters() {
+    const sig = st.clusters.map(c => c.fam + c.tier + ':' + c.tiles.join('.')).join('|');
+    if (sig === cluSig) return;
+    cluSig = sig;
+    for (const t of st.list) if (t.v && t.v.clu) t.v.clu.visible = false;
+    for (const el of cluLabels) el.remove();
+    cluLabels = st.clusters.map(c => {
+      for (const i of c.tiles) { const t = st.list[i]; if (!t.v.clu) { t.v.clu = new THREE.Mesh(RING, cluMat[c.fam]); t.v.clu.renderOrder = 4; world.add(t.v.clu); } t.v.clu.material = cluMat[c.fam]; t.v.clu.visible = true; t.v.clu.position.set(t.x, 0, t.z); }
+      const el = document.createElement('div'); el.className = 'clab'; el.style.setProperty('--c', '#' + FAMCOL[c.fam].toString(16).padStart(6, '0'));
+      el.textContent = c.name; el.title = S.FAMILIES[c.fam].tiers.slice(0, c.tier).map(x => x.perk).join('; ');
+      el.c = c; $('labels').appendChild(el); return el;
+    });
+  }
   let seed = (Date.now() % 100000) | 0, mapId = 'island';
   try { const m = localStorage.getItem(MAP_KEY); if (S.MAPS[m]) mapId = m; } catch (e) { /* no storage */ }
   // ---------- choosing a map: every new colony starts here ----------
@@ -415,7 +431,7 @@
     water = new THREE.Mesh(GEO.hex, new THREE.MeshPhongMaterial({ color: 0x2f86a6, transparent: true, opacity: 0.72, shininess: 90, specular: 0x9fd8ee, depthWrite: false, flatShading: true }));
     water.rotation.y = Math.PI / 6; water.renderOrder = 2; world.add(water);
     seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; launching = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
-    $('labels').innerHTML = '';
+    $('labels').innerHTML = ''; cluSig = 'x'; cluLabels = [];
     $('toasts').innerHTML = '';
     climQ = []; climCur = null; reach = new Map(); $('climAlert').hidden = true;
     for (const id of ['endVeil', 'boardVeil', 'techVeil']) $(id).classList.remove('show');
@@ -583,7 +599,7 @@
       else if (e.type === 'spent') { decorate(e.tile); note('A mine has worked out its deposit.', 'warn'); }
       else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') { /* shown where it happens */ }
-      else if (e.type === 'combo') { snd('combo'); note(`${e.name} formed. Each part of it works 30% better.`, 'good'); say(`${e.name}!`, 4); for (const i of e.tiles) { pulse(st.list[i], 0xffcf86); floater(st.list[i], e.name, 'good'); } }
+      else if (e.type === 'combo') { snd('combo'); note(`${e.name}: ${e.perk}.`, 'good'); say(`${e.name}!`, 4); cluSig = ''; for (const i of e.tiles) { pulse(st.list[i], 0xffcf86); floater(st.list[i], e.name, 'good'); } }
       else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
       else if (e.type === 'decision') { snd('decision'); logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); toast(`A decision is waiting: ${EVENTS[e.id].name}.`); if (e.tile) { pulse(e.tile, 0xffcf86); pulse(e.tile, 0xffcf86, 0.4); } }
       else if (e.type === 'note') note(e.text, e.kind);
@@ -918,10 +934,10 @@
     const sig = d.id + '|' + E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('');
     if (sig !== sigCard) {
       sigCard = sig;
-      el.innerHTML = `<div class="caps">Decision${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>`
+      el.innerHTML = `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>`
         + E.options.map((o, i) => {
           const why = S.whyNotDilemma(st, i), lk = lock(o), last = i === E.options.length - 1;
-          return `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b>${esc(o.label)}</b> ${o.cost ? costHtml(o.cost) : ''}<small>${esc(o.note)}${lk ? ` <span class="bad">${esc(lk)}.</span>` : ''}${last ? ' <span class="faint">This is what happens if you wait.</span>' : ''}</small></button>`;
+          return `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b>${esc(o.label)}</b> ${Object.keys(S.optCost(st, o)).length ? costHtml(S.optCost(st, o)) : ''}<small>${esc(S.optNote(st, o))}${lk ? ` <span class="bad">${esc(lk)}.</span>` : ''}${last ? ' <span class="faint">This is what happens if you wait.</span>' : ''}</small></button>`;
         }).join('')
         + '<div id="cardBar"><i></i></div>';
     }
@@ -1052,7 +1068,7 @@
       if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
-      if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
+      if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       if (b.type !== 'lander') {
         const u = S.canUpgrade(st, t);
         h += b.level >= S.MAXLVL ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
@@ -1221,6 +1237,28 @@
     $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
+  // ---------- the guide: families, their clusters, and who likes whom ----------
+  function renderGuide() {
+    const ico = ty => `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
+    const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
+    let h = '<div class="caps">Clusters</div><p class="dim">Three or more touching sites of one family make a cluster. Touching through a storehouse counts. Inside a cluster every member counts every other as a neighbour, at half strength if they do not touch. At five the cluster grows and gains a second gift.</p><table class="guide"><tbody>';
+    for (const [k, F] of Object.entries(S.FAMILIES)) {
+      const have = st.clusters.filter(c => c.fam === k), best = Math.max(0, ...have.map(c => c.tier));
+      h += `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>`
+        + F.tiers.map((t, i) => `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`).join('') + '</tr>';
+    }
+    h += '</tbody></table><div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour, and half as much again on top. Bonuses stack without limit.</p><div class="pairs">';
+    const seen = new Set();
+    for (const [a, b, pct, ta, tb] of S.PAIRS) {
+      if (!open(a) || !open(b)) continue;
+      const key = a + '|' + ta; if (seen.has(key) && !tb) { continue; } seen.add(key);
+      h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
+    }
+    h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">+${Math.round(10 * S.ADJ)}%</span> <span class="faint">and it links everything around it</span></div></div>`;
+    $('guideBody').innerHTML = h;
+  }
+  $('guideBtn').onclick = () => { renderGuide(); veil('guideVeil', true); };
+  $('guideClose').onclick = () => veil('guideVeil', false);
   $('helpBtn').onclick = () => { $('beginBtn').textContent = started ? 'Back to the island' : 'Begin'; veil('intro', true); };
   $('beginBtn').onclick = () => { if (started) veil('intro', false); else openMaps(true); snd('tick'); };
   $('newBtn').onclick = () => openMaps();
@@ -1316,7 +1354,7 @@
     const hits = ray.intersectObjects(tileMeshes, false);
     return hits.length ? hits[0].object.userData.tile : null;
   }
-  const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
+  const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
   function showTip(ev) {
     const tip = $('tip');
     const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
@@ -1401,6 +1439,8 @@
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
+    syncClusters();
+    for (const el of cluLabels) { let x = 0, z = 0, y = 0; for (const i of el.c.tiles) { const t = st.list[i]; x += t.x; z += t.z; y = Math.max(y, topY(t)); } const n = el.c.tiles.length; place2d(el, x / n, Math.max(y, wy) + 1.25, z / n); }
     for (const t of st.list) {
       const v = t.v, m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
@@ -1409,6 +1449,7 @@
       if (v.tide) { const eta = reach.get(t); v.tide.visible = eta !== undefined && !t.flooded; if (v.tide.visible) { v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0]; v.tide.position.y = topY(t) + 0.03; } }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.8, t.poll * 1.3));
+      if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
       if (v.slick) { v.slick.visible = t.flooded && t.poll > 0.12; if (v.slick.visible) { v.slick.material = slickMat[t.poll > 0.45 ? 1 : 0]; v.slick.position.y = wy + 0.012; } }
       if (v.cap) { v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t); if (v.cap.visible) v.cap.position.y = wy + 0.02; }
       if (v.flow) v.flow.m.forEach((s, i) => { const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1, off = (i - 1) * 0.26, a = (k - 0.5) * 1.5; s.visible = !droughtOn; s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off); s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k); });

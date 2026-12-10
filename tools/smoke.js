@@ -22,7 +22,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const t in S.TECH) st.tech[t] = true;
     st.pop = 30; st.warm = 30;
     const put = ty => { const t = st.list.find(t => S.canPlace(st, ty, t).ok); return t && S.place(st, ty, t); };
-    for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter']) put(ty);
+    for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
     const herd = st.list.find(t => t.feat === 'herd'); if (herd) S.place(st, 'pasture', herd);
     const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => S.canPlace(st, 'rig', t).ok); if (oil) S.place(st, 'rig', oil);
     const wall = st.list.find(t => S.canWork(st, 'levee', t).ok && S.nbrs(st, t).some(S.isWater)); if (wall) S.work(st, 'levee', wall);
@@ -129,6 +129,30 @@ for (const id of Object.keys(S.EVENTS)) {
   check(st.research && st.research.id === 'charcoal' && st.queue[0] === 'carpentry', 'queue: skips a project it cannot pay for and starts the next');
   const blk = S.queueBlock(st);
   check(blk && blk.id === 'carpentry' && blk.short.includes('timber'), 'queue: says which project is waiting and on what');
+}
+// clusters: three touching sites of a family form one, five raise it, and members that do not touch still count as neighbours
+{
+  const st = S.create(3);
+  for (const k in st.res) st.res[k] = 900;
+  for (const t in S.TECH) st.tech[t] = true;
+  st.pop = 60;
+  const chain = [st.list.find(t => S.canPlace(st, 'lab', t).ok)];
+  while (chain.length < 5) { const nx = S.nbrs(st, chain[chain.length - 1]).find(n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n))); if (!nx) break; chain.push(nx); }
+  check(chain.length === 5, 'clusters: found a row of five tiles for labs');
+  const seen = [];
+  for (const t of chain) { S.place(st, 'lab', t); S.tick(st, 0.25); for (const e of st.events) if (e.type === 'combo') seen.push(e.name); st.events.length = 0; }
+  check(seen.join() === 'Campus,Academy', `clusters: a row of labs becomes a Campus at three and an Academy at five (${seen.join()})`);
+  const two = S.effect(st, 'lab', chain[0], 1);
+  check(two.pips.some(p => p.cluster) && two.val > 0.1 * (1 + 0.25 * S.ADJ) + 0.01, 'clusters: the end lab counts the labs it does not touch');
+  check(st.bld.filter(b => b.type === 'lab').every(b => b.status !== 'unplugged' && b.status !== 'nopower'), 'clusters: campus labs need no power');
+  check(S.deserialize(S.serialize(st)), 'clusters: save round trip');
+  // every liked pair is in the table once, and every family member is a real site
+  for (const f of Object.values(S.FAMILIES)) for (const ty of f.types) check(S.DEFS[ty], `clusters: ${ty} is a real site`);
+  for (const [a, b] of S.PAIRS) check(S.DEFS[a] && S.DEFS[b], `neighbours: ${a} and ${b} are real sites`);
+  // event costs grow with the colony
+  const small = S.create(1), large = S.create(1); large.pop = 48;
+  check(S.optCost(large, S.EVENTS.storm.options[0]).timber > S.optCost(small, S.EVENTS.storm.options[0]).timber, 'events: costs scale with the colony');
+  for (const [id, E] of Object.entries(S.EVENTS)) if (E.decision) { const last = E.options[E.options.length - 1]; check(!last.need && !Object.keys(S.optCost(large, last)).length, `events: the last option of ${id} is always open`); }
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

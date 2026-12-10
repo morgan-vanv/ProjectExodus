@@ -203,6 +203,12 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #techDetail .tu{display:inline-flex;align-items:center;gap:3px;margin-right:8px;white-space:nowrap}#techDetail .tu svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
 #techDetail .amber{color:var(--amber-hi)}
 @media(max-width:760px){#techDetail{grid-template-columns:1fr}}
+.pips li.clu{color:var(--amber-hi)}.pips li.clu::before{content:'⬢ '}.pips li.hint{color:var(--ink-faint);font-style:italic}.pips li.hint::before{content:'⬡ '}
+.clab{position:absolute;left:0;top:0;font-family:var(--caps);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);background:rgba(16,13,11,.82);border:1px solid var(--c);padding:1px 7px;border-radius:9px;white-space:nowrap;pointer-events:none;transform-origin:center}
+#card .caps.gift{color:var(--good)}#card .caps.blow{color:var(--bad)}
+.guide{width:100%;border-collapse:collapse;font-size:15px}.guide td{padding:6px 10px 6px 0;border-bottom:1px solid rgba(241,228,200,.1);vertical-align:top}.guide td.have{color:var(--good)}.guide .caps{font-size:11px;color:var(--ink-faint)}.guide td.have .caps{color:var(--good)}
+.gi{display:inline-flex;align-items:center;gap:3px;margin-right:8px;white-space:nowrap;font-size:14px}.gi svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px;font-size:14.5px}@media(max-width:760px){.pairs{grid-template-columns:1fr}}
 .mark{position:absolute;left:0;top:0;color:#ffcf86;font-size:24px;line-height:1;text-shadow:0 0 10px #e8a33d,0 2px 3px #000;pointer-events:none}
 .chipf{font:700 12px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(16,13,11,.9)}.chipf.good{color:var(--good);border:1px solid var(--good)}.chipf.bad{color:var(--bad);border:1px solid var(--bad)}
 .floatf{font:700 15px var(--mono);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8);color:var(--amber-hi)}.floatf.good{color:var(--good)}.floatf.bad{color:var(--bad)}
@@ -284,6 +290,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
     <button class="key spd" data-s="4" title="Key 3">4×</button>
     <button class="key" id="colonyBtn" title="Priorities, keep-back and the ledger (C)">Colony</button>
     <button class="key" id="muteBtn" title="Sound on or off">Sound</button>
+    <button class="key" id="guideBtn" title="Clusters and good neighbours">Clusters</button>
     <button class="key" id="helpBtn">Help</button>
     <button class="key" id="newBtn" title="Start over on a new island">New</button>
   </nav>
@@ -302,7 +309,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
   <p>Five of you have landed on a quiet island. <b>Nothing here is against you yet.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
   <p><b>Pick a building, then read the island.</b> Every spot shows what it would yield there, and the best ones glow. Most of a site's worth comes from what stands beside it, so hover to see the lines. Click a site you already have with the same tool to add a level.</p>
   <p><b>Everything renewable has a limit.</b> Worked carefully, a forest, herd, shoal or field lasts but gives little. Worked hard, it gives many times more and then it is gone. Ore is finite either way, and industry fouls the ground and water below it.</p>
-  <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it.</p>
+  <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it. <b>Three of a family touching make a cluster</b>, with a gift of its own; the Clusters button lists them.</p>
   <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
@@ -329,6 +336,10 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
   <p id="boardLead"></p>
   <div class="board" id="boardRows"></div>
   <div class="row"><button class="cta" id="launchBtn">Launch</button><button class="link" id="boardFill">Fill the seats</button><button class="link" id="boardClose">Not yet</button></div>
+</div></div>
+<div class="veil" id="guideVeil"><div class="card panel" style="width:min(1040px,100%);max-width:none;background:#14110e">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><h2 style="margin:0">What goes well together</h2><button class="key" id="guideClose">Back to the island</button></div>
+  <div id="guideBody"></div>
 </div></div>
 <div class="veil" id="mapVeil"><div class="card panel" style="max-width:900px">
   <div class="caps">A new colony</div>

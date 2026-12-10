@@ -28,3 +28,6 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Levels:** a site at level 1, 2, 3 does 1, 2.5, 4.5 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
 - **Ship parts are commissioned by hand.** Nothing is hauled for a part until you start it, and the crew leaves alone whatever the next queued research project costs.
 - **Boats sit on shoals.** Any site can stand on a buried deposit; the deposit waits underneath.
+- **Neighbours are data.** `PAIRS` in `src/sim.js` lists who likes whom; most links run both ways. The Clusters guide is drawn from it.
+- **Clusters:** three or more touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make a cluster; touching through a storehouse counts. Members count each other as neighbours at half strength when they do not touch. Each family has a gift at three and another at five, and none of them is a plain rate bonus.
+- **Events** scale with the colony. Each is a trade, a windfall (all upside, choose one) or a blow (all downside, choose what it costs). The last option is always open and is what happens if you wait.
