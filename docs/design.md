@@ -23,9 +23,9 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Terrain:** engineering (sea walls, fill, canals, levelling) or land care (marsh, terraces, replanting).
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
-- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 38-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
+- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.
-- **Levels:** a site at level 1, 2, 3 does 1, 2.5, 4.5 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
+- **Levels:** a site at level 1, 2, 3 does 1, 2, 3 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
 - **Ship parts are commissioned by hand.** Nothing is hauled for a part until you start it, and the crew leaves alone whatever the next queued research project costs.
 - **Boats sit on shoals.** Any site can stand on a buried deposit; the deposit waits underneath.
 - **Neighbours are data.** `PAIRS` in `src/sim.js` lists who likes whom; most links run both ways. The Clusters guide is drawn from it.
