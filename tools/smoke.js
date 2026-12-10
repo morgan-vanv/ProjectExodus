@@ -75,7 +75,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(2); S.settle(st);
   for (const k in st.res) st.res[k] = 280;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
-  st.pop = 30;
+  st.pop = 60;
   const pad = st.list.find(t => S.canPlace(st, 'pad', t).ok); S.place(st, 'pad', pad);
   const src = S.nbrs(st, pad).find(n => n && S.canPlace(st, 'burner', n).ok); if (src) S.place(st, 'burner', src);
   S.setPriority(st, 'pad', 3);
@@ -134,7 +134,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3); S.settle(st);
   for (const k in st.res) st.res[k] = 900;
-  for (const t in S.TECH) st.tech[t] = true;
+  for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 60;
   const chain = [st.list.find(t => S.canPlace(st, 'lab', t).ok)];
   while (chain.length < 5) { const nx = S.nbrs(st, chain[chain.length - 1]).find(n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n))); if (!nx) break; chain.push(nx); }
@@ -142,9 +142,12 @@ for (const id of Object.keys(S.EVENTS)) {
   const seen = [];
   for (const t of chain) { S.place(st, 'lab', t); S.tick(st, 0.25); for (const e of st.events) if (e.type === 'combo') seen.push(e.name); st.events.length = 0; }
   check(seen.join() === 'Campus,Academy', `clusters: a row of labs becomes a Campus at three and an Academy at five (${seen.join()})`);
+  check(st.bld.filter(b => b.type === 'lab').every(b => b.status === 'unplugged'), 'clusters: a campus with no source beside it does not run');
+  let eng = null; for (const c of chain) { const near = S.nbrs(st, c).filter(n => n && S.canPlace(st, 'burner', n).ok); if (near.length) { eng = near.find(n => chain.filter(x => S.nbrs(st, x).includes(n)).length === 1) || near[0]; break; } }
+  S.place(st, 'burner', eng); S.tick(st, 0.25); st.events.length = 0;
   const two = S.effect(st, 'lab', chain[0], 1);
   check(two.pips.some(p => p.cluster) && two.val > 0.1 * (1 + 0.25 * S.ADJ) + 0.01, 'clusters: the end lab counts the labs it does not touch');
-  check(st.bld.filter(b => b.type === 'lab').every(b => b.status !== 'unplugged' && b.status !== 'nopower'), 'clusters: campus labs need no power');
+  check(st.bld.filter(b => b.type === 'lab').every(b => b.status !== 'unplugged' && b.status !== 'nopower'), 'clusters: one source beside one lab powers the whole campus');
   check(S.deserialize(S.serialize(st)), 'clusters: save round trip');
   // every liked pair is in the table once, and every family member is a real site
   for (const f of Object.values(S.FAMILIES)) for (const ty of f.types) check(S.DEFS[ty], `clusters: ${ty} is a real site`);
@@ -168,6 +171,67 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 120; st.house = 200; for (let i = 0; i < 400 && !st.over; i++) { st.res.food = 300; S.tick(st, 1); }
   check(!st.over, 'endless: a large, fed colony never ends the game by itself');
   console.log('start: zero start and endless play checked');
+}
+// mines: the first level is dug by hand, the levels above it need power; marsh: takes hold, then silts up
+{
+  const st = S.create(9); S.settle(st);
+  for (const k in st.res) st.res[k] = 100; st.tech.mining = true; st.tech.landcare = true; st.pop = 40; st.house = 60;
+  const hill = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b));
+  const m = S.place(st, 'mine', hill); S.tick(st, 0.25);
+  check(m.status === 'ok' && m.out > 0.99, `mines: level 1 runs with no power (${m.status}, ${m.out})`);
+  S.upgrade(st, hill); S.tick(st, 0.25);
+  check(Math.abs(m.out - 0.5) < 0.01, `mines: level 2 without power works as level 1 (${m.out})`);
+  st.tech.steam = true; const e = S.nbrs(st, hill).find(n => n && S.canPlace(st, 'burner', n).ok); S.place(st, 'burner', e); S.tick(st, 0.25);
+  check(m.out > 0.99, `mines: level 2 with power works in full (${m.out})`);
+  st.res.timber = 100;
+  const shore = st.list.find(t => S.canWork(st, 'marsh', t).ok && t.elev >= 3) || st.list.find(t => S.canWork(st, 'marsh', t).ok);
+  const lvl0 = S.floodLevel(shore), elev0 = shore.elev; S.work(st, 'marsh', shore);
+  check(S.floodLevel(shore) === lvl0, 'marsh: holds nothing back until it takes hold');
+  for (let i = 0; i < S.MARSH_GROW + 2; i++) { st.res.food = 900; S.tick(st, 1); }
+  check(S.grownMarsh(shore) && S.floodLevel(shore) > lvl0 + 0.4, 'marsh: once grown it holds the sea back half a level');
+  for (let i = 0; i < S.MARSH_SILT + 2 && !st.over; i++) { st.res.food = 900; shore.flooded = false; S.tick(st, 1); }
+  check(shore.terrain === 'meadow' && shore.elev === elev0 + 1, `marsh: silts up into meadow a level higher (${shore.terrain}, ${shore.elev})`);
+  console.log('mines and marsh checked');
+}
+// climate tools: capture cools and can reopen a closed world, steam undoes it, seeding holds the warming, pumps hold the sea, early steps undo themselves
+{
+  const st = S.create(4); S.settle(st);
+  for (const k in st.res) st.res[k] = 250; for (const id in S.TECH) st.tech[id] = true; st.pop = 80; st.house = 120;
+  const base = S.warming(st).absorb;
+  const spot = st.list.find(t => S.canPlace(st, 'capture', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b));
+  for (let k = 0; k < 2; k++) { const far = st.list.find(t => S.canPlace(st, 'burner', t).ok && t !== spot && !S.nbrs(st, t).includes(spot) && !S.nbrs(st, t).some(n => n && n.b)); S.place(st, 'burner', far); }
+  for (const k in st.res) st.res[k] = 250;
+  const c = S.place(st, 'capture', spot); S.setPriority(st, 'capture', 3); S.tick(st, 0.25);
+  const w1 = S.warming(st);
+  check(c.out > 0.9 && Math.abs(w1.capture - S.DEFS.capture.cool) < 1e-6 && w1.absorb > base, `capture: one level cools like twelve forests (${c.status}, ${w1.capture})`);
+  st.res.timber = 250; const e = S.nbrs(st, spot).find(n => n && S.canPlace(st, 'burner', n).ok); S.place(st, 'burner', e); S.tick(st, 0.25);
+  check(S.warming(st).capture < w1.capture * 0.5, 'capture: steam beside it undoes most of its work');
+  st.warm = 70; S.tick(st, 0.25); check(st.closed, 'climate: past no return the world is closed');
+  st.warm = S.REOPEN - 1; st.events.length = 0; S.tick(st, 0.25); check(!st.closed && st.events.some(x => x.type === 'reopen'), 'climate: dragged back far enough, it reopens');
+  S.setPriority(st, 'capture', 0); st.pop = 400; st.house = 500; S.tick(st, 0.25);
+  st.warm = 40; st.res.propellant = 100; const before = S.warming(st).net; check(before > 0 && S.seedClouds(st) && S.warming(st).net === 0 && st.res.propellant === 100 - S.SEED.cost, `seeding: propellant holds the warming still (${before})`);
+  check(!S.canSeed(st).ok, 'seeding: the sky needs time before it can be seeded again');
+  st.warm = 12; st.early = 0; st.events.length = 0; S.tick(st, 0.25); check(st.early === 2 && st.events.some(x => x.type === 'early' && x.up), 'early: dry spells and thin shoals arrive');
+  st.warm = 2; st.events.length = 0; S.tick(st, 0.25); check(st.early === 0 && st.events.some(x => x.type === 'early' && !x.up), 'early: and pass when the world cools');
+  const shore = st.list.find(t => S.canPlace(st, 'pump', t).ok && S.nbrs(st, t).some(S.isWater)), lvl = S.floodLevel(shore);
+  for (const k in st.res) st.res[k] = 250; const p = S.place(st, 'pump', shore); S.setPriority(st, 'pump', 3); S.tick(st, 0.25);
+  check(p.out > 0.5 && S.floodLevel(shore) === lvl + 1, `pump: a running pump keeps its tile dry a level higher (${p.status})`);
+  S.setPriority(st, 'pump', 0); S.tick(st, 0.25); check(S.floodLevel(shore) === lvl, 'pump: stopped, the sea is free to come back');
+  console.log('climate tools checked');
+}
+// buildings sustain, the hand takes: no site has a hard setting, and taking by hand pays a lot, once
+{
+  const st = S.create(7); S.settle(st);
+  check(!Object.values(S.DEFS).some(d => d.modes), 'modes: no site has a careful or hard setting');
+  const wood = st.list.find(t => (S.consumable(st, t) || {}).kind === 'forest' && t.stand === 1); st.res.timber = 0; const t0 = 0; S.consume(st, wood);
+  check(st.res.timber - t0 === Math.round(S.WOOD * S.HAND) && S.HAND >= 1.5 && wood.terrain === 'meadow', `hand: felling pays half as much again as the stand held (${st.res.timber - t0})`);
+  st.res.timber = 100; st.res.food = 0;
+  const spot = st.list.find(t => S.canPlace(st, 'farm', t).ok && t.terrain === 'meadow'); S.place(st, 'farm', spot);
+  const c = S.consumable(st, spot); check(c && c.kind === 'field' && c.res.food >= 100, `hand: a farm can be burned for one last harvest (${c && c.res.food})`);
+  S.consume(st, spot); check(!spot.b && spot.terrain === 'barren' && st.res.food >= 100, 'hand: burning the stubble takes the farm and leaves parched ground');
+  const herd = st.list.find(t => t.feat === 'herd' && !t.flooded); st.res.food = 0; S.place(st, 'pasture', herd); S.consume(st, herd);
+  check(!herd.feat && !herd.b && st.res.food >= 200, `hand: taking a herd pays a lot and takes the pasture with it (${st.res.food})`);
+  console.log('hand taking checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

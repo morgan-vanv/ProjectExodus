@@ -11,6 +11,7 @@
     lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3', refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
     still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6', pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
+    capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
@@ -375,6 +376,12 @@
       for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; const l = part(g, 'box', 0xb8862e, 0.035, 0.95, 0.035, Math.cos(a) * 0.17, y0 + 0.45, Math.sin(a) * 0.17); l.rotation.z = Math.cos(a) * 0.16; l.rotation.x = -Math.sin(a) * 0.16; }
       part(g, 'box', 0x55524c, 0.2, 0.05, 0.2, 0, y0 + 0.92, 0); part(g, 'cyl', 0xd8dde0, 0.025, 0.9, 0.025, 0, y0 + 0.42, 0);
       part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12); part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
+    } else if (ty === 'capture') {
+      part(g, 'box', 0x8f979b, 0.78, 0.08, 0.66, 0, 0.04, 0); part(g, 'box', 0xdfe6e4, 0.62, 0.34, 0.46, 0, 0.25, 0);
+      for (const x of [-0.2, 0, 0.2]) { part(g, 'cyl', 0x55524c, 0.085, 0.05, 0.085, x, 0.44, 0); part(g, 'cyl', glow(0x9fe8c8), 0.07, 0.02, 0.07, x, 0.47, 0); }
+      part(g, 'cyl', 0xf1f4f5, 0.07, 0.5, 0.07, 0.32, 0.33, -0.2);
+    } else if (ty === 'pump') {
+      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0); part(g, 'box', 0x3f6f78, 0.3, 0.26, 0.3, 0, 0.19, 0); part(g, 'cyl', 0x55524c, 0.05, 0.4, 0.05, 0.2, 0.26, 0.2); part(g, 'box', glow(0x9fd8ff), 0.1, 0.06, 0.02, 0, 0.24, 0.16);
     } else if (ty === 'cryo') {
       part(g, 'box', 0x8f979b, 0.74, 0.08, 0.62, 0, 0.04, 0);
       for (const [x, z, h] of [[-0.24, -0.1, 0.5], [0.06, 0.14, 0.62], [0.3, -0.16, 0.42]]) { part(g, 'cyl', 0xf1f4f5, 0.13, h, 0.13, x, 0.08 + h / 2, z); part(g, 'dome', 0xf1f4f5, 0.13, 0.13, 0.13, x, 0.08 + h, z); part(g, 'cyl', glow(0x9fd8ff), 0.134, 0.03, 0.134, x, 0.2, z); }
@@ -526,6 +533,7 @@
     return total > 0 ? list.sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, share: Math.round(x.v / total * 100) })).filter(x => x.share >= 5) : [];
   }
   const plural = name => (/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's');
+  $('seedBtn').onclick = () => { if (S.seedClouds(st)) { drainEvents(); hud(true); } };
   $('heatChips').onclick = ev => { const b = ev.target.closest('[data-h]'); if (!b) return; hiTypes = new Set(b.dataset.h.split(',').filter(Boolean)); hiUntil = performance.now() + 4500; snd('tick'); for (const s of st.bld) if (hiTypes.has(s.type)) pulse(s.tile, 0xff8a5c); };
   function heatCauses(w) {
     const by = {};
@@ -610,11 +618,15 @@
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
         reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.' }[e.id]); floater(e.tile, LW[e.id].name, 'good'); }
+        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.' }[e.id]); floater(e.tile, LW[e.id].name, 'good'); }
         refreshOverlay();
       }
       else if (e.type === 'resolved') { sigCard = ''; }
       else if (e.type === 'built') decorate(e.b.tile);
+      else if (e.type === 'silted') { reshape(e.tile); pulse(e.tile, 0xa6d382); note('A marsh has silted up into meadow, a level higher than it was.', 'good'); }
+      else if (e.type === 'early') { const E = S.EARLY[e.i]; if (e.up) { note(`${E.name}. ${E.desc}`, 'warn'); } else note(`${E.name} have passed as the world cools.`, 'good'); }
+      else if (e.type === 'reopen') { note('The world has been dragged back from the point of no return.', 'good'); snd('combo'); }
+      else if (e.type === 'seeded') { note('The clouds are seeded. The warming holds still for five minutes.', 'good'); }
       else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
@@ -701,7 +713,7 @@
     // one notch for every two and a half points of warming; a notch that lights says so
     const lit = Math.min(NOTCHES, Math.floor(W / (100 / NOTCHES) + 1e-6)), wn = $('warmN').children;
     if (lit !== litWas) { for (let k = 0; k < NOTCHES; k++) { wn[k].style.background = k < lit ? notchCol(k) : ''; wn[k].classList.toggle('new', k === lit - 1 && lit > litWas && litWas >= 0); } if (lit > litWas && litWas >= 0 && started) snd('tick'); litWas = lit; }
-    const nextT = S.THRESHOLDS.find(t => W < t.at);
+    const nextT = S.EARLY.concat(S.THRESHOLDS).find(t => W < t.at);
     let words;
     if (rate > 0.15 && nextT) words = `${nextT.name} in about ${fmtT((nextT.at - W) / rate * 60)} at this pace.`;
     else if (W >= S.TIP2) words = 'The planet is heating itself faster than anything can cool it.';
@@ -712,6 +724,12 @@
     $('tideWords').textContent = `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.`;
     const parts = rate > 0.15 || W >= S.TIP1 ? heatParts(w) : [], chips = parts.map(x => `<button data-h="${x.types.join(',')}" title="Show ${x.label.toLowerCase()} on the island"><svg viewBox="0 0 24 24"><path d="${x.icon}"/></svg>${x.label} <b>${x.share}%</b></button>`).join('');
     if ($('heatChips').dataset.sig !== chips) { $('heatChips').dataset.sig = chips; $('heatChips').innerHTML = chips; }
+    const cool = [['Forest', w.green, 'plant'], ['Marsh', w.wet, 'marsh'], ['Capture', w.capture, 'capture']].filter(x => x[1] > 0), ct = w.absorb || 1;
+    const cchips = (rate > 0.15 || W >= 5 || w.capture > 0 ? cool : []).map(x => `<span><svg viewBox="0 0 24 24"><path d="${ICON[x[2]]}"/></svg>${x[0]} <b>${Math.round(x[1] / ct * 100)}%</b></span>`).join('');
+    if ($('coolChips').dataset.sig !== cchips) { $('coolChips').dataset.sig = cchips; $('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : ''; }
+    const sb = $('seedBtn'), cs = S.canSeed(st), seeding = st.t < (st.seedUntil || 0);
+    sb.hidden = !S.has(st, 'seeding'); sb.disabled = !cs.ok; sb.classList.toggle('live', seeding);
+    const sl = seeding ? `Clouds seeded: warming held for ${fmtT(st.seedUntil - st.t)}` : cs.ok ? `Seed the clouds · ${S.SEED.cost} propellant` : cs.why; if (sb._t !== sl) { sb._t = sl; sb.lastChild.textContent = sl; }
     const cw = climateWatch(W, rate, w);
     $('tide').classList.toggle('hot', cw.hot); $('tide').classList.toggle('wet', cw.wet);
     $('tideWords').title = `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
@@ -788,7 +806,7 @@
       else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
       else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock')) h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
-      else if (!cnt('camp')) h = 'A lumber camp beside forest brings timber. The numbers on the tiles show the best spots.';
+      else if (!cnt('camp')) h = "A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a stand by hand.";
       else if (!cnt('lab')) h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
@@ -813,9 +831,9 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -857,7 +875,7 @@
     if (d) {
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
-      if (d.need) facts.push(`<span><i>power</i> ${d.need} a level</span>`);
+      if (d.need) facts.push(`<span><i>power</i> ${d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
@@ -886,6 +904,8 @@
     if (type === 'wheel' || type === 'turbine' || type === 'burner') return `${Math.round(val)}`;
     if (type === 'storehouse') return '';
     if (type === 'pad') return `×${val.toFixed(1)}`;
+    if (type === 'capture') return `−${(val * 60).toFixed(1)}`;
+    if (type === 'pump') return '';
     if (d.out) return `${Math.round(val * 60)}`;
     return '';
   }
@@ -1028,7 +1048,7 @@
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
       const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + DEFS[ty].jobs * b.level, 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
-      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slots;
+      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slotsOf(ty);
       const pips = jobs <= 14 ? '<i class="on"></i>'.repeat(w) + '<i></i>'.repeat(Math.max(0, jobs - w)) : `<em>${w} of ${jobs}</em>`;
       const pe = $('pp_' + ty); if (pe._h !== pips) { pe.innerHTML = pips; pe._h = pips; }
       pe.title = `${w} of ${jobs} jobs filled at ${bs.length} site${bs.length > 1 ? 's' : ''}`;
@@ -1075,21 +1095,23 @@
     switch (b.type) {
       case 'lander': return 'Shelters five and gives a little power.';
       case 'habitat': return `Shelters ${e.val}.`;
-      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
-      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
-      case 'camp': return b.hard ? `Felling the stands around it, one at a time, for all their wood${pct}.` : `Taking only what the stands around it grow back${pct}. It is not much, and it lasts.`;
+      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
+      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
+      case 'camp': return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
       case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'burner': case 'wheel': case 'turbine': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
-      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.04 : 0.05))} colonists${pct}.${short}`;
+      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc': return `Smelting steel with power alone${pct}.${short}`;
       case 'storehouse': return `Room for ${e.val} more of every stock.`;
       case 'lab': return `Studying${pct}.${short}`;
       case 'refinery': return `Cracking crude into fuel${pct}.${short}`;
+      case 'capture': return `Pulling warmth out of the sky${pct}.${short}`;
+      case 'pump': return b.out > 0.5 ? 'Pumping. This tile and the ones beside it stay dry against a sea one level higher.' : `Not pumping. The sea is free to come in.${short}`;
       case 'still': return `Fermenting fuel from food${pct}.${short}`;
       case 'pad': return S.shipReady(st) ? 'The ship is built.' : `Hauling and assembling the ship${pct}.${short}`;
     }
@@ -1108,8 +1130,9 @@
   const MODE_NOTE = { farm: 'Hard: 60% more, and the soil tires three times as fast.', pasture: 'Hard: slaughter for much more food, until the herd is gone.', dock: 'Hard: fish out the shoal for much more food, until it is gone.', camp: 'Hard: fell a stand at a time for all 120 of its timber. Many times faster, and the forest is gone.', mine: 'Hard: 80% more ore and half as much pollution again. The deposit is finite either way.' };
   function takeRow(t) {
     const c = S.consumable(st, t);
-    if (!c || c.kind === 'vein' || t.b) return '';
-    const note = c.kind === 'forest' ? 'By hand, for 60% of its timber. A lumber camp felling it would get it all. The stand is gone and the world warms a little.' : c.kind === 'herd' ? 'All at once, and the herd is gone for good.' : 'All at once, and the shoal is gone for good.';
+    if (!c) return '';
+    if (!c.ok) return `<p class="faint">${c.verb}: ${c.why.toLowerCase()}.</p>`;
+    const note = { forest: 'By hand, roots and all. The stand is gone for good and the world warms a little.', herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`, shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.', vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.', field: 'One last harvest. The farm is gone and the ground is left parched.' }[c.kind];
     return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
   }
   function landRow(t) {
@@ -1146,13 +1169,14 @@
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) { const why = S.whyNotMachine(st, b); h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`; }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
+      h += takeRow(t);
       if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
       const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A lumber camp beside it takes a trickle carefully, or fells it for all its wood.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
+        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
@@ -1165,7 +1189,7 @@
   $('insp').onclick = ev => {
     const a = ev.target.closest('[data-a]'); if (!a || !sel) return;
     const b = sel.b, act = a.dataset.a;
-    if (act === 'take' && !b) { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine(c.kind === 'forest' ? 'You fell a stand by hand.' : c.kind === 'herd' ? 'The herd is taken for meat.' : 'The shoal is fished out.'); } }
+    if (act === 'take') { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine({ forest: 'You fell a stand by hand.', herd: 'The herd is taken for meat.', shoal: 'The shoal is fished out.', vein: 'The vein is blasted out.', field: 'The stubble is burned for one last harvest.' }[c.kind]); } }
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
