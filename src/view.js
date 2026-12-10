@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v12', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v13', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -13,7 +13,7 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
-    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
@@ -174,6 +174,7 @@
         for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(GEO.box, streakMat); s.scale.set(0.2, 0.008, 0.03); s.rotation.y = Math.atan2(-uz, ux); d.add(s); fl.m.push(s); }
       }
     }
+    if (t.kelp) for (const [x, z, hh] of [[-0.3, -0.1, 0.34], [0.05, 0.25, 0.42], [0.28, -0.2, 0.3], [-0.05, -0.32, 0.38]]) part(d, 'box', 0x4f7f3a, 0.07, hh, 0.07, x, hh / 2 - 0.08, z);
     if (t.rail && !t.flooded) { part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0); for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0); for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z); }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee) for (let i = 0; i < 6; i++) {
@@ -643,7 +644,7 @@
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
         reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
+        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', kelp: 'Kelp goes in.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
         refreshOverlay();
       }
       else if (e.type === 'resolved') { sigCard = ''; }
@@ -762,7 +763,7 @@
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
     $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT((nextT.at - W) / rate * 60)}</b> at this rate` : words;
-    $('tideWords').textContent = `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.`;
+    $('tideWords').textContent = `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.` + (S.has(st, 'climate') && Math.abs(rate) > 0.15 ? ` Forecast: ${Math.round(Math.max(0, Math.min(100, W + rate * 10)))} of 100 in ten minutes.` : '');
     const parts = rate > 0.15 || W >= S.TIP1 ? heatParts(w) : [], chips = parts.map(x => `<button data-h="${x.types.join(',')}" title="Show ${x.label.toLowerCase()} on the island"><svg viewBox="0 0 24 24"><path d="${x.icon}"/></svg>${x.label} <b>${x.share}%</b></button>`).join('');
     if ($('heatChips').dataset.sig !== chips) { $('heatChips').dataset.sig = chips; $('heatChips').innerHTML = chips; }
     const cool = [['Forest', w.green, 'plant'], ['Marsh', w.wet, 'marsh'], ['Capture', w.capture, 'capture']].filter(x => x[1] > 0), ct = w.absorb || 1;
@@ -872,9 +873,9 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -1254,7 +1255,8 @@
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
-  const TT = { w: 196, h: 50, gapX: 78, pitch: 56, laneGap: 14, left: 92, top: 34 };
+  const TT = { w: 236, h: 58, gapX: 64, pitch: 66, laneGap: 16, left: 92, top: 34 };
+  const LANE_ICON = { society: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5', ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5', industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15', space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z' };
   let techSig = '', techHover = null, techPos = null;
   function techLayout() {
     const rows = {}, laneY = {};
@@ -1289,10 +1291,12 @@
         const kind = techKind(k), p = L.pos[k], qi = st.queue.indexOf(k);
         const mark = kind === 'known' ? '✓' : kind === 'active' ? '' : kind === 'queued' ? String(qi + 1) : kind === 'locked' ? '' : '';
         const icons = techUnlocks(k).slice(0, 5).map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`).join('');
+        const first = techUnlocks(k)[0];
         h += `<button class="tnode ${kind}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">`
+          + `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${first ? ICON[first] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">`
           + `<span class="tn"><b>${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm">${mark}</i></span>`
           + `<span class="tr"><span class="ti">${icons}</span><span class="tcs">${kind === 'known' ? '' : techChips(k)}</span></span>`
-          + (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') + '</button>';
+          + '</span>' + (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') + '</button>';
       }
       $('techNodes').innerHTML = h;
       drawTechLines(L);
