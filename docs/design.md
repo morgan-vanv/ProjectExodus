@@ -28,6 +28,9 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Mines, coal pits and quarries:** the first level is worked by hand. Each level above it needs 1 power; without it the site works as level 1.
 - **Campus:** a power source beside one lab of a campus reaches all its labs. Each lab still draws its power.
 - **Marsh:** a living sea wall on any open shore, for timber. It takes hold after two minutes, then holds the sea back half a level and cools like half a forest. Ten minutes later it silts up into meadow one level higher.
+- **The world answers early:** dry spells at 5 (farms lose up to a tenth), thin shoals at 10 (docks lose up to 15%), rough weather at 15 (storms begin), high tides at 20 (king tides begin). Each undoes itself if the warming comes back down.
+- **Climate tools:** marsh and forest (slow, early); the carbon capture plant (10 crew and 6 power a level, cools like twelve forests a level, mostly undone by steam power beside it); the sea pump (holds its tile and its neighbours dry against a sea one level higher while it runs); cloud seeding (60 propellant holds the warming still for five minutes, then fifteen minutes before it can be used again).
+- **No return can be undone:** bring the warming back under 55 and the world reopens. Only capture is strong enough.
 - **Endings:** the colony runs until everyone is dead or the ship launches. There is no stewardship ending. A running score for long, balanced play is an open question.
 - **Score (ship only, for now):** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.

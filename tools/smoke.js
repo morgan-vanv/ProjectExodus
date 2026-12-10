@@ -193,5 +193,31 @@ for (const id of Object.keys(S.EVENTS)) {
   check(shore.terrain === 'meadow' && shore.elev === elev0 + 1, `marsh: silts up into meadow a level higher (${shore.terrain}, ${shore.elev})`);
   console.log('mines and marsh checked');
 }
+// climate tools: capture cools and can reopen a closed world, steam undoes it, seeding holds the warming, pumps hold the sea, early steps undo themselves
+{
+  const st = S.create(4); S.settle(st);
+  for (const k in st.res) st.res[k] = 250; for (const id in S.TECH) st.tech[id] = true; st.pop = 80; st.house = 120;
+  const base = S.warming(st).absorb;
+  const spot = st.list.find(t => S.canPlace(st, 'capture', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b));
+  for (let k = 0; k < 2; k++) { const far = st.list.find(t => S.canPlace(st, 'burner', t).ok && t !== spot && !S.nbrs(st, t).includes(spot) && !S.nbrs(st, t).some(n => n && n.b)); S.place(st, 'burner', far); }
+  for (const k in st.res) st.res[k] = 250;
+  const c = S.place(st, 'capture', spot); S.setPriority(st, 'capture', 3); S.tick(st, 0.25);
+  const w1 = S.warming(st);
+  check(c.out > 0.9 && Math.abs(w1.capture - S.DEFS.capture.cool) < 1e-6 && w1.absorb > base, `capture: one level cools like twelve forests (${c.status}, ${w1.capture})`);
+  st.res.timber = 250; const e = S.nbrs(st, spot).find(n => n && S.canPlace(st, 'burner', n).ok); S.place(st, 'burner', e); S.tick(st, 0.25);
+  check(S.warming(st).capture < w1.capture * 0.5, 'capture: steam beside it undoes most of its work');
+  st.warm = 70; S.tick(st, 0.25); check(st.closed, 'climate: past no return the world is closed');
+  st.warm = S.REOPEN - 1; st.events.length = 0; S.tick(st, 0.25); check(!st.closed && st.events.some(x => x.type === 'reopen'), 'climate: dragged back far enough, it reopens');
+  S.setPriority(st, 'capture', 0); st.pop = 400; st.house = 500; S.tick(st, 0.25);
+  st.warm = 40; st.res.propellant = 100; const before = S.warming(st).net; check(before > 0 && S.seedClouds(st) && S.warming(st).net === 0 && st.res.propellant === 100 - S.SEED.cost, `seeding: propellant holds the warming still (${before})`);
+  check(!S.canSeed(st).ok, 'seeding: the sky needs time before it can be seeded again');
+  st.warm = 12; st.early = 0; st.events.length = 0; S.tick(st, 0.25); check(st.early === 2 && st.events.some(x => x.type === 'early' && x.up), 'early: dry spells and thin shoals arrive');
+  st.warm = 2; st.events.length = 0; S.tick(st, 0.25); check(st.early === 0 && st.events.some(x => x.type === 'early' && !x.up), 'early: and pass when the world cools');
+  const shore = st.list.find(t => S.canPlace(st, 'pump', t).ok && S.nbrs(st, t).some(S.isWater)), lvl = S.floodLevel(shore);
+  for (const k in st.res) st.res[k] = 250; const p = S.place(st, 'pump', shore); S.setPriority(st, 'pump', 3); S.tick(st, 0.25);
+  check(p.out > 0.5 && S.floodLevel(shore) === lvl + 1, `pump: a running pump keeps its tile dry a level higher (${p.status})`);
+  S.setPriority(st, 'pump', 0); S.tick(st, 0.25); check(S.floodLevel(shore) === lvl, 'pump: stopped, the sea is free to come back');
+  console.log('climate tools checked');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
