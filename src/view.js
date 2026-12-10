@@ -1352,9 +1352,14 @@
   }
   $('pauseBtn').onclick = () => { paused = !paused; syncCtl(); };
   document.querySelectorAll('.spd').forEach(b => { b.onclick = () => { speed = +b.dataset.s; paused = false; syncCtl(); }; });
+  // arrow keys turn and tilt the island for as long as they are held, like dragging
+  const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], held = new Set();
+  addEventListener('keyup', e => held.delete(e.key));
+  addEventListener('blur', () => held.clear());
   addEventListener('keydown', e => {
     if (e.target.matches && e.target.matches('input')) { if (e.key === 'Enter') e.target.blur(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (ARROWS.includes(e.key) && !document.querySelector('.veil.show')) { e.preventDefault(); held.add(e.key); return; }
     if (e.key === ' ') { e.preventDefault(); if (started) { paused = !paused; syncCtl(); } }
     else if (e.key === 'Escape') { setTool(null); sel = null; renderInsp(); for (const id of ['techVeil', 'boardVeil']) veil(id, false); }
     else if (e.key === '1' || e.key === '2' || e.key === '3') { speed = [1, 2, 4][+e.key - 1]; syncCtl(); }
@@ -1617,6 +1622,10 @@
       if (v) { v.rflame.visible = true; v.rflame.scale.y = 0.6 + Math.random() * 0.3; v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6); v.rocket.position.x = (Math.random() - 0.5) * 0.02; }
       if (launching.t > 3.6 && !launching.done) { launching.done = true; showEnd(); }
     } else if (!started) cam.theta += dt * 0.04;
+    if (held.size && !document.querySelector('.veil.show')) {
+      cam.theta += ((held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)) * dt * 1.4;
+      cam.phi = Math.max(0.35, Math.min(1.35, cam.phi + ((held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0)) * dt * 0.6));
+    }
 
     placeCam();
     renderer.render(scene, camera);
