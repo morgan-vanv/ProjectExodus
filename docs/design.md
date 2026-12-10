@@ -24,6 +24,10 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
 - **Start:** nothing and nobody. Fell a forest by hand (72 timber from a full stand), raise a habitat (15), and four colonists move in with 50 food. The clock, the warming and the sea wait for that first habitat. There is no lander and no free power: the first lab needs a water wheel beside it.
+- **Crew by era:** a level of a site takes 1 or 2 people at the start (farm, camp, lab), 3 for mines and quarries, 6 for a smelter or oil well, 10 for a refinery, bore, rig or electric smelter, 20 for an electronics works or propellant plant, 24 for the launch pad. A machine stands in for a quarter of a site's crew. People eat 0.075 food a second each, and warm the world half as much each as they used to, since there are about twice as many.
+- **Mines, coal pits and quarries:** the first level is worked by hand. Each level above it needs 1 power; without it the site works as level 1.
+- **Campus:** a power source beside one lab of a campus reaches all its labs. Each lab still draws its power.
+- **Marsh:** a living sea wall on any open shore, for timber. It takes hold after two minutes, then holds the sea back half a level and cools like half a forest. Ten minutes later it silts up into meadow one level higher.
 - **Endings:** the colony runs until everyone is dead or the ship launches. There is no stewardship ending. A running score for long, balanced play is an open question.
 - **Score (ship only, for now):** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.

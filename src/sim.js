@@ -41,32 +41,32 @@
     pasture: { modes: true, name: 'Pasture', cost: { timber: 10 }, jobs: 1, out: 'food', on: ['meadow', 'barren'], blurb: 'Goes on a herd. Milk and wool for as long as you keep them. A herd supports two levels.' },
     dock: { modes: true, name: 'Fishing dock', cost: { timber: 15 }, jobs: 1, out: 'food', on: LAND, blurb: 'On the shore. Fishes every shoal beside it without emptying them.' },
     boat: { name: 'Fishing boat', cost: { timber: 30 }, jobs: 2, out: 'food', on: ['water'], tech: 'boats', blurb: 'Anchors on a shoal and works it. This is how you reach the fish a dock cannot. The sea cannot drown it. Warm or fouled water means thin nets.' },
-    well: { name: 'Oil well', cost: { timber: 20, steel: 30 }, jobs: 2, need: 1, out: 'oil', on: LAND, tech: 'drilling', warm: 0.006, blurb: 'Pumps crude from an oil seep. A refinery turns it into more fuel than anything else can. It fouls the ground around it.' },
-    rig: { name: 'Sea rig', cost: { steel: 80, elec: 20 }, jobs: 3, out: 'oil', on: ['water'], tech: 'offshore', warm: 0.008, blurb: 'Drills the sea bed where oil lies under it. Costly, powers itself, and gives more than any well. It seeps into the water, and now and then it spills.' },
+    well: { name: 'Oil well', cost: { timber: 20, steel: 30 }, jobs: 6, need: 1, out: 'oil', on: LAND, tech: 'drilling', warm: 0.006, blurb: 'Pumps crude from an oil seep. A refinery turns it into more fuel than anything else can. It fouls the ground around it.' },
+    rig: { name: 'Sea rig', cost: { steel: 80, elec: 20 }, jobs: 10, out: 'oil', on: ['water'], tech: 'offshore', warm: 0.008, blurb: 'Drills the sea bed where oil lies under it. Costly, powers itself, and gives more than any well. It seeps into the water, and now and then it spills.' },
     camp: { modes: true, name: 'Lumber camp', cost: { timber: 10 }, jobs: 2, out: 'timber', on: LAND, blurb: 'Takes timber from the stands around it. Carefully, it takes only what grows back, which is little. Hard, it fells a stand at a time for all its wood.' },
     wheel: { name: 'Water wheel', cost: { timber: 20 }, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry.' },
     lab: { name: 'Lab', cost: { timber: 25 }, jobs: 2, need: 1, out: 'know', on: LAND, blurb: 'Produces knowledge for research. Needs a power source beside it. Labs side by side work faster.' },
     storehouse: { name: 'Storehouse', cost: { timber: 20 }, on: LAND, blurb: 'A hub. Every site touching it counts as a neighbour of every other, at half strength, then three-quarters, then full as it grows. Producers beside it work 10% better a level, and it holds 250 more of every stock a level.' },
-    mine: { modes: true, name: 'Mine', cost: { timber: 20 }, jobs: 2, need: 1, out: 'ore', on: ['hill'], tech: 'mining', warm: 0.0015, blurb: 'Ore from the hills, until the deposit runs out. Richer on a vein, and a vein lasts five times as long. Best with a smelter beside it.' },
-    smelter: { name: 'Smelter', cost: { timber: 30 }, jobs: 2, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
-    arc: { name: 'Electric smelter', cost: { steel: 40, elec: 20 }, jobs: 2, need: 4, out: 'steel', inp: { ore: 0.45 }, on: LAND, tech: 'arc', blurb: 'Smelts ore with power alone: no fuel, no smoke. Needs a great deal of power beside it.' },
-    factory: { name: 'Electronics works', cost: { timber: 30, steel: 20 }, jobs: 2, need: 2, out: 'elec', inp: { steel: 0.15, ore: 0.15 }, on: LAND, tech: 'electronics', warm: 0.002, blurb: 'Steel and ore into electronics. Wants a smelter and a lab beside it. Each level needs a level of mine on a vein.' },
-    kiln: { name: 'Charcoal kiln', cost: { timber: 20 }, jobs: 1, out: 'fuel', inp: { timber: 0.25 }, on: LAND, tech: 'charcoal', warm: 0.003, blurb: 'Burns timber down to fuel. Best with a lumber camp beside it.' },
-    pit: { name: 'Coal pit', cost: { timber: 30 }, jobs: 2, need: 1, out: 'fuel', on: ['hill'], tech: 'mining', warm: 0.005, blurb: 'Digs fuel straight out of a coal seam until it is gone. Cheap, dense and filthy.' },
-    burner: { name: 'Steam engine', cost: { timber: 30 }, jobs: 1, on: LAND, tech: 'steam', warm: 0.008, blurb: 'Eight power for the sites beside it, and far more as it grows, burning fuel. Works anywhere, and smokes.' },
+    mine: { modes: true, name: 'Mine', cost: { timber: 20 }, jobs: 3, need: 1, hand: true, out: 'ore', on: ['hill'], tech: 'mining', warm: 0.0015, blurb: 'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Best with a smelter beside it.' },
+    smelter: { name: 'Smelter', cost: { timber: 30 }, jobs: 6, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
+    arc: { name: 'Electric smelter', cost: { steel: 40, elec: 20 }, jobs: 10, need: 4, out: 'steel', inp: { ore: 0.45 }, on: LAND, tech: 'arc', blurb: 'Smelts ore with power alone: no fuel, no smoke. Needs a great deal of power beside it.' },
+    factory: { name: 'Electronics works', cost: { timber: 30, steel: 20 }, jobs: 20, need: 2, out: 'elec', inp: { steel: 0.15, ore: 0.15 }, on: LAND, tech: 'electronics', warm: 0.002, blurb: 'Steel and ore into electronics. Wants a smelter and a lab beside it. Each level needs a level of mine on a vein.' },
+    kiln: { name: 'Charcoal kiln', cost: { timber: 20 }, jobs: 2, out: 'fuel', inp: { timber: 0.25 }, on: LAND, tech: 'charcoal', warm: 0.003, blurb: 'Burns timber down to fuel. Best with a lumber camp beside it.' },
+    pit: { name: 'Coal pit', cost: { timber: 30 }, jobs: 3, need: 1, hand: true, out: 'fuel', on: ['hill'], tech: 'mining', warm: 0.005, blurb: 'Digs fuel straight out of a coal seam until it is gone. The first level is dug by hand; each level above it needs power. Cheap, dense and filthy.' },
+    burner: { name: 'Steam engine', cost: { timber: 30 }, jobs: 2, on: LAND, tech: 'steam', warm: 0.008, blurb: 'Eight power for the sites beside it, and far more as it grows, burning fuel. Works anywhere, and smokes.' },
     turbine: { name: 'Wind turbine', cost: { steel: 20, elec: 10 }, on: LAND, tech: 'wind', blurb: 'Clean power for the sites beside it. Stronger the higher it stands. Still in a calm.' },
-    refinery: { name: 'Refinery', cost: { timber: 30, steel: 30 }, jobs: 2, need: 2, out: 'fuel', inp: { oil: 0.3 }, on: LAND, tech: 'drilling', warm: 0.016, blurb: 'Cracks crude oil into fuel, faster than anything else. The dirtiest thing you can build.' },
-    still: { name: 'Biofuel still', cost: { timber: 50 }, jobs: 2, need: 1, out: 'fuel', inp: { food: 0.25 }, on: LAND, tech: 'biofuel', blurb: 'Turns food into fuel. Clean and slow.' },
-    quarry: { name: 'Quarry', cost: { timber: 25 }, jobs: 2, out: 'stone', on: ['hill'], tech: 'masonry', warm: 0.001, blurb: 'Cuts stone from the hills, for as long as you like. Stone is what sea walls, fill and canals are made of.' },
-    bore: { name: 'Deep bore', cost: { steel: 40, timber: 20 }, jobs: 2, need: 2, out: 'helium', on: ['peak'], tech: 'survey', warm: 0.002, blurb: 'Drills a peak for the helium trapped under it. The only thing that can stand on a peak, and it needs power beside it.' },
-    cryo: { name: 'Propellant plant', cost: { steel: 40, elec: 10 }, jobs: 2, need: 3, out: 'propellant', inp: { fuel: 0.3, helium: 0.1 }, on: LAND, tech: 'cryo', warm: 0.004, blurb: 'Chills fuel and helium into propellant, the only thing that will lift a ship. Wants a bore and a fuel maker beside it.' },
-    pad: { name: 'Launch pad', cost: { timber: 50, steel: 30 }, jobs: 4, need: 3, on: ['hill'], tech: 'rocketry', unique: true, blurb: 'High ground only. Its crew hauls stock into the ship and assembles it.' },
+    refinery: { name: 'Refinery', cost: { timber: 30, steel: 30 }, jobs: 10, need: 2, out: 'fuel', inp: { oil: 0.3 }, on: LAND, tech: 'drilling', warm: 0.016, blurb: 'Cracks crude oil into fuel, faster than anything else. The dirtiest thing you can build.' },
+    still: { name: 'Biofuel still', cost: { timber: 50 }, jobs: 6, need: 1, out: 'fuel', inp: { food: 0.25 }, on: LAND, tech: 'biofuel', blurb: 'Turns food into fuel. Clean and slow.' },
+    quarry: { name: 'Quarry', cost: { timber: 25 }, jobs: 3, need: 1, hand: true, out: 'stone', on: ['hill'], tech: 'masonry', warm: 0.001, blurb: 'Cuts stone from the hills, for as long as you like. The first level is cut by hand; each level above it needs power. Stone is what sea walls, fill and canals are made of.' },
+    bore: { name: 'Deep bore', cost: { steel: 40, timber: 20 }, jobs: 10, need: 2, out: 'helium', on: ['peak'], tech: 'survey', warm: 0.002, blurb: 'Drills a peak for the helium trapped under it. The only thing that can stand on a peak, and it needs power beside it.' },
+    cryo: { name: 'Propellant plant', cost: { steel: 40, elec: 10 }, jobs: 20, need: 3, out: 'propellant', inp: { fuel: 0.3, helium: 0.1 }, on: LAND, tech: 'cryo', warm: 0.004, blurb: 'Chills fuel and helium into propellant, the only thing that will lift a ship. Wants a bore and a fuel maker beside it.' },
+    pad: { name: 'Launch pad', cost: { timber: 50, steel: 30 }, jobs: 24, need: 3, on: ['hill'], tech: 'rocketry', unique: true, blurb: 'High ground only. Its crew hauls stock into the ship and assembles it.' },
   };
   const BUILD_ORDER = ['boat', 'well', 'rig', 'habitat', 'farm', 'pasture', 'dock', 'camp', 'wheel', 'lab', 'storehouse', 'kiln', 'burner', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'turbine', 'refinery', 'still', 'bore', 'cryo', 'pad'];
   const SOURCES = ['wheel', 'burner', 'turbine'];
   const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'well', 'rig', 'burner', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'pad'];
   const INDUSTRY = ['well', 'burner', 'kiln', 'pit', 'mine', 'quarry', 'smelter', 'factory', 'refinery', 'cryo'];
-  const MACHINE = { types: ['well', 'rig', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'bore', 'cryo'], slots: 2, power: 1, cost: { elec: 15, steel: 10 }, growth: 1.15 };
+  const MACHINE = { types: ['well', 'rig', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'bore', 'cryo'], slots: 2, slotsOf: ty => Math.max(2, Math.round((DEFS[ty].jobs || 0) / 4)), power: 1, cost: { elec: 15, steel: 10 }, growth: 1.15 };
   const HARD = { farm: 1.6, pasture: 2.2, dock: 2, camp: 0, mine: 1.8 };
   const ARRIVE = 4, RATIONS = 50; // who moves into the first habitat, and the food they bring
   const WOOD = 120, FELL = 0.75, GROW = 0.001, WALL = 1.2;
@@ -111,7 +111,7 @@
       { name: 'Village', perk: 'one more room a level in every home' },
       { name: 'Town', perk: 'children arrive a third sooner, and people are happier' }] },
     learning: { name: 'Learning', types: ['lab'], tiers: [
-      { name: 'Campus', perk: 'its labs need no power' },
+      { name: 'Campus', perk: 'a power source beside one of its labs reaches them all' },
       { name: 'Academy', perk: 'every finished project hands back 15% of its knowledge' }] },
     metal: { name: 'Metal', types: ['mine', 'quarry', 'smelter', 'arc', 'factory'], tiers: [
       { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
@@ -319,7 +319,7 @@
     wildcat(st, ti) { const t = st.list[ti]; if (t && !t.flooded && st.rnd() < 0.5) { t.poll = Math.min(1, t.poll + 0.6); st.events.push({ type: 'note', kind: 'bad', text: 'The prospectors you turned away dug anyway, and fouled a hillside.' }); st.events.push({ type: 'redraw', tile: t, pulse: true }); } else st.events.push({ type: 'log', text: 'The prospectors have moved on.' }); },
   };
 
-  const PLANT_COST = 10, TIP1 = 30, TIP2 = 60, COLLAPSE = 80, FOOT_POP = 0.0006, ABSORB = 0.001;
+  const PLANT_COST = 10, TIP1 = 30, TIP2 = 60, COLLAPSE = 80, FOOT_POP = 0.0003, ABSORB = 0.001;
   // Each threshold's effects come in over RAMP points of warming past it, not all at once.
   const RAMP = 10, past = (st, at) => Math.max(0, Math.min(1, (st.warm - at) / RAMP));
   const THRESHOLDS = [
@@ -480,7 +480,9 @@
   const isWater = n => !n || n.flooded;
   const fresh = n => !!n && (n.river || n.terrain === 'lake');
   const groundLevel = t => (t.river || t.terrain === 'lake' ? t.elev - 0.4 : t.elev);
-  const floodLevel = t => groundLevel(t) + (t.levee ? WALL : 0) + (t.terrain === 'marsh' ? 0.5 : 0);
+  const MARSH_GROW = 120, MARSH_SILT = 720; // a marsh takes two minutes to take hold, and ten more to silt up into meadow a level higher
+  const grownMarsh = t => t.terrain === 'marsh' && (t.marsh || 0) >= MARSH_GROW;
+  const floodLevel = t => groundLevel(t) + (t.levee ? WALL : 0) + (grownMarsh(t) ? 0.5 : 0);
   // Some of what lies in the ground is not known until research finds it.
   const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling' };
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
@@ -563,7 +565,6 @@
       val = sh.length ? 0.25 * level * sh.reduce((a, n, i) => a + shoalWorth(n) * (i ? 0.5 : 1), 0) : 0.05 * level;
       pips.push(sh.length ? { good: true, text: `works ${sh.length} shoal${sh.length > 1 ? 's' : ''}` } : { good: false, text: 'no shoal in reach, thin catch' });
       seaPips(sh);
-      const marsh = ns.filter(n => n && n.terrain === 'marsh' && !n.flooded); add(25 * marsh.length, 'a nursery marsh beside it', marsh);
       if (st.fx.fishrun) mult *= 2;
       if (st.fx.redtide && tier < 1) mult *= 0.5;
     } else if (type === 'boat') {
@@ -656,9 +657,12 @@
       for (const n of users) links.push({ i: n.i, good: true });
     }
     let unplugged = false;
-    if (DEFS[type].need && !has(st, 'grid')) {
-      const src = ns.filter(n => n && n.b && !n.flooded && SOURCES.includes(n.b.type));
-      if (src.length) { pips.push({ good: true, text: `power from the ${DEFS[src[0].b.type].name.toLowerCase()} beside it` }); for (const n of src) links.push({ i: n.i, good: true }); }
+    if (DEFS[type].need && !has(st, 'grid') && !(DEFS[type].hand && level < 2)) {
+      let src = ns.filter(n => n && n.b && !n.flooded && SOURCES.includes(n.b.type));
+      // a campus shares its sources: this lab's own, or the campus of a lab beside it
+      if (type === 'lab' && !src.length) { const mate = [tile.b].concat(ns.map(n => n && n.b)).find(x => x && x.type === 'lab' && x.fam === 'learning' && x.tier >= 1 && sourcesFor(st, x).length); if (mate) src = sourcesFor(st, mate).map(x => x.tile); }
+      if (DEFS[type].hand) { if (!src.length) pips.push({ good: false, text: 'no power source beside it: it works as level 1 until there is' }); }
+      else if (src.length) { pips.push({ good: true, text: `power from the ${DEFS[src[0].b.type].name.toLowerCase()} beside it` }); for (const n of src) links.push({ i: n.i, good: true }); }
       else { unplugged = true; pips.push({ good: false, text: 'no power source beside it: it would stand idle' }); }
     }
     if (INDUSTRY.includes(type)) {
@@ -796,7 +800,7 @@
   // Engineering moves stone, steel and fuel. Land care works with what grows.
   const LANDWORK = {
     plant: { name: 'Plant forest', tech: 'replant', kind: 'living', cost: { timber: PLANT_COST }, blurb: 'Saplings on open ground. They take a long time to become forest, and cool the world little until then.' },
-    marsh: { name: 'Raise marsh', tech: 'landcare', kind: 'living', cost: { timber: 30, food: 20 }, blurb: 'On the lowest shore. Holds the sea back half a level and shelters what lies behind it, cleans foul water, cools the world a little, and feeds the shoals and docks beside it. Nothing can be built on it.' },
+    marsh: { name: 'Raise marsh', tech: 'landcare', kind: 'living', cost: { timber: 30 }, blurb: 'A living sea wall, on any open shore. Once it takes hold it holds the sea back half a level and cools the world like half a forest. In time it silts up into meadow a level higher. Nothing can be built on it.' },
     levee: { name: 'Sea wall', tech: 'earthworks', kind: 'engineering', cost: { stone: 40, steel: 10 }, blurb: `Holds the sea back ${WALL} levels on this tile, site and all. Ground behind an unbroken line of wall stays dry too. The river cannot be walled.` },
     fill: { name: 'Raise ground', tech: 'earthworks', kind: 'engineering', cost: { stone: 50, fuel: 10 }, blurb: 'Lifts an empty tile one level, up to level 4.' },
     canal: { name: 'Dig a canal', tech: 'earthworks', kind: 'engineering', cost: { stone: 30, fuel: 10 }, blurb: 'Leads fresh water from the river or a pond onto a tile beside it. Fields and homes along it gain, wheels can stand on it, and the sea can follow it in.' },
@@ -813,7 +817,6 @@
     if (id === 'plant') { if (t.b || t.sapling || t.river || kf || !open) return no(open ? 'Not here' : 'Needs open ground'); }
     else if (id === 'marsh') {
       if (t.b || t.river || kf || !open || t.levee) return no('Needs open ground');
-      if (t.elev > 2) return no('Only on the lowest ground, level 1 or 2');
       if (!nbrs(st, t).some(isWater)) return no('Needs the shore');
     } else if (id === 'levee') {
       if (t.levee) return no('Already walled');
@@ -840,7 +843,7 @@
     if (!canWork(st, id, t).ok) return false;
     pay(st, LANDWORK[id].cost);
     if (id === 'plant') { t.terrain = 'forest'; t.stand = 0.05; st.stats.planted++; }
-    else if (id === 'marsh') t.terrain = 'marsh';
+    else if (id === 'marsh') { t.terrain = 'marsh'; t.marsh = 0; }
     else if (id === 'levee') t.levee = 1;
     else if (id === 'fill') t.elev++;
     else if (id === 'canal') { if (t.terrain === 'forest') { gain(st, 'timber', Math.round(WOOD * t.stand)); t.terrain = 'meadow'; t.stand = 0; st.stats.cleared++; } t.river = true; t.canal = true; }
@@ -913,7 +916,7 @@
   function whyNotMachine(st, b) {
     if (!b || !MACHINE.types.includes(b.type)) return 'This work cannot be automated';
     if (!has(st, 'automation')) return 'Needs research: Automation';
-    if ((b.machines + 1) * MACHINE.slots > DEFS[b.type].jobs * b.level) return 'No room for another machine. Add a level';
+    if ((b.machines + 1) * MACHINE.slotsOf(b.type) > DEFS[b.type].jobs * b.level) return 'No room for another machine. Add a level';
     return missing(st, machineCost(st));
   }
   function buyMachine(st, b) {
@@ -936,8 +939,8 @@
     let stands = 0;
     for (const t of st.list) if (liveForest(t) && t.burn <= 0) { forests++; stands += t.stand * t.stand; }
     const people = st.pop * FOOT_POP;
-    const marsh = st.list.filter(t => t.terrain === 'marsh' && !t.flooded).length;
-    const absorb = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1) + marsh * 0.0006;
+    const marsh = st.list.filter(t => grownMarsh(t) && !t.flooded).length;
+    const absorb = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1) + marsh * ABSORB * 0.5;
     const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
     return { people, industry, absorb, feedback, forests, net: people + industry + feedback - absorb };
   }
@@ -969,6 +972,12 @@
     }
     const size = seen.size, tier = size >= CLUSTER_AT[1] ? 2 : size >= CLUSTER_AT[0] ? 1 : 0, F = FAMILIES[fam];
     return { fam, size, tier, name: tier ? F.tiers[tier - 1].name : '', tiles: [...seen] };
+  }
+  // the power sources a site can draw on: those beside it, and for a lab in a campus, those beside any lab of the campus
+  function sourcesFor(st, b) {
+    const tiles = b.type === 'lab' && b.fam === 'learning' && b.tier >= 1 && st.clusters[b.cid] ? st.clusters[b.cid].tiles.map(i => st.list[i]) : [b.tile], src = [];
+    for (const t of tiles) for (const n of nbrs(st, t)) if (n && n.b && !n.flooded && SOURCES.includes(n.b.type) && !src.includes(n.b)) src.push(n.b);
+    return src;
   }
   const tierOf = (b, fam) => (b && b.fam === fam ? b.tier : 0);
   const anyTier = (st, fam, tier) => st.clusters.some(c => c.fam === fam && c.tier >= tier);
@@ -1011,9 +1020,9 @@
       if (st.prio[b.type] === 0) { b.status = 'off'; continue; }
       if (d.out && st.full[d.out]) { b.status = 'full'; continue; }
       if (b.type === 'pad' && !padBusy(st)) { b.status = 'waiting'; continue; }
-      const n = Math.min(b.cap, Math.max(0, slots - b.machines * MACHINE.slots), free);
+      const n = Math.min(b.cap, Math.max(0, slots - b.machines * MACHINE.slotsOf(b.type)), free);
       b.workers = n; free -= n;
-      b.staff = Math.min(1, (n + b.machines * MACHINE.slots) / slots);
+      b.staff = Math.min(1, (n + b.machines * MACHINE.slotsOf(b.type)) / slots);
       b.status = b.staff > 0 ? 'ok' : 'idle';
     }
     st.idle = free;
@@ -1037,13 +1046,13 @@
       const d = DEFS[b.type];
       if (b.type === 'burner') continue;
       if (!b.staff) { b.out = 0; continue; }
-      const need = b.type === 'lab' && b.tier >= 1 ? 0 : (d.need || 0) * b.level * b.staff + (d.need ? b.machines * MACHINE.power : 0);
+      const need = (d.need || 0) * (d.hand ? b.level - 1 : b.level) * b.staff + (d.need ? b.machines * MACHINE.power : 0);
       demand += need;
       let got = 0, plugged = true;
       if (need > 0) {
         if (grid) { got = Math.min(need, pool); pool -= got; }
         else {
-          const src = nbrs(st, b.tile).filter(n => n && n.b && SOURCES.includes(n.b.type)).map(n => n.b);
+          const src = sourcesFor(st, b);
           plugged = src.length > 0;
           // a power station shares: beside one of its sources, a site can draw on all of them
           for (const s0 of src.slice()) if (tierOf(s0, 'power') >= 1) for (const i of st.clusters[s0.cid].tiles) { const m = st.list[i].b; if (m && !src.includes(m)) src.push(m); }
@@ -1053,7 +1062,7 @@
       }
       used += got;
       const pf = need > 0 ? got / need : 1;
-      b.out = b.staff * pf;
+      b.out = d.hand ? b.staff * (1 + (b.level - 1) * pf) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0 && !b.hard) || (b.type === 'camp' && b.hard && !nbrs(st, b.tile).some(liveForest)) || (b.type === 'pasture' && b.tile.feat !== 'herd')) b.status = 'nothing';
       else if ((b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'well' || b.type === 'rig') && b.tile.ore <= 0) b.status = 'spent';
@@ -1077,7 +1086,8 @@
         if (t.poll > 0.5) { t.stand -= 0.003 * dt; if (t.stand <= 0) { t.stand = 0; t.terrain = 'barren'; st.events.push({ type: 'dieback', tile: t }); } }
         else if (!t.worked && t.burn <= 0 && t.stand < 1) t.stand = Math.min(1, t.stand + GROW * (1 - t.poll) * dt);
       }
-      if ((t.feat === 'shoal' || t.feat === 'herd') && !t.worked && t.stock < 1) t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' ? fishHealth(st) * (nbrs(st, t).some(n => n && n.terrain === 'marsh' && !n.flooded) ? 2.5 : 1) : 1));
+      if (t.terrain === 'marsh' && !t.flooded) { const was = t.marsh || 0; t.marsh = was + dt; if (was < MARSH_GROW && t.marsh >= MARSH_GROW) st.events.push({ type: 'redraw', tile: t, pulse: true }); if (t.marsh >= MARSH_GROW + MARSH_SILT) { t.terrain = 'meadow'; t.elev += 1; t.marsh = 0; st.stats.silted = (st.stats.silted || 0) + 1; st.events.push({ type: 'silted', tile: t }); } }
+      if ((t.feat === 'shoal' || t.feat === 'herd') && !t.worked && t.stock < 1) t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' ? fishHealth(st) : 1));
       if (t.feat === 'shoal' && st.warm >= TIP2) { t.stock -= 0.0012 * past(st, TIP2) * dt; if (t.stock <= 0) { t.stock = 0; t.feat = null; st.events.push({ type: 'poisoned', tile: t, heat: true }); } }
       if (t.feat === 'shoal' && t.poll > 0.2) { t.stock -= t.poll * 0.01 * dt; if (t.stock <= 0) { t.stock = 0; t.feat = null; st.events.push({ type: 'poisoned', tile: t }); } }
       if (!t.worked && t.soil < 1 && !t.flooded) t.soil = Math.min(1, t.soil + 0.002 * dt);
@@ -1093,7 +1103,7 @@
       let total = 0; const w = outs.map(n => { const k = n.i === t.down ? 5 : 1; total += k; return k; });
       const flow = t.poll * 0.06;
       if (total > 0) { outs.forEach((n, k) => { add[n.i] += flow * w[k] / total; }); t.poll -= flow; }
-      t.poll *= t.terrain === 'marsh' ? 0.93 : t.terrain === 'forest' ? 0.985 : t.terrain === 'sea' || t.flooded ? 0.97 : 0.995;
+      t.poll *= t.terrain === 'forest' ? 0.985 : t.terrain === 'sea' || t.flooded ? 0.97 : 0.995;
     }
     for (const t of st.list) if (add[t.i]) t.poll = Math.min(1, t.poll + add[t.i]);
   }
@@ -1305,7 +1315,7 @@
     const made = {}, used = {};
     for (const r of RKEYS) { made[r] = 0; used[r] = 0; }
     // people eat first
-    const eat = (has(st, 'rationing') ? 0.04 : 0.05) * st.pop * dt, got = Math.min(eat, st.res.food);
+    const eat = (has(st, 'rationing') ? 0.06 : 0.075) * st.pop * dt, got = Math.min(eat, st.res.food);
     st.res.food -= got; used.food += got;
     if (eat > 0 && got < eat - 1e-9) st.hunger = Math.min(1, st.hunger + (1 - got / eat) * dt / 9); else st.hunger = Math.max(0, st.hunger - dt / 6);
 
@@ -1457,7 +1467,7 @@
   function serialize(st) {
     const o = {};
     for (const k of Object.keys(st)) if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo'].includes(k)) o[k] = st[k];
-    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
+    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, marsh: t.marsh, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
     o.bld = st.bld.map(b => { const c = {}; for (const k of Object.keys(b)) if (k !== 'tile') c[k] = b[k]; c.ti = b.tile.i; return c; });
     return JSON.stringify(o);
   }
@@ -1477,7 +1487,7 @@
 
   G.Sim = {
     LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
-    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle,
+    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, MARSH_SILT, grownMarsh, sourcesFor,
     HARD, EMIT, CROWD, ERAS, SOURCES, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, setMode, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,

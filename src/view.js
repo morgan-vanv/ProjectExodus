@@ -610,11 +610,12 @@
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
         reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.' }[e.id]); floater(e.tile, LW[e.id].name, 'good'); }
+        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.' }[e.id]); floater(e.tile, LW[e.id].name, 'good'); }
         refreshOverlay();
       }
       else if (e.type === 'resolved') { sigCard = ''; }
       else if (e.type === 'built') decorate(e.b.tile);
+      else if (e.type === 'silted') { reshape(e.tile); pulse(e.tile, 0xa6d382); note('A marsh has silted up into meadow, a level higher than it was.', 'good'); }
       else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
@@ -857,7 +858,7 @@
     if (d) {
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
-      if (d.need) facts.push(`<span><i>power</i> ${d.need} a level</span>`);
+      if (d.need) facts.push(`<span><i>power</i> ${d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
@@ -1028,7 +1029,7 @@
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
       const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + DEFS[ty].jobs * b.level, 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
-      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slots;
+      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slotsOf(ty);
       const pips = jobs <= 14 ? '<i class="on"></i>'.repeat(w) + '<i></i>'.repeat(Math.max(0, jobs - w)) : `<em>${w} of ${jobs}</em>`;
       const pe = $('pp_' + ty); if (pe._h !== pips) { pe.innerHTML = pips; pe._h = pips; }
       pe.title = `${w} of ${jobs} jobs filled at ${bs.length} site${bs.length > 1 ? 's' : ''}`;
