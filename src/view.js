@@ -36,7 +36,8 @@
     camera.position.set(cam.target.x + cam.dist * Math.sin(cam.phi) * Math.sin(cam.theta), cam.target.y + cam.dist * Math.cos(cam.phi), cam.target.z + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta));
     camera.lookAt(cam.target);
   }
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5));
+  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5); scene.add(hemi);
+  const HEMI0 = new THREE.Color(0xfff0d8), HEMI1 = new THREE.Color(0xffb27a);
   const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
   sun.position.set(11, 18, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -67,6 +68,11 @@
   }
 
   let world, water, st, tileMeshes = [], views = new Map(), seaVis = 0.5, seaPrev = 0.5, seaSpeed = 0;
+  // climate warnings waiting to be shown, the one on screen, and the ground the sea will take soon (tile -> eta in seconds)
+  let climQ = [], climCur = null, climT = 0, reach = new Map();
+  const SEA0 = new THREE.Color(0x2f86a6), SEA1 = new THREE.Color(0x5e7d5c), PARCH = new THREE.Color(0xc4a265);
+  const tideMat = [0.28, 0.5, 0.8].map(o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }));
+  const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2); RING.rotateX(-Math.PI / 2);
   let seed = (Date.now() % 100000) | 0, mapId = 'island', mapArmed = '';
   try { const m = localStorage.getItem(MAP_KEY); if (S.MAPS[m]) mapId = m; } catch (e) { /* no storage */ }
   function renderMaps() {
@@ -386,6 +392,7 @@
       const decor = new THREE.Group(); decor.position.set(t.x, top, t.z);
       t.v = { mesh: m, decor, wet: t.flooded ? 1 : 0, base: new THREE.Color() };
       { const k = new THREE.Mesh(GEO.hex, slickMat[0]); k.scale.set(1.03, 0.004, 1.03); k.position.set(t.x, 0, t.z); k.renderOrder = 3; k.visible = false; world.add(k); t.v.slick = k; }
+      if (t.terrain !== 'sea') { const r = new THREE.Mesh(RING, tideMat[0]); r.position.set(t.x, top + 0.03, t.z); r.renderOrder = 4; r.visible = false; world.add(r); t.v.tide = r; }
       if (t.terrain !== 'sea') { const c = new THREE.Mesh(GEO.hex, capMat); c.scale.set(1.04, 0.02, 1.04); c.position.set(t.x, 0, t.z); c.renderOrder = 1; c.visible = false; world.add(c); t.v.cap = c; }
       world.add(m); world.add(decor); tileMeshes.push(m);
     }
@@ -398,6 +405,7 @@
     seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; launching = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
     $('labels').innerHTML = '';
     $('toasts').innerHTML = '';
+    climQ = []; climCur = null; reach = new Map(); $('climAlert').hidden = true;
     for (const id of ['endVeil', 'boardVeil', 'techVeil']) $(id).classList.remove('show');
   }
   function newGame(s, map) {
@@ -433,15 +441,107 @@
   }
   const note = (text, kind) => { logLine(text); toast(text, kind); };
   function say(text, secs) { flash = { text, until: performance.now() + (secs || 5) * 1000 }; }
+
+  // ---------- climate warnings: a card in the middle of the screen, one at a time ----------
+  const CLIM_LIFE = 7, HEAT = '☀', SEA = '≋';
+  const EDGE = { bad: 'rgba(232,112,90,.75)', warn: 'rgba(232,163,61,.6)', sea: 'rgba(111,195,224,.65)' };
+  // key: warn once (kept in the save); kind: bad, warn or sea
+  function climate(key, kind, title, text, icon) {
+    if (key) { if (st.miles[key]) return; st.miles[key] = 1; }
+    logLine(`${title}. ${text}`);
+    if (climQ.some(c => c.title === title)) return;
+    climQ.push({ kind, title, text, icon: icon || (kind === 'sea' ? SEA : HEAT) });
+    if (climQ.length > 3) climQ.shift();
+    if (!climCur) nextClim();
+  }
+  function nextClim() {
+    const el = $('climAlert'), c = climQ.shift();
+    climCur = c || null;
+    if (!c) { el.hidden = true; return; }
+    el.className = c.kind; el.hidden = false;
+    el.querySelector('.ico').textContent = c.icon;
+    el.querySelector('.caps').textContent = c.title;
+    el.querySelector('p').textContent = c.text;
+    el.style.setProperty('--life', CLIM_LIFE + 's');
+    for (const n of [el, el.querySelector('i')]) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
+    const e = $('edge'); e.style.setProperty('--edge', EDGE[c.kind]); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+    climT = performance.now() + CLIM_LIFE * 1000;
+  }
+  function dropClim() {
+    const el = $('climAlert');
+    if (!climCur || el.classList.contains('out')) return;
+    el.classList.add('out'); setTimeout(nextClim, 450);
+  }
+  $('climAlert').onclick = dropClim;
+  // which buildings are doing the warming, in a few words
+  function heatCauses(w) {
+    const by = {};
+    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; const x = by[b.type] || (by[b.type] = { n: 0, v: 0 }); x.n++; x.v += d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
+    const plural = (n, name) => { name = name.toLowerCase(); return n === 1 ? `your ${name}` : `${n} ${/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's'}`; };
+    const top = Object.entries(by).filter(e => e[1].v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 2);
+    const parts = top.map(([ty, x]) => ({ v: x.v, text: plural(x.n, DEFS[ty].name) }));
+    if (w && w.people > (parts[1] ? parts[1].v : 0)) parts.splice(parts.length > 1 ? 1 : parts.length, 1, { v: w.people, text: 'your people' });
+    const names = parts.sort((a, b) => b.v - a.v).map(p => p.text);
+    return names.length ? names.join(' and ') : '';
+  }
+  // the ground the sea will take within `horizon` seconds at its current pace: a tile goes when the sea clears it and a wet path to it
+  function tideReach(horizon) {
+    const out = new Map();
+    if (seaSpeed <= 0.0005) return out;
+    const lim = st.sea + seaSpeed * horizon, need = new Map();
+    for (let grow = true; grow;) {
+      grow = false;
+      for (const t of st.list) {
+        if (t.flooded) continue;
+        const f = S.floodLevel(t); if (f > lim) continue;
+        let best = Infinity;
+        for (const n of S.nbrs(st, t)) best = Math.min(best, S.isWater(n) ? st.sea : need.has(n) ? need.get(n) : Infinity);
+        if (best === Infinity) continue;
+        const v = Math.max(f, best);
+        if (!(need.get(t) <= v)) { need.set(t, v); grow = true; }
+      }
+    }
+    need.forEach((v, t) => out.set(t, Math.max(0, (v - st.sea) / seaSpeed)));
+    return out;
+  }
+  function climateWatch(W, rate, w) {
+    reach = tideReach(120);
+    if (!started || st.over) return { hot: false, wet: false };
+    let hot = W >= S.TIP2 || rate > 4;
+    // thresholds coming up
+    S.THRESHOLDS.forEach((T, n) => {
+      const k = 'cw-near' + n;
+      if (W >= T.at) return;
+      if (st.miles[k] && W < T.at - 10) delete st.miles[k];
+      const eta = rate > 0.15 ? (T.at - W) / rate * 60 : Infinity;
+      if (eta < 120) hot = true;
+      if (eta < 120 || T.at - W < 4) climate(k, n ? 'bad' : 'warn', `${T.name} ahead`, `${eta < Infinity ? `About ${fmtT(eta)} away at this pace. ` : 'Close now. '}${T.desc}`);
+    });
+    // warming fast, and what is doing it
+    if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
+    if (rate > 4 && W < S.TIP2) { const c = heatCauses(w); climate('cw-fast', 'warn', 'The world is warming fast', (c ? `Most of it comes from ${c}. ` : '') + 'Forest, marsh and cleaner industry slow it.'); }
+    // buildings the sea will reach soon
+    const soon = [];
+    reach.forEach((eta, t) => { if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) { st.miles['cw-sea' + t.b.id] = 1; soon.push([t.b, eta]); } });
+    if (soon.length) {
+      soon.sort((a, b) => a[1] - b[1]);
+      const [b, eta] = soon[0], home = soon.some(([x]) => ['habitat', 'lander', 'pad'].includes(x.type));
+      const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
+      const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
+      climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
+    }
+    let wet = false; reach.forEach((eta, t) => { if (t.b && eta < 75) wet = true; });
+    return { hot, wet };
+  }
   let firstBorn = true;
   const GAIN = { forest: 'You clear the forest for timber.', herd: 'You slaughter the herd.', shoal: 'You trawl the shoal until nothing is left.', vein: 'You strip the vein to bare rock.' };
   function drainEvents() {
-    let floods = 0;
+    let floods = 0; const lost = [];
     for (const e of st.events) {
       if (e.type === 'flood') {
         decorate(e.tile); for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
         snd('flood');
-        if (e.b) { note(e.b.type === 'pad' ? 'The launch pad drowns, and the ship with it.' : `The sea takes the ${DEFS[e.b.type].name.toLowerCase()}.`, 'bad'); const v = views.get(e.b.id); if (v) v.dying = 0.001; }
+        if (e.b) { lost.push(e.b); const v = views.get(e.b.id); if (v) v.dying = 0.001; }
         else if (e.tile.river) logLine('Salt water pushes up the river.');
         else floods++;
         if (sel === e.tile) renderInsp();
@@ -484,10 +584,14 @@
         fresh = e.id; sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
-        note(`${T.name}. ${T.desc}`, 'bad');
+        climate(null, 'bad', `${T.name} passed`, T.desc);
         say(e.n === 1 ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.' : e.n === 2 ? 'Point of no return. The sea will not stop now. Only the ship remains.' : 'Collapse. The land is failing.', 10);
       } else if (e.type === 'log') logLine(e.text);
       else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
+    }
+    if (lost.length) {
+      const pad = lost.find(b => b.type === 'pad');
+      climate(null, 'bad', 'The sea takes ground', pad ? 'The launch pad drowns, and the ship with it.' : lost.length > 1 ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.` : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`, SEA);
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
     st.events.length = 0;
@@ -544,6 +648,10 @@
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
     $('tideWords').textContent = `${words} ${w.forests} forest${w.forests === 1 ? '' : 's'} standing.`;
+    const why = rate > 0.15 && W < S.TIP2 ? heatCauses(w) : '';
+    $('heatWhy').hidden = !why; if (why) $('heatWhy').textContent = `Most heat: ${why}.`;
+    const cw = climateWatch(W, rate, w);
+    $('tide').classList.toggle('hot', cw.hot); $('tide').classList.toggle('wet', cw.wet);
     $('tideWords').title = `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
     // the sea
     const cells = $('ladder').children;
@@ -632,9 +740,13 @@
     if ($('techVeil').classList.contains('show')) renderTech();
     if (drawer) renderColony();
     // the light turns as the world warms
-    const k = Math.min(1, W / 90);
+    const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
-    document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${22 + 44 * k | 0},${32 - 6 * k | 0},${46 - 24 * k | 0}) 0%,rgb(${10 + 14 * k | 0},14,22) 55%,#07090e 100%)`;
+    hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
+    water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
+    document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${22 + 78 * k | 0},${32 + 10 * k | 0},${46 - 30 * k | 0}) 0%,rgb(${10 + 36 * k | 0},${14 + 4 * k | 0},${22 - 10 * k | 0}) 55%,#07090e 100%)`;
+    $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
+    $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
   const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Lumber', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
@@ -1154,6 +1266,7 @@
       saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; save(); }
     }
     hudT += dt; if (hudT > 0.25) { hudT = 0; hud(); }
+    if (climCur) { const held = !!document.querySelector('.veil.show'); $('climAlert').querySelector('i').style.animationPlayState = held ? 'paused' : 'running'; if (held) climT += dt * 1000; else if (performance.now() > climT) dropClim(); }
     if (droughtOn !== !!st.fx.drought) { droughtOn = !!st.fx.drought; riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0); fallMat.opacity = droughtOn ? 0 : 0.8; }
 
     // water
@@ -1163,6 +1276,8 @@
 
     // tiles
     const pulse = 0.5 + 0.5 * Math.sin(time * 4), rising = seaSpeed > 0.0005;
+    const dry = Math.max(0, Math.min(1, (st.warm - 8) / 55)), breathe = 0.7 + 0.3 * Math.sin(time * 2.2);
+    tideMat.forEach((tm, i) => { tm.opacity = [0.28, 0.5, 0.8][i] * breathe; });
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
@@ -1171,6 +1286,8 @@
       const v = t.v, m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
       m.color.copy(v.base).lerp(WET, v.wet * 0.75);
+      if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
+      if (v.tide) { const eta = reach.get(t); v.tide.visible = eta !== undefined && !t.flooded; if (v.tide.visible) { v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0]; v.tide.position.y = topY(t) + 0.03; } }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.8, t.poll * 1.3));
       if (v.slick) { v.slick.visible = t.flooded && t.poll > 0.12; if (v.slick.visible) { v.slick.material = slickMat[t.poll > 0.45 ? 1 : 0]; v.slick.position.y = wy + 0.012; } }
