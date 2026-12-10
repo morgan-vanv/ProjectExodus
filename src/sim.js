@@ -240,10 +240,12 @@
   };
 
   const PLANT_COST = 10, TIP1 = 30, TIP2 = 60, COLLAPSE = 80, STEWARD_POP = 80, STEWARD_TIME = 300, FOOT_POP = 0.0006, ABSORB = 0.001;
+  // Each threshold's effects come in over RAMP points of warming past it, not all at once.
+  const RAMP = 10, past = (st, at) => Math.max(0, Math.min(1, (st.warm - at) / RAMP));
   const THRESHOLDS = [
-    { at: TIP1, name: 'Tipping point', desc: 'The planet starts warming itself. Farms yield a quarter less, and open meadow begins to dry out.' },
-    { at: TIP2, name: 'No return', desc: 'Stewardship is lost, and the warming runs away.' },
-    { at: COLLAPSE, name: 'Collapse', desc: 'Farms fail by a further third.' },
+    { at: TIP1, name: 'Tipping point', desc: 'The planet starts warming itself, harder the further past it you go. Farms lose up to a quarter of their yield, and open meadow begins to dry out.' },
+    { at: TIP2, name: 'No return', desc: 'Stewardship is lost, and the warming builds until it runs away.' },
+    { at: COLLAPSE, name: 'Collapse', desc: 'Farms begin to fail, losing up to a further third.' },
   ];
   const CONSUME = {
     forest: { verb: 'Clear the forest', res: { timber: 40 }, warm: 1 },
@@ -801,7 +803,7 @@
     const people = st.pop * FOOT_POP;
     const marsh = st.list.filter(t => t.terrain === 'marsh' && !t.flooded).length;
     const absorb = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1) + marsh * 0.0006;
-    const feedback = st.warm >= TIP2 ? 0.015 + 0.0005 * (st.warm - TIP2) : st.warm >= TIP1 ? 0.01 : 0;
+    const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
     return { people, industry, absorb, feedback, forests, net: people + industry + feedback - absorb };
   }
   const seaTarget = w => 0.5 + 0.04 * Math.min(w, TIP2) + 0.07 * Math.max(0, w - TIP2);
@@ -810,7 +812,7 @@
   function outMult(st, type) {
     let m = (1 - 0.5 * st.hunger) * (0.75 + 0.5 * st.mood);
     for (const b of activeBuffs(st)) m *= (b.mods.all || 1) * (b.mods[type] || 1);
-    if (type === 'farm') { if (st.warm >= TIP1) m *= 0.75; if (st.warm >= COLLAPSE) m *= 0.67; }
+    if (type === 'farm') m *= (1 - 0.25 * past(st, TIP1)) * (1 - 0.33 * past(st, COLLAPSE));
     return m;
   }
   const vetBonus = (st, b) => 1 + (has(st, 'training') ? 0.45 : 0.3) * Math.min(1, b.xp);
@@ -919,7 +921,7 @@
         else if (!t.worked && t.burn <= 0 && t.stand < 1) t.stand = Math.min(1, t.stand + GROW * (1 - t.poll) * dt);
       }
       if ((t.feat === 'shoal' || t.feat === 'herd') && !t.worked && t.stock < 1) t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' ? fishHealth(st) * (nbrs(st, t).some(n => n && n.terrain === 'marsh' && !n.flooded) ? 2.5 : 1) : 1));
-      if (t.feat === 'shoal' && st.warm >= TIP2) { t.stock -= 0.0012 * dt; if (t.stock <= 0) { t.stock = 0; t.feat = null; st.events.push({ type: 'poisoned', tile: t, heat: true }); } }
+      if (t.feat === 'shoal' && st.warm >= TIP2) { t.stock -= 0.0012 * past(st, TIP2) * dt; if (t.stock <= 0) { t.stock = 0; t.feat = null; st.events.push({ type: 'poisoned', tile: t, heat: true }); } }
       if (t.feat === 'shoal' && t.poll > 0.2) { t.stock -= t.poll * 0.01 * dt; if (t.stock <= 0) { t.stock = 0; t.feat = null; st.events.push({ type: 'poisoned', tile: t }); } }
       if (!t.worked && t.soil < 1 && !t.flooded) t.soil = Math.min(1, t.soil + 0.002 * dt);
       t.worked = false;
