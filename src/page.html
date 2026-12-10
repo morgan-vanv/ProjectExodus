@@ -23,7 +23,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .caps{font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:var(--amber)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
-#hud,#labels,#badges,#tip,#climAlert,.veil{zoom:var(--ui,1)}
+#hud,#labels,#badges,#tip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
 #hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
@@ -115,7 +115,8 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .tool.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}
 .tool.poor{opacity:.45}
 /* inspector */
-#insp{grid-column:3;grid-row:2/4;align-self:end;width:250px;font-size:15px}
+#insp{position:absolute;left:0;top:0;width:270px;font-size:15px;z-index:9;background:#15110e;max-height:calc(100% - 112px);overflow-y:auto;border-top:3px solid var(--amber);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#insp::before{content:'';position:absolute;top:50%;left:-9px;border:8px solid transparent;border-left-width:0;border-right-color:var(--panel);transform:translateY(-50%)}#insp.lft::before{left:auto;right:-9px;border-right-width:0;border-left-width:8px;border-left-color:var(--panel);border-right-color:transparent}
 #insp h2{margin:2px 0 4px;font-size:20px;font-weight:500}
 #insp p{margin:4px 0}
 .pips{list-style:none;margin:6px 0;padding:0;font-size:14px}
@@ -157,7 +158,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   #hud{grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto auto;padding:8px;gap:6px}
   #tide{grid-column:1;grid-row:1;width:auto;max-width:280px}#ctl{grid-column:2;grid-row:1}#event{grid-column:1/3;grid-row:3}
   #stores{grid-column:1/3;grid-row:2;justify-self:stretch;gap:2px 12px}
-  #insp{grid-column:1/3;grid-row:4;width:auto;justify-self:end;max-width:270px}
   #log{display:none}#bar{grid-column:1/3;grid-row:5}
   .tech{grid-template-columns:1fr}.card h2{font-size:27px}
 }
@@ -179,14 +179,35 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .toast{background:var(--panel);border-left:3px solid var(--sea);padding:6px 10px;font-size:14.5px;transition:opacity .5s}.toast.good{border-color:var(--good)}.toast.bad{border-color:var(--bad)}.toast.warn{border-color:var(--amber)}.toast.out{opacity:0}
 #left{grid-column:1;grid-row:3;align-self:end;width:280px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #log{grid-column:auto;grid-row:auto;width:auto;align-self:stretch}
-#alerts{display:flex;flex-direction:column;gap:3px;font-size:14px}#alerts div{background:var(--panel);border-left:3px solid var(--bad);padding:3px 8px;color:#ffcdc6}#alerts div.warn{border-color:var(--amber);color:#f6dfb0}
-#colony{position:absolute;right:12px;top:58px;bottom:12px;width:330px;overflow-y:auto;z-index:4;font-size:14.5px}
-#colony h2{margin:2px 0 6px;font-size:20px;font-weight:500}#colony h3{margin:12px 0 5px;font:inherit}
-.prow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:5px 0;border-top:1px solid rgba(241,228,200,.08)}.prow small{color:var(--ink-dim);font-size:12.5px;grid-column:1/3}
-.pr{display:flex;gap:2px}.pr button{font-family:var(--caps);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border:1px solid rgba(241,228,200,.14);color:var(--ink-faint)}.pr button:hover{border-color:var(--amber)}.pr button.on{color:#1a1006;background:var(--amber);border-color:var(--amber)}
-#colony table{width:100%;border-collapse:collapse;font-size:13px}#colony td,#colony th{padding:2px 4px;text-align:right;font-family:var(--mono);font-weight:400}#colony th{color:var(--ink-faint);font-family:var(--caps);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}#colony td:first-child,#colony th:first-child{text-align:left;font-family:var(--serif);font-size:14.5px}
-#colony input{width:52px;background:#0a0806;color:var(--ink);border:1px solid rgba(241,228,200,.2);font:12px var(--mono);padding:2px 4px;text-align:right}
-#hud.drawer #insp{margin-right:342px}#hud.drawer #toasts{margin-right:342px}
+#alerts{display:flex;flex-direction:column;gap:3px;font-size:14.500px;pointer-events:auto}
+#alerts>*{background:var(--panel);border-left:3px solid var(--bad);padding:4px 9px;color:#ffcdc6;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#alerts>.warn{border-left-color:var(--amber);color:#f6dfb0}
+#alerts button svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
+#alerts button:hover{background:#231c15}#alerts button:hover svg{opacity:1;transform:translateX(2px)}
+#chron{pointer-events:auto;display:flex;flex-direction:column;gap:2px}
+#chronBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-faint);padding:2px 0}#chronBtn:hover{color:var(--amber-hi)}
+#chronBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#chron.open #chronBtn svg{transform:rotate(180deg)}
+#chron:not(.open) #log p:nth-last-child(n+3){display:none}
+#chron.open #log{max-height:240px;overflow-y:auto;background:var(--panel);padding:6px 9px;border:1px solid rgba(241,228,200,.12);pointer-events:auto}
+#log time{font:11.500px var(--mono);color:var(--ink-faint);margin-right:7px}
+#colony{position:absolute;right:12px;top:104px;bottom:12px;width:372px;overflow-y:auto;z-index:4;font-size:15px;border-top:3px solid var(--amber);padding-bottom:12px}
+#colony h2{margin:0 0 4px;font-size:26px;font-weight:500}#colony h2 span{font-size:16px;margin-left:8px}
+#colony .sub{margin:14px 0 4px;padding-top:9px;border-top:1px solid rgba(241,228,200,.12);display:flex;justify-content:space-between;align-items:baseline}#colony .sub span{font-family:var(--serif);text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink-faint)}
+.warnc{color:var(--amber-hi)}
+.prow{display:grid;grid-template-columns:20px 1fr auto;gap:3px 8px;align-items:center;padding:6px 0;border-top:1px solid rgba(241,228,200,.06)}
+.prow svg{width:18px;height:18px;fill:none;stroke:var(--ink-dim);stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
+.prow .pn{font-size:16px}.prow small{font-size:12.500px;color:var(--ink-faint);text-align:right}
+.pips2{grid-column:2;display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:10px}
+.pips2 i{width:9px;height:9px;border-radius:50%;border:1.500px solid rgba(241,228,200,.35)}.pips2 i.on{background:var(--amber-hi);border-color:var(--amber-hi)}.pips2 em{font:normal 12.500px var(--mono);color:var(--ink-dim)}
+.pr{display:flex}.pr button{font-family:var(--caps);font-size:11.500px;letter-spacing:.05em;text-transform:uppercase;padding:4px 7px;border:1px solid rgba(241,228,200,.16);border-left-width:0;color:var(--ink-faint)}.pr button:first-child{border-left-width:1px}.pr button:hover{color:var(--ink)}.pr button.on{color:#1a1006;background:var(--amber);border-color:var(--amber)}
+.srow{display:grid;grid-template-columns:1fr 46px 62px;gap:2px 8px;align-items:baseline;padding:5px 0;border-top:1px solid rgba(241,228,200,.06)}
+.srow .sn{font-size:16px}.srow .sv{text-align:right;font-size:15px}.srow .sd{text-align:right;font-size:13px}.srow .sd.good{color:var(--good)}.srow .sd.bad{color:var(--bad)}
+.sbar{grid-column:1/3;height:7px;background:rgba(241,228,200,.09);position:relative;align-self:center}.sbar b{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);opacity:.85}
+.sbar i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);box-shadow:0 0 0 1px #100d0b}
+.srow.fullr .sbar{box-shadow:0 0 0 1px var(--amber)}
+.srow label{font-family:var(--caps);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;gap:4px;align-items:center;justify-content:flex-end}
+#colony input{width:40px;background:#0a0806;color:var(--ink);border:1px solid rgba(241,228,200,.2);font:12px var(--mono);padding:1px 3px;text-align:right}
+#hud.drawer #toasts{margin-right:384px}
 .lvl{color:var(--amber);letter-spacing:2px;font-size:13px}
 .build{display:block;width:100%;margin-top:8px;padding:6px 8px;border:1px solid #45603f;background:rgba(40,60,36,.5);text-align:left;font-size:14.5px}.build:hover:not(.no){border-color:var(--good)}.build.no{opacity:.5;cursor:not-allowed;border-color:rgba(241,228,200,.14);background:none}
 .tech{grid-template-columns:repeat(4,1fr)}.card.wide{width:min(1040px,100%)}.tech button{padding:7px 8px}.tech button b{font-size:16px}.tech button span{font-size:13px}
@@ -308,11 +329,6 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
       <div id="seaLead"></div>
       <div id="seaWords" class="faint"></div>
     </div>
-    <div class="sec" id="stewSec">
-      <div class="ghead"><span class="caps">Stewardship</span></div>
-      <div class="bar2" id="stewBar" hidden><b style="background:var(--good)"></b></div>
-      <div id="stewWords" class="dim"></div>
-    </div>
   </section>
   <section id="ship" class="panel" hidden>
     <div class="ghead"><span class="caps">The ship</span><span id="shipPct" class="num"></span></div>
@@ -344,7 +360,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   </nav>
   <div id="mid"><div id="event" class="panel" hidden><span class="caps" id="evName"></span><span id="evText"></span><span class="num dim" id="evTime"></span></div><div id="card" class="panel" hidden></div></div>
   <div id="toasts" aria-live="polite"></div>
-  <div id="left"><div id="alerts"></div><div id="advice"></div><div id="log"></div></div>
+  <div id="left"><div id="alerts"></div><div id="advice"></div><div id="chron"><button id="chronBtn" class="caps" aria-expanded="false" title="Everything that has happened">Chronicle<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div id="log"></div></div></div>
   <div id="bar"><div id="toolCard" class="panel" hidden></div><div id="tools" class="panel"></div></div>
   <aside id="insp" class="panel" hidden></aside>
 </div>
@@ -352,16 +368,17 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 <div id="tip" class="panel"></div>
 
 <div class="veil show" id="intro"><div class="card panel">
-  <div class="caps">Proof of concept, seventh pass</div>
+  <div class="caps">Proof of concept, eighth pass</div>
   <h2>Tidefall</h2>
-  <p>Five of you have landed on a quiet island. <b>Nothing here is against you yet.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
+  <p>An untouched island, and nobody on it yet. <b>Nothing here is against you.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
   <p><b>Pick a building, then read the island.</b> Every spot shows what it would yield there, and the best ones glow. Most of a site's worth comes from what stands beside it, so hover to see the lines. Click a site you already have with the same tool to add a level.</p>
   <p><b>Everything renewable has a limit.</b> Worked carefully, a forest, herd, shoal or field lasts but gives little. Worked hard, it gives many times more and then it is gone. Ore is finite either way, and industry fouls the ground and water below it.</p>
   <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it. <b>Three of a family touching make a cluster</b>, with a gift of its own; the Clusters button lists them.</p>
   <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
-  <p><b>Two ways to finish.</b> Build the ship on high ground and choose who boards. Or raise eighty contented people and hold the world steady. Past the point of no return, only the ship is left.</p>
+  <p><b>You start with nothing.</b> Fell a forest by hand, raise a habitat, and four colonists move in. From there the colony runs as long as you can keep it alive.</p>
+  <p><b>The ship is the way out.</b> If the world turns, build it on high ground and choose who boards. Launching ends the game.</p>
   <p class="faint" style="font-size:15px">Drag to turn the island, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
   <button class="cta" id="beginBtn">Begin</button>
 </div></div>

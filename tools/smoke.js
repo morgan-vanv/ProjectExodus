@@ -4,7 +4,7 @@ const S = Sim;
 let fails = 0;
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg); } };
 for (let seed = 1; seed <= 10; seed++) {
-  const st = S.create(seed, Object.keys(S.MAPS)[seed % 4]);
+  const st = S.create(seed, Object.keys(S.MAPS)[seed % 4]); S.settle(st);
   for (let i = 0; i < 4000; i++) {
     S.tick(st, 0.25);
     if (st.dilemma) { const n = S.EVENTS[st.dilemma.id].options.length; S.resolveDilemma(st, Math.floor(Math.random() * n)) || S.resolveDilemma(st, n - 1); }
@@ -17,7 +17,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const E = S.EVENTS[id];
   if (!E.decision) continue;
   for (let i = 0; i < E.options.length; i++) {
-    const st = S.create(5);
+    const st = S.create(5); S.settle(st);
     for (const k in st.res) st.res[k] = 250;
     for (const t in S.TECH) st.tech[t] = true;
     st.pop = 30; st.warm = 30;
@@ -40,7 +40,7 @@ for (const id of Object.keys(S.EVENTS)) {
 }
 // a storehouse links what stands around it; felling by hand pays 60% of the stand
 {
-  const st = S.create(3);
+  const st = S.create(3); S.settle(st);
   for (const k in st.res) st.res[k] = 500;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 40;
@@ -72,7 +72,7 @@ for (const id of Object.keys(S.EVENTS)) {
 }
 // nothing is hauled to the ship until a part is commissioned, and the research queue's next cost is left alone
 {
-  const st = S.create(2);
+  const st = S.create(2); S.settle(st);
   for (const k in st.res) st.res[k] = 280;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 30;
@@ -95,14 +95,14 @@ for (const id of Object.keys(S.EVENTS)) {
 }
 // growing a site is never worth less than its extra crews: level 2 and 3 give at least 2 and 3 times level 1 in the same spot
 {
-  const st = S.create(4);
+  const st = S.create(4); S.settle(st);
   for (const k in st.res) st.res[k] = 500;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 60;
   const got = [];
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
-    if (ty === 'lander' || ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
     const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
     const [t, v1] = spots[0], v2 = S.effect(st, ty, t, 2).potential, v3 = S.effect(st, ty, t, 3).potential;
@@ -123,7 +123,7 @@ for (const id of Object.keys(S.EVENTS)) {
   }
   for (const [c, d] of Object.entries(S.COMPONENTS)) for (const r of Object.keys(d.cost)) check(makeable(r, before(d.req)), `ship: ${d.name} needs ${r}, which ${S.TECH[d.req].name} does not lead to`);
   // the queue starts what it can, and does not wait behind a project that is short of goods
-  const st = S.create(6);
+  const st = S.create(6); S.settle(st);
   st.res.know = 500; st.res.timber = 0;
   S.queueResearch(st, 'carpentry'); S.queueResearch(st, 'charcoal');
   check(st.research && st.research.id === 'charcoal' && st.queue[0] === 'carpentry', 'queue: skips a project it cannot pay for and starts the next');
@@ -132,7 +132,7 @@ for (const id of Object.keys(S.EVENTS)) {
 }
 // clusters: three touching sites of a family form one, five raise it, and members that do not touch still count as neighbours
 {
-  const st = S.create(3);
+  const st = S.create(3); S.settle(st);
   for (const k in st.res) st.res[k] = 900;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 60;
@@ -150,9 +150,24 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const f of Object.values(S.FAMILIES)) for (const ty of f.types) check(S.DEFS[ty], `clusters: ${ty} is a real site`);
   for (const [a, b] of S.PAIRS) check(S.DEFS[a] && S.DEFS[b], `neighbours: ${a} and ${b} are real sites`);
   // event costs grow with the colony
-  const small = S.create(1), large = S.create(1); large.pop = 48;
+  const small = S.create(1), large = S.create(1); S.settle(small); S.settle(large); large.pop = 48;
   check(S.optCost(large, S.EVENTS.storm.options[0]).timber > S.optCost(small, S.EVENTS.storm.options[0]).timber, 'events: costs scale with the colony');
   for (const [id, E] of Object.entries(S.EVENTS)) if (E.decision) { const last = E.options[E.options.length - 1]; check(!last.need && !Object.keys(S.optCost(large, last)).length, `events: the last option of ${id} is always open`); }
+}
+// the zero start: nothing and nobody until a tree is felled and the first habitat stands; no ending but death or the ship
+{
+  const st = S.create(8);
+  check(st.pop === 0 && st.res.timber === 0 && st.res.food === 0 && st.bld.length === 0, 'start: nothing and nobody');
+  S.tick(st, 5); check(st.t === 0 && !st.over, 'start: the clock waits for the first habitat');
+  const farm = st.list.find(t => t.terrain === 'meadow' && !t.flooded && !t.river && !t.feat); check(!S.canPlace(st, 'farm', farm).ok && !S.canPlace(st, 'habitat', farm).ok, 'start: nothing can be built with empty hands');
+  const wood = st.list.find(t => S.consumable(st, t) && S.consumable(st, t).kind === 'forest'); S.consume(st, wood);
+  check(st.res.timber >= S.DEFS.habitat.cost.timber, 'start: one felled forest pays for a habitat');
+  check(!S.canPlace(st, 'farm', farm).ok, 'start: the habitat comes first');
+  check(!!S.place(st, 'habitat', farm) && st.landed && st.pop === S.ARRIVE && st.res.food === S.RATIONS, 'start: the first habitat brings its people and their rations');
+  S.tick(st, 1); check(st.t === 1, 'start: the clock runs once they land');
+  st.pop = 120; st.house = 200; for (let i = 0; i < 400 && !st.over; i++) { st.res.food = 300; S.tick(st, 1); }
+  check(!st.over, 'endless: a large, fed colony never ends the game by itself');
+  console.log('start: zero start and endless play checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

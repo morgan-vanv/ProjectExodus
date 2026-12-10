@@ -2,7 +2,7 @@
 // and decision cards show scaled costs and their tone.
 export default async function (p) {
   const shot = n => p.screenshot({ path: `clu-${n}.png` });
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.waitForTimeout(500);
+  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(500);
   const pt = await p.evaluate(() => {
     const T = window.__tidefall, { st, S } = T;
     for (const k of Object.keys(st.res)) st.res[k] = 280; for (const id of Object.keys(S.TECH)) st.tech[id] = true; st.pop = 40;

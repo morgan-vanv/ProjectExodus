@@ -23,7 +23,9 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Terrain:** engineering (sea walls, fill, canals, levelling) or land care (marsh, terraces, replanting).
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
-- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
+- **Start:** nothing and nobody. Fell a forest by hand (72 timber from a full stand), raise a habitat (15), and four colonists move in with 50 food. The clock, the warming and the sea wait for that first habitat. There is no lander and no free power: the first lab needs a water wheel beside it.
+- **Endings:** the colony runs until everyone is dead or the ship launches. There is no stewardship ending. A running score for long, balanced play is an open question.
+- **Score (ship only, for now):** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.
 - **Levels:** a site at level 1, 2, 3 does 1, 2, 3 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
 - **Ship parts are commissioned by hand.** Nothing is hauled for a part until you start it, and the crew leaves alone whatever the next queued research project costs.
@@ -40,3 +42,7 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.
 - **The build tray** (bottom) is grouped by need: Food, Homes, Materials, Power, Fuel, Industry, Ship, Land. A group appears once something in it is open. Each group has a letter key; the same letter again steps through what is in it. Hovering or holding a tool shows one card: what it is, what it costs, its crew and power, who it likes beside it, and the cluster its family forms.
 - **Guidance** is one line at the foot of the alerts column, not a caption over the tray.
+- **The colony drawer** (C) shows work as rows of job pips with a four-level priority, and stores as stock bars with a per-minute arrow and a mark for what is kept back. Exact figures are on hover.
+- **Alerts** are chips. Clicking one goes to what it is about: the site, the drawer, research, or the right group in the tray.
+- **The chronicle** shows its last two lines; the rest opens on request, with times.
+- **The inspector** is a card beside the tile it describes, not a panel in the corner.

@@ -2,7 +2,7 @@
 // and a storehouse can stand on a coal seam.
 export default async function (p) {
   const shot = n => p.screenshot({ path: `ship-${n}.png` });
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.waitForTimeout(500);
+  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(500);
   console.log(await p.evaluate(() => {
     const T = window.__tidefall, { st, S } = T, out = [];
     for (const k of Object.keys(st.res)) st.res[k] = 280; for (const id of Object.keys(S.TECH)) st.tech[id] = true; delete st.tech.grid; st.pop = 30;
