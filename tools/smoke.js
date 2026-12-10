@@ -22,6 +22,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const t in S.TECH) st.tech[t] = true;
     st.pop = 30; st.warm = 30;
     const put = ty => { const t = st.list.find(t => S.canPlace(st, ty, t).ok); return t && S.place(st, ty, t); };
+    put('reactor'); for (const k in st.res) st.res[k] = 250;
     for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
     const herd = st.list.find(t => t.feat === 'herd'); if (herd) S.place(st, 'pasture', herd);
     const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => S.canPlace(st, 'rig', t).ok); if (oil) S.place(st, 'rig', oil);
@@ -232,6 +233,38 @@ for (const id of Object.keys(S.EVENTS)) {
   const herd = st.list.find(t => t.feat === 'herd' && !t.flooded); st.res.food = 0; S.place(st, 'pasture', herd); S.consume(st, herd);
   check(!herd.feat && !herd.b && st.res.food >= 200, `hand: taking a herd pays a lot and takes the pasture with it (${st.res.food})`);
   console.log('hand taking checked');
+}
+// the power ladder: tidal mills and the coast, dams and their ponds, the oil plant, uranium and the reactor, the reef
+{
+  const st = S.create(11); S.settle(st);
+  const fill = () => { for (const k in st.res) st.res[k] = 280; };
+  fill(); for (const id in S.TECH) if (id !== 'grid' && id !== 'hydro') st.tech[id] = true; st.pop = 120; st.house = 200;
+  const shal = st.list.find(t => S.canPlace(st, 'tidal', t).ok), tm = S.place(st, 'tidal', shal); S.tick(st, 0.25);
+  check(tm && tm.pcap === 3, `tidal: three power at the shore (${tm && tm.pcap})`);
+  for (const n of S.nbrs(st, shal)) if (n && n.terrain !== 'sea') n.flooded = true; S.tick(st, 0.25);
+  check(tm.pcap === 1, `tidal: a third of that once the coast has moved away (${tm.pcap})`);
+  const riv = st.list.filter(t => S.canPlace(st, 'dam', t).ok && S.upstream(st, t))[0], up = S.upstream(st, riv);
+  fill(); const farm = S.canPlace(st, 'farm', up).ok ? S.place(st, 'farm', up) : null; fill();
+  const dam = S.place(st, 'dam', riv); S.tick(st, 0.25);
+  check(dam && dam.pcap === 10 && up.terrain === 'lake' && !up.b, `dams: ten power, and the tile upstream is a pond (${dam && dam.pcap}, ${up.terrain})`);
+  st.tech.hydro = true; S.tick(st, 0.25); check(dam.pcap === 20, 'dams: hydroelectrics doubles them');
+  st.fx.drought = true; S.tick(st, 0.25); check(dam.pcap === 20, 'dams: a dry spell does not stop a dam'); st.fx.drought = false;
+  fill(); const op = S.place(st, 'oilplant', st.list.find(t => S.canPlace(st, 'oilplant', t).ok && !S.nbrs(st, t).some(n => n && n.b))); S.setPriority(st, 'oilplant', 3); S.tick(st, 0.25);
+  check(op.pcap === 20 && S.warming(st).industry > 0, `oil plant: twenty power, and it warms (${op.pcap})`);
+  const seam = st.list.find(t => t.feat === 'uranium'); check(!!seam && seam.ore === 300, 'uranium: there is a seam on every island');
+  fill(); const spot = st.list.find(t => S.canPlace(st, 'reactor', t).ok && !S.nbrs(st, t).some(n => n && n.b) && S.floodLevel(t) - st.sea > 2);
+  const r = S.place(st, 'reactor', spot); S.setPriority(st, 'reactor', 3); S.tick(st, 0.25);
+  check(r && r.pcap === S.REACTOR.p, `reactor: sixty power on uranium and water (${r && r.status}, ${r && r.pcap})`);
+  st.res.uranium = 0; S.tick(st, 0.25); check(r.pcap === 0 && r.status === 'nofuel', 'reactor: nothing without uranium'); st.res.uranium = 100;
+  st.fx.drought = true; const ponds = S.nbrs(st, spot).filter(n => n && n.terrain === 'lake').length;
+  for (let i = 0; i < S.REACTOR.grace + 3 && spot.b; i++) { st.res.food = 280; S.tick(st, 1); }
+  check(ponds ? !!spot.b : (!spot.b && spot.waste && S.nbrs(st, spot).every(n => !n || n.waste)), `reactor: without water it melts down and poisons the ground around it (ponds beside: ${ponds})`);
+  if (!spot.b) { for (let i = 0; i < 200; i++) S.tick(st, 1); check(spot.poll >= 0.8, 'reactor: the poison does not fade'); }
+  st.fx.drought = false; fill(); const sea = st.list.find(t => S.canWork(st, 'reef', t).ok); S.work(st, 'reef', sea);
+  check(sea.feat === 'shoal' && sea.reef && S.canPlace(st, 'boat', sea).ok, 'reef: open sea becomes a shoal a boat can fish');
+  st.warm = 90; for (let i = 0; i < 120; i++) { st.res.food = 280; S.tick(st, 1); st.warm = 90; } check(sea.feat === 'shoal' && sea.stock > 0.9, `reef: warm seas do not kill it (${sea.stock})`);
+  const rt = S.deserialize(S.serialize(st)); check(rt && rt.list[sea.i].reef && rt.res.uranium !== undefined, 'power: saves round trip');
+  console.log('power ladder checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

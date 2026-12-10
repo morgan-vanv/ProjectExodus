@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v11', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v12', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -12,15 +12,16 @@
     still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6', pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
+    tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3', canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6', level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = { meadow: 'Meadow', forest: 'Forest', hill: 'Hills', peak: 'Peak', barren: 'Parched ground', sea: 'Open sea', lake: 'Pond', marsh: 'Marsh' };
-  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', oil: 'Oil' };
+  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', uranium: 'A uranium seam', oil: 'Oil' };
   const COLOR = { meadow: 0x86ab5c, forest: 0x557f49, hill: 0xa3956c, peak: 0x8b8a91, barren: 0xc0a56f, sea: 0x3f6f78, lake: 0x6d6753, marsh: 0x6f8f5a };
-  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', propellant: '#f58fb0', oil: '#8f8496' };
+  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', uranium: '#b6f06a', propellant: '#f58fb0', oil: '#8f8496' };
   const LW = S.LANDWORK;
   const costHtml = c => Object.entries(c).map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -328,6 +329,22 @@
       part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0); part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
       for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
+    } else if (ty === 'tidal') {
+      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, -0.22, 0.2, 0); part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, 0.22, 0.2, 0); part(g, 'box', 0x8a7350, 0.6, 0.06, 0.3, 0, 0.44, 0);
+      part(g, 'cyl', 0xd9c9a3, 0.2, 0.08, 0.2, 0, 0.22, 0.17); part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, 0, 0.5, 0.15);
+    } else if (ty === 'dam') {
+      turn = 0; part(g, 'box', 0xb9b3a6, 0.86, 0.5, 0.22, 0, 0.25, 0); part(g, 'box', 0x9a948a, 0.9, 0.06, 0.28, 0, 0.52, 0);
+      for (const x of [-0.26, 0, 0.26]) part(g, 'box', 0x4f8fa6, 0.1, 0.3, 0.03, x, 0.2, 0.12);
+      part(g, 'box', glow(0x9fd8ff), 0.12, 0.08, 0.02, 0.34, 0.6, 0);
+    } else if (ty === 'oilplant') {
+      part(g, 'box', 0x4f4a46, 0.66, 0.4, 0.5, -0.04, 0.2, 0); part(g, 'box', 0x8f8496, 0.68, 0.06, 0.52, -0.04, 0.38, 0);
+      part(g, 'cyl', 0x2f2b28, 0.1, 0.9, 0.1, 0.24, 0.45, -0.1); part(g, 'cyl', 0x2f2b28, 0.08, 0.7, 0.08, 0.06, 0.35, -0.14);
+      addSmoke(v, g, 0.24, 0.98, -0.1);
+    } else if (ty === 'reactor') {
+      part(g, 'box', 0x8f979b, 0.82, 0.08, 0.7, 0, 0.04, 0); part(g, 'cyl', 0xe9edee, 0.26, 0.5, 0.26, -0.14, 0.33, 0); part(g, 'dome', 0xe9edee, 0.26, 0.26, 0.26, -0.14, 0.58, 0);
+      part(g, 'cyl', 0xcfd6d8, 0.16, 0.42, 0.16, 0.26, 0.29, 0.1); part(g, 'cyl', glow(0xb6f06a), 0.264, 0.03, 0.264, -0.14, 0.3, 0);
+    } else if (ty === 'umine') {
+      part(g, 'box', 0x6b5a45, 0.4, 0.22, 0.34, 0, 0.11, 0); part(g, 'box', 0x55524c, 0.05, 0.6, 0.05, 0.12, 0.4, 0); part(g, 'box', 0x55524c, 0.3, 0.05, 0.05, 0, 0.68, 0); part(g, 'box', glow(0xb6f06a), 0.1, 0.08, 0.02, -0.08, 0.14, 0.18);
     } else if (ty === 'burner') {
       part(g, 'box', 0x5f5852, 0.56, 0.34, 0.46, -0.05, 0.17, 0); part(g, 'box', 0xc9553a, 0.58, 0.06, 0.48, -0.05, 0.3, 0);
       part(g, 'cyl', 0x3f3a36, 0.09, 0.72, 0.09, 0.2, 0.36, -0.08);
@@ -525,7 +542,7 @@
   const notchCol = k => { const f = k / (NOTCHES - 1); return f < 0.3 ? '#e9c15a' : f < 0.6 ? '#f09a4a' : f < 0.8 ? '#ee7448' : '#e5503f'; };
   function heatParts(w) {
     const by = {};
-    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
+    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1); }
     const list = Object.entries(by).filter(e => e[1] > 0).map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
     if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat'], icon: ICON.habitat });
     if (w.feedback > 0) list.push({ v: w.feedback, label: 'The planet itself', types: [], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' });
@@ -537,7 +554,7 @@
   $('heatChips').onclick = ev => { const b = ev.target.closest('[data-h]'); if (!b) return; hiTypes = new Set(b.dataset.h.split(',').filter(Boolean)); hiUntil = performance.now() + 4500; snd('tick'); for (const s of st.bld) if (hiTypes.has(s.type)) pulse(s.tile, 0xff8a5c); };
   function heatCauses(w) {
     const by = {};
-    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; const x = by[b.type] || (by[b.type] = { n: 0, v: 0 }); x.n++; x.v += d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
+    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; const x = by[b.type] || (by[b.type] = { n: 0, v: 0 }); x.n++; x.v += d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1); }
     const plural = (n, name) => { name = name.toLowerCase(); return n === 1 ? `your ${name}` : `${n} ${/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's'}`; };
     const top = Object.entries(by).filter(e => e[1].v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 2);
     const parts = top.map(([ty, x]) => ({ v: x.v, text: plural(x.n, DEFS[ty].name) }));
@@ -627,6 +644,8 @@
       else if (e.type === 'early') { const E = S.EARLY[e.i]; if (e.up) { note(`${E.name}. ${E.desc}`, 'warn'); } else note(`${E.name} have passed as the world cools.`, 'good'); }
       else if (e.type === 'reopen') { note('The world has been dragged back from the point of no return.', 'good'); snd('combo'); }
       else if (e.type === 'seeded') { note('The clouds are seeded. The warming holds still for five minutes.', 'good'); }
+      else if (e.type === 'meltdown') { for (const n of [e.tile].concat(S.nbrs(st, e.tile))) if (n) { reshape(n); pulse(n, 0xb6f06a); } const mv = views.get(e.b.id); if (mv) mv.dying = 1; snd('bad'); note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad'); }
+      else if (e.type === 'hot') { note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad'); }
       else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
@@ -645,7 +664,7 @@
         const un = e.unlocks;
         snd('research'); note(`Research complete: ${TECH[e.id].name}.`, 'good');
         const found = st.list.filter(t => t.feat && S.featTech[t.feat] === e.id && !t.flooded);
-        found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil' }[t.feat], 'good', i * 0.15); });
+        found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15); });
         if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : e.id === 'drilling' ? `Oil: ${found.filter(t => t.terrain !== 'sea').length} seeps on land, ${found.filter(t => t.terrain === 'sea').length} fields under the sea.` : `Helium under ${found.length} of the peaks.`);
         say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
         fresh = e.id; sigTools = '';
@@ -831,9 +850,9 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore'], Power: ['wheel', 'burner', 'turbine'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'reef'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -901,7 +920,7 @@
   function yieldText(type, val) {
     const d = DEFS[type];
     if (type === 'habitat') return `${Math.round(val)}`;
-    if (type === 'wheel' || type === 'turbine' || type === 'burner') return `${Math.round(val)}`;
+    if (S.SOURCES.includes(type)) return `${Math.round(val)}`;
     if (type === 'storehouse') return '';
     if (type === 'pad') return `×${val.toFixed(1)}`;
     if (type === 'capture') return `−${(val * 60).toFixed(1)}`;
@@ -909,7 +928,7 @@
     if (d.out) return `${Math.round(val * 60)}`;
     return '';
   }
-  const yieldUnit = type => (type === 'habitat' ? 'rooms' : type === 'wheel' || type === 'turbine' || type === 'burner' ? 'power' : type === 'pad' ? 'build speed' : DEFS[type].out ? `${RES[DEFS[type].out].name.toLowerCase()} a minute` : '');
+  const yieldUnit = type => (type === 'habitat' ? 'rooms' : S.SOURCES.includes(type) ? 'power' : type === 'pad' ? 'build speed' : DEFS[type].out ? `${RES[DEFS[type].out].name.toLowerCase()} a minute` : '');
   let overlay = [], chips = [], linkGood = new Set(), linkBad = new Set(), linkLines = null, lastHoverKey = '';
   function clearOverlay() { for (const o of overlay) o.el.remove(); overlay = []; clearLinks(); }
   function clearLinks() { for (const c of chips) c.el.remove(); chips = []; linkGood = new Set(); linkBad = new Set(); if (linkLines) { world.remove(linkLines); linkLines = null; } lastHoverKey = ''; }
@@ -1086,7 +1105,7 @@
       case 'waiting': return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full': return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
       case 'idle': return 'Standing empty. There is no one to work it.';
-      case 'nofuel': return 'Out of fuel to burn.';
+      case 'nofuel': return b.type === 'reactor' ? 'Out of uranium.' : 'Out of fuel to burn.';
       case 'noinput': return `Short of ${Object.keys(d.inp).map(r => RES[r].name.toLowerCase()).join(' or ')}.`;
       case 'nothing': return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still': return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
@@ -1101,7 +1120,9 @@
       case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
-      case 'burner': case 'wheel': case 'turbine': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
+      case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
+      case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
       case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
@@ -1508,7 +1529,7 @@
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---------- frame ----------
-  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
+  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], nowater: ['!', 'No water: running hot'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
   const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
   function placeInsp() {
