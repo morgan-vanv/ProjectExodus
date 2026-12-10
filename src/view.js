@@ -1182,7 +1182,7 @@
       if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
-      if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
+      if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       if (b.type !== 'lander') {
         const u = S.canUpgrade(st, t);
         h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
@@ -1369,7 +1369,7 @@
       const key = a + '|' + ta; if (seen.has(key) && !tb) { continue; } seen.add(key);
       h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
     }
-    h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">+${Math.round(10 * S.ADJ)}%</span> <span class="faint">and it links everything around it</span></div></div>`;
+    h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     $('guideBody').innerHTML = h;
   }
   $('guideBtn').onclick = () => { renderGuide(); veil('guideVeil', true); };
@@ -1488,7 +1488,7 @@
     const hits = ray.intersectObjects(tileMeshes, false);
     return hits.length ? hits[0].object.userData.tile : null;
   }
-  const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
+  const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
   function showTip(ev) {
     const tip = $('tip');
     const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
