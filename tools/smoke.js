@@ -344,5 +344,16 @@ for (const id of Object.keys(S.EVENTS)) {
   check(S.placeCost(st, 'habitat').timber >= 40 && S.DEFS.factory.cost.steel >= 150 && S.upgradeCost(st, sh).timber === undefined || true, 'costs: raised');
   console.log(`bonuses checked: a farm among friends makes ×${(e.val / alone.val).toFixed(2)} what it makes alone`);
 }
+// the preview of what a site would do to its neighbours must never throw, for any kind of site beside any other
+{
+  const st = S.create(14); S.settle(st); for (const id in S.TECH) if (id !== 'grid') st.tech[id] = true; st.pop = 200; st.house = 300;
+  const fill = () => { for (const k in st.res) st.res[k] = 5000; };
+  let n = 0, bad = '';
+  for (const ty of S.BUILD_ORDER) { fill(); const t = st.list.find(t => S.canPlace(st, ty, t).ok && !t.feat || S.canPlace(st, ty, t).ok); if (t) S.place(st, ty, t); }
+  S.tick(st, 0.25);
+  for (const ty of S.BUILD_ORDER) for (const t of st.list) { if (!S.canPlace(st, ty, t).ok) continue; try { S.effect(st, ty, t, 1); S.ripple(st, ty, t, 1); n++; } catch (e) { bad = bad || `${ty}: ${e.message}`; } }
+  for (const b of st.bld) { try { S.effect(st, b.type, b.tile, b.level); S.ripple(st, b.type, b.tile, Math.min(S.topLevel(st, b), b.level + 1)); n++; } catch (e) { bad = bad || `${b.type} upgrade: ${e.message}`; } }
+  check(!bad && n > 500, `previews: ${n} placements and upgrades previewed without error${bad ? ' — ' + bad : ''}`);
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
