@@ -23,11 +23,18 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Terrain:** engineering (sea walls, fill, canals, levelling) or land care (marsh, terraces, replanting).
 - **Decisions:** events with costed options that change the map.
 - **The ship:** five components hauled to a launch pad. Propellant needs helium from under the peaks.
-- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 38-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
+- **Score:** (people × 10 + veterans × 5 + stores, up to 300 − deaths × 15) × a speed multiplier against a 45-minute par. Stewardship swaps the multiplier for a flat 800. A loss scores 0 and still shows the breakdown.
 - **By hand:** a forest stand can be felled from its tile for 60% of its timber, and a herd or shoal taken all at once. Camps, pastures and docks get more.
-- **Levels:** a site at level 1, 2, 3 does 1, 2.5, 4.5 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
+- **Levels:** a site at level 1, 2, 3 does 1, 2, 3 times the work with 1, 2, 3 crews. Good neighbour bonuses count for half as much again as their base worth, and named clusters give +50%.
 - **Ship parts are commissioned by hand.** Nothing is hauled for a part until you start it, and the crew leaves alone whatever the next queued research project costs.
 - **Boats sit on shoals.** Any site can stand on a buried deposit; the deposit waits underneath.
 - **Neighbours are data.** `PAIRS` in `src/sim.js` lists who likes whom; most links run both ways. The Clusters guide is drawn from it.
 - **Clusters:** three or more touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make a cluster; touching through a storehouse counts. Members count each other as neighbours at half strength when they do not touch. Each family has a gift at three and another at five, and none of them is a plain rate bonus.
 - **Events** scale with the colony. Each is a trade, a windfall (all upside, choose one) or a blow (all downside, choose what it costs). The last option is always open and is what happens if you wait.
+
+## Interface
+
+- **The pacing gauge** (top left) is the clock of the game. A notched warming bar with gaps at the three thresholds, the stage in large type with its trend, and one headline: the next threshold and when it lands at this rate. Under it, what is heating the world as chips (click one to light those sites), then the sea in half levels with the lowest sites marked on it and when the first is taken. The panel border heats with the stage.
+- **The ship** has its own tracker under the gauge, and only once Rocketry is known.
+- **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters), and a menu for the rare things (sound, interface size, how to play, new colony).
+- **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.

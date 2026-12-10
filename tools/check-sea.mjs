@@ -4,7 +4,7 @@ export default async function (p) {
   await p.click('#beginBtn'); await p.waitForTimeout(300);
   for (const m of ['archipelago', 'crescent', 'ridge', 'island']) {
     await p.click(`#mapCards [data-m="${m}"]`); await p.click('#mapGo'); await p.waitForTimeout(700); await shot(m);
-    if (m !== 'island') { await p.click('#newBtn'); await p.waitForTimeout(300); }
+    if (m !== 'island') { await p.click('#menuBtn'); await p.click('#newBtn'); await p.waitForTimeout(300); }
   }
   console.log(await p.evaluate(() => {
     const T = window.__tidefall, { st, S } = T, out = [];

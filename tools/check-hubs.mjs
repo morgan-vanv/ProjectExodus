@@ -25,7 +25,7 @@ export default async function (p) {
   await p.waitForTimeout(2500); await p.mouse.move(fp[0], fp[1]); await p.mouse.move(fp[0] + 1, fp[1] + 1); await p.waitForTimeout(400); await shot('badge');
   console.log('works status:', await p.evaluate(() => { const { st } = window.__tidefall; const f = st.bld.find(b => b.type === 'factory'); return f.status + ' tipShown=' + document.getElementById('tip').style.display; }));
   console.log('trouble tip:', (await p.evaluate(() => document.getElementById('tip').innerText)).replace(/\n/g, ' / ').slice(0, 300));
-  await p.click('#newBtn'); await p.waitForTimeout(400);
+  await p.click('#menuBtn'); await p.click('#newBtn'); await p.waitForTimeout(400);
   console.log('New opens the map screen:', await p.evaluate(() => document.getElementById('mapVeil').classList.contains('show')), '| back label:', await p.evaluate(() => document.getElementById('mapBack').textContent));
   await p.click('#mapBack'); await p.waitForTimeout(200);
   console.log('still the same colony:', await p.evaluate(() => window.__tidefall.st.map));
