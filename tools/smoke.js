@@ -178,7 +178,7 @@ for (const id of Object.keys(S.EVENTS)) {
 // mines: the first level is dug by hand, the levels above it need power; marsh: takes hold, then silts up
 {
   const st = S.create(9); S.settle(st);
-  for (const k in st.res) st.res[k] = 290; st.tech.mining = true; st.tech.landcare = true; st.pop = 40; st.house = 60;
+  for (const k in st.res) st.res[k] = 290; st.tech.mining = true; st.tech.landcare = true; st.tech.replant = true; st.pop = 40; st.house = 60;
   const hill = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b));
   const m = S.place(st, 'mine', hill); S.tick(st, 0.25);
   check(m.status === 'ok' && m.out > 0.99, `mines: level 1 runs with no power (${m.status}, ${m.out})`);
@@ -187,13 +187,20 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.steam = true; const e = S.nbrs(st, hill).find(n => n && S.canPlace(st, 'burner', n).ok); S.place(st, 'burner', e); S.tick(st, 0.25);
   check(m.out > 0.99, `mines: level 2 with power works in full (${m.out})`);
   st.res.timber = 290;
-  const shore = st.list.find(t => S.canWork(st, 'marsh', t).ok && t.elev >= 3) || st.list.find(t => S.canWork(st, 'marsh', t).ok);
+  const shore = st.list.find(t => t.terrain !== 'sea' && !t.flooded && S.canWork(st, 'marsh', t).ok);
   const lvl0 = S.floodLevel(shore), elev0 = shore.elev; S.work(st, 'marsh', shore);
   check(S.floodLevel(shore) === lvl0, 'marsh: holds nothing back until it takes hold');
   for (let i = 0; i < S.MARSH_GROW + 2; i++) { st.res.food = 900; S.tick(st, 1); }
   check(S.grownMarsh(shore) && S.floodLevel(shore) > lvl0 + 0.4, 'marsh: once grown it holds the sea back half a level');
-  for (let i = 0; i < S.MARSH_SILT + 2 && !st.over; i++) { st.res.food = 900; shore.flooded = false; S.tick(st, 1); }
-  check(shore.terrain === 'meadow' && shore.elev === elev0 + 1, `marsh: silts up into meadow a level higher (${shore.terrain}, ${shore.elev})`);
+  check(!S.canWork(st, 'marsh', shore).ok && S.canPlace(st, 'habitat', shore).why.startsWith('Marsh'), 'marsh: nothing can be built on it');
+  st.tech.earthworks = true; for (const k in st.res) st.res[k] = 290; const elev0b = shore.elev;
+  check(S.work(st, 'reclaim', shore) && !S.grownMarsh(shore) && /settling/.test(S.canPlace(st, 'habitat', shore).why), 'reclaim: a grown marsh starts to settle, and gives up being a marsh at once');
+  for (let i = 0; i < S.SETTLE + 2 && !st.over; i++) { st.res.food = 290; shore.flooded = false; S.tick(st, 1); }
+  check(shore.terrain === 'meadow' && shore.elev === elev0b && S.canPlace(st, 'habitat', shore).ok, `reclaim: five minutes later it is open ground (${shore.terrain})`);
+  for (const k in st.res) st.res[k] = 290; const shal = st.list.find(t => t.terrain === 'sea' && S.canWork(st, 'marsh', t).ok);
+  check(!!shal && S.work(st, 'marsh', shal) && shal.terrain === 'marsh' && !shal.flooded && S.groundLevel(shal) > st.sea, 'marsh: planted in the shallows it pushes the shoreline out');
+  for (const k in st.res) st.res[k] = 290; st.tech.boats = true; const dk = S.nbrs(st, shal).find(n => n && S.canPlace(st, 'dock', n).ok);
+  if (dk) { const v0 = S.effect(st, 'dock', dk, 1).x.neighbours; shal.marsh = S.MARSH_GROW; check(S.effect(st, 'dock', dk, 1).x.neighbours >= v0 + 0.49, 'marsh: a dock beside a grown marsh lands half as much again'); }
   console.log('mines and marsh checked');
 }
 // climate tools: capture cools and can reopen a closed world, steam undoes it, seeding holds the warming, pumps hold the sea, early steps undo themselves
@@ -286,13 +293,32 @@ for (const id of Object.keys(S.EVENTS)) {
   check(S.topLevel(st, g) === 3, 'apartments: only habitats');
   const c0 = S.crewOf(st, g); st.tech.shifts = true; check(S.crewOf(st, g) === Math.ceil(c0 * 0.75), 'shift work: three-quarters of the crew'); S.tick(st, 0.25); check(g.staff === 1 && g.workers === S.crewOf(st, g), `shift work: and the site still runs in full (${g.workers})`);
   const half = S.refund(g, st).steel; st.tech.recycling = true; check(S.refund(g, st).steel === half * 2, 'recycling: taking a site down returns all it cost');
-  // rail: two farms two tiles either side of a storehouse
-  fill(); let hub = null, pair = null;
-  for (const h of st.list) { if (!S.canPlace(st, 'storehouse', h).ok) continue; const far = st.list.filter(t => t !== h && !S.nbrs(st, h).includes(t) && S.nbrs(st, t).some(n => S.nbrs(st, h).includes(n)) && S.canPlace(st, 'farm', t).ok && !S.nbrs(st, t).some(n => n && n.b)); const a = far[0], b = far.find(t => t !== a && !S.nbrs(st, a).includes(t)); if (a && b) { hub = h; pair = [a, b]; break; } }
-  S.place(st, 'storehouse', hub); fill(); S.place(st, 'farm', pair[0]); fill(); S.place(st, 'farm', pair[1]);
-  const lone = S.effect(st, 'farm', pair[0], 1).val; st.tech.rail = true; const linked = S.effect(st, 'farm', pair[0], 1).val;
-  check(S.ripple(st, 'farm', pair[0], 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works');
-  check(linked > lone, `rail: a storehouse links sites two tiles from it (${lone.toFixed(3)} to ${linked.toFixed(3)})`);
+  // rail: two storehouses joined by track are one hub
+  fill(); st.tech.rail = true; let done = false;
+  for (const a of st.list) { if (done || !S.canPlace(st, 'storehouse', a).ok) continue;
+    for (const m of S.nbrs(st, a)) { if (!m || !S.canWork(st, 'rail', m).ok === false && false) continue; if (!m || m.b || m.river || !(m.terrain === 'meadow' || m.terrain === 'barren')) continue;
+      const b = S.nbrs(st, m).find(x => x && x !== a && !S.nbrs(st, a).includes(x) && S.canPlace(st, 'storehouse', x).ok); if (!b) continue;
+      const fa = S.nbrs(st, a).find(x => x && x !== m && !S.nbrs(st, b).includes(x) && x !== b && S.canPlace(st, 'farm', x).ok && x.terrain === 'meadow' && !x.feat);
+      const fb = S.nbrs(st, b).find(x => x && x !== m && x !== fa && !S.nbrs(st, a).includes(x) && (!fa || !S.nbrs(st, fa).includes(x)) && S.canPlace(st, 'farm', x).ok && x.terrain === 'meadow' && !x.feat); if (!fa || !fb) continue;
+      check(!S.canWork(st, 'rail', m).ok, 'rail: track must start at a storehouse');
+      S.place(st, 'storehouse', a); fill(); S.place(st, 'storehouse', b); fill(); S.place(st, 'farm', fa); fill(); S.place(st, 'farm', fb); fill();
+      const lone = S.effect(st, 'farm', fa, 1).x.neighbours; check(S.work(st, 'rail', m) && m.rail && !S.canPlace(st, 'habitat', m).ok, 'rail: a tile of track goes down, and nothing can be built on it');
+      const joined = S.effect(st, 'farm', fa, 1).x.neighbours; check(joined > lone && S.network(st, a).length === 2, `rail: storehouses joined by track link what both touch (×${lone.toFixed(2)} to ×${joined.toFixed(2)})`);
+      check(S.ripple(st, 'farm', fa, 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works'); done = true; break; } }
+  check(done, 'rail: found a place to test it');
+  // substations: a pair carries power from a source to a site six tiles off
+  fill(); st.tech.substations = true; delete st.tech.grid; let wired = false;
+  for (const spot of st.list.filter(t => S.canPlace(st, 'burner', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b))) { const near = S.nbrs(st, spot).find(n => n && S.canPlace(st, 'substation', n).ok && n.terrain === 'meadow'); if (!near) continue;
+    const far = st.list.find(t => S.hexDist(t, near) >= 3 && S.hexDist(t, near) <= S.CABLE.reach && S.canPlace(st, 'substation', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b) && S.nbrs(st, t).filter(n => n && S.canPlace(st, 'lab', n).ok && n.terrain === 'meadow' && !n.feat).length >= 2); if (!far) continue;
+    const tooFar = st.list.find(t => S.hexDist(t, near) > S.CABLE.reach && t.terrain === 'meadow' && !t.b && !t.flooded && !t.river && !t.feat && !t.rail && !t.sapling);
+    S.place(st, 'burner', spot); fill();
+    const a = S.place(st, 'substation', near); fill(); check(a && !a.link && (!tooFar || /Too far/.test(S.canPlace(st, 'substation', tooFar).why)), 'substations: the first waits for a partner, which must be within reach');
+    const steel0 = st.res.steel, d = S.hexDist(near, far), b = S.place(st, 'substation', far);
+    check(b && a.link === b.id && b.link === a.id && steel0 - st.res.steel === S.placeCost(st, 'substation').steel - 0 + S.CABLE.steel * d - (S.placeCost(st, 'substation').steel - Math.ceil(S.DEFS.substation.cost.steel * 1.1)), `substations: the second pairs with it and pays for the cable (${steel0 - st.res.steel} steel over ${d} tiles)`);
+    fill(); const lt = S.nbrs(st, far).find(n => n && S.canPlace(st, 'lab', n).ok); const lab = S.place(st, 'lab', lt); S.setPriority(st, 'lab', 3); S.setPriority(st, 'burner', 3); S.tick(st, 0.25);
+    check(lab && lab.status !== 'unplugged' && lab.out > 0.5, `substations: a lab beside the far one runs on the engine beside the near one (${lab && lab.status})`);
+    S.demolish(st, a); S.tick(st, 0.25); check(lab.status === 'unplugged' && !b.link, 'substations: take one down and the other waits again'); wired = true; break; }
+  check(wired, 'substations: found a place to test them');
   console.log('second half of the tree checked');
 }
 // bonuses: round numbers, and three kinds that multiply

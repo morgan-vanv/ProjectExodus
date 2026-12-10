@@ -14,6 +14,7 @@
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
     greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8',
+    substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
@@ -173,6 +174,8 @@
         for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(GEO.box, streakMat); s.scale.set(0.2, 0.008, 0.03); s.rotation.y = Math.atan2(-uz, ux); d.add(s); fl.m.push(s); }
       }
     }
+    if (t.rail && !t.flooded) { part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0); for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0); for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z); }
+    if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee) for (let i = 0; i < 6; i++) {
       const th = Math.PI / 6 + i * Math.PI / 3, hgt = S.WALL * H;
       const w = part(d, 'box', i % 2 ? 0x9a968c : 0xa8a498, 0.98, hgt, 0.12, Math.sin(th) * 0.79, hgt / 2, Math.cos(th) * 0.79); w.rotation.y = th;
@@ -330,6 +333,8 @@
       part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0); part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
       for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
+    } else if (ty === 'substation') {
+      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0); part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0); part(g, 'box', 0x6b6257, 0.04, 0.6, 0.04, 0, 0.36, 0); part(g, 'box', 0x6b6257, 0.34, 0.03, 0.03, 0, 0.6, 0); part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.1, 0.2, 0.13);
     } else if (ty === 'greenhouse') {
       part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0); part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0); part(g, 'box', 0xdff5ee, 0.72, 0.05, 0.3, 0, 0.36, 0); part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0); part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
     } else if (ty === 'tidal') {
@@ -638,7 +643,7 @@
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
         reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.' }[e.id]); floater(e.tile, LW[e.id].name, 'good'); }
+        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
         refreshOverlay();
       }
       else if (e.type === 'resolved') { sigCard = ''; }
@@ -649,6 +654,7 @@
       else if (e.type === 'seeded') { note('The clouds are seeded. The warming holds still for five minutes.', 'good'); }
       else if (e.type === 'meltdown') { for (const n of [e.tile].concat(S.nbrs(st, e.tile))) if (n) { reshape(n); pulse(n, 0xb6f06a); } const mv = views.get(e.b.id); if (mv) mv.dying = 1; snd('bad'); note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad'); }
       else if (e.type === 'hot') { note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad'); }
+      else if (e.type === 'reclaimed') { reshape(e.tile); pulse(e.tile, 0xa6d382); note('The reclaimed marsh has settled. It is open ground now.', 'good'); }
       else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
@@ -691,7 +697,20 @@
   const net = r => st.rates[r].made - st.rates[r].used;
   const trend = r => r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '';
   let sigStores = '', sigTools = '', sigCol = '', sigCard = '', fresh = null;
+  let cableSig = '', cableObj = null;
+  function syncCables() {
+    const pairs = st.bld.filter(b => b.type === 'substation' && b.link && b.id < b.link).map(b => [b, st.bld.find(x => x.id === b.link)]).filter(p => p[1]);
+    const sig = pairs.map(p => p[0].id + '-' + p[1].id).join() + '|' + (world ? world.uuid : '');
+    if (sig === cableSig) return; cableSig = sig;
+    if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj); cableObj = null;
+    if (!pairs.length || !world) return;
+    const pos = [];
+    for (const [a, b] of pairs) { const ya = topY(a.tile) + 0.62, yb = topY(b.tile) + 0.62, N = 10; for (let k = 0; k < N; k++) { const f0 = k / N, f1 = (k + 1) / N, sag = f => -0.22 * Math.sin(Math.PI * f); pos.push(a.tile.x + (b.tile.x - a.tile.x) * f0, ya + (yb - ya) * f0 + sag(f0), a.tile.z + (b.tile.z - a.tile.z) * f0, a.tile.x + (b.tile.x - a.tile.x) * f1, ya + (yb - ya) * f1 + sag(f1), a.tile.z + (b.tile.z - a.tile.z) * f1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 })); world.add(cableObj);
+  }
   function hud(force) {
+    syncCables();
     const p = st.power, w = st.warmInfo || S.warming(st), W = st.warm, pop = Math.floor(st.pop);
     // stores: a stock appears once you can make it
     const known = S.RKEYS.filter(r => r !== 'know' && S.resKnown(st, r));
@@ -853,9 +872,9 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -1124,6 +1143,7 @@
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
+      case 'substation': return b.link ? 'Paired. Sites beside either end draw on the power sources beside the other.' : 'Waiting for its partner. Place a second substation within six tiles.';
       case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
@@ -1162,6 +1182,8 @@
   function landRow(t) {
     let h = '';
     if (t.poll > 0.08) h += `<p class="bad">Polluted: ${Math.round(t.poll * 100)}%.</p>`;
+    if (t.terrain === 'marsh' && !t.flooded) h += t.settle > 0 ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>` : S.grownMarsh(t) ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>' : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
+    if (t.rail && !t.flooded) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${(S.floodLevel(t)).toFixed(1)} to take it.</p>`;
     else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t)) h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
     if (t.b && t.b.type === 'farm') h += `<p class="${t.soil < 0.5 ? 'bad' : 'dim'}">Soil at ${Math.round(t.soil * 100)}%.</p>`;
@@ -1200,7 +1222,7 @@
       if (when) h += `<p class="dim">${when}</p>`;
       const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Holds the sea back half a level, cleans foul water, and feeds the shoals and docks beside it.' }[t.terrain];
+        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
