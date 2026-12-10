@@ -152,51 +152,55 @@
   // Research is laid out like a map: `era` is the column, `side` the lane, `row` the place within the lane.
   // Every prerequisite sits in an earlier column. Goods costs do the rest of the gating, so few projects need two parents.
   const TECH = {
-    carpentry: { name: 'Carpentry', era: 0, side: 'society', row: 0, pre: [], cost: { know: 18, timber: 30 }, time: 8, blurb: 'Every habitat level shelters one more.' },
-    rotation: { name: 'Crop rotation', era: 0, side: 'ecology', row: 0, pre: [], cost: { know: 18 }, time: 8, blurb: 'Farm soil tires half as fast.' },
-    charcoal: { name: 'Charcoal', era: 0, side: 'industry', row: 0, pre: [], cost: { know: 15 }, time: 8, blurb: 'Unlocks the charcoal kiln, which turns timber into fuel.' },
-    mining: { name: 'Mining', era: 0, side: 'industry', row: 1, pre: [], cost: { know: 35, timber: 40 }, time: 12, blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal pit.' },
-    boats: { name: 'Boatbuilding', era: 1, side: 'society', row: 0, pre: ['carpentry'], cost: { know: 35, timber: 40 }, time: 10, blurb: 'Unlocks the fishing boat, which works the open sea and cannot be drowned.' },
-    rationing: { name: 'Rationing', era: 1, side: 'society', row: 1, pre: ['carpentry'], cost: { know: 45 }, time: 10, blurb: 'Colonists eat a fifth less.' },
-    replant: { name: 'Replanting', era: 1, side: 'ecology', row: 0, pre: ['rotation'], cost: { know: 45, timber: 30 }, time: 12, blurb: 'Plant saplings on open ground. They take a long time to become forest.' },
-    steam: { name: 'Steam power', era: 1, side: 'industry', row: 0, pre: ['charcoal'], cost: { know: 40, fuel: 15 }, time: 12, blurb: 'Unlocks the steam engine: power anywhere, from fuel.' },
-    smelting: { name: 'Smelting', era: 1, side: 'industry', row: 1, pre: ['charcoal', 'mining'], cost: { know: 55, fuel: 25, ore: 30 }, time: 14, blurb: 'Unlocks the smelter, which burns fuel and ore into steel.' },
-    masonry: { name: 'Masonry', era: 1, side: 'industry', row: 2, pre: ['mining'], cost: { know: 40, timber: 30 }, time: 12, blurb: 'Unlocks the quarry, and stone.' },
-    construction: { name: 'Construction', era: 2, side: 'society', row: 0, pre: ['smelting'], cost: { know: 80, steel: 20 }, time: 14, blurb: 'Sites can reach level 3.' },
-    training: { name: 'Training', era: 2, side: 'society', row: 1, pre: ['rationing'], cost: { know: 85 }, time: 14, blurb: 'Crews become veterans twice as fast, and veterans do more.' },
-    landcare: { name: 'Land care', era: 2, side: 'ecology', row: 0, pre: ['replant'], cost: { know: 80, timber: 40 }, time: 14, blurb: 'Terrace farms onto the hills.' },
-    biofuel: { name: 'Biofuel', era: 2, side: 'ecology', row: 1, pre: ['replant'], cost: { know: 90, food: 40 }, time: 14, blurb: 'Unlocks the biofuel still, the clean way to fuel.' },
-    electronics: { name: 'Electronics', era: 2, side: 'industry', row: 0, pre: ['steam', 'smelting'], cost: { know: 110, steel: 30 }, time: 18, blurb: 'Unlocks the electronics works.' },
+    carpentry: { name: 'Carpentry', era: 0, side: 'society', row: 0, pre: [], cost: { know: 20, timber: 30 }, time: 8, blurb: 'Every habitat level shelters one more.' },
+    rotation: { name: 'Crop rotation', era: 0, side: 'ecology', row: 0, pre: [], cost: { know: 20 }, time: 8, blurb: 'Farm soil tires half as fast.' },
+    charcoal: { name: 'Charcoal', era: 0, side: 'industry', row: 0, pre: [], cost: { know: 20 }, time: 8, blurb: 'Unlocks the charcoal kiln, which turns timber into fuel.' },
+    mining: { name: 'Mining', era: 0, side: 'industry', row: 1, pre: [], cost: { know: 20, timber: 40 }, time: 8, blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal pit.' },
+    boats: { name: 'Boatbuilding', era: 1, side: 'society', row: 0, pre: ['carpentry'], cost: { know: 50, timber: 40 }, time: 12, blurb: 'Unlocks the fishing boat, which works the open sea and cannot be drowned.' },
+    rationing: { name: 'Rationing', era: 0, side: 'society', row: 1, pre: [], cost: { know: 20 }, time: 8, blurb: 'Colonists eat a fifth less.' },
+    replant: { name: 'Replanting', era: 1, side: 'ecology', row: 0, pre: ['rotation'], cost: { know: 50, timber: 30 }, time: 12, blurb: 'Plant saplings on open ground. They take a long time to become forest.' },
+    steam: { name: 'Steam power', era: 1, side: 'industry', row: 0, pre: ['charcoal'], cost: { know: 50, fuel: 15 }, time: 12, blurb: 'Unlocks the steam engine: power anywhere, from fuel.' },
+    smelting: { name: 'Smelting', era: 1, side: 'industry', row: 1, pre: ['charcoal', 'mining'], cost: { know: 50, fuel: 25, ore: 30 }, time: 12, blurb: 'Unlocks the smelter, which burns fuel and ore into steel.' },
+    masonry: { name: 'Masonry', era: 1, side: 'industry', row: 2, pre: ['mining'], cost: { know: 50, timber: 30 }, time: 12, blurb: 'Unlocks the quarry, and stone.' },
+    construction: { name: 'Construction', era: 2, side: 'society', row: 0, pre: ['carpentry', 'smelting'], cost: { know: 100, steel: 20 }, time: 16, blurb: 'Sites can reach level 3.' },
+    landcare: { name: 'Land care', era: 2, side: 'ecology', row: 0, pre: ['replant'], cost: { know: 100, timber: 40 }, time: 16, blurb: 'Terrace farms onto the hills.' },
+    biofuel: { name: 'Biofuel', era: 2, side: 'ecology', row: 1, pre: ['replant'], cost: { know: 100, food: 40 }, time: 16, blurb: 'Unlocks the biofuel still, the clean way to fuel.' },
+    electronics: { name: 'Electronics', era: 2, side: 'industry', row: 0, pre: ['steam', 'smelting'], cost: { know: 100, steel: 30 }, time: 16, blurb: 'Unlocks the electronics works.' },
     drilling: { name: 'Oil drilling', era: 2, side: 'industry', row: 1, pre: ['smelting'], cost: { know: 100, steel: 20 }, time: 16, blurb: 'Finds the oil under land and sea, and unlocks the oil well and the refinery.' },
-    earthworks: { name: 'Earthworks', era: 2, side: 'industry', row: 2, pre: ['smelting', 'masonry'], cost: { know: 90, stone: 40, steel: 10 }, time: 16, blurb: 'Reshape the island: sea walls, raised ground, canals, and peaks cut down to hills.' },
+    earthworks: { name: 'Earthworks', era: 2, side: 'industry', row: 2, pre: ['smelting', 'masonry'], cost: { know: 100, stone: 40, steel: 10 }, time: 16, blurb: 'Reshape the island: sea walls, raised ground, canals, and peaks cut down to hills.' },
     rocketry: { name: 'Rocketry', era: 2, side: 'space', row: 1, pre: ['smelting'], cost: { know: 100, steel: 40 }, time: 16, blurb: 'Unlocks the launch pad and the hull.' },
-    medicine: { name: 'Medicine', era: 3, side: 'society', row: 1, pre: ['training'], cost: { know: 120, food: 60 }, time: 16, blurb: 'Children arrive sooner when there is room and food.' },
-    rewild: { name: 'Rewilding', era: 3, side: 'ecology', row: 0, pre: ['landcare'], cost: { know: 150, timber: 60, food: 40 }, time: 18, blurb: 'Every forest cools the world half as much again.' },
-    wind: { name: 'Wind power', era: 3, side: 'ecology', row: 1, pre: ['electronics'], cost: { know: 120, elec: 15 }, time: 14, blurb: 'Unlocks the wind turbine, built from steel and electronics.' },
-    automation: { name: 'Automation', era: 3, side: 'industry', row: 0, pre: ['electronics'], cost: { know: 150, elec: 30 }, time: 20, blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.' },
-    offshore: { name: 'Offshore drilling', era: 3, side: 'industry', row: 1, pre: ['electronics', 'drilling'], cost: { know: 130, elec: 15, steel: 20 }, time: 16, blurb: 'Unlocks the sea rig: more oil than any well, and a slick waiting to happen.' },
-    propulsion: { name: 'Propulsion', era: 3, side: 'space', row: 0, pre: ['electronics', 'rocketry'], cost: { know: 130, elec: 20 }, time: 18, blurb: 'Unlocks the propulsion system.' },
-    survey: { name: 'Deep survey', era: 3, side: 'space', row: 1, pre: ['electronics', 'rocketry'], cost: { know: 130, elec: 10 }, time: 16, blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.' },
-    lifesupport: { name: 'Life support', era: 3, side: 'space', row: 2, pre: ['electronics', 'rocketry'], cost: { know: 150, elec: 30 }, time: 18, blurb: 'Unlocks life support.' },
-    arc: { name: 'Arc furnace', era: 4, side: 'ecology', row: 1, pre: ['wind'], cost: { know: 170, elec: 30 }, time: 18, blurb: 'Unlocks the electric smelter: steel with no fuel and no smoke.' },
-    pumps: { name: 'Sea pumps', era: 3, side: 'ecology', row: 2, pre: ['landcare', 'electronics'], cost: { know: 130, steel: 30 }, time: 16, blurb: 'Unlocks the sea pump, which holds a stretch of coast dry for as long as it runs.' },
-    capture: { name: 'Carbon capture', era: 4, side: 'ecology', row: 0, pre: ['rewild', 'electronics'], cost: { know: 240, elec: 40, steel: 40 }, time: 24, blurb: 'Unlocks the carbon capture plant: strong, steady cooling for a great deal of power.' },
-    seeding: { name: 'Cloud seeding', era: 4, side: 'ecology', row: 2, pre: ['cryo'], cost: { know: 200, propellant: 20 }, time: 20, blurb: 'Burn propellant to hold the warming still for five minutes. The same propellant the ship needs.' },
-    tides: { name: 'Tide mills', era: 1, side: 'ecology', row: 1, pre: ['carpentry'], cost: { know: 40, timber: 30 }, time: 10, blurb: 'Unlocks the tidal mill: steady power from the shallows, for as long as the coast stays where it is.' },
-    dams: { name: 'Dams', era: 2, side: 'ecology', row: 2, pre: ['masonry'], cost: { know: 90, stone: 40 }, time: 14, blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.' },
-    oilpower: { name: 'Oil power', era: 3, side: 'industry', row: 2, pre: ['drilling'], cost: { know: 130, steel: 30 }, time: 16, blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier.' },
-    reefs: { name: 'Reef building', era: 4, side: 'society', row: 0, pre: ['boats', 'electronics'], cost: { know: 160, steel: 40 }, time: 18, blurb: 'Sink a reef in open water. It becomes a shoal that warm seas cannot kill.' },
-    hydro: { name: 'Hydroelectrics', era: 5, side: 'ecology', row: 0, pre: ['dams', 'electronics'], cost: { know: 260, elec: 60, steel: 60 }, time: 24, blurb: 'Every dam gives twice the power.' },
-    fission: { name: 'Fission', era: 5, side: 'industry', row: 0, pre: ['survey', 'grid'], cost: { know: 320, elec: 80, steel: 80 }, time: 28, blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.' },
-    greenhouses: { name: 'Greenhouses', era: 3, side: 'society', row: 0, pre: ['rotation', 'electronics'], cost: { know: 130, steel: 30 }, time: 16, blurb: 'Unlocks the greenhouse: steady food that no dry spell or warming touches, for power and a larger crew.' },
-    schooling: { name: 'Schooling', era: 3, side: 'society', row: 2, pre: ['training'], cost: { know: 140 }, time: 16, blurb: 'A lab teaches its neighbours: every working site beside a lab makes a tenth more.' },
-    apartments: { name: 'Apartments', era: 4, side: 'society', row: 1, pre: ['construction', 'medicine'], cost: { know: 200, steel: 60 }, time: 20, blurb: 'Habitats can be built to a fourth level.' },
-    recycling: { name: 'Recycling', era: 4, side: 'industry', row: 1, pre: ['automation'], cost: { know: 180, steel: 40 }, time: 18, blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.' },
-    rail: { name: 'Rail', era: 4, side: 'industry', row: 2, pre: ['construction', 'smelting'], cost: { know: 190, steel: 80 }, time: 20, blurb: 'Lay track between storehouses, a tile at a time. Storehouses joined by track work as one hub.' },
-    substations: { name: 'Substations', era: 3, side: 'industry', row: 3, pre: ['electronics'], cost: { know: 140, steel: 40 }, time: 16, blurb: 'Unlocks the substation. Placed in pairs up to six tiles apart, they carry power from the sources beside one to the sites beside the other.' },
-    shifts: { name: 'Shift work', era: 5, side: 'society', row: 0, pre: ['apartments', 'automation'], cost: { know: 280, elec: 40 }, time: 24, blurb: 'Every site runs in full on three-quarters of its crew. People like it a little less.' },
-    grid: { name: 'Power grid', era: 4, side: 'industry', row: 0, pre: ['automation'], cost: { know: 220, elec: 40, steel: 40 }, time: 22, blurb: 'Power reaches every site on the island, not only the ones beside a source.' },
-    cryo: { name: 'Cryogenics', era: 4, side: 'space', row: 0, pre: ['propulsion', 'survey'], cost: { know: 200, elec: 20, helium: 20 }, time: 18, blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.' },
+    medicine: { name: 'Medicine', era: 2, side: 'society', row: 1, pre: ['schooling'], cost: { know: 100, food: 60 }, time: 16, blurb: 'Children arrive sooner when there is room and food.' },
+    rewild: { name: 'Rewilding', era: 3, side: 'ecology', row: 0, pre: ['landcare'], cost: { know: 180, timber: 60, food: 40 }, time: 20, blurb: 'Every forest cools the world half as much again.' },
+    wind: { name: 'Wind power', era: 3, side: 'ecology', row: 1, pre: ['electronics'], cost: { know: 180, elec: 15 }, time: 20, blurb: 'Unlocks the wind turbine, built from steel and electronics.' },
+    automation: { name: 'Automation', era: 4, side: 'industry', row: 1, pre: ['substations'], cost: { know: 300, elec: 30 }, time: 26, blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.' },
+    offshore: { name: 'Offshore drilling', era: 3, side: 'industry', row: 0, pre: ['electronics', 'drilling'], cost: { know: 180, elec: 15, steel: 20 }, time: 20, blurb: 'Unlocks the sea rig: more oil than any well, and a slick waiting to happen.' },
+    propulsion: { name: 'Propulsion', era: 3, side: 'space', row: 0, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 20 }, time: 20, blurb: 'Unlocks the propulsion system.' },
+    survey: { name: 'Deep survey', era: 3, side: 'space', row: 1, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 10 }, time: 20, blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.' },
+    lifesupport: { name: 'Life support', era: 3, side: 'space', row: 2, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 30 }, time: 20, blurb: 'Unlocks life support.' },
+    arc: { name: 'Arc furnace', era: 4, side: 'industry', row: 0, pre: ['substations'], cost: { know: 300, elec: 30 }, time: 26, blurb: 'Unlocks the electric smelter: steel with no fuel and no smoke.' },
+    pumps: { name: 'Sea pumps', era: 3, side: 'ecology', row: 2, pre: ['landcare', 'electronics'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the sea pump, which holds a stretch of coast dry for as long as it runs.' },
+    capture: { name: 'Carbon capture', era: 5, side: 'ecology', row: 0, pre: ['climate'], cost: { know: 450, elec: 40, steel: 40 }, time: 32, blurb: 'Unlocks the carbon capture plant: strong, steady cooling for a great deal of power.' },
+    seeding: { name: 'Cloud seeding', era: 5, side: 'ecology', row: 1, pre: ['climate', 'cryo'], cost: { know: 450, propellant: 20 }, time: 32, blurb: 'Burn propellant to hold the warming still for five minutes. The same propellant the ship needs.' },
+    tides: { name: 'Tide mills', era: 1, side: 'ecology', row: 1, pre: ['carpentry'], cost: { know: 50, timber: 30 }, time: 12, blurb: 'Unlocks the tidal mill: steady power from the shallows, for as long as the coast stays where it is.' },
+    dams: { name: 'Dams', era: 2, side: 'ecology', row: 2, pre: ['masonry'], cost: { know: 100, stone: 40 }, time: 16, blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.' },
+    oilpower: { name: 'Oil power', era: 3, side: 'industry', row: 1, pre: ['drilling'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier.' },
+    reefs: { name: 'Reef building', era: 4, side: 'ecology', row: 2, pre: ['pumps'], cost: { know: 300, steel: 40 }, time: 26, blurb: 'Sink a reef in open water. It becomes a shoal that warm seas cannot kill.' },
+    hydro: { name: 'Hydroelectrics', era: 3, side: 'ecology', row: 3, pre: ['dams', 'electronics'], cost: { know: 180, elec: 60, steel: 60 }, time: 20, blurb: 'Every dam gives twice the power.' },
+    fission: { name: 'Fission', era: 4, side: 'industry', row: 2, pre: ['survey', 'substations'], cost: { know: 300, elec: 80, steel: 80 }, time: 26, blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.' },
+    greenhouses: { name: 'Greenhouses', era: 3, side: 'society', row: 0, pre: ['construction', 'electronics'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the greenhouse: steady food that no dry spell or warming touches, for power and a larger crew.' },
+    schooling: { name: 'Schooling', era: 1, side: 'society', row: 1, pre: ['carpentry'], cost: { know: 50 }, time: 12, blurb: 'Crews learn their work twice as fast and a seasoned crew is worth more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.' },
+    apartments: { name: 'Urbanism', era: 4, side: 'society', row: 0, pre: ['sanitation', 'construction'], cost: { know: 300, steel: 60 }, time: 26, blurb: 'Habitats can be built to a fourth level.' },
+    recycling: { name: 'Recycling', era: 4, side: 'ecology', row: 3, pre: ['wind'], cost: { know: 300, steel: 40 }, time: 26, blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.' },
+    rail: { name: 'Rail', era: 2, side: 'industry', row: 3, pre: ['steam', 'smelting'], cost: { know: 100, steel: 80 }, time: 16, blurb: 'Lay track between storehouses, a tile at a time. Storehouses joined by track work as one hub.' },
+    substations: { name: 'Substations', era: 3, side: 'industry', row: 2, pre: ['electronics'], cost: { know: 180, steel: 40 }, time: 20, blurb: 'Unlocks the substation. Placed in pairs up to six tiles apart, they carry power from the sources beside one to the sites beside the other.' },
+    grid: { name: 'Wireless power grid', era: 5, side: 'industry', row: 0, pre: ['fission'], cost: { know: 450, elec: 40, steel: 40 }, time: 32, blurb: 'Power reaches every site on the island, not only the ones beside a source.' },
+    cryo: { name: 'Cryogenics', era: 4, side: 'space', row: 0, pre: ['propulsion', 'survey'], cost: { know: 300, elec: 20, helium: 20 }, time: 26, blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.' },
+    commons: { name: 'Commons', era: 2, side: 'society', row: 2, pre: ['schooling'], cost: { know: 100, timber: 60 }, time: 16, blurb: 'People with time to spare lift everyone: each idle colonist raises the mood a little, up to a good deal.' },
+    sanitation: { name: 'Sanitation', era: 3, side: 'society', row: 1, pre: ['medicine', 'masonry'], cost: { know: 180, stone: 60 }, time: 20, blurb: 'Habitats no longer lose rooms to foul ground or to industry next door.' },
+    guilds: { name: 'Guilds', era: 3, side: 'society', row: 2, pre: ['commons'], cost: { know: 180, food: 80 }, time: 20, blurb: 'A seasoned crew is worth twice as much: the bonus for keeping a site staffed doubles.' },
+    arcology: { name: 'Arcologies', era: 5, side: 'society', row: 0, pre: ['apartments', 'greenhouses'], cost: { know: 450, steel: 120, elec: 80 }, time: 32, blurb: 'A city that closes its own loops. Each person warms the world half as much and eats a fifth less.' },
+    climate: { name: 'Climate science', era: 4, side: 'ecology', row: 0, pre: ['rewild', 'wind'], cost: { know: 300, elec: 40 }, time: 26, blurb: 'The gauge shows where the warming will stand in ten minutes. The way to carbon capture and cloud seeding.' },
+    kelp: { name: 'Kelp forests', era: 4, side: 'ecology', row: 1, pre: ['pumps'], cost: { know: 300, timber: 80 }, time: 26, blurb: 'Plant kelp on open sea. It cools like half a forest, takes no land, and lifts the boats beside it.' },
   };
   const LANES = ['society', 'ecology', 'industry', 'space'];
 
@@ -402,7 +406,7 @@
   const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
   const loneStation = st => st.bld.find(b => b.type === 'substation' && !b.link) || null; // a substation still waiting for its partner
   const cableCost = (st, tile) => { const a = loneStation(st); return a ? { steel: CABLE.steel * hexDist(a.tile, tile) } : {}; };
-  const crewOf = (st, b) => Math.ceil((DEFS[b.type].jobs || 0) * b.level * (has(st, 'shifts') ? 0.75 : 1)); // hands a site needs to run in full
+  const crewOf = (st, b) => Math.ceil((DEFS[b.type].jobs || 0) * b.level); // hands a site needs to run in full
   const maxLevel = st => (has(st, 'construction') ? MAXLVL : 2);
   const capOf = (st, r) => RES[r].cap + (r === 'know' ? 0 : levels(st, 'storehouse') * STORE) + (r === 'food' ? 300 * st.clusters.filter(c => c.fam === 'fields' && c.tier >= 2).length : 0);
   function gain(st, r, q) { st.res[r] = Math.max(0, Math.min(Math.max(capOf(st, r), st.res[r]), st.res[r] + q)); }
@@ -410,7 +414,7 @@
   // ---------- island ----------
   function newState(seed, map) {
     const st = {
-      version: 12, landed: false, map: MAPS[map] ? map : 'island', seed: seed >>> 0, rng: (seed >>> 0) || 1, t: 0, sea: 0.5, surge: 0, warm: 0, warmRate: 0, pop: 0, hunger: 0,
+      version: 13, landed: false, map: MAPS[map] ? map : 'island', seed: seed >>> 0, rng: (seed >>> 0) || 1, t: 0, sea: 0.5, surge: 0, warm: 0, warmRate: 0, pop: 0, hunger: 0,
       res: { food: 0, timber: 0, stone: 0, ore: 0, steel: 0, elec: 0, oil: 0, fuel: 0, helium: 0, uranium: 0, propellant: 0, know: 0 }, dam: 0,
       keep: { food: 40, timber: 30, stone: 0, ore: 0, steel: 40, elec: 30, oil: 0, fuel: 30, helium: 0, uranium: 0, propellant: 0 }, full: {},
       prio: Object.fromEntries(FILL_ORDER.map(ty => [ty, ty === 'farm' || ty === 'pasture' || ty === 'dock' || ty === 'boat' ? 3 : 2])),
@@ -622,6 +626,7 @@
       if (st.fx.redtide && tier < 1) mult *= 0.5;
     } else if (type === 'boat') {
       const sh = tile.feat === 'shoal' ? [tile] : [];
+      { const weed = ns.filter(n => n && n.kelp); add(25 * weed.length, 'kelp beside it', weed); }
       { const reeds = ns.filter(n => n && grownMarsh(n) && !n.flooded); add(50 * reeds.length, 'marsh beside it', reeds); }
       val = sh.length ? 0.3 * level * shoalWorth(tile) : 0;
       pips.push(sh.length ? { good: tile.stock > 0.4, text: `works the shoal under it (${Math.round(tile.stock * 100)}% stocked)` } : { good: false, text: 'the shoal is gone' });
@@ -670,9 +675,9 @@
     } else if (type === 'habitat') {
       const fw = freshTiles(st, tile), f = ns.filter(liveForest), hab = of('habitat');
       const ind = ns.filter(n => n && n.b && INDUSTRY.includes(n.b.type));
-      const foul = tile.poll > 0.3 ? 1 : 0, village = tier ? 1 : 0;
+      const clean = has(st, 'sanitation'), foul = !clean && tile.poll > 0.3 ? 1 : 0, village = tier ? 1 : 0;
       const near = f.length + cnt(hab);
-      val = Math.round(LEVELUP[level - 1] * Math.max(1, Math.round(4 + (has(st, 'carpentry') ? 1 : 0) + (fw.length ? 1 : 0) + 0.5 * near + village - ind.length - foul)));
+      val = Math.round(LEVELUP[level - 1] * Math.max(1, Math.round(4 + (has(st, 'carpentry') ? 1 : 0) + (fw.length ? 1 : 0) + 0.5 * near + village - (clean ? 0 : ind.length) - foul)));
       if (level > 1) pips.push({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the room of level 1` });
       if (fw.length) { pips.push({ good: true, text: '+1 room a level by fresh water' }); for (const n of fw) links.push({ i: n.i, good: true }); }
       if (f.length) { pips.push({ good: true, text: `+½ room a level for each forest beside it (${f.length})` }); for (const n of f) links.push({ i: n.i, good: true }); }
@@ -854,7 +859,7 @@
     if (!b) return { ok: false, why: 'Nothing to add to' };
     if (tile.flooded && DEFS[b.type].on[0] !== 'water') return { ok: false, why: 'Under water' };
     if (b.level >= topLevel(st, b)) return { ok: false, why: b.type === 'habitat' && !has(st, 'apartments') ? 'Level 4 needs research: Apartments' : `Level ${topLevel(st, b)} is as far as one site goes` };
-    if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Masonry' };
+    if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
     const why = missing(st, upgradeCost(st, b));
     if (why) return { ok: false, why };
     return { ok: true };
@@ -919,6 +924,7 @@
     reclaim: { name: 'Reclaim land', tech: 'earthworks', kind: 'engineering', cost: { stone: 80, timber: 40 }, blurb: 'Fill a grown marsh with stone and soil. It gives up its fishing and its cooling at once, settles for five minutes, and becomes open ground you can build on.' },
     rail: { name: 'Lay track', tech: 'rail', kind: 'engineering', cost: { steel: 10, timber: 10 }, blurb: 'One tile of track, beside a storehouse or more track. Storehouses joined by track work as one: everything touching any of them counts as a neighbour of everything else. Nothing can be built on track.' },
     levee: { name: 'Sea wall', tech: 'earthworks', kind: 'engineering', cost: { stone: 40, steel: 10 }, blurb: `Holds the sea back ${WALL} levels on this tile, site and all. Ground behind an unbroken line of wall stays dry too. The river cannot be walled.` },
+    kelp: { name: 'Plant kelp', tech: 'kelp', kind: 'living', cost: { timber: 40 }, blurb: 'On open sea with nothing under it. It cools the world like half a forest, and boats beside it land a quarter more.' },
     reef: { name: 'Sink a reef', tech: 'reefs', kind: 'living', cost: { steel: 60 }, blurb: 'In open water with nothing under it. It becomes a full shoal that warm seas cannot kill, for docks beside it and boats on it.' },
     fill: { name: 'Raise ground', tech: 'earthworks', kind: 'engineering', cost: { stone: 50, fuel: 10 }, blurb: 'Lifts an empty tile one level, up to level 4.' },
     canal: { name: 'Dig a canal', tech: 'earthworks', kind: 'engineering', cost: { stone: 30, fuel: 10 }, blurb: 'Leads fresh water from the river or a pond onto a tile beside it. Fields and homes along it gain, wheels can stand on it, and the sea can follow it in.' },
@@ -942,7 +948,8 @@
       if (!nbrs(st, t).some(n => n && !n.flooded && (n.rail || (n.b && n.b.type === 'storehouse')))) return no('Track starts at a storehouse, or carries on from track');
       const short = missing(st, L.cost); return short ? no(short) : { ok: true };
     }
-    if (id === 'reef') { if (!t || t.terrain !== 'sea') return no('Needs open sea'); if (t.feat || t.b) return no('Something is here already'); const short = missing(st, L.cost); return short ? no(short) : { ok: true }; }
+    if (id === 'kelp') { if (!t || t.terrain !== 'sea') return no('Needs open sea'); if (t.feat || t.b || t.kelp) return no('Something is here already'); const short = missing(st, L.cost); return short ? no(short) : { ok: true }; }
+    if (id === 'reef') { if (!t || t.terrain !== 'sea') return no('Needs open sea'); if (t.feat || t.b || t.kelp) return no('Something is here already'); const short = missing(st, L.cost); return short ? no(short) : { ok: true }; }
     if (!t || t.flooded || t.terrain === 'sea') return no('Under water');
     if (t.terrain === 'lake') return no('Open water');
     const open = t.terrain === 'meadow' || t.terrain === 'barren', kf = knownFeat(st, t);
@@ -979,6 +986,7 @@
     else if (id === 'marsh') { if (t.terrain === 'sea' || t.flooded) { t.flooded = false; t.elev = Math.max(t.elev, 1); while (groundLevel(t) <= st.sea + 0.05) t.elev++; t.river = false; t.poll = 0; } t.terrain = 'marsh'; t.marsh = 0; t.settle = 0; }
     else if (id === 'reclaim') { t.settle = SETTLE; }
     else if (id === 'rail') { t.rail = true; st.netMemo = null; }
+    else if (id === 'kelp') { t.kelp = true; }
     else if (id === 'reef') { t.feat = 'shoal'; t.stock = 1; t.reef = true; }
     else if (id === 'levee') t.levee = 1;
     else if (id === 'fill') t.elev++;
@@ -1074,11 +1082,11 @@
     for (const b of st.bld) if (DEFS[b.type].warm) industry += DEFS[b.type].warm * b.level * b.out * (FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1) * (tierOf(b, 'fuel') >= 2 ? 0.75 : 1);
     let stands = 0;
     for (const t of st.list) if (liveForest(t) && t.burn <= 0) { forests++; stands += t.stand * t.stand; }
-    const people = st.pop * FOOT_POP;
+    const people = st.pop * FOOT_POP * (has(st, 'arcology') ? 0.5 : 1);
     const marsh = st.list.filter(t => grownMarsh(t) && !t.flooded).length;
     let capture = 0;
     for (const b of st.bld) if (b.type === 'capture') capture += DEFS.capture.cool * LEVELUP[b.level - 1] * b.out * (nbrs(st, b.tile).some(n => n && n.b && FIRE[n.b.type]) ? 0.4 : 1);
-    const green = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1), wet = marsh * ABSORB * 0.5, absorb = green + wet + capture;
+    const green = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1), wet = (marsh + st.list.filter(t => t.kelp).length) * ABSORB * 0.5, absorb = green + wet + capture;
     const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
     const raw = people + industry + feedback - absorb, seeded = st.t < (st.seedUntil || 0);
     return { people, industry, absorb, green, wet, capture, feedback, forests, seeded, net: seeded ? Math.min(raw, 0) : raw };
@@ -1101,7 +1109,7 @@
     if (type === 'dock') m *= 1 - 0.15 * past(st, EARLY[1].at);
     return m;
   }
-  const vetBonus = (st, b) => 1 + (has(st, 'training') ? 0.45 : 0.3) * Math.min(1, b.xp);
+  const vetBonus = (st, b) => 1 + (has(st, 'schooling') ? 0.45 : 0.3) * (has(st, 'guilds') ? 2 : 1) * Math.min(1, b.xp);
 
   // The cluster a site of this type on this tile is, or would be, part of: every tile reached through touching
   // family members, or through a storehouse they share. Returns the tiles, this one included.
@@ -1299,7 +1307,7 @@
     f(-0.6 * st.hunger, 'hunger');
     st.grief = Math.max(0, st.grief - dt / 90);
     f(-0.05 * st.grief, 'grief');
-    if (has(st, 'shifts')) f(-0.08, 'shift work');
+    if (has(st, 'commons') && st.idle > 0) f(Math.min(0.2, 0.02 * st.idle), 'people with time to spare');
     for (const b of activeBuffs(st)) if (b.mood) f(b.mood, b.name.toLowerCase());
     m = Math.max(0, Math.min(1, m));
     st.mood += (m - st.mood) * Math.min(1, dt / 12);
@@ -1498,13 +1506,13 @@
     const made = {}, used = {};
     for (const r of RKEYS) { made[r] = 0; used[r] = 0; }
     // people eat first
-    const eat = (has(st, 'rationing') ? 0.06 : 0.075) * st.pop * dt, got = Math.min(eat, st.res.food);
+    const eat = (has(st, 'rationing') ? 0.06 : 0.075) * (has(st, 'arcology') ? 0.8 : 1) * st.pop * dt, got = Math.min(eat, st.res.food);
     st.res.food -= got; used.food += got;
     if (eat > 0 && got < eat - 1e-9) st.hunger = Math.min(1, st.hunger + (1 - got / eat) * dt / 9); else st.hunger = Math.max(0, st.hunger - dt / 6);
 
     for (const b of workOrder(st)) {
       const d = DEFS[b.type];
-      if (b.workers > 0) b.xp = Math.min(1, b.xp + dt / (has(st, 'training') ? 60 : 120)); else if (!b.machines) b.xp = 0;
+      if (b.workers > 0) b.xp = Math.min(1, b.xp + dt / (has(st, 'schooling') ? 60 : 120)); else if (!b.machines) b.xp = 0;
       b.issue = null;
       if (b.out <= 0) continue;
       if (b.type === 'reactor') { const x = Math.min(st.res.uranium, REACTOR.u * b.level * b.out * dt); st.res.uranium -= x; used.uranium += x; continue; }
@@ -1657,14 +1665,14 @@
   function serialize(st) {
     const o = {};
     for (const k of Object.keys(st)) if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo'].includes(k)) o[k] = st[k];
-    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, marsh: t.marsh, settle: t.settle, rail: t.rail, pumped: t.pumped, reef: t.reef, waste: t.waste, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
+    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, marsh: t.marsh, kelp: t.kelp, settle: t.settle, rail: t.rail, pumped: t.pumped, reef: t.reef, waste: t.waste, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
     o.bld = st.bld.map(b => { const c = {}; for (const k of Object.keys(b)) if (k !== 'tile') c[k] = b[k]; c.ti = b.tile.i; return c; });
     return JSON.stringify(o);
   }
   function deserialize(text) {
     try {
       const o = JSON.parse(text);
-      if (!o || o.version !== 12 || !Array.isArray(o.list) || !Array.isArray(o.bld)) return null;
+      if (!o || o.version !== 13 || !Array.isArray(o.list) || !Array.isArray(o.bld)) return null;
       const st = o;
       st.tiles = new Map(); st.events = []; st.pad = null;
       for (const t of st.list) { t.b = null; st.tiles.set(key(t.q, t.r), t); }

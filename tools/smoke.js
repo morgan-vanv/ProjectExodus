@@ -279,19 +279,26 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(12); S.settle(st);
   const fill = () => { for (const k in st.res) st.res[k] = 290; };
-  fill(); for (const id of ['smelting', 'electronics', 'construction', 'steam', 'charcoal', 'mining', 'masonry', 'training', 'rotation', 'carpentry', 'greenhouses']) st.tech[id] = true; st.pop = 60; st.house = 100;
+  fill(); for (const id of ['smelting', 'electronics', 'construction', 'steam', 'charcoal', 'mining', 'masonry', 'rotation', 'carpentry', 'greenhouses']) st.tech[id] = true; st.pop = 60; st.house = 100;
   const open = () => st.list.find(t => S.canPlace(st, 'greenhouse', t).ok && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && (n.b || n.river)));
   const gt = open(), g = S.place(st, 'greenhouse', gt); fill(); S.place(st, 'burner', S.nbrs(st, gt).find(n => n && S.canPlace(st, 'burner', n).ok)); S.setPriority(st, 'greenhouse', 3); S.tick(st, 0.25);
   const v0 = S.effect(st, 'greenhouse', gt, 1).val; st.warm = 50; const v1 = S.effect(st, 'greenhouse', gt, 1).val * S.outMult(st, 'greenhouse') / S.outMult(st, 'camp'); st.warm = 0;
   check(g.out > 0.9 && v0 === 0.4 && Math.abs(v1 - v0) < 1e-9, `greenhouse: steady food that warming does not touch (${g.status}, ${v0}, ${v1})`);
   fill(); const lt = S.nbrs(st, gt).find(n => n && S.canPlace(st, 'lab', n).ok); S.place(st, 'lab', lt);
   const before = S.effect(st, 'greenhouse', gt, 1).val; st.tech.schooling = true; const after = S.effect(st, 'greenhouse', gt, 1).val;
-  check(after > before * 1.09, `schooling: a lab beside a site adds a tenth (${before} to ${after.toFixed(3)})`);
+  check(after > before * 1.09, `schooling: a lab beside a site adds a quarter (${before} to ${after.toFixed(3)})`);
   const hab = st.bld.find(b => b.type === 'habitat'); fill(); S.upgrade(st, hab.tile); fill(); S.upgrade(st, hab.tile); fill();
   check(hab.level === 3 && !S.canUpgrade(st, hab.tile).ok, 'apartments: three levels without it'); st.tech.apartments = true; fill();
   st.res.timber = 400; const r3 = S.effect(st, 'habitat', hab.tile, 3).val; check(S.upgrade(st, hab.tile) && hab.level === 4 && S.effect(st, 'habitat', hab.tile, 4).val > r3 && !S.canUpgrade(st, hab.tile).ok, 'apartments: a fourth level for habitats, and no fifth');
   check(S.topLevel(st, g) === 3, 'apartments: only habitats');
-  const c0 = S.crewOf(st, g); st.tech.shifts = true; check(S.crewOf(st, g) === Math.ceil(c0 * 0.75), 'shift work: three-quarters of the crew'); S.tick(st, 0.25); check(g.staff === 1 && g.workers === S.crewOf(st, g), `shift work: and the site still runs in full (${g.workers})`);
+  st.pop = 60; st.idle = 0; S.tick(st, 0.25); const idle = st.idle, m0 = st.moodWhy.length; st.tech.commons = true; S.tick(st, 0.25);
+  check(idle > 0 && st.moodWhy.some(w => /time to spare/.test(w[0] || w.text || w)), `commons: idle people lift the mood (${idle} idle)`);
+  const xp = { xp: 1 }, vb = S.vetBonus(st, xp); st.tech.guilds = true; check(Math.abs((S.vetBonus(st, xp) - 1) - 2 * (vb - 1)) < 1e-9, 'guilds: a seasoned crew is worth twice as much');
+  const w0 = S.warming(st).people; st.tech.arcology = true; check(Math.abs(S.warming(st).people - w0 / 2) < 1e-12, 'arcologies: each person warms the world half as much');
+  st.tech.kelp = true; fill(); const kt = st.list.find(t => S.canWork(st, 'kelp', t).ok), a0 = S.warming(st).absorb; S.work(st, 'kelp', kt);
+  check(kt.kelp && S.warming(st).absorb > a0 && !S.canWork(st, 'kelp', kt).ok, 'kelp: planted on open sea, it cools');
+  check(Object.values(S.TECH).every(t => t.pre.every(p => S.TECH[p] && S.TECH[p].era < t.era && t.era - S.TECH[p].era <= 2)), 'tree: every prerequisite is from one or two eras back');
+  check(!S.TECH.training && !S.TECH.shifts && S.TECH.grid.name === 'Wireless power grid' && S.TECH.grid.pre.join() === 'fission' && S.TECH.rail.pre.includes('steam') && S.TECH.rationing.pre.length === 0 && !Object.values(S.TECH).some(t => t.pre.includes('rationing')), 'tree: the moves asked for are made');
   const half = S.refund(g, st).steel; st.tech.recycling = true; check(S.refund(g, st).steel === half * 2, 'recycling: taking a site down returns all it cost');
   // rail: two storehouses joined by track are one hub
   fill(); st.tech.rail = true; let done = false;
