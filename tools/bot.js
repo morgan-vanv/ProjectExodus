@@ -27,7 +27,7 @@ function run(seed,style,verbose){
   // forestry policy: the careful colony fells only while most of the forest still stands
   for(const b of st.bld)if(b.type==='camp')S.setMode(st,b,rush&&forests>f0*0.55&&st.res.timber<120);
   if(cnt('kiln'))S.setPriority(st,'kiln',st.res.fuel>140||st.res.timber<50?0:2);
-  if(st.res.timber<30&&net('timber')<=0){if(st.res.timber>=10&&!cnt('camp'))build('camp');else{const w=st.list.find(t=>S.consumable(st,t)&&S.consumable(st,t).kind==='forest');if(w)S.consume(st,w)}} // empty hands: fell by hand, as a player would
+  if(st.res.timber<120&&net('timber')<=0.3){if(st.res.timber>=40&&!cnt('camp'))build('camp');else{const w=st.list.find(t=>S.consumable(st,t)&&S.consumable(st,t).kind==='forest');if(w)S.consume(st,w)}} // empty hands: fell by hand, as a player would
   const unplugged=st.bld.find(b=>b.status==='unplugged');
   const short=st.bld.find(b=>b.status==='nopower');
   if(net('food')<0.06&&st.res.food<60+st.pop*2){const dk=best('dock');build('pasture')||(dk&&S.effect(st,'dock',dk,1).val>0.15&&S.place(st,'dock',dk))||grow('farm')}
