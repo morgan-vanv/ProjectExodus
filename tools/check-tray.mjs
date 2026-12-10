@@ -1,10 +1,10 @@
 // Browser check: the build tray, its groups and letter keys, the tool card, and guidance in the alerts column.
 export default async function (p) {
   const size = p.viewportSize(); const tag = process.env.TAG || `${size.width}`;
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.waitForTimeout(600);
+  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(600);
   const cats = () => p.evaluate(() => [...document.querySelectorAll('.catb')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '));
   console.log('start groups:', await cats(), '| advice:', await p.evaluate(() => document.getElementById('advice').innerText));
-  await p.hover('.tool[data-t="farm"]'); await p.waitForTimeout(200);
+  await p.keyboard.press('f'); await p.keyboard.press('Escape'); await p.hover('.tool[data-t="farm"]'); await p.waitForTimeout(200);
   console.log('farm card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));
   await p.screenshot({ path: `tray-${tag}-1.png` });
   await p.mouse.move(size.width / 2, size.height / 3);

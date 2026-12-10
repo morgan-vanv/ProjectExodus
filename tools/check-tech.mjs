@@ -1,7 +1,7 @@
 // Browser check: the research tree lays out left to right, shows state and cost, queues a chain, and scrolls.
 export default async function (p) {
   const shot = n => p.screenshot({ path: `tech-${n}.png` });
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.waitForTimeout(500);
+  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(500);
   await p.keyboard.press('r'); await p.waitForTimeout(400); await shot('start');
   // mid game: some known, some affordable, some not
   await p.evaluate(() => { const { st } = window.__tidefall; for (const k of ['carpentry', 'charcoal', 'mining', 'steam', 'smelting', 'rotation']) st.tech[k] = true; Object.assign(st.res, { know: 95, steel: 25, timber: 120, fuel: 40, ore: 60 }); });

@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v10', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v11', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -439,7 +439,7 @@
   function newGame(s, map) {
     seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
     st = S.create(seed, mapId); buildWorld();
-    $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('The lander is down. Five of you, and a quiet island.'); cat = 'Live';
+    $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('An untouched island. Nobody is here yet.'); cat = 'Homes';
     renderInsp(); hud(true); save();
   }
   function loadGame() {
@@ -453,13 +453,23 @@
 
   // ---------- chronicle, toasts ----------
   let lastLog = '', lastN = 1, flash = null;
+  $('chronBtn').onclick = () => { const on = $('chron').classList.toggle('open'); $('chronBtn').setAttribute('aria-expanded', on); if (on) $('log').scrollTop = $('log').scrollHeight; };
   function logLine(text) {
     const box = $('log');
     if (text === lastLog && box.lastChild) { lastN++; box.lastChild.textContent = `${text} (×${lastN})`; return; }
     lastLog = text; lastN = 1;
-    const p = document.createElement('p'); p.textContent = text; box.appendChild(p);
-    while (box.children.length > 6) box.removeChild(box.firstChild);
+    const p = document.createElement('p'); p.innerHTML = `<time>${st && st.landed ? fmtT(st.t) : ''}</time>`; p.appendChild(document.createTextNode(text)); box.appendChild(p);
+    while (box.children.length > 60) box.removeChild(box.firstChild);
+    if ($('chron').classList.contains('open')) box.scrollTop = box.scrollHeight;
   }
+  // an alert chip takes you to what it is about: a site, the colony drawer, research, or the right group in the tray
+  $('alerts').onpointerdown = ev => {
+    const b = ev.target.closest('[data-go]'); if (!b) return; const go = b.dataset.go; snd('tick');
+    if (go[0] === 't') { const t = st.list[+go.slice(1)]; if (t) { cam.target.x = t.x; cam.target.z = t.z; setTool(null); sel = t; renderInsp(); pulse(t, 0xffcf86); } }
+    else if (go === 'c') toggleColony(true);
+    else if (go === 'r') $('techBtn').click();
+    else if (go[0] === 'k') catKey(go[1].toLowerCase());
+  };
   function toast(text, kind) {
     const box = $('toasts'), el = document.createElement('div');
     el.className = 'toast ' + (kind || ''); el.textContent = text; box.prepend(el);
@@ -510,7 +520,7 @@
     const by = {};
     for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (b.type === 'burner' ? Math.max(0.1, b.load || 0) : 1); }
     const list = Object.entries(by).filter(e => e[1] > 0).map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
-    if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat', 'lander'], icon: ICON.habitat });
+    if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat'], icon: ICON.habitat });
     if (w.feedback > 0) list.push({ v: w.feedback, label: 'The planet itself', types: [], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' });
     const total = list.reduce((a, x) => a + x.v, 0);
     return total > 0 ? list.sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, share: Math.round(x.v / total * 100) })).filter(x => x.share >= 5) : [];
@@ -568,7 +578,7 @@
     reach.forEach((eta, t) => { if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) { st.miles['cw-sea' + t.b.id] = 1; soon.push([t.b, eta]); } });
     if (soon.length) {
       soon.sort((a, b) => a[1] - b[1]);
-      const [b, eta] = soon[0], home = soon.some(([x]) => ['habitat', 'lander', 'pad'].includes(x.type));
+      const [b, eta] = soon[0], home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
       climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
@@ -605,6 +615,7 @@
       }
       else if (e.type === 'resolved') { sigCard = ''; }
       else if (e.type === 'built') decorate(e.b.tile);
+      else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
       else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
       else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
       else if (e.type === 'herdGone') { decorate(e.tile); note('The last of a herd is slaughtered.', 'warn'); }
@@ -709,7 +720,7 @@
     for (let i = 0; i < 16; i++) { cells[i].classList.toggle('on', half >= (i + 1) * 2); cells[i].classList.toggle('half', half === i * 2 + 1); }
     let low = null;
     for (const b of st.bld) if (!b.tile.flooded && (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile))) low = b;
-    const homes = st.bld.filter(b => b.type === 'habitat' || b.type === 'lander').sort((a, b) => a.tile.elev - b.tile.elev)[0];
+    const homes = st.bld.filter(b => b.type === 'habitat').sort((a, b) => a.tile.elev - b.tile.elev)[0];
     const mk = (b, what) => `<span style="left:${Math.min(97, Math.max(3, S.floodLevel(b.tile) / 8 * 100))}%" title="${what}: the sea takes it at level ${S.floodLevel(b.tile).toFixed(1)}"><svg viewBox="0 0 24 24"><path d="${ICON[b.type] || ICON.habitat}"/></svg></span>`;
     const marks = (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') + (homes && homes !== low ? mk(homes, 'Your lowest home') : '') + (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
     if ($('marks').dataset.sig !== marks) { $('marks').dataset.sig = marks; $('marks').innerHTML = marks; }
@@ -718,15 +729,6 @@
     $('seaState').textContent = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}`;
     $('seaLead').innerHTML = rising && low ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>` : low ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}` : 'Holding';
     $('seaWords').textContent = fishWords.trim();
-    // stewardship
-    const SP = S.STEWARD_POP;
-    $('stewSec').hidden = !!st.closed;
-    $('stewBar').hidden = st.closed || pop < SP;
-    $('stewBar').firstElementChild.style.transform = `scaleX(${Math.min(1, st.balance / S.STEWARD_TIME)})`;
-    $('stewWords').textContent = st.closed ? 'Lost. Only the ship remains.'
-      : pop < SP ? `${pop} of ${SP} people, content, with the world held steady.`
-      : st.inBalance ? `In balance: ${fmtT(st.balance)} of ${fmtT(S.STEWARD_TIME)}.`
-      : st.pop > st.house ? `${pop} people, but not all are housed.` : st.hunger > 0 ? `${pop} people, but they are hungry.` : st.mood < 0.5 ? `${pop} people, but they are not content.` : `${pop} people, but the world is still warming.`;
     // the ship
     const showShip = !!st.pad || S.has(st, 'rocketry');
     $('ship').classList.toggle('bare', !st.pad);
@@ -755,17 +757,17 @@
     milestones();
     if (tool) refreshOverlay();
     // what needs attention
-    const al = [];
-    if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`]);
-    if (st.mood < 0.3) al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.']);
-    if (st.hunger > 0) al.push(['', st.res.food < 1 ? 'No food. People are going hungry.' : 'Hunger is easing.']);
-    if (unplug) al.push(['', `${unplug} site${unplug > 1 ? 's have' : ' has'} no power source beside ${unplug > 1 ? 'them' : 'it'}.`]);
-    if (starved) al.push(['warn', `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`]);
+    const al = [], site = status => { const b = st.bld.find(b => b.status === status); return b ? 't' + b.tile.i : ''; };
+    if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kH']);
+    if (st.mood < 0.3) al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
+    if (st.hunger > 0) al.push(['', st.res.food < 1 ? 'No food. People are going hungry.' : 'Hunger is easing.', 'kF']);
+    if (unplug) al.push(['', `${unplug} site${unplug > 1 ? 's have' : ' has'} no power source beside ${unplug > 1 ? 'them' : 'it'}.`, site('unplugged')]);
+    if (starved) al.push(['warn', `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`, site('nopower')]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`]);
-    if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on (R).']);
-    for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`]);
-    const alh = started ? al.slice(0, 4).map(a => `<div class="${a[0]}">${esc(a[1])}</div>`).join('') : '';
+    if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
+    if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
+    for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
+    const alh = started ? al.slice(0, 4).map(a => a[2] ? `<button class="${a[0]}" data-go="${a[2]}">${esc(a[1])}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="${a[0]}">${esc(a[1])}</div>`).join('') : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
     const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + cat;
@@ -780,20 +782,20 @@
       let h = '', bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
+      else if (!st.landed) h = st.res.timber < DEFS.habitat.cost.timber ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.' : 'Now raise a habitat (H). Four colonists move in, and the clock starts.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) { h = 'Your people are going hungry. Build for food, or use up a herd or shoal.'; bad = true; }
       else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
       else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock')) h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
       else if (!cnt('camp')) h = 'A lumber camp beside forest brings timber. The numbers on the tiles show the best spots.';
-      else if (!cnt('lab')) h = 'Build a lab beside the lander or a water wheel: it needs power next door. Research opens everything else.';
+      else if (!cnt('lab')) h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
       else if (starved) h = 'A power source is overloaded. Add a level to it, or put another beside the hungry site.';
       else if (st.pop >= st.house) h = 'No room to grow. Children come when there are habitats and food to spare.';
       else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or add a level to a site.`;
       else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
-      else if (!S.has(st, 'rocketry') && st.t > 480 && pop < SP) h = 'Two ways to finish: research Rocketry and build the ship, or eighty contented people living in balance.';
       const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
@@ -1009,6 +1011,7 @@
   $('card').onclick = ev => { const b = ev.target.closest('[data-o]'); if (!b || b.classList.contains('no')) return; if (S.resolveDilemma(st, +b.dataset.o)) { drainEvents(); hud(true); } };
 
   // ---------- colony drawer: priorities, keep-back, ledger ----------
+  // The colony drawer: who works where, and what is in the stores. Bars and pips first; exact figures on hover.
   function renderColony() {
     const el = $('colony');
     const types = S.FILL_ORDER.filter(ty => S.count(st, ty));
@@ -1016,27 +1019,28 @@
     const sig = types.map(ty => ty + st.prio[ty]).join() + '|' + known.join();
     if (sig !== sigCol) {
       sigCol = sig;
-      el.innerHTML = `<div class="caps">Colony</div><h2 id="colHead"></h2>
-      <p class="dim" style="margin:0 0 6px">Workers and power go to High first. You never need to touch this.</p>
-      ${types.map(ty => `<div class="prow"><span>${DEFS[ty].name}</span><span class="pr" data-ty="${ty}">${S.PRIORITIES.map((p, i) => `<button class="${st.prio[ty] === i ? 'on' : ''}" data-p="${i}">${p}</button>`).join('')}</span><small id="pw_${ty}"></small></div>`).join('') || '<p class="faint">Nothing to staff yet.</p>'}
-      <h3 class="caps">Ledger</h3>
-      <table><thead><tr><th></th><th>Stock</th><th>Made</th><th>Used</th><th>Net</th><th title="The pad crew never hauls a stock below this">Keep</th></tr></thead><tbody>
-      ${known.map(r => `<tr><td style="color:${RCOL[r]}">${RES[r].name}</td><td id="ls_${r}"></td><td id="lm_${r}"></td><td id="lu_${r}"></td><td id="ln_${r}"></td><td>${r === 'know' ? '' : `<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep back ${RES[r].name}">`}</td></tr>`).join('')}
-      </tbody></table>
-      <p class="faint" style="font-size:13px">Rates are per second. The pad crew never hauls a stock below what you keep.</p>
-      <div class="row"><button class="link" data-close="1">Close (C)</button></div>`;
+      el.innerHTML = `<div class="ghead"><span class="caps">Colony</span><button class="link" data-close="1">Close <kbd>C</kbd></button></div><h2 id="colHead"></h2>
+      <div class="caps sub">Work <span>who gets hands and power first</span></div>
+      ${types.map(ty => `<div class="prow"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="pn">${DEFS[ty].name}</span><span class="pr" data-ty="${ty}">${S.PRIORITIES.map((p, i) => `<button class="${st.prio[ty] === i ? 'on' : ''}" data-p="${i}">${p}</button>`).join('')}</span><span class="pips2" id="pp_${ty}"></span><small id="pw_${ty}"></small></div>`).join('') || '<p class="faint">Nothing to staff yet.</p>'}
+      <div class="caps sub">Stores <span>a minute</span></div>
+      ${known.map(r => `<div class="srow" id="sr_${r}"><span class="sn" style="color:${RCOL[r]}">${RES[r].name}</span><span class="sv num" id="ls_${r}"></span><span class="sd num" id="ln_${r}"></span>${r === 'know' ? '' : `<span class="sbar"><b id="lb_${r}" style="background:${RCOL[r]}"></b><i id="lk_${r}"></i></span><label title="The pad crew never hauls this stock below the amount you keep back. The mark on the bar shows it.">keep<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep back ${RES[r].name}"></label>`}</div>`).join('')}`;
     }
-    $('colHead').textContent = `${Math.floor(st.pop)} people, ${st.idle} idle`;
+    $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
       const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + DEFS[ty].jobs * b.level, 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
-      const out = DEFS[ty].out, full = out && st.full[out];
-      $('pw_' + ty).textContent = `${bs.length} site${bs.length > 1 ? 's' : ''} · ${w} of ${slots - m * S.MACHINE.slots} jobs filled${m ? ` · ${m} machine${m > 1 ? 's' : ''}` : ''}${full ? ' · store full, stood down' : ''}`;
+      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slots;
+      const pips = jobs <= 14 ? '<i class="on"></i>'.repeat(w) + '<i></i>'.repeat(Math.max(0, jobs - w)) : `<em>${w} of ${jobs}</em>`;
+      const pe = $('pp_' + ty); if (pe._h !== pips) { pe.innerHTML = pips; pe._h = pips; }
+      pe.title = `${w} of ${jobs} jobs filled at ${bs.length} site${bs.length > 1 ? 's' : ''}`;
+      const note = [jobs > 14 || !jobs ? '' : w < jobs ? `${jobs - w} short` : '', m ? `${m} machine${m > 1 ? 's' : ''}` : '', full ? 'store full, stood down' : ''].filter(Boolean).join(' · ');
+      const sm = $('pw_' + ty); sm.textContent = note; sm.className = full || w < jobs ? 'warnc' : '';
     }
     for (const r of known) {
-      const n = net(r);
-      $('ls_' + r).textContent = Math.floor(st.res[r]) + (r === 'know' ? '' : '/' + S.capOf(st, r));
-      $('lm_' + r).textContent = st.rates[r].made.toFixed(2); $('lu_' + r).textContent = st.rates[r].used.toFixed(2);
-      const c = $('ln_' + r); c.textContent = (n >= 0 ? '+' : '') + n.toFixed(2); c.className = n < -0.005 ? 'bad' : n > 0.005 ? 'good' : '';
+      const n = net(r) * 60, cap = r === 'know' ? 0 : S.capOf(st, r);
+      $('ls_' + r).textContent = Math.floor(st.res[r]);
+      const c = $('ln_' + r); c.textContent = Math.abs(n) < 0.3 ? '·' : `${n > 0 ? '▲' : '▼'} ${Math.abs(n) >= 10 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`; c.className = 'sd num ' + (n < -0.3 ? 'bad' : n > 0.3 ? 'good' : 'faint');
+      $('sr_' + r).title = `${RES[r].name}: ${Math.floor(st.res[r])}${cap ? ' of ' + cap : ''}. Made ${(st.rates[r].made * 60).toFixed(1)} and used ${(st.rates[r].used * 60).toFixed(1)} a minute.`;
+      if (cap) { $('lb_' + r).style.transform = `scaleX(${Math.min(1, st.res[r] / cap)})`; const k = $('lk_' + r); k.style.left = Math.min(100, (st.keep[r] || 0) / cap * 100) + '%'; k.hidden = !(st.keep[r] > 0); $('sr_' + r).classList.toggle('fullr', !!st.full[r]); }
     }
   }
   $('colony').onclick = ev => {
@@ -1398,17 +1402,13 @@
   function showEnd() {
     const o = st.over, s = st.stats, forests = st.list.filter(S.liveForest).length;
     const facts = [], known = `${Object.keys(st.tech).length} of ${Object.keys(TECH).length} projects`;
-    if (o.win && o.steward) {
-      $('endCaps').textContent = 'Stewardship'; $('endTitle').textContent = 'The island holds';
-      $('endLead').innerHTML = `<b>${Math.floor(st.pop)} people</b>, living within what this world can give. No one needs to leave.`;
-      facts.push(['A settled world', 'could send people and goods to the next one'], ['Knowledge', known]);
-    } else if (o.win) {
+    if (o.win) {
       $('endCaps').textContent = 'Off-world'; $('endTitle').textContent = `${o.saved} ${o.saved === 1 ? 'soul reaches' : 'souls reach'} orbit`;
       $('endLead').innerHTML = o.left > 0 ? `<b>${o.left} stayed behind</b> on the island, watching the ship go.` : 'No one was left on the island.';
       const crew = S.ROLES.filter(r => o.manifest[r.id]).map(r => `${o.manifest[r.id]} ${r.name.toLowerCase()}`).join(', ');
       facts.push(['Next world starts with', crew || 'an empty ship'], ['Veterans aboard', o.vets], ['Knowledge carried', known]);
     } else {
-      $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one got away';
+      $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one is left';
       $('endLead').innerHTML = st.pad ? 'The ship stands unfinished on the pad.' : 'The ship was never begun.';
     }
     const rt = S.rating(st), sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
@@ -1482,6 +1482,16 @@
   const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
   const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
+  function placeInsp() {
+    const el = $('insp'); if (!sel || el.hidden) return;
+    proj.set(sel.x, topY(sel) + 0.4, sel.z).project(camera);
+    const w = W2() / UI, h = H2() / UI, x = (proj.x + 1) / 2 * w, y = (1 - proj.y) / 2 * h, bw = el.offsetWidth, bh = el.offsetHeight, gap = 46;
+    const room = w - (drawer ? 396 : 12);
+    let left = x + gap + bw <= room ? x + gap : x - gap - bw; left = Math.max(12, Math.min(room - bw, left));
+    const top = Math.max(100, Math.min(h - bh - 12, y - bh / 2));
+    el.style.left = Math.round(left) + 'px'; el.style.top = Math.round(top) + 'px';
+    el.classList.toggle('lft', left < x);
+  }
   function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2() / UI}px,${(1 - proj.y) / 2 * H2() / UI}px) translate(-50%,-50%)`; }
   let last = performance.now(), hudT = 0, time = 0, droughtOn = null;
   const markEl = document.createElement('div'); markEl.className = 'mark'; markEl.textContent = '◆';
@@ -1519,6 +1529,7 @@
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
+    placeInsp();
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
     for (const el of cluLabels) { let x = 0, z = 0, y = 0; for (const i of el.c.tiles) { const t = st.list[i]; x += t.x; z += t.z; y = Math.max(y, topY(t)); } const n = el.c.tiles.length; place2d(el, x / n, Math.max(y, wy) + 1.25, z / n); }
@@ -1619,6 +1630,6 @@
   syncCtl();
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   addEventListener('pagehide', save);
-  window.__tidefall = { get st() { return st; }, S, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
+  window.__tidefall = { get st() { return st; }, S, settle() { S.settle(st); drainEvents(); hud(true); }, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
   requestAnimationFrame(frame);
 })();

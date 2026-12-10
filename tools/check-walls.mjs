@@ -1,5 +1,5 @@
 export default async function(p){
-  await p.click('#beginBtn');await p.waitForTimeout(400);await p.click('#mapGo');await p.waitForTimeout(400);
+  await p.click('#beginBtn');await p.waitForTimeout(400);await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle());await p.waitForTimeout(400);
   console.log(await p.evaluate(()=>{const T=window.__tidefall,{st,S}=T;
     for(const k of Object.keys(st.res))st.res[k]=5000;for(const id of Object.keys(S.TECH))st.tech[id]=true;
     let n=0;for(const t of st.list)if(t.terrain!=='sea'&&t.elev<=2&&!t.river&&t.terrain!=='lake'&&S.nbrs(st,t).some(S.isWater)){st.res.stone=5000;st.res.steel=500;if(S.work(st,'levee',t))n++}

@@ -1,7 +1,7 @@
 // Browser check: the pacing gauge, the grouped controls, the ship tracker and interface scaling.
 export default async function (p) {
   const size = p.viewportSize(); const tag = process.env.TAG || `${size.width}`;
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.waitForTimeout(500);
+  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(500);
   await p.evaluate(() => { const { st, S } = window.__tidefall; for (const k of Object.keys(st.res)) st.res[k] = 280; st.pop = 30;
     for (const ty of ['habitat', 'habitat', 'burner', 'kiln', 'smelter', 'camp']) { const t = st.list.filter(t => S.canPlace(st, ty, t).ok).sort((a, b) => a.elev - b.elev)[0]; if (t) S.place(st, ty, t); }
     st.warm = 22; });

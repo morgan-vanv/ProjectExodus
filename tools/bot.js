@@ -1,6 +1,6 @@
 require('../src/sim.js');const S=Sim;const D=S.DEFS;
 function run(seed,style,verbose){
- const st=S.create(seed,process.env.MAP);const lv=t=>S.levels(st,t),cnt=t=>S.count(st,t);const rush=style==='rush';
+ const st = S.create(seed,process.env.MAP); S.settle(st);const lv=t=>S.levels(st,t),cnt=t=>S.count(st,t);const rush=style==='rush';
  const geo=(type,t)=>{const c=S.canPlace(st,type,t);return c.ok||/^Need \d/.test(c.why||'')};
  const score=(type,t)=>{let v=S.effect(st,type,t,1).val*(type==='habitat'?0.05:1)+t.elev*0.01;for(const r of S.ripple(st,type,t,1))v+=Math.max(-100,Math.min(100,r.pct))*0.002;
    if(!['pad','mine','pit','turbine','burner'].includes(type)&&t.terrain==='hill')v-=0.5;if(type==='mine')v+=t.ore/2000+(t.feat==='vein'?5:0);if(t.terrain==='forest')v-=0.6;if(S.floodLevel(t)-st.sea<0.8)v-=3;return v};
@@ -27,13 +27,14 @@ function run(seed,style,verbose){
   // forestry policy: the careful colony fells only while most of the forest still stands
   for(const b of st.bld)if(b.type==='camp')S.setMode(st,b,rush&&forests>f0*0.55&&st.res.timber<120);
   if(cnt('kiln'))S.setPriority(st,'kiln',st.res.fuel>140||st.res.timber<50?0:2);
+  if(st.res.timber<30&&net('timber')<=0){if(st.res.timber>=10&&!cnt('camp'))build('camp');else{const w=st.list.find(t=>S.consumable(st,t)&&S.consumable(st,t).kind==='forest');if(w)S.consume(st,w)}} // empty hands: fell by hand, as a player would
   const unplugged=st.bld.find(b=>b.status==='unplugged');
   const short=st.bld.find(b=>b.status==='nopower');
   if(net('food')<0.06&&st.res.food<60+st.pop*2){const dk=best('dock');build('pasture')||(dk&&S.effect(st,'dock',dk,1).val>0.15&&S.place(st,'dock',dk))||grow('farm')}
   else if(st.house-st.pop<2&&st.house<wantPop+3)grow('habitat');
   else if(!cnt('lab'))build('lab');
   else if(unplugged&&(powerFor(unplugged.type)||(S.demolish(st,unplugged),true))){}
-  else if(short&&(()=>{const src=S.nbrs(st,short.tile).filter(n=>n&&n.b&&S.SOURCES.includes(n.b.type)&&n.b.type!=='lander').map(n=>n.b).sort((a,b)=>a.level-b.level)[0];if(src&&S.upgrade(st,src.tile))return true;if(S.nbrs(st,short.tile).some(n=>n&&!n.b&&['wheel','burner','turbine'].some(s=>S.canPlace(st,s,n).ok)))return !!powerFor(short.type);return false})()){}
+  else if(short&&(()=>{const src=S.nbrs(st,short.tile).filter(n=>n&&n.b&&S.SOURCES.includes(n.b.type)).map(n=>n.b).sort((a,b)=>a.level-b.level)[0];if(src&&S.upgrade(st,src.tile))return true;if(S.nbrs(st,short.tile).some(n=>n&&!n.b&&['wheel','burner','turbine'].some(s=>S.canPlace(st,s,n).ok)))return !!powerFor(short.type);return false})()){}
   else if(st.idle>=2||st.pop>=wantPop){
    const fuelNeed=st.tech.charcoal&&(net('fuel')<0.05&&st.res.fuel<120);
    const steps=[()=>lv('camp')<5&&(build('camp')||up('camp')),()=>lv('lab')<LABS&&grow('lab'),

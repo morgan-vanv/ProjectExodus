@@ -4,7 +4,7 @@ export default async function (p) {
   const shot = n => p.screenshot({ path: `hub-${n}.png` });
   await p.click('#beginBtn'); await p.waitForTimeout(500); await shot('maps');
   await p.click('#mapCards [data-m="archipelago"]'); await p.click('#mapRoll'); await p.waitForTimeout(300);
-  await p.click('#mapGo'); await p.waitForTimeout(600);
+  await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(600);
   console.log('landed on', await p.evaluate(() => window.__tidefall.st.map), 'veil open:', await p.evaluate(() => !!document.querySelector('.veil.show')));
   // fell a stand by hand through the inspector
   const before = await p.evaluate(() => { const T = window.__tidefall, { st } = T; const f = st.list.find(t => t.terrain === 'forest' && !t.b && t.stand > 0.9); T.select(f); window.__f = f; return st.res.timber; });
