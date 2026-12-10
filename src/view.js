@@ -622,7 +622,7 @@
       else if (e.type === 'fishedOut') { decorate(e.tile); note('A shoal is fished out.', 'warn'); }
       else if (e.type === 'poisoned') { decorate(e.tile); note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad'); }
       else if (e.type === 'spill') { pulse(e.tile, 0x2b2420); pulse(e.tile, 0x2b2420, 0.3); }
-      else if (e.type === 'spent') { decorate(e.tile); note('A mine has worked out its deposit.', 'warn'); }
+      else if (e.type === 'spent') { decorate(e.tile); pulse(e.tile, 0xffcf86); pulse(e.tile, 0xffcf86, 0.4); note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`, 'warn'); }
       else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') { /* shown where it happens */ }
       else if (e.type === 'combo') { snd('combo'); note(`${e.name}: ${e.perk}.`, 'good'); say(`${e.name}!`, 4); cluSig = ''; for (const i of e.tiles) { pulse(st.list[i], 0xffcf86); floater(st.list[i], e.name, 'good'); } }
@@ -766,6 +766,8 @@
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
     if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
+    const spent = st.bld.filter(b => b.status === 'spent');
+    if (spent.length) al.push(['warn', spent.length > 1 ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.` : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`, 't' + spent[0].tile.i]);
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
     const alh = started ? al.slice(0, 4).map(a => a[2] ? `<button class="${a[0]}" data-go="${a[2]}">${esc(a[1])}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="${a[0]}">${esc(a[1])}</div>`).join('') : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
@@ -1554,6 +1556,7 @@
       let e = 0, flick = 1;
       const wash = S.awash(st, t), near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
       if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
+      if (t.b && t.b.status === 'spent') { e = 0x8a5a0c; flick = 0.35 + 0.65 * pulse; } // worked out: glows until it is taken down
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
       if (tool && t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }

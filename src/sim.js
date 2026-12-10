@@ -1327,7 +1327,7 @@
       for (const [r, q] of Object.entries(d.inp || {})) { const x = Math.min(st.res[r], q * b.level * frac * (tierOf(b, 'metal') >= 1 ? 0.75 : 1) * dt); st.res[r] -= x; used[r] += x; }
       const hard = d.modes && b.hard, t = b.tile;
       let e = effect(st, b.type, t, b.level).val * frac * vetBonus(st, b) * outMult(st, b.type) * (hard ? HARD[b.type] : 1) * dt;
-      if (b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'well' || b.type === 'rig') { e = Math.min(e, t.ore); t.ore -= e; if (t.ore <= 0.001) { t.ore = 0; if (t.feat === 'vein' || t.feat === 'coal' || t.feat === 'helium' || t.feat === 'oil') t.feat = null; st.events.push({ type: 'spent', tile: t }); } }
+      if (b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'well' || b.type === 'rig') { const had = t.ore; e = Math.min(e, t.ore); t.ore -= e; if (t.ore <= 0.001) { t.ore = 0; if (t.feat === 'vein' || t.feat === 'coal' || t.feat === 'helium' || t.feat === 'oil') t.feat = null; if (had > 0) st.events.push({ type: 'spent', tile: t, b }); } }
       else if (b.type === 'camp' && hard) {
         // fell one stand at a time, and take all its wood
         const n = nbrs(st, t).filter(liveForest).sort((x, y) => y.stand - x.stand)[0];
