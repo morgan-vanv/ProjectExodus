@@ -1352,7 +1352,7 @@
   }
   $('pauseBtn').onclick = () => { paused = !paused; syncCtl(); };
   document.querySelectorAll('.spd').forEach(b => { b.onclick = () => { speed = +b.dataset.s; paused = false; syncCtl(); }; });
-  // arrow keys turn and tilt the island for as long as they are held, like dragging
+  // arrow keys slide the view across the map for as long as they are held: up is away from you on screen
   const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], held = new Set();
   addEventListener('keyup', e => held.delete(e.key));
   addEventListener('blur', () => held.clear());
@@ -1623,8 +1623,12 @@
       if (launching.t > 3.6 && !launching.done) { launching.done = true; showEnd(); }
     } else if (!started) cam.theta += dt * 0.04;
     if (held.size && !document.querySelector('.veil.show')) {
-      cam.theta += ((held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)) * dt * 1.4;
-      cam.phi = Math.max(0.35, Math.min(1.35, cam.phi + ((held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0)) * dt * 0.6));
+      const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0), side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
+      const step = dt * cam.dist * 0.16, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);
+      let x = cam.target.x + (-sn * fwd + cs * side) * step, z = cam.target.z + (-cs * fwd - sn * side) * step;
+      const lim = 12 * WIDE, r = Math.hypot(x, z);
+      if (r > lim) { x *= lim / r; z *= lim / r; }
+      cam.target.x = x; cam.target.z = z;
     }
 
     placeCam();
