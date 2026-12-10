@@ -1578,7 +1578,17 @@
     const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
     if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 46 : 30; camera.updateProjectionMatrix(); }
   }
-  function frame(now) {
+  // Nothing that goes wrong in one frame may stop the next. An error is shown once, so it can be reported, and the game carries on.
+  const seenErrors = new Set();
+  function reportError(e) {
+    const msg = String((e && e.message) || e).slice(0, 140);
+    try { console.error(e); } catch (x) { /* no console */ }
+    if (seenErrors.has(msg) || seenErrors.size > 4) return; seenErrors.add(msg);
+    try { toast(`Something went wrong: ${msg}. The game carries on. Please pass this message on.`, 'bad'); } catch (x) { /* nothing to show it with */ }
+  }
+  addEventListener('error', ev => reportError(ev.error || ev.message));
+  function frame(now) { try { frameBody(now); } catch (e) { reportError(e); } requestAnimationFrame(frame); }
+  function frameBody(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
     resize();
     const blocked = paused || launching || st.over || document.querySelector('.veil.show');
@@ -1707,7 +1717,6 @@
 
     placeCam();
     renderer.render(scene, camera);
-    requestAnimationFrame(frame);
   }
 
   $('ladder').innerHTML = '<i></i>'.repeat(16);

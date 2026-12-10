@@ -752,7 +752,7 @@
     }
     let unplugged = false;
     if (DEFS[type].need && !has(st, 'grid') && !(DEFS[type].hand && level < 2)) {
-      let src = feeds(st, tile).map(x => x.tile);
+      let src = feeds(st, tile).map(x => x.tile).filter(Boolean);
       // a campus shares its sources: this lab's own, or the campus of a lab beside it
       if (type === 'lab' && !src.length) { const mate = [tile.b].concat(ns.map(n => n && n.b)).find(x => x && x.type === 'lab' && x.fam === 'learning' && x.tier >= 1 && sourcesFor(st, x).length); if (mate) src = sourcesFor(st, mate).map(x => x.tile); }
       if (DEFS[type].hand) { if (!src.length) pips.push({ good: false, text: 'no power source beside it: it works as level 1 until there is' }); }
@@ -786,7 +786,7 @@
     for (const h of hubsNear(st, tile)) for (const f of linkedBy(st, h)) if (f && f !== tile && f.b && !f.flooded && !around.includes(f)) around.push(f);
     const reach = clusterAt(st, tile, type); if (reach) for (const f of reach.tiles) if (f !== tile && f.b && !around.includes(f)) around.push(f);
     const before = around.map(n => effect(st, n.b.type, n, n.b.level).val);
-    const keep = tile.b, fake = { type, level: level || 1, combo: null, fam: null, tier: 0 };
+    const keep = tile.b, fake = { type, level: level || 1, combo: null, fam: null, tier: 0, tile, id: -1, link: 0, out: 1, staff: 1, workers: 0, machines: 0, cid: -1 }; // a stand-in: it must look enough like a site for everything that reads one
     tile.b = fake;
     const out = [];
     around.forEach((n, k) => { const a = effect(st, n.b.type, n, n.b.level).val, b = before[k]; if (b > 0 && Math.abs(a - b) / b > 0.005) out.push({ i: n.i, pct: Math.round((a / b - 1) * 100) }); else if (b === 0 && a > 0) out.push({ i: n.i, pct: 100 }); });
