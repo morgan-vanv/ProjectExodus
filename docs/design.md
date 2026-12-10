@@ -38,3 +38,5 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **The ship** has its own tracker under the gauge, and only once Rocketry is known.
 - **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters), and a menu for the rare things (sound, interface size, how to play, new colony).
 - **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.
+- **The build tray** (bottom) is grouped by need: Food, Homes, Materials, Power, Fuel, Industry, Ship, Land. A group appears once something in it is open. Each group has a letter key; the same letter again steps through what is in it. Hovering or holding a tool shows one card: what it is, what it costs, its crew and power, who it likes beside it, and the cluster its family forms.
+- **Guidance** is one line at the foot of the alerts column, not a caption over the tray.
