@@ -1,4 +1,5 @@
-// Browser check: the research tree is a few staggered rows that scroll sideways, and nothing in it moves or is rebuilt when you point at a project.
+// Browser check: the research tree is one column per era with no lines between cards; a card says what it still needs,
+// and nothing in it moves or is rebuilt when you point at a project.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -15,51 +16,45 @@ export default async function (p, expect) {
   const measure = () =>
     p.evaluate(() => {
       const sc = document.getElementById('techScroll'),
+        { S } = window.__tidefall,
+        cols = [...document.querySelectorAll('#techNodes .tcol')],
         nodes = [...document.querySelectorAll('#techNodes .tnode')],
-        box = nodes.map(n => ({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }));
-      const cols = {};
-      for (const b of box) (cols[b.x] = cols[b.x] || []).push(b.y);
-      const xs = Object.keys(cols)
-        .map(Number)
-        .sort((a, b) => a - b);
+        box = nodes.map(n => {
+          const r = n.getBoundingClientRect();
+          return { x: r.left, y: r.top, w: r.width, h: r.height };
+        });
       let overlap = 0;
       for (let i = 0; i < box.length; i++)
         for (let j = i + 1; j < box.length; j++)
           if (
-            box[i].x < box[j].x + box[j].w &&
-            box[j].x < box[i].x + box[i].w &&
-            box[i].y < box[j].y + box[j].h &&
-            box[j].y < box[i].y + box[i].h
+            box[i].x < box[j].x + box[j].w - 0.5 &&
+            box[j].x < box[i].x + box[i].w - 0.5 &&
+            box[i].y < box[j].y + box[j].h - 0.5 &&
+            box[j].y < box[i].y + box[i].h - 0.5
           )
             overlap++;
-      const card = document.getElementById('techCard').getBoundingClientRect(),
-        stagger = xs.slice(1).filter((x, i) => Math.min(...cols[x]) !== Math.min(...cols[xs[i]])).length;
+      const misplaced = cols.reduce((a, c, e) => a + [...c.querySelectorAll('.tnode')].filter(n => S.TECH[n.dataset.k].era !== e).length, 0);
+      const card = document.getElementById('techCard').getBoundingClientRect();
       return {
         nodes: nodes.length,
-        projects: Object.keys(window.__tidefall.S.TECH).length,
-        columns: xs.length,
-        tallest: Math.max(...xs.map(x => cols[x].length)),
-        staggered: stagger,
+        projects: Object.keys(S.TECH).length,
+        columns: cols.length,
+        eras: S.ERAS.length,
+        misplaced,
         overlap,
-        vscroll: sc.scrollHeight > sc.clientHeight + 1,
-        wide: sc.scrollWidth > sc.clientWidth,
-        inside: card.top >= 0 && card.bottom <= innerHeight,
+        lines: document.querySelectorAll('#techLines').length,
+        inside: card.top >= 0 && card.bottom <= innerHeight + 1,
         scrollH: sc.offsetHeight,
         cardH: Math.round(card.height),
         detailH: document.getElementById('techDetail').offsetHeight,
+        needs: document.querySelector('.tnode[data-k="electronics"] .tneed') ? document.querySelector('.tnode[data-k="electronics"] .tneed').innerText : '',
       };
     });
   const a = await measure();
   console.log(JSON.stringify(a));
-  expect(
-    a.nodes === a.projects && a.tallest <= 4 && a.columns >= 12,
-    `no column is taller than four, and the tree runs sideways (${a.tallest} tall, ${a.columns} columns)`,
-  );
-  expect(a.staggered === a.columns - 1, `neighbouring columns sit at different heights (${a.staggered} of ${a.columns - 1})`);
-  expect(
-    a.overlap === 0 && !a.vscroll && a.wide && a.inside,
-    `no cards overlap, nothing scrolls up and down, and the panel is inside the window (${JSON.stringify(a)})`,
-  );
+  expect(a.nodes === a.projects && a.columns === a.eras && a.misplaced === 0, `one column per era, every project in its own era (${JSON.stringify(a)})`);
+  expect(a.overlap === 0 && a.lines === 0 && a.inside, `no cards overlap, no lines, and the panel is inside the window (${JSON.stringify(a)})`);
+  expect(/needs/.test(a.needs), `a locked card names what it still needs (${a.needs})`);
   await p.screenshot({ path: 'tree-1.png' });
   // point at several projects: the panel, the tree and the detail keep their size, and no card is rebuilt
   await p.evaluate(() => {
@@ -72,9 +67,7 @@ export default async function (p, expect) {
   const sizes = [];
   for (const k of ['carpentry', 'smelting', 'electronics', 'rocketry', 'logistics', 'fusion']) {
     await p.evaluate(k => {
-      const sc = document.getElementById('techScroll'),
-        n = document.querySelector(`.tnode[data-k="${k}"]`);
-      sc.scrollLeft = Math.max(0, n.offsetLeft - 300);
+      document.querySelector(`.tnode[data-k="${k}"]`).scrollIntoView({ block: 'center', inline: 'center' });
     }, k);
     await p.hover(`.tnode[data-k="${k}"]`);
     await p.waitForTimeout(250);
@@ -100,7 +93,9 @@ export default async function (p, expect) {
   );
   await p.screenshot({ path: 'tree-2.png' });
   await p.evaluate(() => {
-    document.getElementById('techScroll').scrollLeft = 99999;
+    const sc = document.getElementById('techScroll');
+    sc.scrollLeft = 99999;
+    sc.scrollTop = 99999;
   });
   await p.mouse.move(700, 80);
   await p.waitForTimeout(400);

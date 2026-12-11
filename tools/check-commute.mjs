@@ -82,7 +82,7 @@ export default async function (p, expect) {
   const card = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/line of 2 stations/i.test(card), 'the station card reports its line: ' + card.slice(0, 160).replace(/\n+/g, ' / '));
   await p.screenshot({ path: 'commute-2.png' });
-  // power: a lab with no source beside it wears a red badge; its card says what to do; tools that need power are marked
+  // power: a lab with no source beside it wears a red !; its card says what is wrong; tools that need power are marked
   await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -93,13 +93,13 @@ export default async function (p, expect) {
   });
   await p.waitForTimeout(1200);
   const badge = await p.evaluate(() => ({
-    off: [...document.querySelectorAll('#labels .pbadge.off')].map(e => e.textContent),
+    off: [...document.querySelectorAll('#badges .badge.bad')].map(e => e.textContent),
     card: document.getElementById('insp').innerText,
   }));
   console.log(JSON.stringify(badge.off));
   expect(
-    badge.off.some(x => /needs 1/.test(x)) && /No power source beside it/.test(badge.card || ''),
-    'an unpowered lab wears a badge and its card says what to do: ' + JSON.stringify(badge.off),
+    badge.off.length > 0 && /No power reaches it/.test(badge.card || ''),
+    'an unpowered lab wears a red ! and its card says what is wrong: ' + JSON.stringify(badge.off) + ' / ' + (badge.card || '').slice(0, 80),
   );
   await p.screenshot({ path: 'commute-3.png' });
   await p.keyboard.press('Escape');

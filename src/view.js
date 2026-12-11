@@ -384,6 +384,16 @@
       return null;
     }
   })();
+  // small settings kept per browser: which panels are folded, whether details show
+  const pref = (k, v) => {
+    try {
+      if (v === undefined) return store ? store.getItem('tidefall-' + k) : null;
+      if (store) store.setItem('tidefall-' + k, v);
+    } catch (e) {
+      /* no storage */
+    }
+    return null;
+  };
   function save() {
     if (!store || !st || !started) return;
     try {
@@ -1578,6 +1588,69 @@
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
+  // research done: a small card saying exactly what it is for, and a way to go and use it
+  const resQ = [];
+  let resT = 0,
+    resHeld = false;
+  function resPop(id, found) {
+    resQ.push({ id, found: found || [] });
+    if ($('resPop').hidden) nextRes();
+  }
+  function nextRes() {
+    const el = $('resPop'),
+      r = resQ.shift();
+    if (!r) {
+      el.hidden = true;
+      return;
+    }
+    const t = TECH[r.id],
+      un = techUnlocks(r.id),
+      FOUND = { vein: 'ore vein', coal: 'coal seam', helium: 'helium peak', oil: 'oil field', uranium: 'uranium deposit' },
+      kinds = {};
+    for (const x of r.found) kinds[x.feat] = (kinds[x.feat] || 0) + 1;
+    const seen = Object.entries(kinds)
+      .filter(([f]) => FOUND[f])
+      .map(([f, n]) => `${n} ${FOUND[f]}${n > 1 ? 's' : ''}`);
+    el.dataset.go = un[0] || '';
+    el.innerHTML =
+      `<div class="caps">Research complete</div><h3>${esc(t.name)}</h3><p>${esc(t.blurb)}</p>` +
+      (un.length
+        ? `<p class="rpu"><span class="faint">You can now build</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${esc(LW[u] ? LW[u].name : DEFS[u].name)}</span>`).join(' ')}</p>`
+        : '') +
+      (seen.length ? `<p class="rpu"><span class="faint">Found on the island</span> ${seen.join(', ')}</p>` : '') +
+      `<div class="row">${un.length ? '<button class="key" data-r="go">Show me</button>' : ''}<button class="link" data-r="ok">OK</button></div>`;
+    el.hidden = false;
+    el.classList.remove('out');
+    resT = performance.now() + 12000;
+  }
+  function dropRes() {
+    const el = $('resPop');
+    if (el.hidden || el.classList.contains('out')) return;
+    el.classList.add('out');
+    setTimeout(() => {
+      el.classList.remove('out');
+      el.hidden = true;
+      nextRes();
+    }, 300);
+  }
+  $('resPop').onpointerenter = () => {
+    resHeld = true;
+  };
+  $('resPop').onpointerleave = () => {
+    resHeld = false;
+    resT = Math.max(resT, performance.now() + 4000);
+  };
+  $('resPop').onclick = ev => {
+    const b = ev.target.closest('[data-r]');
+    if (!b) return;
+    const go = $('resPop').dataset.go;
+    if (b.dataset.r === 'go' && go) {
+      veil('techVeil', false);
+      if (!barOpen) setBar(true);
+      setTool(go);
+    }
+    dropRes();
+  };
 
   // ---------- climate warnings: a card in the middle of the screen, one at a time ----------
   const CLIM_LIFE = 7,
@@ -1959,7 +2032,7 @@
       else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
-        note(`Research complete: ${TECH[e.id].name}.`, 'good');
+        logLine(`Research complete: ${TECH[e.id].name}.`);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -1978,7 +2051,7 @@
                   ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
                   : `Helium under ${found.length} of the peaks.`,
           );
-        say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
+        resPop(e.id, found);
         fresh = e.id;
         sigTools = '';
       } else if (e.type === 'tip') {
@@ -2146,9 +2219,8 @@
       keep = new Set();
     if (started)
       for (const b of st.bld) {
-        const need = b.pneed || 0,
-          short = b.status === 'unplugged' || b.status === 'nopower';
-        if (!(short || (all && need > 0))) continue;
+        const need = b.pneed || 0;
+        if (!(all && need > 0)) continue; // a site short of power already has its ! ; the figures show while you work on power
         keep.add(b.id);
         let el = powerBadges.get(b.id);
         if (!el) {
@@ -2173,6 +2245,18 @@
   function placePower() {
     for (const el of powerBadges.values()) place2d(el, el._b.tile.x, topY(el._b.tile) + 1.05, el._b.tile.z);
   }
+  // the world panel at the top left folds to a single line
+  let worldOpen = pref('world') !== '0';
+  function setWorld(on) {
+    worldOpen = on;
+    pref('world', on ? '1' : '0');
+    $('lefttop').classList.toggle('min', !on);
+    $('tideFold').setAttribute('aria-expanded', on);
+    $('tideFold').title = on ? 'Fold this panel away' : 'Open the world panel';
+    if (st) hud();
+  }
+  $('tideFold').onclick = () => setWorld(!worldOpen);
+  setWorld(worldOpen);
   function hud(force) {
     scoreWindow();
     syncCables();
@@ -2314,6 +2398,13 @@
     const cw = climateWatch(W, rate, w);
     $('tide').classList.toggle('hot', cw.hot);
     $('tide').classList.toggle('wet', cw.wet);
+    // folded, the panel is one line, and it glows while the world warms or the sea climbs
+    gauge.classList.toggle('up', rate > 0.15);
+    gauge.classList.toggle('rise', seaSpeed > 0.0005);
+    if (!worldOpen) {
+      const mini = `${$('tideName').textContent} <b>${Math.round(W)}</b>${rate > 0.15 ? '<em class="up">▲</em>' : ''} · sea <b>${st.sea.toFixed(1)}</b>${seaSpeed > 0.0005 ? '<em class="sea">▲</em>' : ''}`;
+      if ($('tideMini').innerHTML !== mini) $('tideMini').innerHTML = mini;
+    }
     $('tideWords').title =
       `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
     // the sea
@@ -2428,6 +2519,16 @@
     for (const t of st.list) if (t.terrain === 'forest' && !t.flooded && t.v.q !== standQ(t)) decorate(t);
     milestones();
     if (tool) refreshOverlay();
+    // mines, pits, wells and rigs about to run dry: an amber ! over each, and one note the first time
+    for (const b of st.bld)
+      if (S.DRAINS.includes(b.type) && !b.gone && b.status !== 'spent' && b.tile.ore > 0 && drainLeft(b) < LOW_SECS) {
+        if (!lowOre.has(b) && started && !lowSaid.has(b)) {
+          lowSaid.add(b);
+          note(`A ${DEFS[b.type].name.toLowerCase()} is running out.`, 'warn');
+        }
+        lowOre.add(b);
+      } else lowOre.delete(b);
+    for (const b of lowOre) if (b.gone) lowOre.delete(b);
     // what needs attention
     const al = [],
       site = status => {
@@ -2486,12 +2587,6 @@
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
-      const c = b.querySelector('.c'),
-        h = costHtml(cost);
-      if (c._h !== h) {
-        c.innerHTML = h;
-        c._h = h;
-      }
     }
     // one plain sentence of guidance
     {
@@ -2569,16 +2664,17 @@
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
     $('tools').innerHTML =
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` +
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}<button class="barhide" id="barHide" title="Hide the build bar (B)" aria-label="Hide the build bar"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="trow">` +
       CATS[cat]
         .filter(open)
         .map(ty => {
           const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
           const isNew = fresh && techOf(ty) === fresh;
-          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
         })
         .join('') +
       '</div>';
+    $('barHide').onclick = () => setBar(false);
     for (const b of $('tools').querySelectorAll('.catb'))
       b.onclick = () => {
         cat = b.dataset.cat;
@@ -2600,9 +2696,20 @@
     }
   }
   // A group's letter opens it; the same letter again steps through what is in it.
+  // the build bar folds away to a small tab at the bottom; B, a group's letter, or the tab brings it back
+  let barOpen = pref('bar') !== '0';
+  function setBar(on) {
+    barOpen = on;
+    pref('bar', on ? '1' : '0');
+    $('bar').classList.toggle('hid', !on);
+    if (!on) setTool(null);
+  }
+  $('barTab').onclick = () => setBar(true);
+  $('bar').classList.toggle('hid', !barOpen);
   function catKey(k) {
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
+    if (!barOpen) setBar(true);
     const list = CATS[c].filter(open);
     if (cat !== c) {
       cat = c;
@@ -3048,58 +3155,85 @@
       ? `1 ${RES[want].name.toLowerCase()} costs ${+x.toFixed(x < 10 ? 1 : 0)} ${RES[pay].name.toLowerCase()}`
       : `${+(1 / x).toFixed(1 / x < 10 ? 1 : 0)} ${RES[want].name.toLowerCase()} for 1 ${RES[pay].name.toLowerCase()}`;
   };
+  // The trading ship stops the clock: pick what you get and what you pay with from two lists, then slide to how much.
+  const trading = () => !!(started && st && !st.over && st.dilemma && EVENTS[st.dilemma.id].trade);
   function renderTrade(el, d, E) {
     const goods = S.tradeable(st);
     if (!goods.includes(tWant)) tWant = null;
     if (!goods.includes(tPay) || tPay === tWant) tPay = null;
     const max = tWant && tPay ? S.tradeMax(st, tWant, tPay) : 0;
-    if (tWant && tPay && !tQty) tQty = Math.min(max, tStep(tWant)) || tStep(tWant);
-    const q = tWant && tPay ? S.tradeQuote(st, tWant, tPay, tQty) : null,
-      hold = S.tradeHold(st);
-    const sig = ['T', d.id, tWant, tPay, tQty, q && q.why, q && q.cost, Math.round(hold), max].join('|');
+    if (tWant && tPay) tQty = Math.max(max ? 1 : 0, Math.min(max, tQty || Math.min(max, tStep(tWant))));
+    const hold = S.tradeHold(st),
+      have = r => Math.floor(st.res[r]);
+    const sig = ['T', d.id, tWant, tPay, max, goods.map(r => r + have(r)).join(), Math.round(hold)].join('|');
     if (sig !== sigCard) {
       sigCard = sig;
-      const chip = (r, attr, on, off) =>
-        `<button class="tchip${on ? ' on' : ''}${off ? ' no' : ''}" data-${attr}="${r}" style="--c:${RCOL[r]}"><span>${RES[r].name}</span><small>×${S.WORTH[r]}</small></button>`;
+      const opt = (r, sel, off, why) =>
+        `<option value="${r}"${sel ? ' selected' : ''}${off ? ' disabled' : ''}>${RES[r].name} · you have ${have(r)}${why ? ` (${why})` : ''}</option>`;
       el.innerHTML =
-        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
-        `<div class="tlab caps">You want</div><div class="tchips">${goods.map(r => chip(r, 'tw', r === tWant, false)).join('')}</div>` +
-        `<div class="tlab caps">You pay with</div><div class="tchips">${goods.map(r => chip(r, 'tp', r === tPay, r === tWant)).join('')}</div>` +
-        (q
-          ? `<div class="trow"><span class="trate">${rateText(tWant, tPay)}</span><span class="tqty"><button class="step" data-tq="-1" aria-label="Less">−</button><span class="num">${tQty}</span><button class="step" data-tq="1" aria-label="More">+</button><button class="link" data-tq="max">Max ${max}</button></span></div>` +
-            `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
-          : `<p class="faint">${tWant ? 'Now pick what you pay with.' : 'Pick something you want. The number is what it is worth: rarer goods cost more of commoner ones, and they take a cut.'}</p>`) +
+        `<div class="caps trade">Traders · time stops while you trade</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="tform"><label><span class="caps">You get</span><select id="tWant"><option value="">Choose…</option>${goods.map(r => opt(r, r === tWant, false)).join('')}</select></label>` +
+        `<label><span class="caps">You pay with</span><select id="tPay"${tWant ? '' : ' disabled'}><option value="">Choose…</option>${goods
+          .filter(r => r !== tWant)
+          .map(r => opt(r, r === tPay, have(r) < 1, have(r) < 1 ? 'none' : ''))
+          .join('')}</select></label></div>` +
+        (tWant && tPay
+          ? `<div class="trate">${rateText(tWant, tPay)}</div>` +
+            `<div class="tamt"><input type="range" id="tAmt" min="${max ? 1 : 0}" max="${max}" step="1" value="${tQty}"${max ? '' : ' disabled'} aria-label="How much"><span class="num" id="tQtyN"></span><button class="link" data-tq="max"${max ? '' : ' disabled'}>Max</button></div>` +
+            `<button class="opt" data-trade="1" id="tGo"><b></b><small></small></button>`
+          : `<p class="faint">${tWant ? 'Now pick what you pay with.' : 'Pick what you want. Rarer goods cost more of commoner ones, and they take a cut.'}</p>`) +
         `<div class="thold"><span class="caps">Left in their hold</span><span class="tbar"><b style="width:${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%"></b></span></div>` +
-        E.options.map((o, i) => `<button class="opt" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))} <span class="faint">This is what happens if you wait.</span></small></button>`).join('') +
-        '<div id="cardBar"><i></i></div>';
+        E.options.map((o, i) => `<button class="opt tleave" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))}</small></button>`).join('');
     }
-    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
+    // the parts that move with the slider are set in place, so dragging it never rebuilds the card
+    const go = el.querySelector('#tGo');
+    if (go) {
+      const q = S.tradeQuote(st, tWant, tPay, tQty),
+        amt = el.querySelector('#tAmt');
+      if (amt && +amt.value !== tQty) amt.value = tQty;
+      el.querySelector('#tQtyN').textContent = `${tQty} ${RES[tWant].name.toLowerCase()}`;
+      go.classList.toggle('no', !!q.why);
+      go.title = q.why || '';
+      go.querySelector('b').textContent = `Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}`;
+      const sm = go.querySelector('small');
+      sm.className = q.why ? 'bad' : '';
+      sm.textContent = q.why ? q.why + '.' : `Leaves you ${have(tPay) - q.cost} ${RES[tPay].name.toLowerCase()}.`;
+    }
   }
-  $('card').addEventListener('click', ev => {
-    const w = ev.target.closest('[data-tw]'),
-      p = ev.target.closest('[data-tp]'),
-      q = ev.target.closest('[data-tq]'),
-      go = ev.target.closest('[data-trade]');
-    if (!(w || p || q || go)) return;
-    ev.stopPropagation();
-    if (w) {
-      tWant = w.dataset.tw;
+  $('card').addEventListener('change', ev => {
+    if (ev.target.id === 'tWant') {
+      tWant = ev.target.value || null;
       tQty = 0;
       if (tPay === tWant) tPay = null;
-    } else if (p && !p.classList.contains('no')) {
-      tPay = p.dataset.tp;
+    } else if (ev.target.id === 'tPay') {
+      tPay = ev.target.value || null;
       tQty = 0;
-    } else if (q && tWant && tPay) {
-      const max = S.tradeMax(st, tWant, tPay),
-        k = tStep(tWant);
-      tQty = q.dataset.tq === 'max' ? max : Math.max(k, tQty + k * +q.dataset.tq);
-    } else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
-      tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay)) || tStep(tWant);
-      drainEvents();
-      hud(true);
-    }
+    } else return;
     renderCard();
-  }, true);
+  });
+  $('card').addEventListener('input', ev => {
+    if (ev.target.id !== 'tAmt') return;
+    tQty = +ev.target.value;
+    renderCard();
+  });
+  $('card').addEventListener(
+    'click',
+    ev => {
+      const q = ev.target.closest('[data-tq]'),
+        go = ev.target.closest('[data-trade]');
+      if (!(q || go)) return;
+      ev.stopPropagation();
+      if (q && tWant && tPay) tQty = S.tradeMax(st, tWant, tPay);
+      else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
+        snd('good');
+        tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay));
+        drainEvents();
+        hud(true);
+      }
+      renderCard();
+    },
+    true,
+  );
   $('card').onclick = ev => {
     const b = ev.target.closest('[data-o]');
     if (!b || b.classList.contains('no')) return;
@@ -3339,6 +3473,116 @@
     }
     return d.blurb;
   }
+  // ---------- what is wrong with a site, in plain words, and what fixes it ----------
+  const LOW_SECS = 90; // a mine with less than this much digging left gets a warning
+  const lowOre = new Set(), // sites running out, worked out in hud(), read every frame
+    lowSaid = new WeakSet(); // sites already announced as running out
+  // seconds until a mine, pit, well or rig empties at the rate it is going now (huge when it is not digging)
+  function drainLeft(b) {
+    const r = S.effect(st, b.type, b.tile, b.level).val * (b.out || 0) * S.vetBonus(st, b) * S.outMult(st, b.type);
+    return r > 1e-6 ? b.tile.ore / r : 1e9;
+  }
+  const makerOf = r => {
+    const ty = Object.keys(DEFS).find(k => DEFS[k].out === r && open(k));
+    return ty ? DEFS[ty].name.toLowerCase() : null;
+  };
+  const listOr = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : a[0] || '');
+  // { title, fix, kind } for a site that is not working as it should, or null. kind: bad (stopped) or warn (slowed, or soon)
+  function problem(b) {
+    const d = DEFS[b.type],
+      name = d.name.toLowerCase();
+    switch (b.status) {
+      case 'unplugged':
+        return {
+          kind: 'bad',
+          title: 'No power reaches it',
+          fix: st.power.grid
+            ? 'Build more power anywhere on the grid, or a substation that reaches this site.'
+            : 'Build a water wheel, steam engine or turbine on a tile right next to it, or a substation that reaches it.',
+        };
+      case 'nopower':
+        return {
+          kind: 'warn',
+          title: `Short of power: getting ${Math.floor(b.pgot || 0)} of the ${S.powerNeed(b.type, b.level)} it needs`,
+          fix: 'Add a level to the power source beside it, or build another source next to it.',
+        };
+      case 'spent':
+        return {
+          kind: 'bad',
+          title: 'The deposit is used up',
+          fix: `Take it down for a refund and build a new ${name} on another hill or vein.`,
+        };
+      case 'idle':
+        return b.cap === 0
+          ? { kind: 'bad', title: 'Its crew is set to zero', fix: 'Press + next to Crew.' }
+          : {
+              kind: 'bad',
+              title: 'Nobody is free to work it',
+              fix: 'Build habitats so more people move in, or give this kind of site a higher priority in Colony (C).',
+            };
+      case 'storm':
+        return { kind: 'warn', title: 'Damaged in the storm', fix: 'Nothing to do. It repairs itself shortly.' };
+      case 'awash':
+        return { kind: 'warn', title: 'Flooded by the king tide', fix: 'Wait for the water to fall back, or wall it off with a sea wall.' };
+      case 'nofuel':
+        return b.type === 'reactor'
+          ? { kind: 'bad', title: 'Out of uranium', fix: 'Build a uranium mine.' }
+          : b.type === 'fusion'
+            ? { kind: 'bad', title: 'Out of helium', fix: 'Build a deep bore on a helium peak.' }
+            : { kind: 'bad', title: 'Out of fuel to burn', fix: `Make more fuel: ${listOr(['kiln', 'pit', 'refinery', 'still'].filter(open).map(lname)) || 'a charcoal kiln'}.` };
+      case 'nowater':
+        return {
+          kind: 'bad',
+          title: `No fresh water beside it. Meltdown in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))}s`,
+          fix: 'Take it down now. A reactor must touch a river or lake.',
+        };
+      case 'noinput': {
+        const ins = Object.keys(d.inp || {}),
+          short = ins.filter(r => st.res[r] < d.inp[r] * b.level * 4 + 0.5);
+        const rs = (short.length ? short : ins).map(r => RES[r].name.toLowerCase());
+        const makers = [...new Set((short.length ? short : ins).map(makerOf).filter(Boolean))];
+        return {
+          kind: 'bad',
+          title: `Out of ${listOr(rs)}`,
+          fix: makers.length ? `Build more of what makes it: ${listOr(makers)}.` : `Bring in more ${listOr(rs)}.`,
+        };
+      }
+      case 'nothing':
+        return b.type === 'pasture'
+          ? { kind: 'bad', title: 'The herd is gone', fix: 'Take it down and build a pasture on another herd.' }
+          : { kind: 'bad', title: 'No forest left in reach', fix: 'Plant forest beside it, or take it down and build next to standing forest.' };
+      case 'still':
+        return b.type === 'wheel'
+          ? { kind: 'warn', title: 'The river is dry', fix: 'Wait for the drought to pass, or add another power source.' }
+          : { kind: 'warn', title: 'No wind', fix: 'Wait for the wind to come back, or add another power source.' };
+    }
+    if (lowOre.has(b))
+      return {
+        kind: 'warn',
+        title: `Running out of ${RES[d.out].name.toLowerCase()}`,
+        fix: `About ${fmtT(drainLeft(b))} left. Start the next ${name} on another hill or vein now.`,
+      };
+    return null;
+  }
+  // what a site is making right now: { v, u } or null when it makes nothing you can count
+  function outputOf(b) {
+    const d = DEFS[b.type],
+      e = S.effect(st, b.type, b.tile, b.level);
+    if (b.type === 'habitat') return { v: Math.round(e.val), u: 'rooms' };
+    if (S.SOURCES.includes(b.type)) return { v: Math.round(b.pcap || 0), u: 'power' };
+    if (!d.out || b.type === 'pad' || b.type === 'capture') return null;
+    const m = e.val * (b.out || 0) * S.vetBonus(st, b) * S.outMult(st, b.type) * 60;
+    return { v: m < 10 ? +m.toFixed(1) : Math.round(m), u: `${RES[d.out].name.toLowerCase()} a minute` };
+  }
+  const problemTip = (b, P) =>
+    `<b>${esc(DEFS[b.type].name)}</b><p class="ptitle ${P.kind}"><i>!</i>${esc(P.title)}</p><p class="pfix"><span class="caps">Fix</span>${esc(P.fix)}</p>`;
+  // the inspector shows the glance only, until you ask for the rest. The choice is kept.
+  let showDetails = pref('details') === '1';
+  function toggleDetails() {
+    showDetails = !showDetails;
+    pref('details', showDetails ? '1' : '0');
+    renderInsp();
+  }
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded)
       return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
@@ -3423,8 +3667,45 @@
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type],
-        e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
+        e = S.effect(st, b.type, t, b.level),
+        top = S.topLevel(st, b),
+        P = problem(b),
+        o = outputOf(b);
+      // at a glance: level, crew, output, and what is wrong in one line. Everything else waits behind Details.
+      h += `<h2>${S.nameOf(b)}</h2>`;
+      if (P) h += `<p class="pline ${P.kind}"><i>!</i>${esc(P.title)}</p>`;
+      h +=
+        `<div class="glance"><div><span class="caps">Level</span><b class="num">${b.level}<small>/${top}</small></b></div>` +
+        (d.jobs
+          ? `<div><span class="caps">Crew</span><span class="crew"><button class="step" data-a="less" aria-label="Fewer workers">−</button><b class="num">${b.workers}<small>/${b.cap}</small></b><button class="step" data-a="more" aria-label="More workers">+</button></span></div>`
+          : '') +
+        (o ? `<div><span class="caps">Output</span><b class="num">${o.v}</b><small>${o.u}</small></div>` : '') +
+        '</div>';
+      if (!o && !P) h += `<p class="dim gl">${describe(b)}</p>`;
+      if (S.DRAINS.includes(b.type)) {
+        const left = drainLeft(b);
+        h += `<p class="oreline${left < LOW_SECS ? ' warnc' : ''}">${Math.round(t.ore)} ${RES[d.out].name.toLowerCase()} left${left < 1e8 ? ` · empty in about ${fmtT(left)}` : ''}</p>`;
+      }
+      {
+        const u = S.canUpgrade(st, t);
+        h +=
+          b.level >= top
+            ? ''
+            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+                const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
+                  z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
+                return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
+              })()}</button>`;
+      }
+      const refund = S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])));
+      h += `<div class="ifoot"><button class="dtog${showDetails ? ' on' : ''}" data-a="det" aria-expanded="${showDetails}">${showDetails ? '▾ Hide details' : '▸ Details hidden'}<kbd>Tab</kbd></button><button class="raze" data-a="raze" title="${b.type === 'pad' ? 'The ship goes with the pad.' : 'Gives back part of what it cost.'}">Take it down${refund ? `<span class="num">+${refund}</span>` : ''}</button></div>`;
+      if (!showDetails) {
+        if (soft && (el.dataset.h === h || inspHover)) return;
+        el.dataset.h = h;
+        el.innerHTML = h;
+        return;
+      }
+      h += `<div class="idet"><p>${describe(b)}</p>`;
       if (S.powerNeed(b.type, b.level) > 0) {
         const want = S.powerNeed(b.type, b.level),
           from = [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))];
@@ -3441,28 +3722,16 @@
       const pips = e.pips.filter(p => !/clears/.test(p.text));
       if (pips.length)
         h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
-      {
-        const u = S.canUpgrade(st, t);
-        h +=
-          b.level >= S.topLevel(st, b)
-            ? ''
-            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
-                const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
-                  z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
-                return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
-              })()}</button>`;
-      }
       h += landRow(t);
       if (d.jobs)
-        h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
+        h += `<div class="row"><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
         const why = S.whyNotMachine(st, b);
         h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
       }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
-      h += takeRow(t);
-      h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      h += takeRow(t) + '</div>';
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
@@ -3536,6 +3805,7 @@
       snd('land');
       logLine('The platform is taken down for its steel.');
     }
+    if (act === 'det') toggleDetails();
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
@@ -3557,8 +3827,7 @@
   // ---------- research ----------
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
-  // ---------- research: a tree read left to right, lanes top to bottom ----------
-  const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330 };
+  // ---------- research: one column per era, read left to right. No lines: a card names what it still needs. ----------
   const LANE_ICON = {
     society:
       'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
@@ -3568,44 +3837,15 @@
   };
   let techSig = '',
     techHover = null,
-    techPos = null,
+    techBuilt = false,
     techEls = null;
-  // Laid out after Civilization. The tree is a few rows tall and as wide as it needs to be: it only ever scrolls sideways.
-  // An era is as many columns as it needs; each column keeps one row free, so that neighbouring columns sit half a row apart.
-  // How many rows there is room for depends only on the window. Everything above and below the tree is a fixed height, so nothing here moves when you point at a project.
-  const techRows = () => Math.max(TT.rowsMin, Math.min(TT.rowsMax, Math.floor((innerHeight / UI - TT.chrome - TT.top) / TT.pitch)));
-  function techLayout() {
-    const rows = techRows(),
-      per = rows - 1,
-      step = TT.w + TT.gapX;
-    const pos = {},
-      eraX = [],
-      eraW = [];
-    let x = TT.left,
-      col = 0;
-    for (let e = 0; e < S.ERAS.length; e++) {
-      // order a column by where each project's prerequisites sit, so the lines cross as little as they can
-      const lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row,
-        pull = k => (TECH[k].pre.length ? TECH[k].pre.reduce((a, p) => a + pos[p].y, 0) / TECH[k].pre.length : -1);
-      const ids = Object.keys(TECH)
+  // each era's projects, grouped by branch so the same branch sits at the same place in every column
+  const techCols = () =>
+    S.ERAS.map((_, e) =>
+      Object.keys(TECH)
         .filter(k => TECH[k].era === e)
-        .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
-      const cols = Math.max(1, Math.ceil(ids.length / per)),
-        groups = Array.from({ length: cols }, () => []);
-      ids.forEach((k, i) => groups[i % cols].push(k)); // dealt out in turn, so every column runs from the top of the tree to the bottom
-      eraX[e] = x;
-      groups.forEach((part, c) => {
-        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((col + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the half-row stagger is never lost
-        part.forEach((k, r) => {
-          pos[k] = { x: x + c * step, y: Math.round(off + r * TT.pitch), r, n: part.length };
-        });
-      });
-      x += cols * step;
-      col += cols;
-      eraW[e] = cols * step - TT.gapX;
-    }
-    return { pos, eraX, eraW, rows, width: x - TT.gapX + TT.left, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
-  }
+        .sort((a, b) => S.LANES.indexOf(TECH[a].side) - S.LANES.indexOf(TECH[b].side) || TECH[a].row - TECH[b].row),
+    );
   // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
   function techKind(k) {
     const s = S.techState(st, k);
@@ -3626,47 +3866,44 @@
           `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`,
       )
       .join('');
-  // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
-  function buildTech(L) {
-    const canvas = $('techCanvas');
-    canvas.style.width = L.width + 'px';
-    canvas.style.height = L.height + 'px';
-    $('techScroll').style.height = L.height + 16 + 'px';
-    let h = S.ERAS.map(
-      (e, i) =>
-        `<div class="tera caps" style="left:${L.eraX[i]}px;width:${L.eraW[i]}px">${e}</div>` +
-        (i ? `<div class="tsep" style="left:${L.eraX[i] - TT.gapX / 2}px;height:${L.height}px"></div>` : ''),
-    ).join('');
-    for (const [k, t] of Object.entries(TECH)) {
-      const p = L.pos[k],
-        un = techUnlocks(k);
-      const icons = un
-        .slice(0, 4)
-        .map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`)
-        .join('');
-      h +=
-        `<button class="tnode locked" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">` +
-        `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${un[0] ? ICON[un[0]] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">` +
-        `<span class="tn"><b${t.name.length > 16 ? ' class="long"' : ''} title="${t.name}">${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm"></i></span>` +
-        `<span class="tr"><span class="ti">${icons}</span><span class="tcs"></span></span></span><span class="tb"><i></i></span></button>`;
-    }
+  // The tree is built once. After that only what has changed is touched: a card's state, its costs, what it still needs.
+  function buildTech() {
+    const h = techCols()
+      .map(
+        (ids, e) =>
+          `<div class="tcol"><div class="tera"><span class="caps">${S.ERAS[e]}</span><span class="num faint" data-era="${e}"></span></div>` +
+          ids
+            .map(k => {
+              const t = TECH[k],
+                un = techUnlocks(k);
+              return (
+                `<button class="tnode locked" data-k="${k}" style="--side:${SIDE[t.side]}">` +
+                `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${un[0] ? ICON[un[0]] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">` +
+                `<span class="tn"><b title="${t.name}">${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm"></i></span>` +
+                `<span class="tcs"></span><span class="tneed"></span></span><span class="tb"><i></i></span></button>`
+              );
+            })
+            .join('') +
+          '</div>',
+      )
+      .join('');
     $('techNodes').innerHTML = h;
-    drawTechLines(L);
-    techEls = { node: {}, line: [...$('techLines').children] };
+    techEls = { node: {}, era: [...$('techNodes').querySelectorAll('[data-era]')] };
     for (const n of $('techNodes').querySelectorAll('.tnode'))
       techEls.node[n.dataset.k] = {
         el: n,
         mark: n.querySelector('.tm'),
         chips: n.querySelector('.tcs'),
+        need: n.querySelector('.tneed'),
         bar: n.querySelector('.tb i'),
         sig: '',
       };
     techSig = '';
     techLit = new Set();
+    techBuilt = true;
   }
   function renderTech() {
-    if (techPos && techPos.rows !== techRows()) techPos = null; // the window is a different height now: lay it out again
-    if (!techPos) buildTech((techPos = techLayout()));
+    if (!techBuilt) buildTech();
     const rs = st.research;
     const sig = Object.keys(st.tech).length + '|' + (rs ? rs.id : '') + '|' + st.queue.join();
     for (const [k, t] of Object.entries(TECH)) {
@@ -3678,19 +3915,20 @@
             : Object.entries(t.cost)
                 .map(([r, q]) => (st.res[r] < q ? 0 : 1))
                 .join('');
-      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '');
+      const need = kind === 'known' ? [] : t.pre.filter(p => !st.tech[p]);
+      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '') + '|' + need.join();
       if (s === n.sig) continue; // nothing about this card has changed
       n.sig = s;
       n.el.className = 'tnode ' + kind + (techLit.has(k) ? ' hl' : '');
       n.mark.textContent = kind === 'known' ? '✓' : kind === 'queued' ? String(st.queue.indexOf(k) + 1) : '';
-      n.chips.innerHTML = costs === '' ? '' : techChips(k);
+      n.chips.innerHTML = costs === '' || need.length ? '' : techChips(k);
+      n.need.innerHTML = need.length ? `<span class="faint">needs</span> ${need.map(p => `<span class="tq">${TECH[p].name}</span>`).join('')}` : '';
     }
     if (sig !== techSig) {
       techSig = sig;
-      for (const p of techEls.line) {
-        const cls = (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') + (p.classList.contains('hl') ? ' hl' : '');
-        if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
-      }
+      techCols().forEach((ids, e) => {
+        techEls.era[e].textContent = `${ids.filter(k => st.tech[k]).length}/${ids.length}`;
+      });
     }
     if (rs && techEls.node[rs.id]) techEls.node[rs.id].bar.style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
     const blk = !st.research ? S.queueBlock(st) : null,
@@ -3718,33 +3956,6 @@
     if (status !== techStatusWas) $('techStatus').innerHTML = techStatusWas = status;
     techDetail();
   }
-  // Right-angled connectors: out of the parent's right edge, along to a trunk in the gap just before the child's column, and into the child's left edge.
-  // A line that has to pass other columns on the way runs behind their cards.
-  function drawTechLines(L) {
-    let h = '';
-    for (const [k, t] of Object.entries(TECH)) {
-      const c = L.pos[k],
-        pre = t.pre.slice().sort((a, b) => L.pos[a].y - L.pos[b].y);
-      pre.forEach((p, i) => {
-        const x1 = L.pos[p].x + TT.w,
-          y1 = L.pos[p].y + TT.h / 2,
-          x2 = c.x,
-          y2 = c.y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 16 : 0),
-          tx = x2 - TT.gapX / 2 + (c.r - (c.n - 1) / 2) * 7 + (i - (pre.length - 1) / 2) * 4; // each child has its own trunk, so trunks do not lie on top of each other
-        const r = Math.min(7, Math.abs(y2 - y1) / 2),
-          dir = y2 > y1 ? 1 : -1;
-        const d =
-          Math.abs(y2 - y1) < 1
-            ? `M${x1} ${y1}H${x2}`
-            : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
-        h += `<path class="shut" data-a="${p}" data-b="${k}" d="${d}"/>`;
-      });
-    }
-    const svg = $('techLines');
-    svg.setAttribute('width', L.width);
-    svg.setAttribute('height', L.height);
-    svg.innerHTML = h;
-  }
   // Light the chain a project stands on, and dim the rest. Only the cards and lines whose light changes are touched.
   let techLit = new Set(),
     techStatusWas = '';
@@ -3759,10 +3970,6 @@
     if (techHover) visit(techHover);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
-    for (const p of techEls.line) {
-      const lit = on.has(p.dataset.b) && on.has(p.dataset.a);
-      if (p.classList.contains('hl') !== lit) p.classList.toggle('hl', lit);
-    }
     techLit = on;
   }
   function techDetail() {
@@ -3880,9 +4087,6 @@
       { passive: false },
     );
   }
-  addEventListener('resize', () => {
-    if (techPos && techPos.rows !== techRows()) techPos = null; // rebuilt the next time it is drawn
-  });
   function openTech() {
     if (!$('techLegend').querySelector('.lgl'))
       $('techLegend').insertAdjacentHTML(
@@ -3893,11 +4097,14 @@
     veil('techVeil', true);
     renderTech();
     techHighlight();
-    // open on the frontier: the leftmost project you could be working towards, with one column of what came before it in view
-    const live = Object.keys(TECH)
-      .filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k)))
-      .map(k => techPos.pos[k].x);
-    $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
+    // open on the frontier: the first project you could be working towards, with the column before it in view
+    const sc = $('techScroll'),
+      live = Object.keys(TECH)
+        .filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k)))
+        .map(k => techEls.node[k].el)
+        .sort((a, b) => a.offsetLeft - b.offsetLeft || a.offsetTop - b.offsetTop)[0];
+    sc.scrollLeft = live ? Math.max(0, live.parentNode.offsetLeft - live.parentNode.offsetWidth - 16) : 0;
+    sc.scrollTop = live ? Math.max(0, live.offsetTop - sc.clientHeight / 2) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
   // ---------- the guide: families, their clusters, and who likes whom ----------
@@ -4052,11 +4259,20 @@
   addEventListener('keyup', e => held.delete(dir(e)));
   addEventListener('blur', () => held.clear());
   addEventListener('keydown', e => {
-    if (e.target.matches && e.target.matches('input')) {
+    if (e.target.matches && e.target.matches('input, select')) {
       if (e.key === 'Enter') e.target.blur();
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Tab' && !document.querySelector('.veil.show')) {
+      e.preventDefault();
+      toggleDetails();
+      return;
+    }
+    if ((e.key === 'b' || e.key === 'B') && started && !document.querySelector('.veil.show')) {
+      setBar(!barOpen);
+      return;
+    }
     if (ARROWS.includes(dir(e)) && !document.querySelector('.veil.show')) {
       e.preventDefault();
       held.add(dir(e));
@@ -4077,7 +4293,7 @@
       speed = [1, 2, 4][+e.key - 1];
       syncCtl();
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) {
-      $('techScroll').scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * (TT.w + TT.gapX), behavior: 'smooth' });
+      $('techScroll').scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * ($('techNodes').firstElementChild.offsetWidth + 12), behavior: 'smooth' });
     } else if (e.key === 'r' || e.key === 'R') {
       if ($('techVeil').classList.contains('show')) veil('techVeil', false);
       else $('techBtn').click();
@@ -4324,13 +4540,13 @@
   };
   function showTip(ev) {
     const tip = $('tip');
-    const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
+    const trouble = !tool && hover && hover.b && !hover.b.gone && started ? problem(hover.b) : null;
     if (!hover || (!tool && !trouble)) {
       tip.style.display = 'none';
       return;
     }
     let h;
-    if (trouble) h = `<b>${DEFS[hover.b.type].name}: ${BADGE[hover.b.status][1].toLowerCase()}</b><br><small>${describe(hover.b)}</small>`;
+    if (trouble) h = problemTip(hover.b, trouble);
     else if (LW[tool]) {
       const ok = S.canWork(st, tool, hover);
       h =
@@ -4350,6 +4566,10 @@
           ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
           : `<span class="bad">${ok.why}</span>`;
     }
+    placeTip(h, ev);
+  }
+  function placeTip(h, ev) {
+    const tip = $('tip');
     tip.innerHTML = h;
     tip.style.display = 'block';
     const box = tip.getBoundingClientRect(),
@@ -4357,6 +4577,24 @@
     tip.style.left = x / UI + 'px';
     tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
+  // the ! over a site that is not working: point at it for what is wrong and what fixes it
+  $('badges').addEventListener('pointerover', ev => {
+    const el = ev.target.closest('.badge'),
+      v = el && views.get(+el.dataset.id);
+    const P = v && !v.b.gone ? problem(v.b) : null;
+    if (P) placeTip(problemTip(v.b, P), ev);
+  });
+  $('badges').addEventListener('pointerout', ev => {
+    if (ev.target.closest('.badge')) $('tip').style.display = 'none';
+  });
+  $('badges').addEventListener('click', ev => {
+    const el = ev.target.closest('.badge'),
+      v = el && views.get(+el.dataset.id);
+    if (!v || v.b.gone) return;
+    setTool(null);
+    sel = v.b.tile;
+    renderInsp();
+  });
   canvas.addEventListener('pointerdown', ev => {
     down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button };
     try {
@@ -4434,18 +4672,19 @@
   );
 
   // ---------- frame ----------
+  // statuses that put a ! over a site: red when it has stopped, amber when it is only slowed or will stop soon
   const BADGE = {
-    unplugged: ['ϟ', 'No power beside it'],
-    nopower: ['½ϟ', 'Short of power'],
-    spent: ['✕', 'Worked out'],
-    idle: ['zz', 'No workers'],
-    storm: ['!', 'Out of action'],
-    awash: ['≈', 'Awash'],
-    nofuel: ['F', 'Out of fuel'],
-    nowater: ['!', 'No water: running hot'],
-    noinput: ['IN', 'Short of inputs'],
-    nothing: ['0', 'Nothing left in reach'],
-    still: ['–', 'Standing still'],
+    unplugged: 'bad',
+    nopower: 'warn',
+    spent: 'bad',
+    idle: 'bad',
+    storm: 'warn',
+    awash: 'warn',
+    nofuel: 'bad',
+    nowater: 'bad',
+    noinput: 'bad',
+    nothing: 'bad',
+    still: 'warn',
   };
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
@@ -4533,7 +4772,7 @@
     last = now;
     time += dt;
     resize();
-    const blocked = paused || launching || st.over || document.querySelector('.veil.show');
+    const blocked = paused || launching || st.over || document.querySelector('.veil.show') || trading();
     if (!blocked) {
       acc += dt * speed;
       let n = 0;
@@ -4569,6 +4808,11 @@
       $('climAlert').querySelector('i').style.animationPlayState = held ? 'paused' : 'running';
       if (held) climT += dt * 1000;
       else if (performance.now() > climT) dropClim();
+    }
+    if (!$('resPop').hidden) {
+      const held = resHeld || !!document.querySelector('.veil.show');
+      if (held) resT += dt * 1000;
+      else if (performance.now() > resT) dropRes();
     }
     if (droughtOn !== !!st.fx.drought) {
       droughtOn = !!st.fx.drought;
@@ -4805,17 +5049,17 @@
           f.position.y = 0.32;
         });
       }
-      const bd = BADGE[b.status];
+      const bd = BADGE[b.status] || (lowOre.has(b) ? 'warn' : null);
       if (bd && started) {
         if (!v.badge) {
           v.badge = document.createElement('div');
-          v.badge.className = 'badge';
+          v.badge.dataset.id = b.id;
+          v.badge.textContent = '!';
+          v.badge.setAttribute('role', 'img');
+          v.badge.setAttribute('aria-label', 'Something is wrong here');
           $('badges').appendChild(v.badge);
         }
-        if (v.badge.textContent !== bd[0]) {
-          v.badge.textContent = bd[0];
-          v.badge.title = bd[1];
-        }
+        if (v.badge.className !== 'badge ' + bd) v.badge.className = 'badge ' + bd;
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
         v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px)`;
       } else if (v.badge) {
