@@ -295,6 +295,20 @@
       blurb:
         'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.',
     },
+    drill: {
+      name: 'Deep drill',
+      short: 'Deep drill',
+      digs: true,
+      machines: true,
+      cost: { steel: 300, elec: 150 },
+      jobs: 12,
+      need: 20,
+      out: 'ore',
+      on: ['hill'],
+      tech: 'deepmine',
+      blurb:
+        'Cuts ore from far below any hill, worked out or not, and never runs dry. It takes a crew of twelve and twenty power for every level.',
+    },
     smelter: {
       name: 'Smelter',
       emit: 0.03,
@@ -558,6 +572,7 @@
     'grove',
     'umine',
     'mine',
+    'drill',
     'pit',
     'quarry',
     'smelter',
@@ -645,6 +660,7 @@
     'kiln',
     'lab',
     'mine',
+    'drill',
     'pit',
     'quarry',
     'smelter',
@@ -729,9 +745,9 @@
     },
     homes: {
       name: 'Homes',
-      types: ['habitat'],
+      types: ['habitat', 'pub', 'station'],
       tiers: [
-        { name: 'Village', perk: 'one more room a level in every home' },
+        { name: 'Village', perk: 'one more room a level in every home of it' },
         { name: 'Town', perk: 'children arrive a third sooner, and people are happier' },
       ],
     },
@@ -745,7 +761,7 @@
     },
     metal: {
       name: 'Metal',
-      types: ['mine', 'quarry', 'smelter', 'arc', 'factory'],
+      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory'],
       tiers: [
         { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
         { name: 'Foundry', perk: 'it fouls the ground half as much' },
@@ -765,6 +781,14 @@
       tiers: [
         { name: 'Power station', perk: 'its sources share their power: a site beside one can draw on them all' },
         { name: 'Grand station', perk: 'every source in it gives a quarter more' },
+      ],
+    },
+    launch: {
+      name: 'Launch',
+      types: ['bore', 'cryo', 'pad'],
+      tiers: [
+        { name: 'Launch complex', perk: 'ship parts are built a quarter faster' },
+        { name: 'Spaceport', perk: 'its propellant plants use a quarter less helium' },
       ],
     },
     sea: {
@@ -1283,6 +1307,16 @@
       cost: { know: 450, elec: 150, steel: 60 },
       time: 32,
       blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
+    },
+    deepmine: {
+      name: 'Deep drilling',
+      era: 5,
+      side: 'industry',
+      row: 3,
+      pre: ['arc', 'fission'],
+      cost: { know: 450, steel: 150, elec: 80 },
+      time: 32,
+      blurb: 'Unlocks the deep drill: ore without end from under any hill, for a great deal of power and a large crew.',
     },
     grid: {
       name: 'Wireless power grid',
@@ -2926,6 +2960,9 @@
       );
       const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type)));
       add(rock.length * 20, 'rock around it that nothing else is digging', []);
+    } else if (type === 'drill') {
+      val = 0.25 * level;
+      pips.push({ good: true, text: 'cuts ore from far below: it never runs out' });
     } else if (type === 'smelter') {
       val = 0.26 * level;
     } else if (type === 'arc') {
@@ -4221,6 +4258,15 @@
     }
     return out;
   }
+  // an empty platform can be taken down, for half of what it cost
+  const canScrap = (st, t) => !!t && !!t.platform && !t.b;
+  function scrapPlatform(st, t) {
+    if (!canScrap(st, t)) return false;
+    for (const [r, q] of Object.entries(LANDWORK.platform.cost)) gain(st, r, Math.floor(q / 2));
+    t.platform = false;
+    st.events.push({ type: 'scrapped', tile: t });
+    return true;
+  }
   function network(st, h) {
     if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
@@ -5191,7 +5237,7 @@
         continue;
       }
       if (b.type === 'pad') {
-        padWork(st, effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad'), dt, used);
+        padWork(st, effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad') * (tierOf(b, 'launch') >= 1 ? 1.25 : 1), dt, used);
         continue;
       }
       let frac = b.out;
@@ -5202,6 +5248,7 @@
           b.level *
           frac *
           (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
+          (b.type === 'cryo' && r === 'helium' && tierOf(b, 'launch') >= 2 ? 0.75 : 1) *
           (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) *
           dt;
         if (need > st.res[r]) frac *= need > 0 ? st.res[r] / need : 1;
@@ -5218,6 +5265,7 @@
             b.level *
             frac *
             (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
+            (b.type === 'cryo' && r === 'helium' && tierOf(b, 'launch') >= 2 ? 0.75 : 1) *
             (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) *
             dt,
         );
@@ -5753,6 +5801,8 @@
     powerNeed,
     jobsAt,
     WALK,
+    canScrap,
+    scrapPlatform,
     STATION_ROOM,
     stationNear,
     walkReach,

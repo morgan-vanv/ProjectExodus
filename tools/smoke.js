@@ -198,6 +198,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
     if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    if (ty === 'drill') for (const k in st.res) st.res[k] = 900; // it costs more than the stock this test keeps
     if (ty === 'rig') {
       for (const x of st.list) if (x.flooded && x.feat === 'oil') x.platform = true;
     }
@@ -1894,9 +1895,9 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const q of p.pre || []) check(S.TECH[q], `registry: ${id} follows a project that exists (${q})`);
   check(
     S.SOURCES.length === 8 &&
-      S.DIGS.length === 5 &&
+      S.DIGS.length === 6 &&
       S.DRAINS.length === 6 &&
-      S.MACHINE.types.length === 11 &&
+      S.MACHINE.types.length === 12 &&
       Object.keys(S.EMIT).length === 12,
     'registry: the lists read off the definitions are the size they were',
   );
