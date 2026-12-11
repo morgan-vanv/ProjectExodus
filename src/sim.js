@@ -466,7 +466,7 @@
   // ---------- island ----------
   function newState(seed, map) {
     const st = {
-      version: 13, landed: false, map: MAPS[map] ? map : 'island', seed: seed >>> 0, rng: (seed >>> 0) || 1, t: 0, sea: 0.5, surge: 0, warm: 0, warmRate: 0, pop: 0, hunger: 0,
+      version: 13, total: {}, hist: [], landed: false, map: MAPS[map] ? map : 'island', seed: seed >>> 0, rng: (seed >>> 0) || 1, t: 0, sea: SEA0, surge: 0, warm: 0, warmRate: 0, pop: 0, hunger: 0,
       res: { food: 0, timber: 0, stone: 0, ore: 0, steel: 0, elec: 0, oil: 0, fuel: 0, helium: 0, uranium: 0, propellant: 0, know: 0 }, dam: 0,
       keep: { food: 40, timber: 30, stone: 0, ore: 0, steel: 40, elec: 30, oil: 0, fuel: 30, helium: 0, uranium: 0, propellant: 0 }, full: {},
       prio: Object.fromEntries(FILL_ORDER.map(ty => [ty, ty === 'farm' || ty === 'pasture' || ty === 'dock' || ty === 'boat' ? 3 : 2])),
@@ -1018,7 +1018,7 @@
   function consume(st, tile) {
     const c = consumable(st, tile);
     if (!c || !c.ok) return false;
-    for (const [r, q] of Object.entries(c.res)) gain(st, r, q);
+    for (const [r, q] of Object.entries(c.res)) { const had = st.res[r]; gain(st, r, q); st.total[r] = (st.total[r] || 0) + st.res[r] - had; } // taken by hand counts as made
     st.warm = Math.min(100, st.warm + c.warm); st.stats.consumed++;
     if (c.kind === 'forest') { tile.terrain = 'meadow'; tile.stand = 0; st.stats.cleared++; }
     else if (c.kind === 'field') { const b = tile.b; removeBuilding(st, b); st.events.push({ type: 'removed', b }); tile.terrain = 'barren'; tile.soil = 0; }
@@ -1650,6 +1650,7 @@
   function tick(st, dt) {
     if (st.over || !st.landed) return; // nothing moves until the first habitat stands
     st.t += dt;
+    noteScore(st);
     const T = st.timers;
     tickEvents(st, dt);
     if (st.buffs.some(b => b.until <= st.t)) st.buffs = activeBuffs(st);
@@ -1675,6 +1676,7 @@
     recompute(st);
 
     const made = {}, used = {};
+    if (!st.total) st.total = {};
     for (const r of RKEYS) { made[r] = 0; used[r] = 0; }
     // people eat first
     const eat = eatRate(st) * st.pop * dt, got = Math.min(eat, st.res.food);
@@ -1712,7 +1714,7 @@
     }
     for (const r of RKEYS) {
       const c = capOf(st, r);
-      if (made[r] > 0) st.res[r] = Math.max(st.res[r], Math.min(c, st.res[r] + made[r]));
+      if (made[r] > 0) { const had = st.res[r]; st.res[r] = Math.max(st.res[r], Math.min(c, st.res[r] + made[r])); st.total[r] = (st.total[r] || 0) + st.res[r] - had; } // only what reaches the stores counts
       if (r !== 'know') { if (st.res[r] >= c - 0.01) st.full[r] = true; else if (st.res[r] < c * 0.9) st.full[r] = false; }
       st.rates[r] = { made: made[r] / dt, used: used[r] / dt };
     }
@@ -1794,30 +1796,40 @@
   }
 
   // How a run is remembered: who lived, how fast, who was lost on the way, and what was in the stores at the end.
-  const WORTH = { food: 0.03, timber: 0.03, stone: 0.03, ore: 0.03, oil: 0.05, fuel: 0.08, know: 0.1, steel: 0.15, helium: 0.15, uranium: 0.3, elec: 0.3, propellant: 0.3 };
-  const DEATH_COST = 15, PAR_MIN = 45;
+  // ---------- the score ----------
+  // Points for everything the colony has made and put in store, by what it is; for people; and against what it cost the world.
+  const SEA0 = 0.5; // where the sea stands before anything is built
+  const SCORE = {
+    made: { food: 1, timber: 1, stone: 2, ore: 2, fuel: 3, oil: 3, steel: 5, know: 5, elec: 15, helium: 20, uranium: 20, propellant: 25 }, // a unit made
+    person: 500, saved: 1000, death: -1000, // a colonist alive at the end; one more for each aboard the ship; a life lost
+    forest: 100, // a stand of forest still standing
+    warm: -200, sea: -5000, foul: -200, // a degree of warming; a level the sea has risen; a tile's worth of pollution
+    every: 15, keep: 240, // the score is noted every so many seconds for the graph, and thinned when there are more notes than this
+  };
   const deaths = st => st.stats.starved + st.stats.exposed + (st.stats.sick || 0) + (st.stats.buried || 0) + (st.stats.drowned || 0);
-  function rating(st) {
-    const o = st.over || {}, min = Math.max(1, st.t / 60), clock = `${Math.floor(st.t / 60)}:${String(Math.floor(st.t % 60)).padStart(2, '0')}`;
-    const dead = deaths(st), stores = Math.min(300, Math.round(RKEYS.reduce((a, r) => a + (WORTH[r] || 0) * st.res[r], 0)));
-    const people = o.win ? o.saved : 0, vets = o.win ? o.vets : 0;
-    const mult = !o.win ? 0 : Math.max(0.6, Math.min(4, Math.pow(PAR_MIN / min, 1.6)));
-    const base = Math.max(0, people * 10 + vets * 5 + stores - dead * DEATH_COST), score = Math.round(base * mult);
-    const badges = [];
-    if (o.win) {
-      if (st.warm < TIP1) badges.push('Light footprint');
-      if (min < 24) badges.push('Swift'); if (o.saved >= 40) badges.push('Full ark');
-      if (!dead) badges.push('No one lost');
-    }
-    const parts = [
-      { label: 'People saved', detail: o.win ? `${people} × 10` : `none of ${st.stats.peakPop || Math.floor(st.pop)} at the most`, pts: people * 10 },
-      { label: 'Veterans aboard', detail: `${vets} × 5`, pts: vets * 5, skip: !vets },
-      { label: 'Stores at the end', detail: 'what was in the storehouses, by worth, up to 300', pts: stores },
-      { label: 'Lives lost', detail: `${dead} × ${DEATH_COST}`, pts: -dead * DEATH_COST },
-      { label: 'Time', detail: !o.win ? clock : `${clock} against a par of ${PAR_MIN}:00`, mult: o.win ? mult : null },
+  function score(st) {
+    const o = st.over || {}, total = st.total || {}, clock = `${Math.floor(st.t / 60)}:${String(Math.floor(st.t % 60)).padStart(2, '0')}`;
+    const made = RKEYS.filter(r => SCORE.made[r] && total[r] > 0.5).map(r => ({ id: r, label: RES[r].name, detail: `${Math.round(total[r])} made × ${SCORE.made[r]}`, pts: Math.round(total[r] * SCORE.made[r]), group: 'made' }));
+    const alive = Math.floor(st.pop) + (o.win ? o.saved : 0), dead = deaths(st), forests = st.list.filter(liveForest).length, risen = Math.max(0, st.sea - SEA0), foul = st.list.reduce((a, t) => a + t.poll, 0);
+    const world = [
+      { id: 'people', label: 'People', detail: `${alive} alive × ${SCORE.person}`, pts: alive * SCORE.person },
+      { id: 'saved', label: 'Aboard the ship', detail: `${o.saved || 0} × ${SCORE.saved}`, pts: (o.win ? o.saved : 0) * SCORE.saved, skip: !o.win },
+      { id: 'deaths', label: 'Lives lost', detail: `${dead} × ${-SCORE.death}`, pts: dead * SCORE.death, skip: !dead },
+      { id: 'forest', label: 'Forest standing', detail: `${forests} stands × ${SCORE.forest}`, pts: forests * SCORE.forest },
+      { id: 'warm', label: 'Warming', detail: `${Math.round(st.warm)} × ${-SCORE.warm}`, pts: Math.round(st.warm) * SCORE.warm, skip: st.warm < 0.5 },
+      { id: 'sea', label: 'The sea risen', detail: `${risen.toFixed(1)} levels × ${-SCORE.sea}`, pts: Math.round(risen * SCORE.sea), skip: risen < 0.05 },
+      { id: 'foul', label: 'Pollution', detail: `${foul.toFixed(1)} tiles' worth × ${-SCORE.foul}`, pts: Math.round(foul * SCORE.foul), skip: foul < 0.05 },
     ].filter(p => !p.skip);
-    const title = !o.win ? 'Lost' : score >= 900 ? 'Legend' : score >= 600 ? 'Ark' : score >= 400 ? 'Exodus' : score >= 250 ? 'Lifeboat' : 'Escape pod';
-    return { score, base, mult, title, badges, parts, deaths: dead, stores, people, clock };
+    const parts = made.concat(world), sum = parts.reduce((a, p) => a + p.pts, 0);
+    return { score: sum, made: made.reduce((a, p) => a + p.pts, 0), parts, deaths: dead, people: alive, clock };
+  }
+  // note the score for the graph, and thin the notes by half when there are too many: the curve keeps its shape
+  function noteScore(st, force) {
+    if (!st.hist) st.hist = [];
+    const last = st.hist[st.hist.length - 1];
+    if (!force && last && st.t - last[0] < (st.histEvery || SCORE.every)) return;
+    st.hist.push([Math.round(st.t), score(st).score]);
+    if (st.hist.length > SCORE.keep) { st.hist = st.hist.filter((_, i) => i % 2 === 0 || i === st.hist.length - 1); st.histEvery = (st.histEvery || SCORE.every) * 2; }
   }
 
   // ---------- saving ----------
@@ -1843,9 +1855,9 @@
   }
 
   G.Sim = {
-    LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
+    LINK, HAND, R, SEA, MAPS, deaths, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
     slick, PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, nearStation, stationLinks, gridOf, gridRoutes, cableCost, SETTLE,
-    EMIT, CROWD, ERAS, SOURCES, DIGS, DRAINS, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, SEA_OIL, seaOil, FOUL, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
+    EMIT, CROWD, ERAS, SOURCES, DIGS, DRAINS, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, SEA_OIL, seaOil, FOUL, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, score, noteScore, SCORE, SEA0, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,

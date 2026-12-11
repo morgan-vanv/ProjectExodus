@@ -51,7 +51,7 @@ function run(seed,style,verbose){
   if(ready&&(st.ship.seats>=Math.min(st.pop,48)||S.floodLevel(st.pad.tile)-st.sea<0.4)){const rr=S.roles(st);let left=st.ship.seats;const m={};for(const k in rr){m[k]=Math.min(rr[k].n,left);left-=m[k]}S.launch(st,m)}
   if(verbose&&i%1200===0)console.log((st.t/60).toFixed(0)+'m W',st.warm.toFixed(0),st.warmRate.toFixed(1),'sea',st.sea.toFixed(1),'pop',st.pop+'/'+st.house,'mood',st.mood.toFixed(2),'| f',st.res.food|0,net('food').toFixed(2),'t',st.res.timber|0,net('timber').toFixed(2),'fu',st.res.fuel|0,net('fuel').toFixed(2),'o',st.res.ore|0,'s',st.res.steel|0,'e',st.res.elec|0,'he',st.res.helium|0,'pr',st.res.propellant|0,'k',st.res.know|0,st.rates.know.made.toFixed(2),'| pw',st.power.used.toFixed(0)+'/'+st.power.supply.toFixed(0)+'/'+st.power.demand.toFixed(0),'ship',(S.readiness(st)*100|0)+'%','idle',st.idle,'for',forests,Object.keys(st.tech).length+'T',st.bld.map(b=>b.type.slice(0,2)+b.level+(b.status==='ok'?'':'!'+b.status.slice(0,3))).join(' '));
  }
- const o=st.over,r=S.rating(st);return [seed,style,(st.t/60).toFixed(1)+'m',o&&o.win?'WIN saved '+o.saved+' '+r.title+' '+r.score+' ['+r.badges.join(',')+']':'LOSS','W',st.warm.toFixed(0),'sea',st.sea.toFixed(1),'forests',st.list.filter(S.liveForest).length+'/'+st.stats.startForests,JSON.stringify(marks)].join(' ');
+ const o=st.over,r=S.score(st);return [seed,style,(st.t/60).toFixed(1)+'m',o&&o.win?'WIN saved '+o.saved+' score '+r.score:'LOSS score '+r.score,'W',st.warm.toFixed(0),'sea',st.sea.toFixed(1),'forests',st.list.filter(S.liveForest).length+'/'+st.stats.startForests,JSON.stringify(marks)].join(' ');
 }
 const V=process.argv[2];
 if(V==='rush'||V==='careful')console.log(run(+process.argv[3]||3,V,true));
