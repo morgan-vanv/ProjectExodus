@@ -4678,6 +4678,24 @@
     tip.style.left = x / UI + 'px';
     tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
+  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a middle-button drag both use it.
+  function slide(fwd, side) {
+    const sn = Math.sin(cam.theta),
+      cs = Math.cos(cam.theta);
+    let x = cam.target.x + (-sn * fwd + cs * side),
+      z = cam.target.z + (-cs * fwd - sn * side);
+    const lim = 12 * WIDE,
+      r = Math.hypot(x, z);
+    if (r > lim) {
+      x *= lim / r;
+      z *= lim / r;
+    }
+    cam.target.x = x;
+    cam.target.z = z;
+  }
+  canvas.addEventListener('mousedown', ev => {
+    if (ev.button === 1) ev.preventDefault(); // no browser auto-scroll: the middle button drags the map
+  });
   canvas.addEventListener('pointerdown', ev => {
     down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button };
     try {
@@ -4691,6 +4709,14 @@
       const dx = ev.clientX - down.x,
         dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
+      if (down.btn === 1) {
+        // middle button: take hold of the ground and pull it
+        const k = (cam.dist * 1.1) / innerHeight;
+        down.moved = true;
+        slide((ev.movementY || 0) * k, -(ev.movementX || 0) * k);
+        $('tip').style.display = 'none';
+        return;
+      }
       if (down.moved) {
         cam.theta -= (ev.movementX || 0) * 0.006;
         cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - (ev.movementY || 0) * 0.005));
@@ -4705,7 +4731,7 @@
   canvas.addEventListener('pointerup', ev => {
     const d = down;
     down = null;
-    if (!d || d.moved || launching || st.over) return;
+    if (!d || d.moved || d.btn === 1 || launching || st.over) return; // the middle button only ever moves the view
     if (d.btn === 2) {
       setTool(null);
       return;
@@ -5202,19 +5228,7 @@
     if (held.size && !document.querySelector('.veil.show')) {
       const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0),
         side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
-      const step = dt * cam.dist * 0.16,
-        sn = Math.sin(cam.theta),
-        cs = Math.cos(cam.theta);
-      let x = cam.target.x + (-sn * fwd + cs * side) * step,
-        z = cam.target.z + (-cs * fwd - sn * side) * step;
-      const lim = 12 * WIDE,
-        r = Math.hypot(x, z);
-      if (r > lim) {
-        x *= lim / r;
-        z *= lim / r;
-      }
-      cam.target.x = x;
-      cam.target.z = z;
+      slide(fwd * dt * cam.dist * 0.16, side * dt * cam.dist * 0.16);
     }
 
     placeCam();
@@ -5313,6 +5327,9 @@
     pick(t) {
       sel = t;
       renderInsp();
+    },
+    get view() {
+      return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
     },
     get live() {
       return { trains: trains.length, folk: folk.length, walking: folk.filter(f => !f.stand).length };
