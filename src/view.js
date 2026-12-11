@@ -13,7 +13,7 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
-    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
@@ -363,6 +363,13 @@
       part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0); part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
       for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
+    } else if (ty === 'plantation' || ty === 'grove') {
+      const big = ty === 'grove';
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = (c - 1) * 0.34, z = (r - 1) * 0.34, hh = (big ? 0.5 : 0.34) + ((r * 3 + c) % 3) * 0.04; part(g, 'cyl', 0x6b4a2e, 0.03, 0.14, 0.03, x, 0.07, z); part(g, 'cone', big ? 0x4fb07a : 0x5f9950, big ? 0.15 : 0.12, hh, big ? 0.15 : 0.12, x, 0.14 + hh / 2, z); }
+      if (big) part(g, 'box', glow(0x9fe8c8), 0.06, 0.06, 0.06, 0.5, 0.1, 0.5);
+    } else if (ty === 'fusion') {
+      part(g, 'box', 0x8f979b, 0.84, 0.08, 0.72, 0, 0.04, 0); part(g, 'cyl', 0xdfe6e4, 0.36, 0.26, 0.36, 0, 0.21, 0); part(g, 'cyl', 0x55524c, 0.2, 0.3, 0.2, 0, 0.23, 0); part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
+      for (const a of [0.6, 2.7, 4.8]) part(g, 'box', 0xcfd6d8, 0.08, 0.34, 0.08, Math.cos(a) * 0.38, 0.25, Math.sin(a) * 0.38);
     } else if (ty === 'sawmill') {
       part(g, 'box', 0x8a6238, 0.62, 0.26, 0.44, 0, 0.13, 0); part(g, 'roof', 0x6b4a2e, 0.5, 0.22, 0.36, 0, 0.37, 0); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.1, 0.05, 0.36); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.06, 0.12, 0.36);
       v.spin = new THREE.Group(); v.spin.position.set(-0.36, 0.2, 0.1); g.add(v.spin); part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
@@ -698,7 +705,7 @@
       else if (e.type === 'fishedOut') { decorate(e.tile); note('A shoal is fished out.', 'warn'); }
       else if (e.type === 'poisoned') { decorate(e.tile); note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad'); }
       else if (e.type === 'spill') { pulse(e.tile, 0x2b2420); pulse(e.tile, 0x2b2420, 0.3); }
-      else if (e.type === 'spent') { decorate(e.tile); note('A mine has worked out its deposit.', 'warn'); }
+      else if (e.type === 'spent') { decorate(e.tile); pulse(e.tile, 0xffcf86); pulse(e.tile, 0xffcf86, 0.4); note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`, 'warn'); }
       else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') { /* shown where it happens */ }
       else if (e.type === 'combo') { snd('combo'); note(`${e.name}: ${e.perk}.`, 'good'); say(`${e.name}!`, 4); cluSig = ''; for (const i of e.tiles) { pulse(st.list[i], 0xffcf86); floater(st.list[i], e.name, 'good'); } }
@@ -860,6 +867,7 @@
     if (starved) al.push(['warn', `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`, site('nopower')]);
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
+    { const spent = st.bld.filter(b => b.status === 'spent'); if (spent.length) al.push(['warn', spent.length > 1 ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.` : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`, 't' + spent[0].tile.i]); }
     if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
     const alh = started ? al.slice(0, 4).map(a => a[2] ? `<button class="${a[0]}" data-go="${a[2]}">${esc(a[1])}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="${a[0]}">${esc(a[1])}</div>`).join('') : '';
@@ -908,9 +916,9 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -1163,7 +1171,7 @@
       case 'waiting': return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full': return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
       case 'idle': return 'Standing empty. There is no one to work it.';
-      case 'nofuel': return b.type === 'reactor' ? 'Out of uranium.' : 'Out of fuel to burn.';
+      case 'nofuel': return b.type === 'reactor' ? 'Out of uranium.' : b.type === 'fusion' ? 'Out of helium.' : 'Out of fuel to burn.';
       case 'noinput': return `Short of ${Object.keys(d.inp).map(r => RES[r].name.toLowerCase()).join(' or ')}.`;
       case 'nothing': return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still': return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
@@ -1180,7 +1188,8 @@
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'sawmill': { const c = S.nbrs(st, b.tile).filter(n => n && n.b && n.b.type === 'camp').length; return c ? `Sawing for ${c} foresters camp${c > 1 ? 's' : ''} beside it: each cuts ${50 * b.level}% more.` : 'No foresters camp beside it. It has nothing to saw.'; }
-      case 'substation': return b.link ? 'Paired. Sites beside either end draw on the power sources beside the other.' : 'Waiting for its partner. Place a second substation within six tiles.';
+      case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${b.link ? ', and by cable its partner\'s too' : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
+      case 'fusion': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`;
       case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
@@ -1684,6 +1693,7 @@
       if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
       if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
       if (tool && fits.has(t)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
+      if (t.b && t.b.status === 'spent') { e = 0x8a5a0c; flick = 0.35 + 0.65 * pulse; } // worked out: it glows until it is taken down
       if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
       if (hiTypes && t.b && hiTypes.has(t.b.type)) { if (performance.now() > hiUntil) hiTypes = null; else { e = 0x8a3210; flick = 0.5 + 0.5 * pulse; } }
       if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
