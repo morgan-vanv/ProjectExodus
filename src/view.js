@@ -480,8 +480,13 @@
     if (v.b.type === 'lander') return;
     if (v.extras) { scrap(v.extras); v.g.remove(v.extras); }
     v.extras = new THREE.Group(); v.g.add(v.extras);
-    if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
-    if (n >= 3) { part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42); part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42); }
+    if (v.b.type === 'storehouse') {
+      // a warehouse: a long second shed, a loading dock and a crane. A logistics hub: a tower, a dish and a lit ring.
+      if (n >= 2) { part(v.extras, 'box', 0x8f979b, 0.34, 0.3, 0.6, -0.5, 0.15, 0); part(v.extras, 'box', 0x4b443f, 0.38, 0.05, 0.64, -0.5, 0.32, 0); part(v.extras, 'box', 0x6b6257, 0.5, 0.05, 0.22, 0.1, 0.025, 0.42); part(v.extras, 'box', 0x55524c, 0.04, 0.6, 0.04, 0.5, 0.3, 0.36); part(v.extras, 'box', 0x55524c, 0.4, 0.04, 0.04, 0.34, 0.6, 0.36); part(v.extras, 'box', 0xa87440, 0.12, 0.12, 0.12, 0.2, 0.11, 0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.02, -0.5, 0.2, 0.31); }
+      if (n >= 3) { part(v.extras, 'cyl', 0xcfd6d8, 0.14, 0.9, 0.14, 0.1, 0.7, -0.3); part(v.extras, 'cyl', glow(0x9fd8ff), 0.2, 0.04, 0.2, 0.1, 0.95, -0.3); part(v.extras, 'cyl', glow(0x9fd8ff), 0.17, 0.03, 0.17, 0.1, 0.7, -0.3); part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3); part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3); }
+    }
+    else if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
+    if (n >= 3 && v.b.type !== 'storehouse') { part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42); part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42); }
     for (let i = 0; i < n; i++) { const a = 2.1 + (i - (n - 1) / 2) * 0.3; const p = new THREE.Mesh(GEO.box, pipMat); p.scale.set(0.11, 0.05, 0.11); p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8); p.rotation.y = -a; v.pips.add(p); }
     bake(v.extras, []); bake(v.pips, []); shadowDirty = true;
   }
@@ -1201,7 +1206,7 @@
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc': return `Smelting steel with power alone${pct}.${short}`;
-      case 'storehouse': return `Room for ${e.val} more of every stock.`;
+      case 'storehouse': return `Room for ${e.val} more of every stock.` + (b.level >= 2 && (b.eff || 1) < b.level ? ` It has no power, so it works as a plain storehouse.` : b.level >= 3 ? ` It is swallowing ${Math.round(b.sink || 0)} spare power.` : b.level === 2 ? ' It takes 1 power.' : '');
       case 'lab': return `Studying${pct}.${short}`;
       case 'refinery': return `Cracking crude into fuel${pct}.${short}`;
       case 'capture': return `Pulling warmth out of the sky${pct}.${short}`;
@@ -1250,14 +1255,14 @@
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type], e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${d.name}${b.type !== 'lander' ? ` <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span>` : ''}</h2><p>${describe(b)}</p>`;
+      h += `<h2>${S.nameOf(b)}${b.type !== 'lander' ? ` <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span>` : ''}</h2><p>${describe(b)}</p>`;
       if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
       if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       if (b.type !== 'lander') {
         const u = S.canUpgrade(st, t);
-        h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">Add level ${b.level + 1} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
+        h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${b.type === 'storehouse' ? `Raise to a ${S.STORE_NAMES[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
       }
       if (d.modes) h += `<div class="row"><span class="caps">Work it</span><span class="pr"><button class="${b.hard ? '' : 'on'}" data-a="careful">Carefully</button><button class="${b.hard ? 'on' : ''}" data-a="hard">Hard</button></span></div><p class="faint" style="font-size:13px">${MODE_NOTE[b.type]}</p>`;
       h += landRow(t);
