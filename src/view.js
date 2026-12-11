@@ -304,11 +304,7 @@
     const g = new THREE.Group(), v = { g, b, born: 0, level: 0 };
     const ty = b.type;
     let turn = Math.floor(hash(b.tile, 7) * 6) * Math.PI / 3;
-    if (ty === 'lander') {
-      part(g, 'cyl', 0xe9e3d3, 0.3, 0.5, 0.3, 0, 0.42, 0); part(g, 'cone', 0xc9553a, 0.3, 0.3, 0.3, 0, 0.82, 0);
-      for (let i = 0; i < 3; i++) { const a = i * 2.09; part(g, 'box', 0x55524c, 0.05, 0.3, 0.05, Math.cos(a) * 0.34, 0.12, Math.sin(a) * 0.34); }
-      part(g, 'box', glow(0xffcf86), 0.1, 0.1, 0.02, 0, 0.48, 0.3);
-    } else if (ty === 'habitat') {
+    if (ty === 'habitat') {
       part(g, 'box', 0xdccdb0, 0.5, 0.3, 0.4, -0.16, 0.15, -0.08); part(g, 'roof', 0xa8553a, 0.42, 0.22, 0.36, -0.16, 0.41, -0.08).rotation.y = Math.PI / 4;
       part(g, 'box', 0xcfbf9f, 0.3, 0.24, 0.3, 0.32, 0.12, 0.26); part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0.32, 0.33, 0.26).rotation.y = Math.PI / 4;
       part(g, 'box', glow(0xffcf86), 0.1, 0.1, 0.02, -0.16, 0.16, 0.125); part(g, 'box', glow(0xffcf86), 0.08, 0.08, 0.02, 0.32, 0.13, 0.415);
@@ -485,7 +481,6 @@
     const n = v.b.level; v.level = n;
     const scrap = grp => { for (const c of grp.children) if (c.userData.baked) c.geometry.dispose(); };
     scrap(v.pips); while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
-    if (v.b.type === 'lander') return;
     if (v.extras) { scrap(v.extras); v.g.remove(v.extras); }
     v.extras = new THREE.Group(); v.g.add(v.extras);
     if (v.b.type === 'storehouse') {
@@ -678,7 +673,6 @@
     return { hot, wet };
   }
   let firstBorn = true;
-  const GAIN = { forest: 'You clear the forest for timber.', herd: 'You slaughter the herd.', shoal: 'You trawl the shoal until nothing is left.', vein: 'You strip the vein to bare rock.' };
   function drainEvents() {
     let floods = 0; const lost = [];
     for (const e of st.events) {
@@ -931,7 +925,6 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { platform: 'Platform', plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
@@ -946,7 +939,7 @@
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
     $('tools').innerHTML = `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` + CATS[cat].filter(open).map(ty => {
-      const n = LABEL[ty] || DEFS[ty].name;
+      const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
       const isNew = fresh && techOf(ty) === fresh;
       return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
     }).join('') + '</div>';
@@ -1220,12 +1213,11 @@
     }
     const short = b.status === 'nopower' ? ' Short of power.' : '';
     switch (b.type) {
-      case 'lander': return 'Shelters five and gives a little power.';
       case 'habitat': return `Shelters ${e.val}.`;
-      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / S.eatRate(st))} colonists${pct}.${short}`;
-      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
+      case 'farm': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
+      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
       case 'camp': return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
-      case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'mine': return `Cutting ore${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
@@ -1260,7 +1252,6 @@
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded))) return `<p class="dim">${Math.round(t.ore)} ore in the ground${kf === 'vein' ? ', and the only kind electronics can use' : ''}.</p>`;
     return '';
   }
-  const MODE_NOTE = { farm: 'Hard: 60% more, and the soil tires three times as fast.', pasture: 'Hard: slaughter for much more food, until the herd is gone.', dock: 'Hard: fish out the shoal for much more food, until it is gone.', camp: 'Hard: fell a stand at a time for all 120 of its timber. Many times faster, and the forest is gone.', mine: 'Hard: 80% more ore and half as much pollution again. The deposit is finite either way.' };
   function takeRow(t) {
     const c = S.consumable(st, t);
     if (!c) return '';
@@ -1290,27 +1281,26 @@
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type], e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${S.nameOf(b)}${b.type !== 'lander' ? ` <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span>` : ''}</h2><p>${describe(b)}</p>`;
+      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
       if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
       if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
-      if (b.type !== 'lander') {
+      {
         const u = S.canUpgrade(st, t);
         h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
       }
-      if (d.modes) h += `<div class="row"><span class="caps">Work it</span><span class="pr"><button class="${b.hard ? '' : 'on'}" data-a="careful">Carefully</button><button class="${b.hard ? 'on' : ''}" data-a="hard">Hard</button></span></div><p class="faint" style="font-size:13px">${MODE_NOTE[b.type]}</p>`;
       h += landRow(t);
       if (d.jobs) h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) { const why = S.whyNotMachine(st, b); h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`; }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
       h += takeRow(t);
-      if (b.type !== 'lander') h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
-      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool, or works them hard for meat.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
+      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
         : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
         : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.' }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
@@ -1329,8 +1319,6 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
-      if (act === 'careful') S.setMode(st, b, false);
-      if (act === 'hard') S.setMode(st, b, true);
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);

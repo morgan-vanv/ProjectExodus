@@ -1,6 +1,6 @@
 # Project Exodus
 
-**Tidefall** is a playable prototype: land five colonists on a quiet island, build a colony, and get your people off the world before the sea you raised takes it. Nothing is wrong with the island until you industrialise. How hard you push is up to you.
+**Tidefall** is a playable prototype of an incremental-inspired colony game on a hex island. You start with nothing: fell a forest, raise a habitat, and build a colony whose sites are worth more for what they touch. The world warms only because of what you build and burn, and the sea you raise takes the island tile by tile. The colony runs until everyone is dead or you launch the ship.
 
 Play it at the GitHub Pages URL for this repository. `Tidefall.html` at the same address is the whole game in one file, for passing around.
 
@@ -9,19 +9,20 @@ Play it at the GitHub Pages URL for this repository. `Tidefall.html` at the same
 ```
 npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html
-npm test          # rules smoke test
+npm test          # the rules test
 npm run check     # every browser check in headless Chrome (needs Playwright and Chrome; see tools/shot.mjs)
-npm run bots      # two scripted play styles on seven islands, for balance (MAP=archipelago etc. picks the map)
+node tools/fuzz.js  # seeded random play on every map; same fingerprints before and after a refactor mean the same game
 ```
 
-Pushing to `main` builds and deploys `dist/` to GitHub Pages.
+Pushing to `main` runs the rules test, then builds and deploys `dist/` to GitHub Pages.
 
 ## Layout
 
-- `src/sim.js` holds every rule. It never touches the page, so it runs under Node for bots and tests. It exposes one global, `Sim`.
+- `src/sim.js` holds every rule. It never touches the page, so it runs under Node for tests. It exposes one global, `Sim`.
 - `src/view.js` draws the island with three.js and runs the interface.
 - `src/page.html` is the markup and styles. `build.js` splices the two scripts into it.
-- `tools/` has the bots, the smoke test, and browser checks (`shot.mjs` drives headless Chrome through Playwright; its paths are set up for the machine it was written on).
+- `tools/` has the rules test (`smoke.js`), the fuzzer, and browser checks (`check-*.mjs`, run by `shot.mjs`).
+- `tools/bot.js` holds two scripted players. They predate most of the current rules and are not a guide to balance.
 - `docs/design.md` is the design as it stands.
 
 The long-term home for the game is probably Godot. This prototype is for finding out what is fun.
