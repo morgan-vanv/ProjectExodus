@@ -1450,7 +1450,9 @@
   // Weather is forecast and simply happens. Decisions wait for you. Every option costs something; the last one is always open,
   // and is what happens if you wait too long. Many point at a place on the map (st.dilemma.ti) and change it.
   // What an event asks for and gives grows with the colony, so a choice that mattered at ten people matters at fifty.
-  const big = st => Math.max(1, st.pop / 16);
+  const big = st => Math.max(1, Math.sqrt(st.pop / 16)); // ×2 at 64 people, ×3 at 144: it grows with the colony, but not past what its stores can hold
+  // A boat of castaways is a boat: a few more aboard as the colony grows and its name travels, never more than fifteen.
+  const boatload = st => Math.min(15, 4 + Math.floor(st.pop / 25));
   const sc = (st, n) => Math.max(5, Math.round((n * big(st)) / 5) * 5);
   // An event's tone: 'gift' is all upside (choose one), 'blow' is all downside (choose what it costs), otherwise a trade.
   const EVENTS = {
@@ -1758,11 +1760,11 @@
       options: [
         {
           label: 'Take them all in',
-          cost: st => ({ food: sc(st, 20) }),
+          cost: st => ({ food: 15 * boatload(st) }),
           note: st =>
-            `+${Math.max(4, Math.round(st.pop / 4))} people at once, housed or not. Crowded homes sour the mood, and badly crowded ones kill.`,
+            `+${boatload(st)} people at once, housed or not. Crowded homes sour the mood, and badly crowded ones kill. Every mouth adds to the warming.`,
           run(st) {
-            st.pop += Math.max(4, Math.round(st.pop / 4));
+            st.pop += boatload(st);
           },
         },
         {
@@ -2142,6 +2144,17 @@
         },
         { label: 'Send them off', note: 'Nothing changes hands.', run() {} },
       ],
+    },
+    traders: {
+      name: 'A trading ship',
+      good: true,
+      tone: 'trade',
+      decision: true,
+      trade: true,
+      secs: 75,
+      text: 'A merchant ship has dropped anchor offshore. They will sell what they carry for what you have, at their price, and rarer goods come dear.',
+      w: st => (st.pop >= 8 && st.t - (st.ev.traders ?? -Infinity) >= TRADE_GAP ? goodW(st) * 0.5 : 0),
+      options: [{ label: 'Done trading', note: 'They weigh anchor and move on.', run() {} }],
     },
     strike: {
       name: 'Exhaustion',
@@ -5314,6 +5327,59 @@
     st.ev.active = { id, t: e.dur };
     st.events.push({ type: 'note', kind: e.good ? 'good' : 'bad', text: `${e.name}. ${e.now}` });
   }
+  // A trading ship sells any stock you know for any other, at its worth plus their cut. Its hold is limited, and grows with the colony.
+  const WORTH = { food: 1, timber: 1, stone: 1.5, ore: 2, oil: 3, fuel: 3, steel: 5, propellant: 8, elec: 12, helium: 12, uranium: 25 },
+    MARKUP = 1.4,
+    HOLD = 200,
+    TRADE_GAP = 480; // a trading ship comes rarely, and never twice inside eight minutes
+  const tradeable = st => Object.keys(WORTH).filter(r => resKnown(st, r));
+  const tradeRate = (want, pay) => (WORTH[want] / WORTH[pay]) * MARKUP;
+  function tradeHold(st) {
+    const d = st.dilemma;
+    if (!d || !EVENTS[d.id].trade) return 0;
+    if (d.hold === undefined) d.hold = sc(st, HOLD);
+    return d.hold;
+  }
+  function tradeQuote(st, want, pay, qty) {
+    qty = Math.max(0, Math.floor(qty || 0));
+    const out = { qty, cost: 0, worth: 0, room: 0, why: '' };
+    if (!st.dilemma || !EVENTS[st.dilemma.id].trade) return { ...out, why: 'No traders here' };
+    if (!WORTH[want] || !WORTH[pay] || !resKnown(st, want) || !resKnown(st, pay)) return { ...out, why: 'Pick what you want and what you pay with' };
+    if (want === pay) return { ...out, why: 'Pick two different goods' };
+    out.cost = Math.ceil(qty * tradeRate(want, pay) - 1e-9);
+    out.worth = qty * WORTH[want];
+    out.room = Math.max(0, Math.floor(capOf(st, want) - st.res[want]));
+    const hold = tradeHold(st);
+    out.why =
+      qty <= 0
+        ? 'Choose how much'
+        : qty > out.room
+          ? `Your stores have room for ${out.room} ${RES[want].name.toLowerCase()}`
+          : out.worth > hold + 1e-9
+            ? `They only have ${Math.floor(hold / WORTH[want])} ${RES[want].name.toLowerCase()} left to sell`
+            : st.res[pay] + 1e-9 < out.cost
+              ? `Need ${Math.ceil(out.cost - st.res[pay])} more ${RES[pay].name.toLowerCase()}`
+              : '';
+    return out;
+  }
+  // The most you can take in one trade: limited by their hold, your stores and your purse.
+  function tradeMax(st, want, pay) {
+    if (!WORTH[want] || !WORTH[pay] || want === pay) return 0;
+    const room = Math.floor(capOf(st, want) - st.res[want]),
+      hold = Math.floor(tradeHold(st) / WORTH[want] + 1e-9),
+      purse = Math.floor(st.res[pay] / tradeRate(want, pay) + 1e-9);
+    return Math.max(0, Math.min(room, hold, purse));
+  }
+  function trade(st, want, pay, qty) {
+    const q = tradeQuote(st, want, pay, qty);
+    if (q.why) return false;
+    st.res[pay] -= q.cost;
+    gain(st, want, q.qty);
+    st.dilemma.hold -= q.worth;
+    st.stats.traded = (st.stats.traded || 0) + q.worth;
+    st.events.push({ type: 'log', text: `Traded ${q.cost} ${RES[pay].name.toLowerCase()} for ${q.qty} ${RES[want].name.toLowerCase()}.` });
+    return true;
+  }
   const optCost = (st, o) => (typeof o.cost === 'function' ? o.cost(st) : o.cost || {});
   const optNote = (st, o) => (typeof o.note === 'function' ? o.note(st) : o.note || '');
   const dilemmaCost = (st, i) => (st.dilemma ? optCost(st, EVENTS[st.dilemma.id].options[i]) : {});
@@ -5377,7 +5443,11 @@
         ev.count++;
         ev.last = id;
         if (E.decision) {
-          st.dilemma = { id, expires: st.t + DECISION_SECS, ti: t ? t.i : -1 };
+          st.dilemma = { id, expires: st.t + (E.secs || DECISION_SECS), secs: E.secs || DECISION_SECS, ti: t ? t.i : -1 };
+          if (E.trade) {
+            tradeHold(st);
+            ev.traders = st.t;
+          }
           st.events.push({ type: 'decision', id, tile: t || null });
         } else {
           ev.pending = { id, t: E.lead };
@@ -6190,6 +6260,14 @@
     dilemmaCost,
     whyNotDilemma,
     resolveDilemma,
+    WORTH,
+    MARKUP,
+    tradeable,
+    tradeRate,
+    tradeHold,
+    tradeQuote,
+    tradeMax,
+    trade,
     LEVELUP,
     STORE_NAMES,
     STORE_TECH,

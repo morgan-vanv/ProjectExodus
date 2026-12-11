@@ -3094,5 +3094,36 @@ for (const id of Object.keys(S.EVENTS)) {
     'words: research cards state real figures',
   );
 }
+// the trading ship: rare goods cost more of common ones, their hold runs out, and your stores cap what you take
+{
+  const st = S.create(5);
+  S.settle(st);
+  for (const t in S.TECH) st.tech[t] = true;
+  st.pop = 32;
+  for (const k in st.res) st.res[k] = k === 'uranium' ? 0 : 290;
+  st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
+  const hold = S.tradeHold(st);
+  check(hold === Math.round((200 * Math.sqrt(2)) / 5) * 5, `trade: hold grows with the colony (${hold})`);
+  const q = S.tradeQuote(st, 'uranium', 'food', 8);
+  check(q.cost === Math.ceil(8 * 25 * 1.4) && !q.why, `trade: 8 uranium costs ${q.cost} food (${q.why})`);
+  check(S.tradeQuote(st, 'uranium', 'food', 9).why, 'trade: cannot pay for 9 uranium with 290 food');
+  check(S.tradeMax(st, 'uranium', 'food') === 8, `trade: max uranium for food is ${S.tradeMax(st, 'uranium', 'food')}`);
+  check(S.trade(st, 'uranium', 'food', 8) && st.res.uranium === 8 && st.res.food === 290 - 280, 'trade: goods change hands');
+  check(Math.abs(st.dilemma.hold - (hold - 200)) < 1e-9, 'trade: their hold empties');
+  st.pop = 480;
+  const boat = S.EVENTS.castaways.options[0];
+  check(boat.note(st).startsWith('+15 people') && S.optCost(st, boat).food === 225, `castaways: a late boat is still a boat (${boat.note(st).slice(0, 12)})`);
+  st.pop = 32;
+  check(S.tradeQuote(st, 'food', 'food', 5).why && S.tradeQuote(st, 'stone', 'steel', 400).why, 'trade: same goods, or more than your stores hold, refused');
+  check(!S.trade(st, 'steel', 'timber', 20), 'trade: cannot buy past their hold');
+  st.dilemma = null;
+  st.ev.traders = st.t;
+  check(S.EVENTS.traders.w(st) === 0, 'trade: no second ship inside eight minutes');
+  st.t += 481;
+  check(S.EVENTS.traders.w(st) > 0, 'trade: ships come again later');
+  st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
+  check(S.resolveDilemma(st, 0) && !st.dilemma && !S.tradeQuote(st, 'food', 'timber', 5).cost, 'trade: they leave');
+  ran++;
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
