@@ -3019,6 +3019,7 @@
     }
     const E = EVENTS[d.id],
       lock = o => (o.need ? o.need(st) : '');
+    if (E.trade) return renderTrade(el, d, E);
     const sig = d.id + '|' + E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('');
     if (sig !== sigCard) {
       sigCard = sig;
@@ -3034,8 +3035,71 @@
           .join('') +
         '<div id="cardBar"><i></i></div>';
     }
-    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / S.DECISION_SECS) * 100}%`;
+    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
   }
+  // The trading ship: pick what you want, what you pay with and how much. Rarer goods cost more of commoner ones.
+  let tWant = null,
+    tPay = null,
+    tQty = 0;
+  const tStep = r => (S.WORTH[r] >= 10 ? 1 : S.WORTH[r] >= 3 ? 5 : 10);
+  const rateText = (want, pay) => {
+    const x = S.tradeRate(want, pay);
+    return x >= 1
+      ? `1 ${RES[want].name.toLowerCase()} costs ${+x.toFixed(x < 10 ? 1 : 0)} ${RES[pay].name.toLowerCase()}`
+      : `${+(1 / x).toFixed(1 / x < 10 ? 1 : 0)} ${RES[want].name.toLowerCase()} for 1 ${RES[pay].name.toLowerCase()}`;
+  };
+  function renderTrade(el, d, E) {
+    const goods = S.tradeable(st);
+    if (!goods.includes(tWant)) tWant = null;
+    if (!goods.includes(tPay) || tPay === tWant) tPay = null;
+    const max = tWant && tPay ? S.tradeMax(st, tWant, tPay) : 0;
+    if (tWant && tPay && !tQty) tQty = Math.min(max, tStep(tWant)) || tStep(tWant);
+    const q = tWant && tPay ? S.tradeQuote(st, tWant, tPay, tQty) : null,
+      hold = S.tradeHold(st);
+    const sig = ['T', d.id, tWant, tPay, tQty, q && q.why, q && q.cost, Math.round(hold), max].join('|');
+    if (sig !== sigCard) {
+      sigCard = sig;
+      const chip = (r, attr, on, off) =>
+        `<button class="tchip${on ? ' on' : ''}${off ? ' no' : ''}" data-${attr}="${r}" style="--c:${RCOL[r]}"><span>${RES[r].name}</span><small>×${S.WORTH[r]}</small></button>`;
+      el.innerHTML =
+        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="tlab caps">You want</div><div class="tchips">${goods.map(r => chip(r, 'tw', r === tWant, false)).join('')}</div>` +
+        `<div class="tlab caps">You pay with</div><div class="tchips">${goods.map(r => chip(r, 'tp', r === tPay, r === tWant)).join('')}</div>` +
+        (q
+          ? `<div class="trow"><span class="trate">${rateText(tWant, tPay)}</span><span class="tqty"><button class="step" data-tq="-1" aria-label="Less">−</button><span class="num">${tQty}</span><button class="step" data-tq="1" aria-label="More">+</button><button class="link" data-tq="max">Max ${max}</button></span></div>` +
+            `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
+          : `<p class="faint">${tWant ? 'Now pick what you pay with.' : 'Pick something you want. The number is what it is worth: rarer goods cost more of commoner ones, and they take a cut.'}</p>`) +
+        `<div class="thold"><span class="caps">Left in their hold</span><span class="tbar"><b style="width:${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%"></b></span></div>` +
+        E.options.map((o, i) => `<button class="opt" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))} <span class="faint">This is what happens if you wait.</span></small></button>`).join('') +
+        '<div id="cardBar"><i></i></div>';
+    }
+    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
+  }
+  $('card').addEventListener('click', ev => {
+    const w = ev.target.closest('[data-tw]'),
+      p = ev.target.closest('[data-tp]'),
+      q = ev.target.closest('[data-tq]'),
+      go = ev.target.closest('[data-trade]');
+    if (!(w || p || q || go)) return;
+    ev.stopPropagation();
+    if (w) {
+      tWant = w.dataset.tw;
+      tQty = 0;
+      if (tPay === tWant) tPay = null;
+    } else if (p && !p.classList.contains('no')) {
+      tPay = p.dataset.tp;
+      tQty = 0;
+    } else if (q && tWant && tPay) {
+      const max = S.tradeMax(st, tWant, tPay),
+        k = tStep(tWant);
+      tQty = q.dataset.tq === 'max' ? max : Math.max(k, tQty + k * +q.dataset.tq);
+    } else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
+      tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay)) || tStep(tWant);
+      drainEvents();
+      hud(true);
+    }
+    renderCard();
+  }, true);
   $('card').onclick = ev => {
     const b = ev.target.closest('[data-o]');
     if (!b || b.classList.contains('no')) return;
