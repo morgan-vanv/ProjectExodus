@@ -225,49 +225,60 @@
   };
   const FRESH = { river: 0x58b4e0, lake: 0x4fa6d8, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) };
   // The sea carries a faint pattern of wave crests that drifts across it.
-  let waveTex = null;
-  function waves() {
-    if (waveTex) return waveTex;
+  // Moving water, without a picture of waves. Both patterns are sums of whole-number sine waves, so they tile with no seam.
+  const RIVER_W = 0.5;
+  function ripple(size, terms, shade) {
     const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#d6d6d6';
-    g.fillRect(0, 0, 256, 256);
-    let seed = 11;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
-    g.lineCap = 'round';
-    for (let i = 0; i < 26; i++) {
-      const x = rnd() * 256,
-        y = rnd() * 256,
-        w = 26 + rnd() * 40,
-        lift = 3 + rnd() * 4;
-      for (const [ox, oy] of [
-        [0, 0],
-        [256, 0],
-        [-256, 0],
-        [0, 256],
-        [0, -256],
-      ]) {
-        // each crest is drawn again past every edge, so that the pattern tiles without a seam
-        g.strokeStyle = 'rgba(255,255,255,.95)';
-        g.lineWidth = 2.4;
-        g.beginPath();
-        g.moveTo(x + ox - w / 2, y + oy);
-        g.quadraticCurveTo(x + ox, y + oy - lift, x + ox + w / 2, y + oy);
-        g.stroke();
-        g.strokeStyle = 'rgba(120,120,120,.5)';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(x + ox - w / 2, y + oy + 4);
-        g.quadraticCurveTo(x + ox, y + oy + 4 - lift, x + ox + w / 2, y + oy + 4);
-        g.stroke();
+    c.width = c.height = size;
+    const g = c.getContext('2d'),
+      img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        let v = 0;
+        for (const [kx, ky, ph, w] of terms) v += w * Math.sin(((kx * x + ky * y) / size) * 6.2832 + ph);
+        const k = shade(v),
+          i = (y * size + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
+        img.data[i + 3] = 255;
       }
-    }
-    waveTex = new THREE.CanvasTexture(c);
-    waveTex.wrapS = waveTex.wrapT = THREE.RepeatWrapping;
-    waveTex.repeat.set(9, 9);
-    return waveTex;
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
   }
+  // the sea's surface: a soft swell, used only to bend the light, so that highlights travel over flat water
+  let swellTex = null;
+  const swell = () =>
+    swellTex ||
+    (swellTex = ripple(
+      128,
+      [
+        [1, 2, 0, 1],
+        [-2, 1, 1.3, 0.8],
+        [3, -1, 2.1, 0.5],
+        [2, 3, 4.0, 0.4],
+      ],
+      v => 128 + v * 40,
+    ));
+  // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
+  const flowTex = {};
+  const flowOf = key => {
+    if (!flowTex[key]) {
+      const t = ripple(
+        128,
+        [
+          [4, 1, 0, 1],
+          [7, -1, 1.7, 0.6],
+          [3, 0, 3.1, 0.7],
+        ],
+        v => 205 + v * 20, // soft bands of lighter water, long in the direction of travel
+      );
+      t.repeat.set(1, 0.7);
+      flowTex[key] = t;
+    }
+    return flowTex[key];
+  };
+  const FLOW = { in: () => flowOf('in'), out: () => flowOf('out') };
   const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
     murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
     slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
@@ -455,6 +466,13 @@
     drawer = false;
   const topY = t => S.groundLevel(t) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
+  // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
+  const SEABED = [0x9aa888, 0x5f8f7c, 0x2c5560];
+  const shoreDist = t => {
+    const ring = S.nbrs(st, t).filter(Boolean);
+    if (ring.some(n => n.terrain !== 'sea')) return 1;
+    return ring.some(n => S.nbrs(st, n).some(m => m && m.terrain !== 'sea')) ? 2 : 3;
+  };
   function railArms(t) {
     const arms = S.nbrs(st, t)
       .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
@@ -572,7 +590,9 @@
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
-    t.v.base.setHex(wetT ? 0x6d6753 : COLOR[t.terrain]).offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
+    t.v.base
+      .setHex(t.terrain === 'sea' ? SEABED[Math.min(2, shoreDist(t) - 1)] : wetT && t.terrain === 'lake' ? 0x6d6753 : COLOR[t.terrain])
+      .offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -632,27 +652,81 @@
       }
     }
     if (wetT) {
-      // a bed cut below the banks, water filling it edge to edge, and a little movement on top
       const lake = t.terrain === 'lake';
-      // Depth: a dark bed, a deeper channel down the middle of it, and clear water over both. Each tile's water has its own
-      // colour, so that it can run brown in a dry spell and murky when something upstream fouls it.
-      part(d, 'hex', 0x2c5f78, 0.95, 0.03, 0.95, 0, 0.015, 0).castShadow = false;
-      part(d, 'cyl', 0x1f4a61, lake ? 0.55 : 0.42, 0.012, lake ? 0.55 : 0.42, 0, 0.034, 0).castShadow = false;
+      // every tile of fresh water has its own colour: brown in a dry spell, murky when something upstream fouls it
       const wm = new THREE.MeshPhongMaterial({
         color: lake ? FRESH.lake : FRESH.river,
         transparent: true,
-        opacity: lake ? 0.74 : 0.7,
+        opacity: lake ? 0.74 : 0.86,
         shininess: 80,
         specular: 0xbfe6f5,
         flatShading: true,
         depthWrite: false,
       });
-      const wmesh = part(d, 'hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
-      wmesh.castShadow = false;
-      wmesh.renderOrder = 1;
-      t.v.fresh = { m: wm, lake, mesh: wmesh };
+      t.v.fresh = { m: [wm], lake, mesh: null };
+      const loose = (geo, m, sx, sy, sz, x, y, z, yaw) => {
+        const k = part(d, geo, m, sx, sy, sz, x, y, z);
+        k.rotation.y = yaw || 0;
+        k.castShadow = false;
+        return k;
+      };
+      if (lake) {
+        // a pond: a dark bed, a deeper middle, and clear water over both
+        loose('hex', 0x2c5f78, 0.95, 0.03, 0.95, 0, 0.015, 0);
+        loose('cyl', 0x1f4a61, 0.55, 0.012, 0.55, 0, 0.034, 0);
+        t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
+        t.v.fresh.mesh.renderOrder = 1;
+        for (let i = 0; i < 2; i++) {
+          const a = hash(t, i + 2) * 6.28;
+          loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
+        }
+      } else {
+        // A river is a channel, not a flooded tile: it comes in from each tile that drains into this one, meets in the middle,
+        // and leaves toward the tile it drains to. Earth banks stand either side of it, the bed is dark below it,
+        // and the surface carries a pattern that runs the way the water does.
+        const arm = (n, out) => {
+          const dx = n.x - t.x,
+            dz = n.z - t.z,
+            L = Math.hypot(dx, dz),
+            ux = dx / L,
+            uz = dz / L,
+            len = L / 2,
+            yaw = Math.atan2(ux, uz),
+            mid = len / 2;
+          const m = wm.clone();
+          m.map = out ? FLOW.out() : FLOW.in();
+          t.v.fresh.m.push(m);
+          loose('box', 0x23495c, RIVER_W + 0.1, 0.02, len, ux * mid, 0.01, uz * mid, yaw); // the bed, a little wider than the water
+          loose('box', m, RIVER_W, 0.03, len, ux * mid, 0.035, uz * mid, yaw).renderOrder = 1;
+          for (const k of [-1, 1]) {
+            // the banks: a low shoulder of earth and a lip of grass, so that the water sits down in a trough
+            const o = (RIVER_W / 2 + 0.1) * k;
+            loose('box', 0x6d5f47, 0.12, 0.09, len, ux * mid - uz * o, 0.045, uz * mid + ux * o, yaw);
+            loose('box', 0x7c9a55, 0.1, 0.05, len, ux * mid - uz * (o + 0.1 * k), 0.025, uz * mid + ux * (o + 0.1 * k), yaw);
+          }
+          return { ux, uz };
+        };
+        const ins = S.nbrs(st, t).filter(n => n && n.down === t.i && (n.river || n.terrain === 'lake')),
+          to = t.down >= 0 ? st.list[t.down] : null;
+        for (const n of ins) arm(n, false);
+        // where the arms meet: a round pool, with its own bank
+        loose('cyl', 0x23495c, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
+        const pool = wm.clone();
+        pool.map = FLOW.out();
+        t.v.fresh.m.push(pool);
+        loose('cyl', pool, RIVER_W / 2, 0.03, RIVER_W / 2, 0, 0.036, 0).renderOrder = 1;
+        if (to) {
+          const { ux, uz } = arm(to, true);
+          const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
+          if (drop > 0.1) {
+            const f = part(d, 'box', fallMat, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
+            f.rotation.y = Math.atan2(ux, uz);
+            f.castShadow = false;
+          }
+        }
+      }
       for (const n of S.nbrs(st, t)) {
-        if (!n || n.flooded || n.river || n.terrain === 'lake') continue;
+        if (!n || n.flooded || n.river || n.terrain === 'lake' || !lake) continue;
         const dx = n.x - t.x,
           dz = n.z - t.z,
           L = Math.hypot(dx, dz),
@@ -664,33 +738,15 @@
         }
         if (hash(n, t.i) > 0.45) part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, ux * 0.7 - uz * 0.05, 0.16, uz * 0.7 + ux * 0.05);
       }
-      if (lake) {
-        for (let i = 0; i < 2; i++) {
-          const a = hash(t, i + 2) * 6.28;
-          part(d, 'cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4).castShadow = false;
+      if (!lake)
+        for (let i = 0; i < 5; i++) {
+          // stones and reeds on the open ground of a river tile, clear of the channel
+          const a = hash(t, i + 40) * 6.28,
+            r = 0.62 + hash(t, i + 50) * 0.2,
+            sz = 0.05 + hash(t, i + 60) * 0.05;
+          if (i < 3) part(d, 'rock', 0x8f8a78, sz, sz * 0.7, sz, Math.cos(a) * r, 0.03, Math.sin(a) * r);
+          else part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, Math.cos(a) * r, 0.11, Math.sin(a) * r);
         }
-      } else if (t.down >= 0) {
-        const n = st.list[t.down],
-          dx = n.x - t.x,
-          dz = n.z - t.z,
-          L = Math.hypot(dx, dz),
-          ux = dx / L,
-          uz = dz / L;
-        const drop = topY(t) - (n.terrain === 'sea' || n.flooded ? st.sea * H - 0.07 : topY(n));
-        if (drop > 0.1) {
-          const f = part(d, 'box', fallMat, 0.56, drop, 0.05, ux * 0.86, 0.07 - drop / 2, uz * 0.86);
-          f.rotation.y = Math.atan2(ux, uz);
-          f.castShadow = false;
-        }
-        const fl = (t.v.flow = { ux, uz, m: [] });
-        for (let i = 0; i < 6; i++) {
-          const s = new THREE.Mesh(GEO.box, streakMat);
-          s.scale.set(0.2, 0.008, i < 3 ? 0.03 : 0.018);
-          s.rotation.y = Math.atan2(-uz, ux);
-          d.add(s);
-          fl.m.push(s);
-        }
-      }
     }
     if (t.kelp)
       for (const [x, z, hh] of [
@@ -1554,9 +1610,10 @@
       GEO.hex,
       new THREE.MeshPhongMaterial({
         color: 0x2f86a6,
-        map: waves(),
+        bumpMap: swell(),
+        bumpScale: 0.35,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.6,
         shininess: 90,
         specular: 0x9fd8ee,
         depthWrite: false,
@@ -2810,10 +2867,7 @@
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
-    water.material.color
-      .copy(SEA0)
-      .lerp(SEA1, k * 0.85)
-      .multiplyScalar(1.16); // the wave pattern darkens it a little; this gives that back
+    water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -5027,7 +5081,13 @@
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
-    if (waveTex) waveTex.offset.set(time * 0.006, Math.sin(time * 0.25) * 0.012 + time * 0.002); // the swell drifts, and breathes
+    if (swellTex) {
+      swellTex.repeat.set(7, 7);
+      swellTex.offset.set(time * 0.012, time * 0.007);
+    }
+    // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
+    if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
+    if (flowTex.in) flowTex.in.offset.y -= dt * (droughtOn ? 0.05 : 0.55);
     water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
     water.position.y = (wy + BOT) / 2;
 
@@ -5079,7 +5139,7 @@
       const v = t.v,
         m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
-      m.color.copy(v.base).lerp(WET, v.wet * 0.75);
+      m.color.copy(v.base).lerp(WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.75)); // drowned land goes dark; the sea floor keeps its own colour
       if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
         m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) {
@@ -5112,11 +5172,12 @@
           f = v.foul;
         f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
-          const c = v.fresh.m.color;
-          c.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
-          if (t.poll > 0.02) c.lerp(FRESH.murk, Math.min(0.9, t.poll * 2.2));
-          v.fresh.m.opacity = (v.fresh.lake ? 0.74 : 0.7) + Math.min(0.22, t.poll * 0.6); // fouled water is cloudy: the bed goes out of sight
-          v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
+          for (const m of v.fresh.m) {
+            m.color.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
+            if (t.poll > 0.02) m.color.lerp(FRESH.murk, Math.min(0.9, t.poll * 2.2));
+            m.opacity = (v.fresh.lake ? 0.74 : 0.86) + Math.min(0.12, t.poll * 0.6); // fouled water is cloudy: the bed goes out of sight
+          }
+          if (v.fresh.mesh) v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
         }
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
@@ -5143,15 +5204,6 @@
         v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t);
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
-      if (v.flow)
-        v.flow.m.forEach((s, i) => {
-          const k = (time * (i < 3 ? 0.3 : 0.47) + i / 3 + hash(t, i) * 0.3) % 1, // the thin ones run faster: the middle of a river does
-            off = i < 3 ? (i - 1) * 0.26 : (i - 4) * 0.12 + Math.sin(time * 1.1 + i) * 0.03,
-            a = (k - 0.5) * 1.5;
-          s.visible = !droughtOn;
-          s.position.set(v.flow.ux * a - v.flow.uz * off, 0.078, v.flow.uz * a + v.flow.ux * off);
-          s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k);
-        });
       if (v.shoal) {
         v.shoal.position.y = wy - topY(t) + 0.03;
         v.shoal.rotation.y = time * 0.5 + t.q;
@@ -5435,6 +5487,11 @@
     pick(t) {
       sel = t;
       renderInsp();
+    },
+    look(t, dist) {
+      cam.target.x = t.x;
+      cam.target.z = t.z;
+      if (dist) cam.dist = dist;
     },
     get view() {
       return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
