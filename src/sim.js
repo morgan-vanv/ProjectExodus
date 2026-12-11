@@ -62,7 +62,7 @@
     smelter: { name: 'Smelter', cost: { timber: 50, ore: 60 }, jobs: 6, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
     arc: { name: 'Electric smelter', cost: { steel: 120, elec: 60 }, jobs: 10, need: 4, out: 'steel', inp: { ore: 0.45 }, on: LAND, tech: 'arc', blurb: 'Smelts ore with power alone: no fuel, no smoke. Needs a great deal of power beside it.' },
     factory: { name: 'Electronics works', cost: { steel: 150, stone: 60 }, jobs: 20, need: 2, out: 'elec', inp: { steel: 0.15, ore: 0.15 }, on: LAND, tech: 'electronics', warm: 0.002, blurb: 'Steel and ore into electronics. Wants a smelter and a lab beside it, and is the last step of the chain from the mine.' },
-    kiln: { name: 'Charcoal kiln', cost: { timber: 50 }, jobs: 2, out: 'fuel', inp: { timber: 0.25 }, on: LAND, tech: 'charcoal', warm: 0.003, blurb: 'Burns timber down to fuel. Best with a foresters camp beside it.' },
+    kiln: { name: 'Charcoal kiln', cost: { timber: 50 }, jobs: 2, top: 2, out: 'fuel', inp: { timber: 0.25 }, on: LAND, tech: 'charcoal', warm: 0.003, blurb: 'Burns timber down to fuel. Best with a foresters camp beside it. A kiln goes no higher than level 2.' },
     pit: { name: 'Coal pit', cost: { timber: 80 }, jobs: 3, need: 1, hand: true, out: 'fuel', on: ['hill'], tech: 'mining', warm: 0.005, blurb: 'Digs fuel straight out of a coal seam until it is gone. The first level is dug by hand; each level above it needs power. Cheap, dense and filthy.' },
     burner: { name: 'Steam engine', cost: { timber: 40, ore: 50 }, jobs: 2, on: LAND, tech: 'steam', warm: 0.008, blurb: 'Eight power a level for the sites beside it, burning fuel. Works anywhere, and smokes.' },
     turbine: { name: 'Wind turbine', cost: { steel: 60, elec: 30 }, on: LAND, tech: 'wind', blurb: 'Clean power for the sites beside it. Stronger the higher it stands. Still in a calm.' },
@@ -435,7 +435,7 @@
   const tierOfStore = b => (b && b.type === 'storehouse' ? (b.eff || 1) : 0); // the level it is working at: 1 if it has no power
   const TRACK = { each: 0.05, max: 0.5 }, SINK = { per: 60, reach: 2 }; // a line of track adds 5% a tile, to +50%; a logistics hub adds +100% for every 60 power it swallows, and reaches two tiles
   const eatRate = st => (has(st, 'rationing') ? 0.08 : 0.1) * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
-  const topLevel = (st, b) => (MAXLVL + (b.type === 'habitat' && has(st, 'apartments') ? 1 : 0));
+  const topLevel = (st, b) => DEFS[b.type].top || (MAXLVL + (b.type === 'habitat' && has(st, 'apartments') ? 1 : 0));
   const SUB_CAP = [10, 20, 30]; // what a substation can hand on, by level. Its reach in tiles is its level.
   const CABLE = { reach: 6, steel: 10 };
   const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -938,7 +938,7 @@
     const b = tile && tile.b;
     if (!b) return { ok: false, why: 'Nothing to add to' };
     if (tile.flooded && DEFS[b.type].on[0] !== 'water') return { ok: false, why: 'Under water' };
-    if (b.level >= topLevel(st, b)) return { ok: false, why: b.type === 'habitat' && !has(st, 'apartments') ? 'Level 4 needs research: Apartments' : `Level ${topLevel(st, b)} is as far as one site goes` };
+    if (b.level >= topLevel(st, b)) return { ok: false, why: b.type === 'habitat' && !has(st, 'apartments') ? `Level 4 needs research: ${TECH.apartments.name}` : `Level ${topLevel(st, b)} is as far as one site goes` };
     if (b.type === 'storehouse' && b.level < MAXLVL) { const need = STORE_TECH[b.level]; if (!has(st, need)) return { ok: false, why: `A ${STORE_NAMES[b.level].toLowerCase()} needs research: ${TECH[need].name}` }; }
     else if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
     const why = missing(st, upgradeCost(st, b));

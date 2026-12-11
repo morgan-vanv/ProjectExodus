@@ -494,6 +494,13 @@ for (const id of Object.keys(S.EVENTS)) {
   check(/4, then 8, then 16/.test(S.DEFS.lab.blurb), 'words: the lab card states its crews');
   console.log('lab crews checked');
 }
+// a kiln stops at level 2
+{
+  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); st.tech.construction = true; st.pop = 40; const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
+  const k = S.place(st, 'kiln', st.list.find(t => S.canPlace(st, 'kiln', t).ok)); fill(); S.upgrade(st, k.tile); fill();
+  check(k.level === 2 && !S.canUpgrade(st, k.tile).ok && /Level 2 is as far/.test(S.canUpgrade(st, k.tile).why), `kiln: stops at level 2 (${S.canUpgrade(st, k.tile).why})`);
+  check(/no higher than level 2/.test(S.DEFS.kiln.blurb), 'words: the kiln card states its limit');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS, has = (txt, re) => re.test(txt);
