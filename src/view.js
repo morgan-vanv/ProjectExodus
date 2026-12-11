@@ -962,7 +962,7 @@
     if (d) {
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
-      if (d.need) facts.push(`<span><i>power</i> ${d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
+      if (d.need) facts.push(`<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
@@ -1182,8 +1182,8 @@
     switch (b.type) {
       case 'lander': return 'Shelters five and gives a little power.';
       case 'habitat': return `Shelters ${e.val}.`;
-      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
-      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
+      case 'farm': return `${b.hard ? 'Worked hard. ' : ''}Feeds about ${Math.round(e.val * b.out * vb * (b.hard ? S.HARD.farm : 1) / S.eatRate(st))} colonists${pct}.${short}`;
+      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}${b.hard ? ', and more while the stock lasts' : ''}.${short}`;
       case 'camp': return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
       case 'mine': return `Cutting ore${b.hard ? ' hard' : ''}${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
@@ -1196,7 +1196,7 @@
       case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
       case 'kiln': return `Burning timber down to fuel${pct}.`;
-      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / (S.has(st, 'rationing') ? 0.06 : 0.075))} colonists${pct}.${short}`;
+      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
       case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc': return `Smelting steel with power alone${pct}.${short}`;
@@ -1211,7 +1211,7 @@
     return d.blurb;
   }
   function consumeRow(t) {
-    if (t.terrain === 'forest' && !t.flooded) return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} hold${t.stand < 0.3 ? '' : 's'} about ${Math.round(t.stand * S.WOOD)} timber${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
+    if (t.terrain === 'forest' && !t.flooded) return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
