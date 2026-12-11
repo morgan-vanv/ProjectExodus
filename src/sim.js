@@ -78,6 +78,7 @@
     pad: { name: 'Launch pad', cost: { stone: 150, steel: 120 }, jobs: 24, need: 3, on: ['hill'], tech: 'rocketry', unique: true, blurb: 'High ground only. Its crew hauls stock into the ship and assembles it.' },
   };
   const BUILD_ORDER = ['boat', 'well', 'rig', 'habitat', 'farm', 'pasture', 'dock', 'camp', 'wheel', 'lab', 'storehouse', 'pub', 'sawmill', 'greenhouse', 'substation', 'tidal', 'dam', 'kiln', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'turbine', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
+  const DIGS = ['quarry', 'mine', 'pit', 'bore', 'umine']; // sites that work rock: one beside another takes the rock the other would have had
   const SOURCES = ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion'];
   const FIRE = { burner: { p: 8, f: 0.05 }, oilplant: { p: 20, f: 0.12 } }; // engines that burn fuel: power a level, fuel a second a level
   const PUB = { food: 5 / 60, lift: 25, mood: 0.03, moodMax: 0.15 }; // food a second a level; percent for crews beside it; mood for each habitat beside one
@@ -662,7 +663,7 @@
       val = tile.ore > 0 ? 0.2 * level * (tile.feat === 'vein' ? 1.6 : 1) : 0;
       if (tile.feat === 'vein') pips.push({ good: true, text: 'on a vein: richer, and feeds electronics' });
       pips.push(tile.ore > 0 ? { good: tile.ore > 60, text: `${Math.round(tile.ore)} ore left here` } : { good: false, text: 'worked out' });
-      const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !n.b); add(rock.length * 20, 'rock around it', []);
+      const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type))); add(rock.length * 20, 'rock around it that nothing else is digging', []);
     } else if (type === 'smelter') {
       val = 0.26 * level;
     } else if (type === 'arc') {
@@ -680,7 +681,7 @@
       val = 0.08 * level;
     } else if (type === 'quarry') {
       val = 0.22 * level;
-      const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !n.b); add(rock.length * 20, 'rock around it', []);
+      const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type))); add(rock.length * 20, 'rock around it that nothing else is digging', []);
     } else if (type === 'bore') {
       val = tile.feat === 'helium' && tile.ore > 0 ? 0.12 * level : 0;
       pips.push(val ? { good: tile.ore > 60, text: `${Math.round(tile.ore)} helium left here` } : { good: false, text: 'no helium here' });

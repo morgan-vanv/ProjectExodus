@@ -516,7 +516,7 @@
   function newGame(s, map) {
     seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
     st = S.create(seed, mapId); buildWorld();
-    $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('An untouched island. Nobody is here yet.'); cat = 'Homes';
+    $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('An untouched island. Nobody is here yet.'); cat = 'Town';
     renderInsp(); hud(true); save();
   }
   function loadGame() {
@@ -862,7 +862,7 @@
     if (tool) refreshOverlay();
     // what needs attention
     const al = [], site = status => { const b = st.bld.find(b => b.status === status); return b ? 't' + b.tile.i : ''; };
-    if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kH']);
+    if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kT']);
     if (st.mood < 0.3) al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
     if (st.hunger > 0) al.push(['', st.res.food < 1 ? 'No food. People are going hungry.' : 'Hunger is easing.', 'kF']);
     if (unplug) al.push(['', `${unplug} site${unplug > 1 ? 's have' : ' has'} no power source beside ${unplug > 1 ? 'them' : 'it'}.`, site('unplugged')]);
@@ -887,7 +887,7 @@
       let h = '', bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
-      else if (!st.landed) h = st.res.timber < DEFS.habitat.cost.timber ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.' : 'Now raise a habitat (H). Four colonists move in, and the clock starts.';
+      else if (!st.landed) h = st.res.timber < DEFS.habitat.cost.timber ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.' : 'Now raise a habitat (T). Four colonists move in, and the clock starts.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) { h = 'Your people are going hungry. Build for food, or use up a herd or shoal.'; bad = true; }
       else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
@@ -920,8 +920,8 @@
 
   const LABEL = { plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
-  const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);

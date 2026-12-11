@@ -12,7 +12,7 @@ export default async function (p) {
   await p.screenshot({ path: `start-${tag}-1.png` });
   await p.click('#insp [data-a="take"]'); await p.waitForTimeout(300);
   console.log('felled:', JSON.stringify(await read()));
-  await p.keyboard.press('Escape'); await p.keyboard.press('h'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await p.keyboard.press('t'); await p.waitForTimeout(200);
   [x, y] = await at('meadow'); await p.mouse.click(x, y); await p.waitForTimeout(400); await p.keyboard.press('Escape');
   await p.click('.spd[data-s="4"]'); await p.waitForTimeout(2500);
   console.log('landed:', JSON.stringify(await read()));

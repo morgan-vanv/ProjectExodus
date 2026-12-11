@@ -9,9 +9,9 @@ export default async function (p) {
   await p.screenshot({ path: `tray-${tag}-1.png` });
   await p.mouse.move(size.width / 2, size.height / 3);
   console.log('card hidden:', await p.evaluate(() => document.getElementById('toolCard').hidden));
-  await p.keyboard.press('h'); await p.waitForTimeout(150);
-  console.log('after H:', await cats(), '| tool on:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
-  await p.keyboard.press('h'); console.log('H again:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
+  await p.keyboard.press('t'); await p.waitForTimeout(150);
+  console.log('after T:', await cats(), '| tool on:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
+  await p.keyboard.press('t'); console.log('T again:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
   await p.keyboard.press('Escape'); console.log('esc:', await p.evaluate(() => !document.querySelector('.tool.on') && document.getElementById('toolCard').hidden));
   await p.evaluate(() => { const { st, S } = window.__tidefall; for (const k of Object.keys(st.res)) st.res[k] = 280; for (const id of Object.keys(S.TECH)) st.tech[id] = true; });
   await p.waitForTimeout(700); console.log('all groups:', await cats());
