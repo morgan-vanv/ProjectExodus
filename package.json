@@ -1,8 +1,8 @@
 {
   "name": "project-exodus",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "private": true,
-  "description": "Tidefall: get your people off a dying world. A playable prototype.",
+  "description": "Tidefall: a hex colony game about what you build and what it costs the island. A playable prototype.",
   "scripts": {
     "build": "node build.js",
     "bots": "node tools/bot.js 3,1,5,7,2,4,6",
