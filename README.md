@@ -25,9 +25,3 @@ Pushing to `main` builds and deploys `dist/` to GitHub Pages.
 - `docs/design.md` is the design as it stands.
 
 The long-term home for the game is probably Godot. This prototype is for finding out what is fun.
-
-## Branches
-
-- `main` is the live game and is protected: changes arrive by pull request.
-- `morgan-cooking` and `charles-cooking` are personal test branches. Each is built beside the live game, at `/morgan/` and `/charles/` on the same site, and keeps its own saves. A push to either refreshes its build.
-- Working branches are deleted when their pull request is merged.
