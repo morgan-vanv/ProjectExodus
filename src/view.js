@@ -237,7 +237,16 @@
   );
   const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2);
   RING.rotateX(-Math.PI / 2);
-  const FAMCOL = { fields: 0xcfe07a, homes: 0xf2b27a, learning: 0xc9a3f5, metal: 0xa9c4d8, fuel: 0xf0b040, power: 0xfff0a0, sea: 0x7fd0e8 };
+  const FAMCOL = {
+    fields: 0xcfe07a,
+    homes: 0xf2b27a,
+    learning: 0xc9a3f5,
+    metal: 0xa9c4d8,
+    fuel: 0xf0b040,
+    power: 0xfff0a0,
+    launch: 0x9fd8ff,
+    sea: 0x7fd0e8,
+  };
   const cluMat = Object.fromEntries(
     Object.entries(FAMCOL).map(([k, c]) => [
       k,
@@ -1879,6 +1888,9 @@
       } else if (e.type === 'dieback') {
         decorate(e.tile);
         note('A forest dies in foul air.', 'bad');
+      } else if (e.type === 'herdSick') {
+        decorate(e.tile);
+        note('A herd dies on fouled ground.', 'bad');
       } else if (e.type === 'herdGone') {
         decorate(e.tile);
         note('The last of a herd is slaughtered.', 'warn');
@@ -2315,7 +2327,22 @@
         : low
           ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}`
           : 'Holding';
-    $('seaWords').textContent = fishWords.trim();
+    {
+      // pollution in one line: how much ground is fouled, and where the ocean stands against its lines
+      const ground = st.list.filter(t => !t.flooded && t.terrain !== 'sea' && t.poll > 0.08).length,
+        oc = st.ocean || 0,
+        L = S.POLLUTE.lines,
+        peak = st.oceanPeak || 0;
+      const sea =
+        oc < 0.005
+          ? ''
+          : `The ocean is ${Math.round(oc * 100)}% fouled${oc < L[0] ? ', and still clearing on its own' : peak >= L[2] ? ', past saving' : peak >= L[1] ? ', and will never be clean again' : ', and no longer clears on its own'}.`;
+      $('seaWords').textContent = (
+        fishWords.trim() +
+        (ground ? ` ${ground} tile${ground > 1 ? 's' : ''} of ground fouled.` : '') +
+        (sea ? ' ' + sea : '')
+      ).trim();
+    }
     // the ship
     const showShip = !!st.pad || S.has(st, 'rocketry');
     $('ship').classList.toggle('bare', !st.pad);
@@ -3255,7 +3282,7 @@
     let h = '';
     if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
     if (t.poll > 0.08)
-      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? 'It spreads across the sea and thins the shoals.' : 'It spreads to the ground around it, most of all downhill and down the river.'}</p>`;
+      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
     if (t.terrain === 'marsh' && !t.flooded)
       h +=
         t.settle > 0

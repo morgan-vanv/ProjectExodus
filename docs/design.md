@@ -30,7 +30,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Neighbours.** Each good neighbour adds 25%, 33%, 50% or 100% for each of its levels, summed. `PAIRS` in `src/sim.js` lists who likes whom, and the Clusters guide is drawn from it.
 - **Chains.** A line of production, each step touching the one before, gives every site in it +50% for each other step, on top of neighbour bonuses: mine, smelter (or arc furnace), electronics works; camp (or plantation or grove), sawmill, kiln; well (or rig), refinery, oil-fired plant; deep bore, propellant plant, launch pad; uranium mine, reactor. An idle sawmill breaks its chain.
 - **Storehouse.** A producer touching one is multiplied, and everything touching it counts as a neighbour of everything else touching it.
-- **Clusters.** Three touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make ×1.25; five make ×2. Each family also has a gift at three and at five. Touching through a storehouse counts. Sites that stand on the water (boats, tidal mills, anything on a platform) belong to clusters like any other. The greenhouse is in Fields and the oil rig in Fuel and timber.
+- **Clusters.** Three touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Launch, Sea) make ×1.25; five make ×2. Each family also has a gift at three and at five. Touching through a storehouse counts. Sites that stand on the water (boats, tidal mills, anything on a platform) belong to clusters like any other. The greenhouse is in Fields and the oil rig in Fuel and timber. The pub and the station are in Homes, so a Village can be a mixed district. The uranium mine and the deep drill are in Metal. The deep bore, propellant plant and launch pad are Launch: at three, ship parts are built a quarter faster; at five, its propellant plants use a quarter less helium. Storehouses, substations, carbon capture and the sea pump have no family.
 - **Levels.** Most sites have three; a level does 1, 2, 3 times the work with as many crews, and costs double the last. Each further site of a kind costs a tenth more. Level 3 needs Construction.
 - **Crew.** A part-staffed site makes its share. Seasoned crews make more.
 
@@ -49,7 +49,8 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **The sawmill** (3 crew) makes no timber. Camps, plantations and groves it touches make +100% for each of its levels.
 - **The charcoal kiln** burns 30 timber a minute. See the open question on converters.
 - **Track** can be laid under a site, and a site can stand on track.
-- **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it.
+- **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it. An empty platform can be taken down for half its cost.
+- **Deep drill** (Deep drilling, Horizon): ore without end from under any hill, worked out or not, for a crew of twelve and twenty power a level.
 
 ## The commute
 
@@ -78,8 +79,13 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 - **Warming.** People and industry warm the world; forests, marsh, plantations and groves cool it. Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone if the warming comes back down. No return can be undone by bringing the warming back under 55.
 - **The sea** rises in half levels and takes the lowest tiles first. Boats, rigs, tidal mills and anything on a platform cannot be drowned.
-- **Pollution** (`FOUL` in `src/sim.js`). A dirty site fouls its own tile, and each second a tile hands on a share of what it holds: 8% on land, split by slope (downhill gets five times what uphill does), with the river tile downstream taking most of all; 12% across open water, evenly. The sea does not foul the land. Ground beside a standing source settles at about a fifth fouled, which costs sites there about a third of their yield. Forest, marsh and kelp clean what reaches them faster than bare ground or open sea.
-- **Oil on the water** is its own thing. A spill leaves a slick that drifts to the water around it, lingers for minutes, and fouls the water under it as long as it lasts. Kelp breaks it up.
+- **Pollution** (`POLLUTE` and each site's `foul` in `src/sim.js`) is separate from warming. Every site warms, fouls, or both, by what it does: digging fouls and does not warm; burning warms; refining and electronics foul most.
+  - **Ground.** A working site lays pollution on its own tile and, less with each tile out, on the ground within a fixed range (one to three tiles). Ground climbs toward what is laid on it and never falls on its own. Forest or marsh beside it soaks it up. Ground fouled past 0.8 is scarred: forest and marsh bring it back to 0.4 and no further.
+  - **Fresh water.** A river hands what falls in it downstream every second and does not foul its banks. A marsh on the bank takes out a share. A lake keeps it.
+  - **The sea.** What reaches it spreads to the water around it and thins into one level for the whole ocean. No water is cleaner than the ocean. The ocean heals on its own only below 15%; once past 30% it never falls under 15% again, and past 50% never under 30%. Kelp and reefs bring it down to that floor.
+  - **Who it hurts.** Crops and pasture most. Any other crew on fouled ground loses up to 40% of its work, including the crew of the site that fouled it, until Sanitation. Homes lose rooms and mood. Forests die back. Herds sicken and die. Shoals thin.
+  - Clean-up beyond forest, marsh and kelp is not built yet.
+- **Oil on the water** is its own thing. A spill leaves a slick that drifts, lingers for minutes, and fouls the water under it. Kelp breaks it up.
 - **Three looks:** fouled ground is a grey-brown stain, fouled water a murky olive, and a slick a black sheet with a coloured sheen.
 - **Oil under the sea** is marked by a dark upwelling with slow amber rings, and is found only once Deep survey and Oil power are both known. Oil drilling finds the oil on land.
 - **Climate tools.** Marsh and forest; the carbon capture plant; the sea pump; cloud seeding; kelp; reefs.
@@ -89,7 +95,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 ## Research
 
-56 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+57 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
 
 - A prerequisite is always from one or two eras back. Asking for a project queues everything it stands on.
 - Knowledge costs 20, 50, 100, 180, 300, 450 by era.
