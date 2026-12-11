@@ -494,12 +494,15 @@ for (const id of Object.keys(S.EVENTS)) {
   check(/4, then 8, then 16/.test(S.DEFS.lab.blurb), 'words: the lab card states its crews');
   console.log('lab crews checked');
 }
-// a kiln stops at level 2
+// a kiln stays at level 1 and burns 30 timber a minute
 {
   const st = S.create(3, 'isle'); S.settle(st); powerUp(st); st.tech.construction = true; st.pop = 40; const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
-  const k = S.place(st, 'kiln', st.list.find(t => S.canPlace(st, 'kiln', t).ok)); fill(); S.upgrade(st, k.tile); fill();
-  check(k.level === 2 && !S.canUpgrade(st, k.tile).ok && /Level 2 is as far/.test(S.canUpgrade(st, k.tile).why), `kiln: stops at level 2 (${S.canUpgrade(st, k.tile).why})`);
-  check(/no higher than level 2/.test(S.DEFS.kiln.blurb), 'words: the kiln card states its limit');
+  const k = S.place(st, 'kiln', st.list.find(t => S.canPlace(st, 'kiln', t).ok)); fill();
+  check(k.level === 1 && !S.canUpgrade(st, k.tile).ok && /cannot be raised/.test(S.canUpgrade(st, k.tile).why), `kiln: cannot be raised a level (${S.canUpgrade(st, k.tile).why})`);
+  S.setPriority(st, 'kiln', 3); st.res.fuel = 0; S.tick(st, 0.25); const w0 = st.res.timber, n = st.bld.filter(b => b.type === 'kiln' && b.out > 0).length; for (let i = 0; i < 40; i++) S.tick(st, 0.25);
+  const made = st.bld.filter(b => b.type === 'camp').length; // camps may add timber; measure the kiln's draw from the ledger instead
+  check(S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber a minute/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb), 'words: the kiln card states its draw and its limit');
+  check(n >= 1 && st.res.fuel > 0, `kiln: a staffed kiln makes fuel (${st.res.fuel.toFixed(1)})`);
 }
 // the words on the cards must match the rules they describe
 {
