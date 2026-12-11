@@ -375,10 +375,10 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(15); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.tech.sawmills = true; st.pop = 20;
   let spot = null; for (const t of st.list) { if (!S.canPlace(st, 'camp', t).ok || t.terrain === 'forest') continue; const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest'); if (mill && S.effect(st, 'camp', t, 1).val > 0) { spot = [t, mill]; break; } }
   S.place(st, 'camp', spot[0]); const v0 = S.effect(st, 'camp', spot[0], 1); fill(); const mill = S.place(st, 'sawmill', spot[1]); S.setPriority(st, 'sawmill', 3); S.tick(st, 0.25); const v1 = S.effect(st, 'camp', spot[0], 1);
-  check(S.DEFS.sawmill.jobs > 0 && mill.workers === S.DEFS.sawmill.jobs && Math.abs(v1.x.neighbours - v0.x.neighbours - 1) < 1e-9, `sawmill: with its crew, a camp beside it makes twice the timber (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
+  check(S.DEFS.sawmill.jobs > 0 && mill.workers === S.DEFS.sawmill.jobs && Math.abs(v1.x.neighbours - v0.x.neighbours - 1.5) < 1e-9, `sawmill: with its crew, a camp beside it gains 100% from the saws and 50% for the chain of two (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
   check(S.effect(st, 'sawmill', spot[1], 1).pips.some(p => /lifts 1 timber site by 100%/.test(p.text)), 'sawmill: its card says what it lifts');
   S.setPriority(st, 'sawmill', 0); S.tick(st, 0.25); check(mill.out === 0 && Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours) < 1e-9 && S.effect(st, 'sawmill', spot[1], 1).pips.some(p => /no crew/.test(p.text)), 'sawmill: without a crew it lifts nothing, and says so');
-  S.setPriority(st, 'sawmill', 3); st.tech.construction = true; fill(); S.upgrade(st, spot[1]); st.pop = 40; S.tick(st, 0.25); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 2) < 1e-9, 'sawmill: three times at level 2');
+  S.setPriority(st, 'sawmill', 3); st.tech.construction = true; fill(); S.upgrade(st, spot[1]); st.pop = 40; S.tick(st, 0.25); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 2.5) < 1e-9, 'sawmill: 200% from the saws at level 2, and the chain');
   // through a storehouse: a sawmill that touches only the storehouse still lifts the camps the storehouse touches, and its card counts them
   { const s3 = S.create(21); S.settle(s3); const fl = () => { for (const k in s3.res) s3.res[k] = 290; }; fl(); s3.tech.sawmills = true; s3.pop = 40; s3.house = 60; let ok = false;
     for (const h of s3.list) { if (!S.canPlace(s3, 'storehouse', h).ok || h.terrain === 'forest') continue; const nb = S.nbrs(s3, h).filter(Boolean);
@@ -442,6 +442,24 @@ for (const id of Object.keys(S.EVENTS)) {
   S.place(st, 'quarry', q); const x0 = S.effect(st, 'quarry', q, 1).x.neighbours;
   fill(); S.place(st, 'storehouse', h1); check(Math.abs(S.effect(st, 'quarry', q, 1).x.neighbours - x0) < 1e-9, 'rock: a storehouse on the rock beside a quarry takes nothing from it');
   fill(); S.work(st, 'rail', h2) || 0; fill(); S.place(st, 'quarry', h2); check(Math.abs(S.effect(st, 'quarry', q, 1).x.neighbours - (x0 - 0.2)) < 1e-9, `rock: another quarry beside it takes that rock (×${x0.toFixed(2)} to ×${S.effect(st, 'quarry', q, 1).x.neighbours.toFixed(2)})`);
+}
+// chains: each step beside the one before it; every site in the chain gains for each other step
+{
+  const st = S.create(23); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); for (const id of ['mining', 'smelting', 'electronics', 'charcoal', 'steam']) st.tech[id] = true; st.pop = 80; st.house = 100;
+  let row = null;
+  for (const m of st.list) { if (!S.canPlace(st, 'mine', m).ok || S.nbrs(st, m).some(n => n && n.b)) continue;
+    for (const sm of S.nbrs(st, m)) { if (!sm || !S.canPlace(st, 'smelter', sm).ok || sm.terrain === 'forest') continue;
+      const f = S.nbrs(st, sm).find(x => x && x !== m && !S.nbrs(st, m).includes(x) && S.canPlace(st, 'factory', x).ok && x.terrain !== 'forest'); if (f) { row = [m, sm, f]; break; } } if (row) break; }
+  const [m, sm, f] = row; S.place(st, 'mine', m); const m1 = S.effect(st, 'mine', m, 1).x.neighbours;
+  check(S.effect(st, 'mine', m, 1).pips.some(p => /starts a chain/.test(p.text)), 'chains: a first step says what to put beside it');
+  const rip = S.ripple(st, 'smelter', sm, 1); fill(); S.place(st, 'smelter', sm); const m2 = S.effect(st, 'mine', m, 1).x.neighbours, s2 = S.effect(st, 'smelter', sm, 1);
+  check(Math.abs(m2 - m1 - 0.5 - 0.33) < 1e-9 && s2.pips.some(p => /a chain of 2, ore to electronics \(1 more step/.test(p.text)), `chains: two steps, +50% for the chain on top of +33% for the smelter beside it (×${m1.toFixed(2)} to ×${m2.toFixed(2)})`);
+  const far = S.ripple(st, 'factory', f, 1).some(r => r.tile === m || r.i === m.i || (r.b && r.b.tile === m)); fill(); S.place(st, 'factory', f);
+  const m3 = S.effect(st, 'mine', m, 1).x.neighbours, f3 = S.effect(st, 'factory', f, 1);
+  check(Math.abs(m3 - m1 - 1 - 0.33) < 1e-9 && f3.pips.some(p => /a chain of 3, ore to electronics$/.test(p.text)), `chains: three steps, as much again, though the mine does not touch the works (×${m3.toFixed(2)})`);
+  check(far, 'chains: the preview of placing the last step shows the gain at the first');
+  fill(); S.demolish(st, sm.b); check(Math.abs(S.effect(st, 'mine', m, 1).x.neighbours - m1) < 1e-9, 'chains: take out the middle and the chain is broken');
+  check(S.PAIRS.some(p => p[0] === 'mine' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'factory' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'well' && p[1] === 'refinery'), 'chains: they are on top of the pair bonuses, which stay');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
