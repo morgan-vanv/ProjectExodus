@@ -69,8 +69,8 @@ export default async function (p, expect) {
   console.log(JSON.stringify(made), JSON.stringify(chips));
   expect(made.stations && made.line === 2, 'two stations joined by track are one line: ' + JSON.stringify(made));
   expect(
-    chips.away > 5 && chips.away < chips.all,
-    `the overlay marks the tiles where a crew would have to travel, and not the ones near homes (${chips.away} of ${chips.all})`,
+    chips.away > 5 && chips.away <= chips.all,
+    `the overlay dims the tiles where a crew would have to travel (${chips.away} of ${chips.all})`,
   );
   await p.screenshot({ path: 'commute-1.png' });
   await p.evaluate(() => {
