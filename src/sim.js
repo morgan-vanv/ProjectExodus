@@ -57,7 +57,7 @@
     sawmill: { name: 'Sawmill', cost: { timber: 80 }, jobs: 3, service: true, on: LAND, tech: 'sawmills', blurb: 'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +100% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A storehouse carries this to the sites around the storehouse too.' },
     wheel: { name: 'Water wheel', cost: { timber: 60 }, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry.' },
     lab: { name: 'Lab', cost: { timber: 80 }, jobs: 2, need: 1, needBy: [1, 4, 9], out: 'know', on: LAND, blurb: 'Produces knowledge for research. Needs a power source beside it, and a great deal more power with each level: 1, then 4, then 9.' },
-    storehouse: { name: 'Storehouse', cost: { timber: 70 }, on: LAND, blurb: 'A hub. Every site touching it counts as a neighbour of every other, at half strength, then three-quarters, then full as it grows. Producers beside it work 10% better a level, and it holds 250 more of every stock a level.' },
+    storehouse: { name: 'Storehouse', cost: { timber: 70 }, need: 1, needBy: [0, 1, 1], on: LAND, blurb: 'A hub. Every site touching it counts as a neighbour of every other, at half strength, then three-quarters, then full as it grows. Producers beside it work 10% better a level, and it holds 250 more of every stock a level.' },
     mine: { name: 'Mine', cost: { timber: 60 }, jobs: 3, need: 1, hand: true, out: 'ore', on: ['hill'], tech: 'mining', warm: 0.0015, blurb: 'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Best with a smelter beside it.' },
     smelter: { name: 'Smelter', cost: { timber: 50, ore: 60 }, jobs: 6, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
     arc: { name: 'Electric smelter', cost: { steel: 120, elec: 60 }, jobs: 10, need: 4, out: 'steel', inp: { ore: 0.45 }, on: LAND, tech: 'arc', blurb: 'Smelts ore with power alone: no fuel, no smoke. Needs a great deal of power beside it.' },
@@ -205,6 +205,7 @@
     sawmills: { name: 'Sawmills', era: 1, side: 'ecology', row: 2, pre: ['carpentry'], cost: { know: 50, timber: 40 }, time: 12, blurb: 'Unlocks the sawmill: every foresters camp beside one cuts half as much again.' },
     forestry: { name: 'Forestry', era: 2, side: 'ecology', row: 3, pre: ['replant', 'sawmills'], cost: { know: 100, timber: 60 }, time: 16, blurb: 'Unlocks the tree plantation: timber without felling, and cooling with it.' },
     biotech: { name: 'Biotechnology', era: 4, side: 'ecology', row: 4, pre: ['forestry', 'greenhouses'], cost: { know: 300, elec: 40, food: 80 }, time: 26, blurb: 'Unlocks the engineered grove: three times the timber, and more cooling than old forest.' },
+    logistics: { name: 'Logistics', era: 5, side: 'industry', row: 2, pre: ['automation', 'fission'], cost: { know: 450, steel: 150, elec: 100 }, time: 32, blurb: 'A warehouse can be raised to a logistics hub. It reaches two tiles, swallows every bit of spare power it can get, and multiplies everything in its reach by how much it swallowed.' },
     fusion: { name: 'Fusion', era: 5, side: 'industry', row: 1, pre: ['fission', 'cryo'], cost: { know: 450, elec: 120, helium: 60 }, time: 32, blurb: 'Unlocks the fusion reactor: the most power there is, on helium.' },
     tides: { name: 'Tide mills', era: 1, side: 'ecology', row: 1, pre: ['carpentry'], cost: { know: 50, timber: 30 }, time: 12, blurb: 'Unlocks the tidal mill: steady power from the shallows, for as long as the coast stays where it is.' },
     dams: { name: 'Dams', era: 2, side: 'ecology', row: 2, pre: ['masonry'], cost: { know: 100, stone: 40 }, time: 16, blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.' },
@@ -216,7 +217,7 @@
     schooling: { name: 'Schooling', era: 1, side: 'society', row: 1, pre: ['carpentry'], cost: { know: 50 }, time: 12, blurb: 'Crews learn their work twice as fast and a seasoned crew is worth more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.' },
     apartments: { name: 'Urbanism', era: 4, side: 'society', row: 0, pre: ['sanitation', 'construction'], cost: { know: 300, steel: 60 }, time: 26, blurb: 'Habitats can be built to a fourth level.' },
     recycling: { name: 'Recycling', era: 4, side: 'ecology', row: 3, pre: ['wind'], cost: { know: 300, steel: 40 }, time: 26, blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.' },
-    rail: { name: 'Rail', era: 2, side: 'industry', row: 3, pre: ['steam', 'smelting'], cost: { know: 100, steel: 80 }, time: 16, blurb: 'Lay track between storehouses, a tile at a time. Storehouses joined by track work as one hub.' },
+    rail: { name: 'Rail', era: 2, side: 'industry', row: 3, pre: ['steam', 'smelting'], cost: { know: 100, steel: 80 }, time: 16, blurb: 'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes.' },
     substations: { name: 'Substations', era: 3, side: 'industry', row: 2, pre: ['electronics'], cost: { know: 180, steel: 40 }, time: 20, blurb: 'Unlocks the substation. Placed in pairs up to six tiles apart, they carry power from the sources beside one to the sites beside the other.' },
     grid: { name: 'Wireless power grid', era: 5, side: 'industry', row: 0, pre: ['fission'], cost: { know: 450, elec: 40, steel: 40 }, time: 32, blurb: 'Power reaches every site on the island, not only the ones beside a source.' },
     cryo: { name: 'Cryogenics', era: 4, side: 'space', row: 0, pre: ['propulsion', 'survey'], cost: { know: 300, elec: 20, helium: 20 }, time: 26, blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.' },
@@ -428,6 +429,11 @@
   }
   // power a site draws when fully staffed: by the level for most, nothing for the first level of a hand-dug site, and a steep table for labs
   const powerNeed = (type, level) => { const d = DEFS[type]; return !d.need ? 0 : d.needBy ? d.needBy[Math.min(d.needBy.length, level) - 1] : d.need * (d.hand ? level - 1 : level); };
+  // A storehouse grows into a warehouse and then a logistics hub. Each step is its own research, and from the second it needs power.
+  const STORE_NAMES = ['Storehouse', 'Warehouse', 'Logistics hub'], STORE_TECH = [null, 'rail', 'logistics'];
+  const nameOf = b => (b.type === 'storehouse' ? STORE_NAMES[Math.min(3, b.level) - 1] : DEFS[b.type].name);
+  const tierOfStore = b => (b && b.type === 'storehouse' ? (b.eff || 1) : 0); // the level it is working at: 1 if it has no power
+  const TRACK = { each: 0.05, max: 0.5 }, SINK = { per: 60, reach: 2 }; // a line of track adds 5% a tile, to +50%; a logistics hub adds +100% for every 60 power it swallows, and reaches two tiles
   const eatRate = st => (has(st, 'rationing') ? 0.08 : 0.1) * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
   const topLevel = (st, b) => (MAXLVL + (b.type === 'habitat' && has(st, 'apartments') ? 1 : 0));
   const SUB_CAP = [10, 20, 30]; // what a substation can hand on, by level. Its reach in tiles is its level.
@@ -748,10 +754,18 @@
     }
     else if (type === 'storehouse') {
       val = STORE * level;
-      const prod = ns.filter(n => n && n.b && DEFS[n.b.type].out), all = ns.filter(n => n && n.b && !n.flooded && n.b.type !== 'storehouse');
-      pips.push({ good: true, text: `lifts ${prod.length} producer${prod.length === 1 ? '' : 's'} beside it: ×${1 + HUB * level} on everything they make` });
-      pips.push({ good: all.length > 1, text: all.length > 1 ? `links the ${all.length} sites around it as neighbours, at ${LINK[level - 1] === 1 ? 'full' : LINK[level - 1] === 0.5 ? 'half' : 'three-quarter'} strength` : 'links nothing yet: it needs two sites or more around it' });
-      for (const n of all) links.push({ i: n.i, good: true });
+      const here = tile.b && tile.b.type === 'storehouse' && tile.b.level === level ? tile.b : null, tier = here ? tierOfStore(here) : level;
+      const around = (level >= 3 ? st.list.filter(t => t !== tile && hexDist(t, tile) <= SINK.reach) : ns).filter(n => n && n.b && !n.flooded && n.b.type !== 'storehouse'), prod = around.filter(n => DEFS[n.b.type].out);
+      const net = here ? network(st, tile) : { link: 1, track: 0, length: 1 }, sink = here ? here.sink || 0 : 0;
+      pips.push({ good: true, text: `lifts ${prod.length} producer${prod.length === 1 ? '' : 's'} ${level >= 3 ? 'within two tiles' : 'beside it'}: ×${+((1 + HUB * tier + (tier >= 3 ? sink / SINK.per : 0)) * net.link).toFixed(2)} on everything they make` });
+      pips.push({ good: around.length > 1, text: around.length > 1 ? `links the ${around.length} sites ${level >= 3 ? 'within two tiles' : 'around it'} as neighbours` : 'links nothing yet: it needs two sites in reach' });
+      if (level >= 2) {
+        if (here && tier < level) pips.push({ good: false, text: 'no power: it works as a plain storehouse, and track does nothing for it' });
+        else if (net.track) pips.push({ good: true, text: `joined to ${net.length - 1} other${net.length > 2 ? 's' : ''} by ${net.track} tile${net.track > 1 ? 's' : ''} of track: ×${+net.link.toFixed(2)} for everything on the line` });
+        else pips.push({ good: true, hint: true, text: `takes 1 power. Track to another warehouse makes them one, and adds ${Math.round(TRACK.each * 100)}% for every tile of track, up to ${Math.round(TRACK.max * 100)}%` });
+      }
+      if (level >= 3) pips.push({ good: sink > 0, hint: !sink, text: sink > 0 ? `swallowing ${Math.round(sink)} spare power: +${Math.round(sink / SINK.per * 100)}% on top` : `swallows all the spare power it can reach: +100% for every ${SINK.per}` });
+      for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : 0.067) * LEVELUP[level - 1];
       pips.push({ good: true, text: type === 'grove' ? 'cools the world nearly twice as much as a stand of old forest, a level' : 'cools the world like half a stand of forest, a level' });
@@ -834,8 +848,8 @@
     // Three kinds of bonus multiply each other: neighbours (summed above), a storehouse beside it, and its cluster.
     let hubX = 1, clubX = 1;
     if (producer) {
-      const hubs = beside('storehouse').filter(n => !n.b.down);
-      if (hubs.length) { const top = hubs.reduce((a, n) => Math.max(a, n.b.level), 0); hubX = 1 + HUB * top; pips.push({ good: true, text: `×${hubX} a storehouse beside it` }); for (const n of hubs) links.push({ i: n.i, good: true }); }
+      const hubs = hubsNear(st, tile);
+      if (hubs.length) { const best = hubs.map(n => ({ n, w: hubWorth(st, n) })).sort((a, b) => b.w.x - a.w.x)[0], w = best.w; hubX = w.x; pips.push({ good: true, text: `×${+hubX.toFixed(2)} ${STORE_NAMES[w.tier - 1].toLowerCase()} ${ns.includes(best.n) ? 'beside it' : 'in reach'}${w.track ? `, on ${w.track} tile${w.track > 1 ? 's' : ''} of track (×${+w.link.toFixed(2)})` : ''}${w.sink ? `, swallowing ${Math.round(w.sink)} power` : ''}` }); if (best.n.b.level > w.tier) pips.push({ good: false, text: `the ${STORE_NAMES[best.n.b.level - 1].toLowerCase()} has no power: it works as a storehouse` }); for (const n of hubs) links.push({ i: n.i, good: true }); }
       if (tier) { clubX = CLUSTER_X[tier - 1]; pips.push({ good: true, cluster: true, text: `×${clubX} ${club.name}` }); }
       const kinds = [[mult, 'neighbours'], [hubX, 'storehouse'], [clubX, 'cluster']].filter(k => Math.abs(k[0] - 1) > 0.004);
       if (kinds.length > 1) pips.push({ good: true, sum: true, text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}` });
@@ -923,7 +937,8 @@
     if (!b) return { ok: false, why: 'Nothing to add to' };
     if (tile.flooded && DEFS[b.type].on[0] !== 'water') return { ok: false, why: 'Under water' };
     if (b.level >= topLevel(st, b)) return { ok: false, why: b.type === 'habitat' && !has(st, 'apartments') ? 'Level 4 needs research: Apartments' : `Level ${topLevel(st, b)} is as far as one site goes` };
-    if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
+    if (b.type === 'storehouse' && b.level < MAXLVL) { const need = STORE_TECH[b.level]; if (!has(st, need)) return { ok: false, why: `A ${STORE_NAMES[b.level].toLowerCase()} needs research: ${TECH[need].name}` }; }
+    else if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
     const why = missing(st, upgradeCost(st, b));
     if (why) return { ok: false, why };
     return { ok: true };
@@ -1181,16 +1196,23 @@
   // family members, or through a storehouse they share. Returns the tiles, this one included.
   // A storehouse links the tiles it touches. Storehouses joined by track are one hub: each links what all of them touch.
   const isHub = h => h && h.b && !h.flooded && h.b.type === 'storehouse' && !h.b.down;
+  const isWare = h => isHub(h) && tierOfStore(h.b) >= 2; // only a working warehouse or hub takes track
+  // Warehouses joined by track are one hub. The line itself is worth something: the more track in it, the more.
   function network(st, h) {
+    if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
     if (st.netMemo.has(h.i)) return st.netMemo.get(h.i);
-    const seen = new Set([h]), todo = [h], hubs = [];
-    while (todo.length) { const t = todo.pop(); if (isHub(t)) hubs.push(t); for (const n of nbrs(st, t)) if (n && !seen.has(n) && !n.flooded && (n.rail || isHub(n)) && (t.rail || n.rail)) { seen.add(n); todo.push(n); } }
+    const seen = new Set([h]), todo = [h], hubs = []; let track = 0;
+    while (todo.length) { const t = todo.pop(); if (isWare(t)) hubs.push(t); else if (t.rail) track++; for (const n of nbrs(st, t)) if (n && !seen.has(n) && !n.flooded && (n.rail || isWare(n)) && (t.rail || n.rail)) { seen.add(n); todo.push(n); } }
+    hubs.track = hubs.length > 1 ? track : 0; hubs.link = 1 + Math.min(TRACK.max, TRACK.each * hubs.track);
     for (const x of hubs) st.netMemo.set(x.i, hubs);
     return hubs;
   }
-  const linkedBy = (st, h) => { const out = new Set(); for (const x of (isHub(h) ? network(st, h) : [h])) for (const n of nbrs(st, x)) if (n) out.add(n); return [...out]; };
-  const hubsNear = (st, t) => nbrs(st, t).filter(isHub);
+  const reachOf = (st, h) => (tierOfStore(h.b) >= 3 ? st.list.filter(t => t !== h && hexDist(t, h) <= SINK.reach) : nbrs(st, h).filter(Boolean)); // what one hub touches: its neighbours, or two tiles out for a logistics hub
+  const linkedBy = (st, h) => { const out = new Set(); for (const x of (isHub(h) ? network(st, h) : [h])) for (const n of reachOf(st, x)) out.add(n); return [...out]; };
+  const hubsNear = (st, t) => { const near = nbrs(st, t).filter(isHub); for (const b of st.bld) if (b.type === 'storehouse' && tierOfStore(b) >= 3 && isHub(b.tile) && b.tile !== t && hexDist(b.tile, t) <= SINK.reach && !near.includes(b.tile)) near.push(b.tile); return near; };
+  // what a hub is worth to a producer in its reach: its level, the track it is on, and for a logistics hub the power it has swallowed
+  const hubWorth = (st, h) => { const tier = tierOfStore(h.b), net = network(st, h); return { tier, link: net.link, track: net.track, sink: tier >= 3 ? (h.b.sink || 0) : 0, x: (1 + HUB * tier + (tier >= 3 ? (h.b.sink || 0) / SINK.per : 0)) * net.link }; };
   function clusterAt(st, tile, type) {
     const fam = FAM_OF[type];
     if (!fam) return null;
@@ -1329,6 +1351,20 @@
       else if ((b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'umine' || b.type === 'well' || b.type === 'rig') && b.tile.ore <= 0) b.status = 'spent';
       else if (b.issue) b.status = b.issue;
     }
+    // storehouses come last: a warehouse needs one power, and a logistics hub then swallows whatever is left in its reach
+    const takePower = (b, want) => {
+      let got = 0;
+      if (grid) { got = Math.min(want, pool); pool -= got; }
+      else {
+        for (const s of srcBeside(st, b.tile).sort((x, y) => y.pleft - x.pleft)) { const x = Math.min(want - got, s.pleft); s.pleft -= x; got += x; if (got >= want - 1e-9) break; }
+        if (got < want - 1e-9) for (const x8 of stationsFor(st, b.tile)) for (const s of gridSources(st, x8)) { const x = Math.min(want - got, s.pleft, x8.thru || 0); if (x <= 0) continue; s.pleft -= x; x8.thru -= x; got += x; if (got >= want - 1e-9) break; }
+      }
+      return got;
+    };
+    const stores = st.bld.filter(b => b.type === 'storehouse');
+    for (const b of stores) { b.sink = 0; if (b.down || b.level < 2) { b.eff = 1; continue; } demand += 1; const got = takePower(b, 1); used += got; b.eff = got >= 0.99 ? b.level : 1; if (b.eff < b.level) b.status = 'nopower'; }
+    for (const b of stores) if (!b.down && b.eff >= 3) { b.sink = takePower(b, 1e9); used += b.sink; }
+    st.netMemo = null;
     for (const t of st.list) t.pumped = false;
     for (const b of st.bld) if (b.type === 'pump' && b.out > 0.5) { b.tile.pumped = true; for (const n of nbrs(st, b.tile)) if (n) n.pumped = true; }
     for (const b of st.bld) b.load = grid ? (supply > 0 ? used / supply : 0) : b.pcap > 0 ? (b.pcap - b.pleft) / b.pcap : 0;
@@ -1774,6 +1810,6 @@
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,
-    LEVELUP, CHAINS, CHAIN_PCT, chainsOf, chainAt, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
+    LEVELUP, STORE_NAMES, STORE_TECH, nameOf, tierOfStore, TRACK, SINK, hubWorth, isWare, CHAINS, CHAIN_PCT, chainsOf, chainAt, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

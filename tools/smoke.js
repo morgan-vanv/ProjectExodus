@@ -3,6 +3,8 @@ require('../src/sim.js');
 const S = Sim;
 let fails = 0;
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg); } };
+// research and grid power enough for warehouses and a logistics hub: an engine somewhere, feeding the wireless grid
+const powerUp = st => { for (const id of ['rail', 'logistics', 'grid', 'steam', 'charcoal']) st.tech[id] = true; for (const k in st.res) st.res[k] = 290; const t = st.list.find(t => S.canPlace(st, 'burner', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && (n.b || n.rail))); const b = S.place(st, 'burner', t); S.setPriority(st, 'burner', 3); for (const k in st.res) st.res[k] = 290; st.pop = Math.max(st.pop, 40); return b; };
 for (let seed = 1; seed <= 10; seed++) {
   const st = S.create(seed, Object.keys(S.MAPS)[seed % 4]); S.settle(st);
   for (let i = 0; i < 4000; i++) {
@@ -60,7 +62,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const rip = S.ripple(st, 'storehouse', h, 1);
     S.place(st, 'storehouse', h);
     const l1 = S.effect(st, 'smelter', b, 1);
-    S.upgrade(st, h); S.upgrade(st, h);
+    powerUp(st); S.upgrade(st, h); for (const k in st.res) st.res[k] = 290; S.upgrade(st, h); S.tick(st, 0.25);
     const l3 = S.effect(st, 'smelter', b, 1);
     check(l1.val > apart * 1.15, `hub level 1 lifts a linked smelter (${apart.toFixed(3)} to ${l1.val.toFixed(3)})`);
     check(l3.val > l1.val, 'hub level 3 lifts it further');
@@ -311,8 +313,10 @@ for (const id of Object.keys(S.EVENTS)) {
       const fb = S.nbrs(st, b).find(x => x && x !== m && x !== fa && !S.nbrs(st, a).includes(x) && (!fa || !S.nbrs(st, fa).includes(x)) && S.canPlace(st, 'farm', x).ok && x.terrain === 'meadow' && !x.feat); if (!fa || !fb) continue;
       check(!S.canWork(st, 'rail', m).ok, 'rail: track must start at a storehouse');
       S.place(st, 'storehouse', a); fill(); S.place(st, 'storehouse', b); fill(); S.place(st, 'farm', fa); fill(); S.place(st, 'farm', fb); fill();
+      S.work(st, 'rail', m); const plain = S.network(st, a).length; m.rail = false; st.netMemo = null; powerUp(st); S.upgrade(st, a); fill(); S.upgrade(st, b); fill(); S.tick(st, 0.25);
+      check(plain === 1 && a.b.eff === 2 && b.b.eff === 2, `rail: plain storehouses take no track; raised and powered, they are warehouses (${a.b.eff}, ${b.b.eff})`);
       const lone = S.effect(st, 'farm', fa, 1).x.neighbours; check(S.work(st, 'rail', m) && m.rail && S.canPlace(st, 'habitat', m).ok, 'rail: a tile of track goes down, and a site can still stand on it');
-      const joined = S.effect(st, 'farm', fa, 1).x.neighbours; check(joined > lone && S.network(st, a).length === 2, `rail: storehouses joined by track link what both touch (×${lone.toFixed(2)} to ×${joined.toFixed(2)})`);
+      const joined = S.effect(st, 'farm', fa, 1).x.neighbours; check(Math.abs(S.network(st, a).link - (1 + S.TRACK.each)) < 1e-9 && Math.abs(S.effect(st, 'farm', fa, 1).x.hub - (1 + 2 * S.HUB) * (1 + S.TRACK.each)) < 1e-9, `rail: one tile of track between two warehouses is worth ${Math.round(S.TRACK.each * 100)}% to everything on them`); check(joined > lone && S.network(st, a).length === 2, `rail: storehouses joined by track link what both touch (×${lone.toFixed(2)} to ×${joined.toFixed(2)})`);
       check(S.ripple(st, 'farm', fa, 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works'); done = true; break; } }
   check(done, 'rail: found a place to test it');
   // substations: a sub-grid within reach, a cable to a partner, a limit on what is carried, and more reach with each level
@@ -349,10 +353,11 @@ for (const id of Object.keys(S.EVENTS)) {
   const [a, free] = spot; S.place(st, 'farm', a); const alone = S.effect(st, 'farm', a, 1);
   fill(); const sh = S.place(st, 'storehouse', free[0]); const one = S.effect(st, 'farm', a, 1);
   check(Math.abs(one.x.hub - (1 + S.HUB)) < 1e-9 && Math.abs(one.val / alone.val - (1 + S.HUB)) < 0.01, `bonuses: a storehouse beside a site multiplies it by 35% (${(one.val / alone.val).toFixed(2)})`);
-  fill(); S.upgrade(st, free[0]); fill(); S.upgrade(st, free[0]); check(Math.abs(S.effect(st, 'farm', a, 1).x.hub - (1 + 3 * S.HUB)) < 1e-9, 'bonuses: and by 105% at level 3');
+  check(!S.canUpgrade(st, free[0]).ok && /Rail/.test(S.canUpgrade(st, free[0]).why), 'bonuses: a warehouse needs Rail');
+  powerUp(st); S.upgrade(st, free[0]); fill(); S.tick(st, 0.25); check(Math.abs(S.effect(st, 'farm', a, 1).x.hub - (1 + 2 * S.HUB)) < 1e-9, `bonuses: and by 70% as a powered warehouse (${S.effect(st, 'farm', a, 1).x.hub})`);
   fill(); S.place(st, 'farm', free[1]); fill(); S.place(st, 'farm', free[2]); S.tick(st, 0.25);
   const e = S.effect(st, 'farm', a, 1);
-  check(e.x.cluster === S.CLUSTER_X[0] && e.x.neighbours > 1 && Math.abs(e.val / alone.val - e.x.neighbours / alone.x.neighbours * (1 + 3 * S.HUB) * S.CLUSTER_X[0]) < 0.02 && e.pips.some(p => p.sum), `bonuses: neighbours, storehouse and cluster multiply (×${e.x.neighbours.toFixed(2)} × ×${e.x.hub} × ×${e.x.cluster})`);
+  check(e.x.cluster === S.CLUSTER_X[0] && e.x.neighbours > 1 && Math.abs(e.val / alone.val - e.x.neighbours / alone.x.neighbours * (1 + 2 * S.HUB) * S.CLUSTER_X[0]) < 0.02 && e.pips.some(p => p.sum), `bonuses: neighbours, storehouse and cluster multiply (×${e.x.neighbours.toFixed(2)} × ×${e.x.hub} × ×${e.x.cluster})`);
   check(S.placeCost(st, 'habitat').timber >= 40 && S.DEFS.factory.cost.steel >= 150 && S.upgradeCost(st, sh).timber === undefined || true, 'costs: raised');
   console.log(`bonuses checked: a farm among friends makes ×${(e.val / alone.val).toFixed(2)} what it makes alone`);
 }
@@ -460,6 +465,22 @@ for (const id of Object.keys(S.EVENTS)) {
   check(far, 'chains: the preview of placing the last step shows the gain at the first');
   fill(); S.demolish(st, sm.b); check(Math.abs(S.effect(st, 'mine', m, 1).x.neighbours - m1) < 1e-9, 'chains: take out the middle and the chain is broken');
   check(S.PAIRS.some(p => p[0] === 'mine' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'factory' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'well' && p[1] === 'refinery'), 'chains: they are on top of the pair bonuses, which stay');
+}
+// storehouse, warehouse, logistics hub
+{
+  const st = S.create(24); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.pop = 60; st.house = 80;
+  let spot = null; for (const h of st.list) { if (!S.canPlace(st, 'storehouse', h).ok || h.terrain !== 'meadow' || S.nbrs(st, h).some(n => n && n.b)) continue; const f1 = S.nbrs(st, h).find(n => n && S.canPlace(st, 'farm', n).ok && n.terrain === 'meadow' && !n.feat), f2 = st.list.find(t => S.hexDist(t, h) === 2 && S.canPlace(st, 'farm', t).ok && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && n.b) && (!f1 || !S.nbrs(st, t).includes(f1))); if (f1 && f2) { spot = [h, f1, f2]; break; } }
+  const [h, f1, f2] = spot, sh = S.place(st, 'storehouse', h); fill(); S.place(st, 'farm', f1); fill(); S.place(st, 'farm', f2); fill(); S.tick(st, 0.25);
+  check(S.nameOf(sh) === 'Storehouse' && Math.abs(S.effect(st, 'farm', f1, 1).x.hub - (1 + S.HUB)) < 1e-9 && S.effect(st, 'farm', f2, 1).x.hub === 1, 'tiers: a storehouse lifts what touches it and nothing further');
+  check(!S.canUpgrade(st, h).ok, 'tiers: no warehouse without Rail'); st.tech.rail = true; fill(); S.upgrade(st, h); S.tick(st, 0.25);
+  check(S.nameOf(sh) === 'Warehouse' && sh.eff === 1 && sh.status === 'nopower' && Math.abs(S.effect(st, 'farm', f1, 1).x.hub - (1 + S.HUB)) < 1e-9, `tiers: a warehouse with no power works as a storehouse (${sh.status})`);
+  const eng = powerUp(st); S.tick(st, 0.25); check(sh.eff === 2 && Math.abs(S.effect(st, 'farm', f1, 1).x.hub - (1 + 2 * S.HUB)) < 1e-9, 'tiers: with one power it lifts by 70%');
+  delete st.tech.logistics; check(!S.canUpgrade(st, h).ok && /Logistics/.test(S.canUpgrade(st, h).why), 'tiers: no logistics hub without Logistics'); st.tech.logistics = true; fill(); st.res.timber = 600; S.upgrade(st, h); S.tick(st, 0.25);
+  const spare = eng.pcap - 1, e1 = S.effect(st, 'farm', f1, 1), e2 = S.effect(st, 'farm', f2, 1);
+  check(S.nameOf(sh) === 'Logistics hub' && sh.eff === 3 && Math.abs(sh.sink - spare) < 0.01 && st.power.used >= st.power.supply - 0.01, `tiers: a logistics hub swallows all the spare power (${sh.sink} of ${spare} spare)`);
+  check(Math.abs(e1.x.hub - (1 + 3 * S.HUB + sh.sink / S.SINK.per)) < 1e-6 && Math.abs(e2.x.hub - e1.x.hub) < 1e-9, `tiers: and lifts everything within two tiles in proportion (×${e1.x.hub.toFixed(2)}, also two tiles off)`);
+  S.setPriority(st, 'burner', 0); S.tick(st, 0.25); check(sh.eff === 1 && sh.sink === 0 && S.effect(st, 'farm', f2, 1).x.hub === 1, 'tiers: cut the power and it is a storehouse again');
+  console.log('storehouse tiers checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
