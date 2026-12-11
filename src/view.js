@@ -64,7 +64,12 @@
   const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf7, transparent: true, opacity: 0.8 });
   const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
   const capMat = new THREE.MeshBasicMaterial({ colorWrite: false });
-  const slickMat = [0.34, 0.62].map(o => new THREE.MeshBasicMaterial({ color: 0x1a1512, transparent: true, opacity: o, depthWrite: false }));
+  // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
+  const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+  const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)), murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)), slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
+  const sheenMat = [sheet(0xb57bd6, 0.55), sheet(0x4fd0c0, 0.5), sheet(0xe6c35a, 0.45)];
+  const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }), seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
+  const SEEP_RING = new THREE.TorusGeometry(1, 0.035, 5, 28).rotateX(Math.PI / 2);
   const oilMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.15, metalness: 0.6, flatShading: true });
   const pipMat = glow(0xe8a33d);
   const GEO = {
@@ -155,7 +160,7 @@
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) { const c = d.children[0]; if (c.userData.baked) c.geometry.dispose(); d.remove(c); }
-    t.v.shoal = null; t.v.flow = null;
+    t.v.shoal = null; t.v.flow = null; t.v.seep = null;
     const feat = S.knownFeat(st, t), wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.base.setHex(wetT ? 0x6d6753 : COLOR[t.terrain]).offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
     if (t.flooded && t.terrain !== 'sea') return;
@@ -223,12 +228,17 @@
       for (let i = 0; i < 5; i++) { const a = i * 1.257, f = part(g, 'cone', glow(0xd8eef2), 0.05, 0.2, 0.02, Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36); f.rotation.x = Math.PI / 2; f.rotation.z = a; f.castShadow = false; }
     }
     if (feat === 'oil') {
-      if (t.terrain === 'sea' || t.flooded) { const g = new THREE.Group(); d.add(g); t.v.shoal = g; for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = i ? 0.38 : 0; part(g, 'cyl', oilMat, 0.2 + hash(t, i + 3) * 0.14, 0.012, 0.16 + hash(t, i + 8) * 0.1, Math.cos(a) * r, 0, Math.sin(a) * r).castShadow = false; } }
+      if (t.terrain === 'sea' || t.flooded) { // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
+        const g = new THREE.Group(); d.add(g); t.v.seep = g; g.userData.rings = [];
+        part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
+        for (let i = 0; i < 5; i++) { const a = i * 1.257 + hash(t, 6) * 3; part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false; }
+        for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(SEEP_RING, seepRing[i]); r.castShadow = false; r.renderOrder = 4; g.add(r); g.userData.rings.push(r); }
+      }
       else for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = t.b ? 0.66 : i ? 0.36 : 0; part(d, 'cyl', oilMat, 0.1 + hash(t, i + 3) * 0.1, 0.012, 0.09 + hash(t, i + 8) * 0.08, Math.cos(a) * r, 0.008, Math.sin(a) * r).castShadow = false; }
     }
     if (feat === 'coal') for (let i = 0; i < 5; i++) { const a = i * 1.3 + hash(t, 6) * 2, r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3); part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
     if (t.sapling > 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
-    bake(d, t.v.flow ? t.v.flow.m : []);
+    bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
   // Ground that has been raised, cut or dug needs its column redrawn.
@@ -504,7 +514,12 @@
       m.scale.y = top - BOT; m.position.set(t.x, (top + BOT) / 2, t.z); m.castShadow = true; m.receiveShadow = true; m.userData.tile = t;
       const decor = new THREE.Group(); decor.position.set(t.x, top, t.z);
       t.v = { mesh: m, decor, wet: t.flooded ? 1 : 0, base: new THREE.Color() };
-      { const k = new THREE.Mesh(GEO.hex, slickMat[0]); k.scale.set(1.03, 0.004, 1.03); k.position.set(t.x, 0, t.z); k.renderOrder = 3; k.visible = false; world.add(k); t.v.slick = k; }
+      { const k = new THREE.Mesh(GEO.hex, stainMat[0]); k.scale.set(1.03, 0.004, 1.03); k.position.set(t.x, 0, t.z); k.renderOrder = 2; k.visible = false; world.add(k); t.v.foul = k; }
+      if (t.terrain === 'sea' || t.elev <= 2) { // only tiles the sea can reach ever carry oil
+        const k = new THREE.Group(); k.position.set(t.x, 0, t.z); k.visible = false; world.add(k); t.v.slick = k;
+        const s = new THREE.Mesh(GEO.hex, slickMat[0]); s.scale.set(0.98, 0.004, 0.98); s.renderOrder = 3; k.add(s); k.userData.sheet = s;
+        for (let i = 0; i < 3; i++) { const a = i * 2.1 + hash(t, 9) * 6, g = new THREE.Mesh(GEO.cyl, sheenMat[i]); g.scale.set(0.2 + hash(t, i + 11) * 0.12, 0.003, 0.09 + hash(t, i + 14) * 0.06); g.position.set(Math.cos(a) * 0.4, 0.004, Math.sin(a) * 0.4); g.rotation.y = a; g.renderOrder = 4; k.add(g); }
+      }
       if (t.terrain !== 'sea') { const r = new THREE.Mesh(RING, tideMat[0]); r.position.set(t.x, top + 0.03, t.z); r.renderOrder = 4; r.visible = false; world.add(r); t.v.tide = r; }
       if (t.terrain !== 'sea') { const c = new THREE.Mesh(GEO.hex, capMat); c.scale.set(1.04, 0.02, 1.04); c.position.set(t.x, 0, t.z); c.renderOrder = 1; c.visible = false; world.add(c); t.v.cap = c; }
       world.add(m); world.add(decor); tileMeshes.push(m);
@@ -724,9 +739,9 @@
       else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research'); note(`Research complete: ${TECH[e.id].name}.`, 'good');
-        const found = st.list.filter(t => t.feat && S.featTech[t.feat] === e.id && !t.flooded);
+        const found = st.list.filter(t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded));
         found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15); });
-        if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : e.id === 'drilling' ? `Oil: ${found.filter(t => t.terrain !== 'sea').length} seeps on land, ${found.filter(t => t.terrain === 'sea').length} fields under the sea.` : `Helium under ${found.length} of the peaks.`);
+        if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : e.id === 'drilling' ? `Oil: ${found.length} seeps on land. What lies under the sea needs Deep survey and Oil power.` : S.SEA_OIL.includes(e.id) && found.some(S.seaOil) ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}` : `Helium under ${found.length} of the peaks.`);
         say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
         fresh = e.id; sigTools = '';
       } else if (e.type === 'tip') {
@@ -1261,7 +1276,8 @@
   }
   function landRow(t) {
     let h = '';
-    if (t.poll > 0.08) h += `<p class="bad">Polluted: ${Math.round(t.poll * 100)}%.</p>`;
+    if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
+    if (t.poll > 0.08) h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? 'It spreads across the sea and thins the shoals.' : 'It spreads to the ground around it, most of all downhill and down the river.'}</p>`;
     if (t.terrain === 'marsh' && !t.flooded) h += t.settle > 0 ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>` : S.grownMarsh(t) ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>' : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
     if (t.platform && t.flooded && !t.b) h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (t.rail && !t.flooded && !t.b) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
@@ -1648,7 +1664,7 @@
 
   // ---------- frame ----------
   const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], nowater: ['!', 'No water: running hot'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
-  const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x5b4458), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
+  const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x4a4038), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
   function placeInsp() {
     const el = $('insp'); if (!sel || el.hidden) return;
@@ -1723,9 +1739,11 @@
       if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) { const eta = reach.get(t); v.tide.visible = eta !== undefined && !t.flooded; if (v.tide.visible) { v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0]; v.tide.position.y = topY(t) + 0.03; } }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
-      if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.8, t.poll * 1.3));
+      if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.85, t.poll * 1.5));
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
-      if (v.slick) { v.slick.visible = t.flooded && t.poll > 0.12; if (v.slick.visible) { v.slick.material = slickMat[t.poll > 0.45 ? 1 : 0]; v.slick.position.y = wy + 0.012; } }
+      { const wet = t.flooded || t.terrain === 'sea', lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0, f = v.foul; f.visible = t.poll > 0.08; if (f.visible) { f.material = (wet ? murkMat : stainMat)[lvl]; f.position.y = wet ? wy + 0.008 : topY(t) + 0.012; } }
+      if (v.slick) { v.slick.visible = (t.slick || 0) > 0.06 && (t.flooded || t.terrain === 'sea'); if (v.slick.visible) { v.slick.userData.sheet.material = slickMat[t.slick > 0.4 ? 1 : 0]; v.slick.position.y = wy + 0.016; v.slick.rotation.y = time * 0.12 + t.q; } }
+      if (v.seep) { v.seep.position.y = wy - topY(t) + 0.02; v.seep.userData.rings.forEach((r, i) => { const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1; r.scale.setScalar(0.22 + p * 0.55); r.visible = p < 0.92; }); }
       if (v.cap) { v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t); if (v.cap.visible) v.cap.position.y = wy + 0.02; }
       if (v.flow) v.flow.m.forEach((s, i) => { const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1, off = (i - 1) * 0.26, a = (k - 0.5) * 1.5; s.visible = !droughtOn; s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off); s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k); });
       if (v.shoal) { v.shoal.position.y = wy - topY(t) + 0.03; v.shoal.rotation.y = time * 0.5 + t.q; }

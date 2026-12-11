@@ -62,7 +62,10 @@ Yield = base × neighbours × storehouse × cluster × 0.8.
 
 - **Warming.** People and industry warm the world; forests, marsh, plantations and groves cool it. Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone if the warming comes back down. No return can be undone by bringing the warming back under 55.
 - **The sea** rises in half levels and takes the lowest tiles first. Boats, rigs, tidal mills and anything on a platform cannot be drowned.
-- **Pollution.** Dirty sites foul their own tile. (Spread to neighbours and downstream is planned.)
+- **Pollution** (`FOUL` in `src/sim.js`). A dirty site fouls its own tile, and each second a tile hands on a share of what it holds: 8% on land, split by slope (downhill gets five times what uphill does), with the river tile downstream taking most of all; 12% across open water, evenly. The sea does not foul the land. Ground beside a standing source settles at about a fifth fouled, which costs sites there about a third of their yield. Forest, marsh and kelp clean what reaches them faster than bare ground or open sea.
+- **Oil on the water** is its own thing. A spill leaves a slick that drifts to the water around it, lingers for minutes, and fouls the water under it as long as it lasts. Kelp breaks it up.
+- **Three looks:** fouled ground is a grey-brown stain, fouled water a murky olive, and a slick a black sheet with a coloured sheen.
+- **Oil under the sea** is marked by a dark upwelling with slow amber rings, and is found only once Deep survey and Oil power are both known. Oil drilling finds the oil on land.
 - **Climate tools.** Marsh and forest; the carbon capture plant; the sea pump; cloud seeding; kelp; reefs.
 - **Land works.** Plant forest, marsh (shore or shallows; pushes the shoreline out), reclaim a grown marsh into land, sea wall, raise, canal, level a peak, track, platform.
 - **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options.

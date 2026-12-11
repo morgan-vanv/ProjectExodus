@@ -558,7 +558,7 @@ for (const id of Object.keys(S.EVENTS)) {
 }
 // offshore platforms: a deck in the sea for an oil rig, a wind turbine or a substation
 {
-  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction']) st.tech[id] = true; st.pop = 80;
+  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey', 'oilpower']) st.tech[id] = true; st.pop = 80;
   const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
   const oil = st.list.find(t => t.flooded && t.feat === 'oil');
   if (oil) {
@@ -603,6 +603,34 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k of inTray) check(S.DEFS[k] || S.LANDWORK[k], `registry: the tray's ${k} exists`);
   for (const [id, p] of Object.entries(S.TECH)) for (const q of p.pre || []) check(S.TECH[q], `registry: ${id} follows a project that exists (${q})`);
   check(S.SOURCES.length === 8 && S.DIGS.length === 5 && S.DRAINS.length === 6 && S.MACHINE.types.length === 11 && Object.keys(S.EMIT).length === 12, 'registry: the lists read off the definitions are the size they were');
+}
+// oil under the sea is found by Deep survey and Oil power together; oil under the land by Oil drilling
+{
+  const st = S.create(3, 'island'); S.settle(st); const sea = st.list.find(t => S.seaOil(t)), land = st.list.find(t => t.feat === 'oil' && t.terrain !== 'sea');
+  check(sea, 'sea oil: the map has an oil field under the sea');
+  if (sea) { st.tech.drilling = true; check(S.knownFeat(st, sea) === null && (!land || S.knownFeat(st, land) === 'oil'), 'sea oil: Oil drilling finds the oil on land and not under the sea');
+    st.tech.survey = true; check(S.knownFeat(st, sea) === null, 'sea oil: Deep survey alone does not find it'); st.tech.oilpower = true; check(S.knownFeat(st, sea) === 'oil', 'sea oil: Deep survey and Oil power together find it');
+    check(/sea bed/.test(S.TECH.survey.blurb) && /sea bed/.test(S.TECH.oilpower.blurb) && !/sea/.test(S.TECH.drilling.blurb), 'words: the three projects say who finds which oil'); }
+}
+// pollution spreads: to every side on land (most downhill), down the river, and across open water; an oil slick drifts and lingers
+{
+  const st = S.create(3, 'island'); S.settle(st); const run = n => { for (let i = 0; i < n * 4; i++) { S.tick(st, 0.25); st.events.length = 0; if (st.dilemma) S.resolveDilemma(st, 0); } };
+  const flat = st.list.find(t => !t.flooded && t.terrain === 'meadow' && !t.river && S.nbrs(st, t).filter(n => n && !n.flooded && !n.river && n.terrain !== 'forest').length >= 5 && S.nbrs(st, t).some(n => n && n.elev > t.elev && !n.flooded));
+  for (const t of st.list) t.poll = 0; flat.waste = true; flat.poll = 1; run(40);
+  const ring = S.nbrs(st, flat).filter(n => n && !n.flooded), up = ring.filter(n => n.elev > flat.elev), level = ring.filter(n => n.elev === flat.elev && !n.river && n.terrain !== 'forest');
+  check(ring.every(n => n.poll > 0.01), `spread: a fouled tile fouls every tile beside it (${ring.map(n => n.poll.toFixed(2))})`);
+  if (up.length && level.length) check(Math.max(...up.map(n => n.poll)) < Math.min(...level.map(n => n.poll)), 'spread: less goes uphill than along the level');
+  check(level.length && level.every(n => n.poll > 0.08 && n.poll < 0.4), `spread: the ground beside a standing source settles at a level that hurts and does not ruin (${level.map(n => n.poll.toFixed(2))})`);
+  flat.waste = false; for (const t of st.list) t.poll = 0;
+  const head = st.list.filter(t => t.river && !t.flooded && t.down >= 0 && st.list[t.down].river && !st.list[t.down].flooded)[0];
+  if (head) { head.poll = 1; run(6); const next = st.list[head.down], side = S.nbrs(st, head).filter(n => n && n !== next && !n.river && !n.flooded && n.terrain !== 'lake'); check(next.poll > 0.1 && side.every(n => n.poll < next.poll), `spread: a fouled river carries it downstream first (${next.poll.toFixed(2)} down, ${side.map(n => n.poll.toFixed(2))} beside)`); } else check(false, 'spread: found a river to test');
+  for (const t of st.list) t.poll = 0;
+  const deep = st.list.find(t => t.terrain === 'sea' && S.nbrs(st, t).filter(n => n && n.terrain === 'sea').length === 6); S.slick(st, deep, 0.5, 0.4); check(deep.slick === 1, 'slick: a spill puts oil on the water');
+  run(10); const around = S.nbrs(st, deep); check(around.every(n => n.slick > 0.02) && deep.slick < 1 && deep.slick > 0.2, `slick: it drifts to the water around it and lingers (${deep.slick.toFixed(2)}, ${around.map(n => n.slick.toFixed(2))})`);
+  const shore = st.list.find(t => t.terrain === 'sea' && S.nbrs(st, t).some(n => n && !n.flooded && n.terrain !== 'sea')); for (const t of st.list) { t.poll = 0; t.slick = 0; } shore.poll = 1; run(5);
+  check(S.nbrs(st, shore).filter(n => n && !n.flooded && n.terrain !== 'sea').every(n => n.poll === 0), 'spread: the sea does not foul the land');
+  const back = S.deserialize(S.serialize(st)); check(back.list[shore.i].poll === shore.poll, 'spread: pollution survives a save');
+  console.log('pollution spread checked');
 }
 // the words on the cards must match the rules they describe
 {
