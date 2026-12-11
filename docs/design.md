@@ -140,3 +140,11 @@ The pub follows the storehouse pattern: three named tiers, each behind research.
 - Homes in reach are happier: 5 mood each, up to 25.
 - With no food (or, for the hall, no fuel, or no power for the upper two) it is shut and gives nothing.
 - Crew is 4 a level.
+
+## Substation networks
+
+Substations are no longer pairs. Every substation within a cable's reach (six tiles) of another is joined to it, and the whole web is one grid: a source in reach of any of them can power a site in reach of any other.
+
+- A new substation pays for the cable to the nearest one only (10 steel a tile). Its other links are free.
+- Power is counted against every substation it crosses. No more crosses than the weakest on the way has left (10, 20 or 30 by level), so a long line is only as strong as its thinnest point.
+- Take one down, or lose it to a storm, and the grid splits there.

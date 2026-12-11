@@ -330,9 +330,9 @@ for (const id of Object.keys(S.EVENTS)) {
     S.place(st, 'burner', spot); S.setPriority(st, 'burner', 3); S.setPriority(st, 'lab', 3); fill();
     const lab1 = S.place(st, 'lab', labA); S.tick(st, 0.25); check(lab1.status === 'unplugged', 'substations: a lab two tiles from an engine has no power');
     fill(); const a = S.place(st, 'substation', near); S.tick(st, 0.25);
-    check(a && !a.link && lab1.status !== 'unplugged' && lab1.out > 0.5 && Math.abs(a.thru - (S.SUB_CAP[0] - 1)) < 1e-9, `substations: one alone joins what is within a tile of it, and counts what it carries (${lab1.status}, ${a.thru} left of ${S.SUB_CAP[0]})`);
+    check(a && lab1.status !== 'unplugged' && lab1.out > 0.5 && Math.abs(a.thru - (S.SUB_CAP[0] - 1)) < 1e-9, `substations: one alone joins what is within a tile of it, and counts what it carries (${lab1.status}, ${a.thru} left of ${S.SUB_CAP[0]})`);
     fill(); const steel0 = st.res.steel, d = S.hexDist(near, far), base = S.placeCost(st, 'substation').steel, b = S.place(st, 'substation', far);
-    check(b && a.link === b.id && b.link === a.id && steel0 - st.res.steel === base + S.CABLE.steel * d, `substations: a second within reach pairs with it and pays for the cable (${steel0 - st.res.steel} steel over ${d} tiles)`);
+    check(b && S.stationLinks(st, a).includes(b) && S.stationLinks(st, b).includes(a) && steel0 - st.res.steel === base + S.CABLE.steel * d, `substations: a second within reach joins it and pays for the cable (${steel0 - st.res.steel} steel over ${d} tiles)`);
     fill(); const lab2 = S.place(st, 'lab', S.nbrs(st, far).find(clear)); S.tick(st, 0.25);
     check(lab2.out > 0.5, `substations: a lab beside the far one runs on the engine beside the near one (${lab2.status})`);
     fill(); const two = st.list.find(x => clear(x) && S.hexDist(x, far) === 2 && S.hexDist(x, near) > 3 && !S.nbrs(st, x).some(n => n && n.b && S.SOURCES.includes(n.b.type))); const lab3 = S.place(st, 'lab', two); S.tick(st, 0.25);
@@ -341,7 +341,15 @@ for (const id of Object.keys(S.EVENTS)) {
     check(b.level === 2 && lab3.out > 0.5, `substations: at level 2 it reaches two tiles (${lab3.status})`);
     b.thru = 0; const saved = S.SUB_CAP[1]; S.SUB_CAP[1] = 1; S.tick(st, 0.25); const starved = [lab2, lab3].filter(l => l.status === 'nopower').length; S.SUB_CAP[1] = saved;
     check(starved >= 1, 'substations: it cannot hand on more than it can carry');
-    S.demolish(st, a); S.tick(st, 0.25); check(lab2.status === 'unplugged' && !b.link, 'substations: take one end down and the far side goes dark'); wired = true; break; }
+    // a third joins the same grid without a new pair: the line is extended by one, and it pays only for the nearest cable
+    { const third = st.list.find(x => clear(x) && S.hexDist(x, far) >= 3 && S.hexDist(x, far) <= S.CABLE.reach && S.hexDist(x, near) > S.CABLE.reach && !S.nbrs(st, x).some(n => n && n.b) && S.nbrs(st, x).some(clear));
+      if (third) { fill(); const s0 = st.res.steel, c = S.place(st, 'substation', third); check(c && s0 - st.res.steel === base + S.CABLE.steel * S.hexDist(third, far), `substations: a third pays for the cable to the nearest only (${s0 - st.res.steel})`);
+        fill(); const lab4 = S.place(st, 'lab', S.nbrs(st, third).find(clear)); S.tick(st, 0.25); S.tick(st, 0.25);
+        check(S.gridOf(st, c).length === 3 && lab4.out > 0.5, `substations: three in a line are one grid, and the far end runs on the engine at the near end (${S.gridOf(st, c).length}, ${lab4.status})`);
+        // the weakest link: nothing crosses the middle substation once it is carrying all it can
+        const saved2 = S.SUB_CAP.slice(); S.SUB_CAP[1] = 0.5; S.tick(st, 0.25); check(lab4.status === 'nopower', `substations: no more crosses than the weakest on the way can carry (${lab4.status})`); S.SUB_CAP[1] = saved2[1]; S.tick(st, 0.25);
+        S.demolish(st, c); S.demolish(st, lab4); } else console.log('no room for a third substation on this map'); }
+    S.demolish(st, a); S.tick(st, 0.25); check(lab2.status === 'unplugged' && !S.stationLinks(st, b).length, 'substations: take one end down and the far side goes dark'); wired = true; break; }
   check(wired, 'substations: found a place to test them');
   console.log('second half of the tree checked');
 }
@@ -520,6 +528,34 @@ for (const id of Object.keys(S.EVENTS)) {
   const made = st.bld.filter(b => b.type === 'camp').length; // camps may add timber; measure the kiln's draw from the ledger instead
   check(S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber a minute/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb), 'words: the kiln card states its draw and its limit');
   check(n >= 1 && st.res.fuel > 0, `kiln: a staffed kiln makes fuel (${st.res.fuel.toFixed(1)})`);
+}
+// substation networks: every substation within a cable's reach joins the grid; the nearest cable is paid for; the weakest on the way sets what crosses
+{
+  let done = false;
+  for (const [seed, map] of [[3, 'isle'], [5, 'isle'], [6, 'isle'], [3, 'spine'], [5, 'spine'], [2, 'isle']]) {
+    const st = S.create(seed, map); S.settle(st); powerUp(st); st.tech.substations = true; st.tech.construction = true; delete st.tech.grid; st.pop = 60; const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
+    for (const x of st.bld.filter(x => S.SOURCES.includes(x.type))) S.demolish(st, x); // only the engine placed below may power anything
+    const ok = (ty, x) => x && !x.b && S.canPlace(st, ty, x).ok, R = S.CABLE.reach, d = S.hexDist; let pick = null;
+    for (const A of st.list) { if (!ok('substation', A)) continue; const eng = S.nbrs(st, A).find(n => ok('burner', n)); if (!eng) continue;
+      for (const B of st.list) { if (!ok('substation', B) || d(A, B) > R || d(A, B) < 3) continue;
+        const C = st.list.find(x => ok('substation', x) && d(x, B) <= R && d(x, B) >= 3 && d(x, A) > R && S.nbrs(st, x).some(n => ok('lab', n) && d(n, A) > 2 && d(n, B) > 2)); if (C) { pick = { A, B, C, eng }; break; } } if (pick) break; }
+    if (!pick) continue; const { A, B, C, eng } = pick;
+    S.place(st, 'burner', eng); S.setPriority(st, 'burner', 3); S.setPriority(st, 'lab', 3); fill(); const a = S.place(st, 'substation', A); fill();
+    let base = S.placeCost(st, 'substation').steel, s0 = st.res.steel; const b = S.place(st, 'substation', B);
+    check(s0 - st.res.steel === base + S.CABLE.steel * d(A, B), `networks: the second pays for its cable (${s0 - st.res.steel})`); fill(); s0 = st.res.steel; base = S.placeCost(st, 'substation').steel;
+    const c = S.place(st, 'substation', C); check(s0 - st.res.steel === base + S.CABLE.steel * d(B, C), `networks: a third pays for the cable to the nearest only (${s0 - st.res.steel} for ${d(B, C)} tiles)`); fill();
+    check(S.gridOf(st, c).length === 3 && S.stationLinks(st, b).length === 2 && S.stationLinks(st, a).length === 1, `networks: three in a line are one grid (${S.gridOf(st, c).length})`);
+    const lab = S.place(st, 'lab', S.nbrs(st, C).find(n => ok('lab', n) && d(n, A) > 2 && d(n, B) > 2)); fill(); S.tick(st, 0.25); S.tick(st, 0.25);
+    check(lab.out > 0.5 && lab.status === 'ok', `networks: the far end runs on the engine at the near end (${lab.status})`);
+    check([a, b, c].every(x => Math.abs(x.thru - (S.SUB_CAP[0] - 1)) < 1e-9), `networks: the lab's power is counted against every substation it crosses (${[a, b, c].map(x => x.thru)})`);
+    fill(); S.upgrade(st, A); fill(); S.upgrade(st, C); fill(); S.upgrade(st, lab.tile); fill(); S.tick(st, 0.25); S.tick(st, 0.25); // the lab now wants 4; the ends carry 20, the middle 10
+    const saved = S.SUB_CAP[0]; S.SUB_CAP[0] = 2; S.tick(st, 0.25); S.tick(st, 0.25);
+    check(lab.status === 'nopower' && lab.out < 1, `networks: no more crosses than the weakest on the way can carry (${lab.status}, ${lab.out.toFixed(2)})`); S.SUB_CAP[0] = saved;
+    S.demolish(st, b); S.tick(st, 0.25); S.tick(st, 0.25); check(lab.status === 'unplugged' && S.gridOf(st, c).length === 1, `networks: take the middle one down and the line is cut (${lab.status})`);
+    done = true; break;
+  }
+  check(done, 'networks: found a place to test a line of three');
+  console.log('substation networks checked');
 }
 // offshore platforms: a deck in the sea for an oil rig, a wind turbine or a substation
 {
