@@ -433,5 +433,15 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const k in s2.res) s2.res[k] = 290; S.upgrade(s2, lt); for (const k in s2.res) s2.res[k] = 290; s2.res.timber = 500; S.upgrade(s2, lt); S.tick(s2, 0.25);
     check(lab.level === 3 && lab.status === 'nopower' && Math.abs(lab.out - 8 / 9) < 0.01, `power: a level 3 lab asks for 9 and one steam engine gives 8 (${lab.status}, ${lab.out.toFixed(2)})`); }
 }
+// rock: a quarry or mine counts the rock around it, and only another digging takes that away
+{
+  const st = S.create(22); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.tech.masonry = true; st.tech.mining = true; st.pop = 40; st.house = 60;
+  const rocky = t => t && !t.flooded && (t.terrain === 'hill' || t.terrain === 'peak');
+  const q = st.list.find(t => S.canPlace(st, 'quarry', t).ok && !S.nbrs(st, t).some(n => n && n.b) && S.nbrs(st, t).filter(n => rocky(n) && n.terrain === 'hill' && !n.feat && S.canPlace(st, 'storehouse', n).ok).length >= 2);
+  const [h1, h2] = S.nbrs(st, q).filter(n => rocky(n) && n.terrain === 'hill' && !n.feat && S.canPlace(st, 'storehouse', n).ok);
+  S.place(st, 'quarry', q); const x0 = S.effect(st, 'quarry', q, 1).x.neighbours;
+  fill(); S.place(st, 'storehouse', h1); check(Math.abs(S.effect(st, 'quarry', q, 1).x.neighbours - x0) < 1e-9, 'rock: a storehouse on the rock beside a quarry takes nothing from it');
+  fill(); S.work(st, 'rail', h2) || 0; fill(); S.place(st, 'quarry', h2); check(Math.abs(S.effect(st, 'quarry', q, 1).x.neighbours - (x0 - 0.2)) < 1e-9, `rock: another quarry beside it takes that rock (×${x0.toFixed(2)} to ×${S.effect(st, 'quarry', q, 1).x.neighbours.toFixed(2)})`);
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
