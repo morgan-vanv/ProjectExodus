@@ -111,3 +111,17 @@ Card wording is tied to the rules by tests in `tools/smoke.js` ("words: ..."): i
 
 - A lab needs 4, then 8, then 16 people (`jobsBy`). Knowledge is flat per person: 0.1/s for four, 0.2 for eight, 0.4 for sixteen. A half-staffed lab makes half. This is true of every crewed site: output is the share of the crew present.
 - The pub takes a crew of 4 and eats 30 food a minute a level (five people's worth). In return every crew beside it makes +50% per pub level, and habitats beside it gain 5 mood each, up to 25. With no food it does nothing.
+
+## Offshore platforms
+
+The Offshore platforms project (was Offshore drilling) unlocks a land work: a deck on legs on any open water tile, for 120 steel and 40 stone. Three sites can stand on one:
+
+- an **oil rig**, only where there is oil below (the rig now costs 100 steel, 60 electronics; it cannot be built without a platform)
+- a **wind turbine**, which gets the best wind there is (+3, the same as the highest hill)
+- a **substation**, which is how offshore power comes ashore
+
+The sea cannot drown what stands on a platform. Taking a site down leaves the platform.
+
+## Level limits
+
+Water wheels, tidal mills and charcoal kilns cannot be raised a level (`top: 1`). A wheel or mill is worth what its tile is worth; for more, find another tile.

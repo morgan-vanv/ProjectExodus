@@ -13,7 +13,7 @@ export default async function (p) {
     st.events.push({ type: 'researched', id: 'drilling', unlocks: ['Oil well', 'Refinery'] });
     st.pop = 30;
     const put = (ty, pred) => { const t = st.list.find(t => S.canPlace(st, ty, t).ok && (!pred || pred(t))); out.push(ty + ' ' + !!(t && S.place(st, ty, t))); return t; };
-    put('boat', t => t.feat === 'shoal'); put('boat'); put('rig');
+    put('boat', t => t.feat === 'shoal'); put('boat'); { const o = st.list.find(t => t.flooded && t.feat === 'oil'); if (o) { st.res.steel = st.res.stone = 3000; S.work(st, 'platform', o); st.res.steel = st.res.elec = 3000; } } put('rig');
     const w = put('well'); const src = S.nbrs(st, w).find(n => n && S.canPlace(st, 'burner', n).ok); if (src) S.place(st, 'burner', src);
     const hab = st.list.find(t => S.canPlace(st, 'habitat', t).ok); S.place(st, 'habitat', hab);
     return out.join(' | ');
