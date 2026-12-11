@@ -198,6 +198,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
     if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    if (ty === 'drill') for (const k in st.res) st.res[k] = 900; // it costs more than the stock this test keeps
     if (ty === 'rig') {
       for (const x of st.list) if (x.flooded && x.feat === 'oil') x.platform = true;
     }
@@ -1890,14 +1891,19 @@ for (const id of Object.keys(S.EVENTS)) {
     check(new RegExp('\\b' + k + ":\\s*'").test(icons), `registry: land work ${k} has an icon`);
   }
   for (const k of inTray) check(S.DEFS[k] || S.LANDWORK[k], `registry: the tray's ${k} exists`);
+  for (const k of Object.keys(S.FAMILIES))
+    check(
+      new RegExp('\\b' + k + ': 0x').test(/const FAMCOL = \{([^}]*)\}/.exec(view)[1]),
+      `registry: the ${k} family has a colour for its clusters`,
+    );
   for (const [id, p] of Object.entries(S.TECH))
     for (const q of p.pre || []) check(S.TECH[q], `registry: ${id} follows a project that exists (${q})`);
   check(
     S.SOURCES.length === 8 &&
-      S.DIGS.length === 5 &&
+      S.DIGS.length === 6 &&
       S.DRAINS.length === 6 &&
-      S.MACHINE.types.length === 11 &&
-      Object.keys(S.EMIT).length === 12,
+      S.MACHINE.types.length === 12 &&
+      Object.keys(S.FOULS).length === 17,
     'registry: the lists read off the definitions are the size they were',
   );
 }
@@ -1924,81 +1930,227 @@ for (const id of Object.keys(S.EVENTS)) {
     );
   }
 }
-// pollution spreads: to every side on land (most downhill), down the river, and across open water; an oil slick drifts and lingers
+// pollution: a working site fouls the ground within a fixed range; ground stays fouled unless forest or marsh soaks it; water carries it to the sea, and the sea to the ocean
 {
   const st = S.create(3, 'island');
   S.settle(st);
+  for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'drilling', 'electronics']) st.tech[id] = true;
+  st.pop = 60;
+  st.noCommute = true;
+  const fill = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    },
+    d = S.hexDist;
+  fill();
   const run = n => {
     for (let i = 0; i < n * 4; i++) {
+      fill();
+      st.res.steel = 0; // or the smelter stands down with full stores
       S.tick(st, 0.25);
       st.events.length = 0;
       if (st.dilemma) S.resolveDilemma(st, 0);
     }
   };
-  const flat = st.list.find(
-    t =>
-      !t.flooded &&
-      t.terrain === 'meadow' &&
-      !t.river &&
-      S.nbrs(st, t).filter(n => n && !n.flooded && !n.river && n.terrain !== 'forest').length >= 5 &&
-      S.nbrs(st, t).some(n => n && n.elev > t.elev && !n.flooded),
-  );
-  for (const t of st.list) t.poll = 0;
-  flat.waste = true;
-  flat.poll = 1;
-  run(40);
-  const ring = S.nbrs(st, flat).filter(n => n && !n.flooded),
-    up = ring.filter(n => n.elev > flat.elev),
-    level = ring.filter(n => n.elev === flat.elev && !n.river && n.terrain !== 'forest');
+  const bare = x => x && !x.flooded && !x.river && x.terrain !== 'forest' && x.terrain !== 'marsh' && x.terrain !== 'lake';
+  // a smelter (0.5 at its own tile, two tiles of reach) on open ground far from forest
+  const spot =
+    st.list.filter(
+      x =>
+        S.canPlace(st, 'smelter', x).ok &&
+        st.list.filter(y => d(x, y) <= 3 && !bare(y) && !y.flooded).length === 0 &&
+        st.list.filter(y => d(x, y) === 3 && bare(y)).length >= 2,
+    )[0] ||
+    st.list
+      .filter(x => S.canPlace(st, 'smelter', x).ok)
+      .sort((a, b) => st.list.filter(y => d(a, y) <= 2 && !bare(y)).length - st.list.filter(y => d(b, y) <= 2 && !bare(y)).length)[0];
+  for (const y of st.list)
+    if (d(y, spot) <= 4 && (y.terrain === 'forest' || y.terrain === 'marsh')) {
+      y.terrain = 'meadow';
+      y.stand = 0;
+    } // nothing near to soak it up: this measures the plume alone
+  const plume = S.plumeOf(st, 'smelter', spot, 1),
+    at = k => plume.filter(o => d(o.t, spot) === k).map(o => o.c);
   check(
-    ring.every(n => n.poll > 0.01),
-    `spread: a fouled tile fouls every tile beside it (${ring.map(n => n.poll.toFixed(2))})`,
+    Math.abs(at(0)[0] - 0.5) < 1e-9 &&
+      at(1).every(c => Math.abs(c - (0.5 * 2) / 3) < 1e-9) &&
+      at(2).every(c => Math.abs(c - 0.5 / 3) < 1e-9) &&
+      plume.every(o => d(o.t, spot) <= 2),
+    `pollution: a smelter lays 0.5 on its own tile, less with distance, and nothing past two tiles (${at(0)}, ${at(1)[0].toFixed(2)}, ${at(2)[0].toFixed(2)})`,
   );
-  if (up.length && level.length)
-    check(Math.max(...up.map(n => n.poll)) < Math.min(...level.map(n => n.poll)), 'spread: less goes uphill than along the level');
+  const sm = S.place(st, 'smelter', spot);
+  S.setPriority(st, 'smelter', 3);
+  run(150);
+  const ring = k =>
+    st.list.filter(x => d(x, spot) === k && bare(x) && !S.nbrs(st, x).some(n => n && (n.terrain === 'forest' || n.terrain === 'marsh')));
   check(
-    level.length && level.every(n => n.poll > 0.08 && n.poll < 0.4),
-    `spread: the ground beside a standing source settles at a level that hurts and does not ruin (${level.map(n => n.poll.toFixed(2))})`,
+    sm.out > 0.5 && spot.poll > 0.4 && spot.poll <= 0.5 + 1e-9,
+    `pollution: its own ground climbs to what it lays there and no higher (${spot.poll.toFixed(2)}, working at ${sm.out.toFixed(2)})`,
   );
-  flat.waste = false;
-  for (const t of st.list) t.poll = 0;
-  const head = st.list.filter(t => t.river && !t.flooded && t.down >= 0 && st.list[t.down].river && !st.list[t.down].flooded)[0];
+  if (ring(1).length && ring(2).length)
+    check(
+      ring(1).every(x => x.poll > 0.25 && x.poll < spot.poll) && ring(2).every(x => x.poll > 0.1 && x.poll < 0.2),
+      `pollution: less with each tile out (${ring(1)[0].poll.toFixed(2)}, ${ring(2)[0].poll.toFixed(2)})`,
+    );
+  check(
+    st.list.filter(x => d(x, spot) === 3 && bare(x)).every(x => x.poll === 0),
+    'pollution: and none at all past its range, however long it runs',
+  );
+  check(
+    S.effect(st, 'smelter', spot, 1).pips.some(p => /crew works on fouled ground/.test(p.text)),
+    'pollution: a site that fouls its own ground works the worse for it',
+  );
+  st.tech.sanitation = true;
+  check(!S.effect(st, 'smelter', spot, 1).pips.some(p => /crew works on fouled ground/.test(p.text)), 'pollution: until Sanitation');
+  delete st.tech.sanitation;
+  const nb = ring(1)[0];
+  if (nb) {
+    const e = S.effect(st, 'lab', nb, 1),
+      want = Math.min(S.POLLUTE.crew.max, S.POLLUTE.crew.per * nb.poll);
+    check(
+      e.pips.some(p => new RegExp('−' + Math.round(want * 100) + '% its crew works on fouled ground').test(p.text)),
+      `pollution: another crew beside it loses ${Math.round(want * 100)}% of its work`,
+    );
+  }
+  check(
+    S.effect(st, 'smelter', spot, 1).pips.some(p => p.foul && /fouls the ground within 2 tiles/.test(p.text)),
+    'pollution: the card says how far it fouls',
+  );
+  // take the source away: bare ground stays as it is
+  const was = spot.poll,
+    wasN = nb ? nb.poll : 0;
+  S.demolish(st, sm);
+  run(60);
+  check(
+    Math.abs(spot.poll - was) < 1e-9 && (!nb || Math.abs(nb.poll - wasN) < 1e-9),
+    `pollution: with the source gone, bare ground stays fouled (${spot.poll.toFixed(2)})`,
+  );
+  // forest beside it soaks it up
+  if (nb) {
+    const f = S.nbrs(st, nb).find(x => bare(x) && !x.b && x !== spot);
+    f.terrain = 'forest';
+    f.stand = 1;
+    const p0 = nb.poll;
+    run(20);
+    check(nb.poll < p0 - 0.04, `pollution: a forest beside fouled ground soaks it up (${p0.toFixed(2)} to ${nb.poll.toFixed(2)})`);
+    f.terrain = 'meadow';
+  }
+  // scarred ground comes back only so far
+  const sc = st.list.find(x => bare(x) && !x.b && d(x, spot) > 4);
+  sc.poll = 0.9;
+  run(1);
+  check(sc.scar, 'pollution: ground fouled past the line is scarred');
+  const fz = S.nbrs(st, sc).filter(x => x && bare(x) && !x.b);
+  for (const x of fz) {
+    x.terrain = 'forest';
+    x.stand = 1;
+  }
+  run(240);
+  check(
+    Math.abs(sc.poll - S.POLLUTE.scarFloor) < 0.02,
+    `pollution: forest brings scarred ground down to ${S.POLLUTE.scarFloor} and no further (${sc.poll.toFixed(2)})`,
+  );
+  for (const x of fz) x.terrain = 'meadow';
+  // fresh water carries it downstream; a marsh on the bank filters it
+  for (const x of st.list) {
+    x.poll = 0;
+    x.scar = false;
+  }
+  st.ocean = 0;
+  st.oceanPeak = 0;
+  const head = st.list.filter(x => x.river && !x.flooded && x.down >= 0 && st.list[x.down].river && !st.list[x.down].flooded)[0];
   if (head) {
     head.poll = 1;
-    run(6);
-    const next = st.list[head.down],
-      side = S.nbrs(st, head).filter(n => n && n !== next && !n.river && !n.flooded && n.terrain !== 'lake');
+    run(2);
+    const next = st.list[head.down];
     check(
-      next.poll > 0.1 && side.every(n => n.poll < next.poll),
-      `spread: a fouled river carries it downstream first (${next.poll.toFixed(2)} down, ${side.map(n => n.poll.toFixed(2))} beside)`,
+      head.poll < 0.2 && next.poll > 0.05,
+      `pollution: a river hands what it holds downstream (${head.poll.toFixed(2)} left, ${next.poll.toFixed(2)} below)`,
     );
-  } else check(false, 'spread: found a river to test');
-  for (const t of st.list) t.poll = 0;
-  const deep = st.list.find(t => t.terrain === 'sea' && S.nbrs(st, t).filter(n => n && n.terrain === 'sea').length === 6);
-  S.slick(st, deep, 0.5, 0.4);
-  check(deep.slick === 1, 'slick: a spill puts oil on the water');
+    check(
+      S.nbrs(st, head)
+        .filter(x => x && bare(x))
+        .every(x => x.poll === 0),
+      'pollution: and does not foul its banks',
+    );
+  } else check(false, 'pollution: found a river to test');
+  // the sea spreads it, and thins it into the ocean
+  for (const x of st.list) x.poll = 0;
+  st.ocean = 0;
+  st.oceanPeak = 0;
+  const deep = st.list.find(x => x.terrain === 'sea' && S.nbrs(st, x).filter(n => n && n.terrain === 'sea').length === 6);
+  const heal = S.POLLUTE.oceanHeal;
+  S.POLLUTE.oceanHeal = 0;
+  deep.poll = 1;
+  run(8);
+  check(
+    deep.poll < 0.6 && S.nbrs(st, deep).every(x => x.poll > st.ocean) && st.ocean > 0,
+    `pollution: the sea spreads it and thins it into the ocean (${deep.poll.toFixed(2)} at the middle, ocean ${st.ocean.toFixed(4)})`,
+  );
+  run(200);
+  const seaT = st.list.filter(x => x.terrain === 'sea' || x.flooded);
+  check(
+    Math.max(...seaT.map(x => x.poll)) - st.ocean < 0.02 && seaT.every(x => x.poll >= st.ocean - 1e-9),
+    `pollution: in time it is all one level, and no water is cleaner than the ocean (${st.ocean.toFixed(4)})`,
+  );
+  check(
+    st.list.filter(x => !x.flooded && x.terrain !== 'sea').every(x => x.poll === 0),
+    'pollution: the sea does not foul the land',
+  );
+  S.POLLUTE.oceanHeal = heal;
+  // the ocean heals only while it is low, and remembers how bad it has been
+  const L = S.POLLUTE.lines;
+  for (const x of seaT) x.poll = 0;
+  st.ocean = L[0] - 0.02;
+  st.oceanPeak = st.ocean;
   run(10);
-  const around = S.nbrs(st, deep);
+  check(st.ocean < L[0] - 0.02, `pollution: below the first line the ocean heals (${st.ocean.toFixed(3)})`);
+  st.ocean = L[0] + 0.05;
+  st.oceanPeak = st.ocean;
+  for (const x of seaT) x.poll = st.ocean;
+  run(20);
+  check(Math.abs(st.ocean - (L[0] + 0.05)) < 1e-6, 'pollution: above it the ocean does not heal on its own');
+  st.ocean = L[1] + 0.01;
+  st.oceanPeak = st.ocean;
+  const kel = seaT.filter(x => x.terrain === 'sea' && !x.feat && !x.b).slice(0, 30);
+  for (const x of kel) x.kelp = true;
+  for (const x of seaT) x.poll = st.ocean;
+  run(600);
   check(
-    around.every(n => n.slick > 0.02) && deep.slick < 1 && deep.slick > 0.2,
-    `slick: it drifts to the water around it and lingers (${deep.slick.toFixed(2)}, ${around.map(n => n.slick.toFixed(2))})`,
+    st.ocean < L[1] && st.ocean >= L[0] - 1e-9,
+    `pollution: kelp brings it down, but past the second line never under the first (${st.ocean.toFixed(3)})`,
   );
-  const shore = st.list.find(t => t.terrain === 'sea' && S.nbrs(st, t).some(n => n && !n.flooded && n.terrain !== 'sea'));
-  for (const t of st.list) {
-    t.poll = 0;
-    t.slick = 0;
+  for (const x of kel) x.kelp = false;
+  // herds sicken on fouled ground
+  const herd = st.list.find(x => x.feat === 'herd' && !x.flooded);
+  if (herd) {
+    herd.poll = 0.6;
+    herd.scar = true;
+    const s0 = herd.stock;
+    run(20);
+    check(herd.stock < s0, `pollution: a herd on fouled ground sickens (${s0.toFixed(2)} to ${herd.stock.toFixed(2)})`);
   }
-  shore.poll = 1;
-  run(5);
-  check(
-    S.nbrs(st, shore)
-      .filter(n => n && !n.flooded && n.terrain !== 'sea')
-      .every(n => n.poll === 0),
-    'spread: the sea does not foul the land',
-  );
   const back = S.deserialize(S.serialize(st));
-  check(back.list[shore.i].poll === shore.poll, 'spread: pollution survives a save');
-  console.log('pollution spread checked');
+  check(
+    back.ocean === st.ocean && back.oceanPeak === st.oceanPeak && back.list[sc.i].scar === sc.scar,
+    'pollution: the ocean and the scars survive a save',
+  );
+  // every site warms or fouls by what it does
+  const D = S.DEFS;
+  check(
+    !D.mine.warm &&
+      !D.quarry.warm &&
+      !D.arc.warm &&
+      D.mine.foul &&
+      D.burner.warm > D.kiln.warm &&
+      D.oilplant.warm > D.burner.warm &&
+      D.refinery.foul[0] > D.smelter.foul[0] &&
+      D.smelter.foul[0] > D.kiln.foul[0] &&
+      !D.reactor.foul &&
+      !D.turbine.foul,
+    'pollution: digging fouls and does not warm; burning warms; refining fouls most',
+  );
+  check(/no longer works the worse/.test(S.TECH.sanitation.blurb), 'words: Sanitation says what it does for crews');
+  console.log('pollution model checked');
 }
 // the score: points for what is made and stored, for people, and against what it cost the world; noted over time for the graph
 {
@@ -2392,6 +2544,120 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(/one more room a level/.test(S.DEFS.station.blurb) && S.STATION_ROOM === 1, 'words: the station card says what it does for homes');
   console.log('cluster audit checked');
+}
+// families for the newer sites, the deep drill, and taking a platform down
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.pop = 200;
+  st.noCommute = true;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 9000;
+  };
+  fill();
+  check(
+    S.FAM_OF.pub === 'homes' &&
+      S.FAM_OF.station === 'homes' &&
+      S.FAM_OF.umine === 'metal' &&
+      S.FAM_OF.drill === 'metal' &&
+      S.FAM_OF.bore === 'launch' &&
+      S.FAM_OF.cryo === 'launch' &&
+      S.FAM_OF.pad === 'launch',
+    'families: the pub and station are with Homes, the uranium mine and drill with Metal, and the bore, propellant plant and pad are Launch',
+  );
+  check(
+    ['storehouse', 'substation', 'capture', 'pump'].every(k => !S.FAM_OF[k]),
+    'families: connectors and climate works have none',
+  );
+  // a habitat, a pub and a station together are a Village
+  const hb = st.bld.find(b => b.type === 'habitat'),
+    free = S.nbrs(st, hb.tile).filter(x => x && S.canPlace(st, 'pub', x).ok);
+  const pub = S.place(st, 'pub', free[0]);
+  fill();
+  const stn = S.place(
+    st,
+    'station',
+    free.find(x => x !== free[0] && S.canPlace(st, 'station', x).ok),
+  );
+  fill();
+  S.tick(st, 0.25);
+  check(
+    pub && stn && hb.fam === 'homes' && hb.tier === 1 && hb.combo === 'Village' && pub.cid === hb.cid && stn.cid === hb.cid,
+    `families: a habitat, a pub and a station make a Village (${hb.combo})`,
+  );
+  // the deep drill: on any hill, never runs out, and takes a lot of power
+  const hill = st.list.find(x => S.canPlace(st, 'drill', x).ok);
+  hill.ore = 0;
+  hill.feat = null;
+  check(
+    S.canPlace(st, 'drill', hill).ok && S.effect(st, 'drill', hill, 1).val > 0,
+    'drill: stands on a worked-out hill and still makes ore',
+  );
+  check(
+    S.powerNeed('drill', 1) === 20 &&
+      S.powerNeed('drill', 3) === 60 &&
+      S.jobsAt('drill', 1) === 12 &&
+      !S.DRAINS.includes('drill') &&
+      S.TECH.deepmine.era === 5,
+    'drill: twenty power and twelve crew a level, drains no deposit, and comes in the last era',
+  );
+  delete st.tech.deepmine;
+  check(!S.canPlace(st, 'drill', hill).ok, 'drill: needs Deep drilling');
+  st.tech.deepmine = true;
+  const dr = S.place(st, 'drill', hill);
+  fill();
+  const srcs = S.nbrs(st, hill)
+    .filter(x => (x && S.canPlace(st, 'reactor', x).ok) || (x && S.canPlace(st, 'oilplant', x).ok))
+    .slice(0, 2);
+  for (const x of srcs) {
+    fill();
+    S.place(st, 'oilplant', x);
+  }
+  S.setPriority(st, 'drill', 3);
+  S.setPriority(st, 'oilplant', 3);
+  const o0 = hill.ore;
+  for (let i = 0; i < 40; i++) {
+    fill();
+    st.res.ore = 0;
+    S.tick(st, 0.25);
+  }
+  if (srcs.length)
+    check(
+      dr.out > 0.5 && st.res.ore > 0 && hill.ore === o0,
+      `drill: with power it cuts ore and the ground under it is no poorer (${dr.status}, ${st.res.ore.toFixed(1)} ore)`,
+    );
+  else console.log('no room for power beside the drill on this map');
+  check(
+    /never runs dry/.test(S.DEFS.drill.blurb) && /twenty power/.test(S.DEFS.drill.blurb) && S.DEFS.drill.need === 20,
+    'words: the drill card states its power',
+  );
+  // an empty platform comes down for half its cost; one with a site on it does not
+  const sea = st.list.find(x => x.terrain === 'sea' && !x.feat && !x.b && !x.platform);
+  S.work(st, 'platform', sea);
+  check(S.canScrap(st, sea), 'platform: an empty one can be taken down');
+  st.res.steel = 0;
+  st.res.stone = 0;
+  check(
+    S.scrapPlatform(st, sea) &&
+      !sea.platform &&
+      st.res.steel === S.LANDWORK.platform.cost.steel / 2 &&
+      st.res.stone === S.LANDWORK.platform.cost.stone / 2,
+    `platform: taking it down gives back half (${st.res.steel} steel, ${st.res.stone} stone)`,
+  );
+  fill();
+  S.work(st, 'platform', sea);
+  fill();
+  S.place(st, 'turbine', sea);
+  check(!S.canScrap(st, sea) && !S.scrapPlatform(st, sea) && sea.platform, 'platform: not while something stands on it');
+  // the launch family's gifts are wired
+  check(
+    S.FAMILIES.launch.tiers.length === 2 &&
+      /quarter faster/.test(S.FAMILIES.launch.tiers[0].perk) &&
+      /helium/.test(S.FAMILIES.launch.tiers[1].perk),
+    'families: Launch has a gift at three and at five',
+  );
+  console.log('families and drill checked');
 }
 // the words on the cards must match the rules they describe
 {

@@ -17,6 +17,7 @@
     dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
     wheel: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7',
     mine: 'M3 19 9 8l4 6 3-4 5 9Z',
+    drill: 'M3 21h18M8 21l2-14h4l2 14M9 13h6M12 7V2M9 4h6M12 21v2',
     pit: 'M3 20h18M6 20 12 6l6 14M9 13h6M12 6V3',
     kiln: 'M5 20V12a7 7 0 0 1 14 0v8ZM10 20v-4h4v4M12 5V2',
     arc: 'M4 20V10h16v10ZM13 3 9 11h4l-2 6',
@@ -236,7 +237,16 @@
   );
   const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2);
   RING.rotateX(-Math.PI / 2);
-  const FAMCOL = { fields: 0xcfe07a, homes: 0xf2b27a, learning: 0xc9a3f5, metal: 0xa9c4d8, fuel: 0xf0b040, power: 0xfff0a0, sea: 0x7fd0e8 };
+  const FAMCOL = {
+    fields: 0xcfe07a,
+    homes: 0xf2b27a,
+    learning: 0xc9a3f5,
+    metal: 0xa9c4d8,
+    fuel: 0xf0b040,
+    power: 0xfff0a0,
+    launch: 0x9fd8ff,
+    sea: 0x7fd0e8,
+  };
   const cluMat = Object.fromEntries(
     Object.entries(FAMCOL).map(([k, c]) => [
       k,
@@ -943,6 +953,26 @@
         v.spin.add(h);
       }
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, -0.2, 0.3, 0);
+    } else if (ty === 'drill') {
+      part(g, 'box', 0x77736d, 0.8, 0.12, 0.8, 0, 0.06, 0);
+      for (const [x, z] of [
+        [-0.26, -0.26],
+        [0.26, -0.26],
+        [-0.26, 0.26],
+        [0.26, 0.26],
+      ]) {
+        const l = part(g, 'box', 0x8f979b, 0.05, 1.0, 0.05, x * 0.75, 0.56, z * 0.75);
+        l.rotation.z = -x * 0.5;
+        l.rotation.x = z * 0.5;
+      }
+      part(g, 'box', 0x55524c, 0.2, 0.14, 0.2, 0, 1.06, 0);
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.5, 0);
+      g.add(v.spin);
+      part(v.spin, 'cyl', 0xd0a23a, 0.06, 0.9, 0.06, 0, 0, 0);
+      part(v.spin, 'box', 0xd0a23a, 0.2, 0.05, 0.05, 0, -0.3, 0);
+      part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
+      part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
       part(g, 'box', 0x77736d, 0.7, 0.14, 0.7, 0, 0.07, 0);
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.26, -0.12, 0.2, -0.1);
@@ -1858,6 +1888,9 @@
       } else if (e.type === 'dieback') {
         decorate(e.tile);
         note('A forest dies in foul air.', 'bad');
+      } else if (e.type === 'herdSick') {
+        decorate(e.tile);
+        note('A herd dies on fouled ground.', 'bad');
       } else if (e.type === 'herdGone') {
         decorate(e.tile);
         note('The last of a herd is slaughtered.', 'warn');
@@ -2294,7 +2327,22 @@
         : low
           ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}`
           : 'Holding';
-    $('seaWords').textContent = fishWords.trim();
+    {
+      // pollution in one line: how much ground is fouled, and where the ocean stands against its lines
+      const ground = st.list.filter(t => !t.flooded && t.terrain !== 'sea' && t.poll > 0.08).length,
+        oc = st.ocean || 0,
+        L = S.POLLUTE.lines,
+        peak = st.oceanPeak || 0;
+      const sea =
+        oc < 0.005
+          ? ''
+          : `The ocean is ${Math.round(oc * 100)}% fouled${oc < L[0] ? ', and still clearing on its own' : peak >= L[2] ? ', past saving' : peak >= L[1] ? ', and will never be clean again' : ', and no longer clears on its own'}.`;
+      $('seaWords').textContent = (
+        fishWords.trim() +
+        (ground ? ` ${ground} tile${ground > 1 ? 's' : ''} of ground fouled.` : '') +
+        (sea ? ' ' + sea : '')
+      ).trim();
+    }
     // the ship
     const showShip = !!st.pad || S.has(st, 'rocketry');
     $('ship').classList.toggle('bare', !st.pad);
@@ -2474,7 +2522,7 @@
   const CATS = {
     Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
     Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail', 'station'],
-    Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'],
+    Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'drill', 'bore', 'umine'],
     Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'],
     Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
     Industry: ['smelter', 'arc', 'factory', 'capture'],
@@ -3234,7 +3282,7 @@
     let h = '';
     if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
     if (t.poll > 0.08)
-      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? 'It spreads across the sea and thins the shoals.' : 'It spreads to the ground around it, most of all downhill and down the river.'}</p>`;
+      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
     if (t.terrain === 'marsh' && !t.flooded)
       h +=
         t.settle > 0
@@ -3244,6 +3292,8 @@
             : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
     if (t.platform && t.flooded && !t.b)
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
+    if (S.canScrap(st, t))
+      h += `<div class="row"><button class="link" data-a="scrap">Take the platform down (+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))})</button></div>`;
     if (t.rail && !t.flooded && !t.b)
       h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
@@ -3392,6 +3442,11 @@
           }[c.kind],
         );
       }
+    }
+    if (act === 'scrap' && S.scrapPlatform(st, sel)) {
+      decorate(sel);
+      snd('land');
+      logLine('The platform is taken down for its steel.');
     }
     if (b) {
       const d = DEFS[b.type];

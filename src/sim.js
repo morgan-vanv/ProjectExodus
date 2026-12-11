@@ -94,7 +94,8 @@
     },
     well: {
       name: 'Oil well',
-      emit: 0.035,
+      foul: [0.6, 2],
+      warm: 0.004,
       drains: true,
       machines: true,
       short: 'Oil well',
@@ -104,12 +105,12 @@
       out: 'oil',
       on: LAND,
       tech: 'drilling',
-      warm: 0.006,
       blurb: 'Pumps crude from an oil seep. A refinery turns it into more fuel than anything else can. It fouls the ground around it.',
     },
     rig: {
       name: 'Oil rig',
-      emit: 0.02,
+      foul: [0.5, 2],
+      warm: 0.005,
       drains: true,
       machines: true,
       short: 'Oil rig',
@@ -118,7 +119,6 @@
       out: 'oil',
       on: ['water'],
       tech: 'offshore',
-      warm: 0.008,
       blurb:
         'Stands on an offshore platform over oil. Powers itself, and gives more than any well. It seeps into the water, and now and then it spills.',
     },
@@ -155,6 +155,8 @@
     },
     oilplant: {
       name: 'Oil-fired plant',
+      foul: [0.45, 2],
+      warm: 0.024,
       fire: { p: 20, f: 0.12 },
       source: true,
       short: 'Oil plant',
@@ -162,7 +164,6 @@
       jobs: 4,
       on: LAND,
       tech: 'oilpower',
-      warm: 0.02,
       blurb: 'Burns fuel for twenty power a level. Nothing else heats the world as fast.',
     },
     reactor: {
@@ -189,6 +190,7 @@
     },
     umine: {
       name: 'Uranium mine',
+      foul: [0.5, 2],
       digs: true,
       drains: true,
       short: 'Uranium',
@@ -198,7 +200,6 @@
       out: 'uranium',
       on: ['peak', 'hill'],
       tech: 'fission',
-      warm: 0.001,
       blurb: 'Digs uranium from the seam under a peak, until it is gone.',
     },
     plantation: {
@@ -280,7 +281,7 @@
     },
     mine: {
       name: 'Mine',
-      emit: 0.015,
+      foul: [0.35, 1],
       digs: true,
       drains: true,
       machines: true,
@@ -291,13 +292,28 @@
       out: 'ore',
       on: ['hill'],
       tech: 'mining',
-      warm: 0.0015,
       blurb:
         'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.',
     },
+    drill: {
+      name: 'Deep drill',
+      foul: [0.4, 1],
+      short: 'Deep drill',
+      digs: true,
+      machines: true,
+      cost: { steel: 300, elec: 150 },
+      jobs: 12,
+      need: 20,
+      out: 'ore',
+      on: ['hill'],
+      tech: 'deepmine',
+      blurb:
+        'Cuts ore from far below any hill, worked out or not, and never runs dry. It takes a crew of twelve and twenty power for every level.',
+    },
     smelter: {
       name: 'Smelter',
-      emit: 0.03,
+      foul: [0.5, 2],
+      warm: 0.004,
       machines: true,
       cost: { timber: 50, ore: 60 },
       jobs: 6,
@@ -305,11 +321,11 @@
       inp: { ore: 0.45, fuel: 0.12 },
       on: LAND,
       tech: 'smelting',
-      warm: 0.003,
       blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.',
     },
     arc: {
       name: 'Electric smelter',
+      foul: [0.3, 1],
       machines: true,
       short: 'Arc',
       cost: { steel: 120, elec: 60 },
@@ -323,7 +339,8 @@
     },
     factory: {
       name: 'Electronics works',
-      emit: 0.015,
+      foul: [0.5, 2],
+      warm: 0.001,
       machines: true,
       short: 'Works',
       cost: { steel: 150, stone: 60 },
@@ -333,12 +350,12 @@
       inp: { steel: 0.15, ore: 0.15 },
       on: LAND,
       tech: 'electronics',
-      warm: 0.002,
       blurb: 'Steel and ore into electronics. Wants a smelter and a lab beside it, and is the last step of the chain from the mine.',
     },
     kiln: {
       name: 'Charcoal kiln',
-      emit: 0.012,
+      foul: [0.15, 1],
+      warm: 0.004,
       short: 'Kiln',
       cost: { timber: 50 },
       jobs: 2,
@@ -347,13 +364,13 @@
       inp: { timber: 0.5 },
       on: LAND,
       tech: 'charcoal',
-      warm: 0.003,
       blurb:
         'Burns timber down to fuel. Best with a foresters camp beside it. It burns 30 timber a minute, and cannot be raised a level: for more charcoal, build more kilns.',
     },
     pit: {
       name: 'Coal pit',
-      emit: 0.04,
+      foul: [0.6, 2],
+      warm: 0.003,
       digs: true,
       drains: true,
       machines: true,
@@ -365,13 +382,13 @@
       out: 'fuel',
       on: ['hill'],
       tech: 'mining',
-      warm: 0.005,
       blurb:
         'Digs fuel straight out of a coal seam until it is gone. The first level is dug by hand; each level above it needs power. Cheap, dense and filthy.',
     },
     burner: {
       name: 'Steam engine',
-      emit: 0.03,
+      foul: [0.25, 1],
+      warm: 0.01,
       fire: { p: 8, f: 0.05 },
       source: true,
       short: 'Engine',
@@ -379,7 +396,6 @@
       jobs: 2,
       on: LAND,
       tech: 'steam',
-      warm: 0.008,
       blurb: 'Eight power a level for the sites beside it, burning fuel. Works anywhere, and smokes.',
     },
     turbine: {
@@ -395,7 +411,8 @@
     },
     refinery: {
       name: 'Refinery',
-      emit: 0.045,
+      foul: [0.8, 3],
+      warm: 0.012,
       machines: true,
       cost: { steel: 100, stone: 80 },
       jobs: 10,
@@ -404,11 +421,12 @@
       inp: { oil: 0.3 },
       on: LAND,
       tech: 'drilling',
-      warm: 0.016,
       blurb: 'Cracks crude oil into fuel, faster than anything else. Among the dirtiest things you can build.',
     },
     still: {
       name: 'Biofuel still',
+      foul: [0.15, 1],
+      warm: 0.002,
       short: 'Biofuel',
       cost: { timber: 60, steel: 60 },
       jobs: 6,
@@ -421,7 +439,7 @@
     },
     quarry: {
       name: 'Quarry',
-      emit: 0.006,
+      foul: [0.2, 1],
       digs: true,
       machines: true,
       short: 'Quarry',
@@ -432,13 +450,13 @@
       out: 'stone',
       on: ['hill'],
       tech: 'masonry',
-      warm: 0.001,
       blurb:
         'Cuts stone from the hills, for as long as you like. The first level is cut by hand; each level above it needs power. Makes more for every rock tile around it that nothing else is digging.',
     },
     bore: {
       name: 'Deep bore',
-      emit: 0.01,
+      foul: [0.2, 1],
+      warm: 0.001,
       digs: true,
       drains: true,
       machines: true,
@@ -449,7 +467,6 @@
       out: 'helium',
       on: ['peak'],
       tech: 'survey',
-      warm: 0.002,
       blurb:
         'Drills a peak for the helium trapped under it. Only a bore or a uranium mine can stand on a peak, and it needs power beside it.',
     },
@@ -506,7 +523,7 @@
     },
     cryo: {
       name: 'Propellant plant',
-      emit: 0.02,
+      foul: [0.3, 1],
       machines: true,
       short: 'Propellant',
       cost: { steel: 150, elec: 40 },
@@ -516,7 +533,6 @@
       inp: { fuel: 0.3, helium: 0.1 },
       on: LAND,
       tech: 'cryo',
-      warm: 0.004,
       blurb: 'Chills fuel and helium into propellant, the only thing that will lift a ship. Wants a bore and a fuel maker beside it.',
     },
     pad: {
@@ -558,6 +574,7 @@
     'grove',
     'umine',
     'mine',
+    'drill',
     'pit',
     'quarry',
     'smelter',
@@ -613,7 +630,7 @@
   const DRAINS = typesWith('drains'); // empties the deposit under it
   const DECK = typesWith('deck'); // a land site that can also stand on an offshore platform (the oil rig stands only there)
   const FIRE = tableOf('fire'); // engines that burn fuel: power a level, fuel a second a level
-  const EMIT = tableOf('emit'); // what a working site fouls its tile by, a second a level
+  const FOULS = tableOf('foul'); // what a working site fouls: [how badly its own tile, at level 1; how many tiles around it]
   const PUB = { food: 30 / 60, lift: 50, mood: 0.05, moodMax: 0.25 };
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
@@ -645,6 +662,7 @@
     'kiln',
     'lab',
     'mine',
+    'drill',
     'pit',
     'quarry',
     'smelter',
@@ -729,9 +747,9 @@
     },
     homes: {
       name: 'Homes',
-      types: ['habitat'],
+      types: ['habitat', 'pub', 'station'],
       tiers: [
-        { name: 'Village', perk: 'one more room a level in every home' },
+        { name: 'Village', perk: 'one more room a level in every home of it' },
         { name: 'Town', perk: 'children arrive a third sooner, and people are happier' },
       ],
     },
@@ -745,7 +763,7 @@
     },
     metal: {
       name: 'Metal',
-      types: ['mine', 'quarry', 'smelter', 'arc', 'factory'],
+      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory'],
       tiers: [
         { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
         { name: 'Foundry', perk: 'it fouls the ground half as much' },
@@ -765,6 +783,14 @@
       tiers: [
         { name: 'Power station', perk: 'its sources share their power: a site beside one can draw on them all' },
         { name: 'Grand station', perk: 'every source in it gives a quarter more' },
+      ],
+    },
+    launch: {
+      name: 'Launch',
+      types: ['bore', 'cryo', 'pad'],
+      tiers: [
+        { name: 'Launch complex', perk: 'ship parts are built a quarter faster' },
+        { name: 'Spaceport', perk: 'its propellant plants use a quarter less helium' },
       ],
     },
     sea: {
@@ -1284,6 +1310,16 @@
       time: 32,
       blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
     },
+    deepmine: {
+      name: 'Deep drilling',
+      era: 5,
+      side: 'industry',
+      row: 3,
+      pre: ['arc', 'fission'],
+      cost: { know: 450, steel: 150, elec: 80 },
+      time: 32,
+      blurb: 'Unlocks the deep drill: ore without end from under any hill, for a great deal of power and a large crew.',
+    },
     grid: {
       name: 'Wireless power grid',
       era: 5,
@@ -1323,7 +1359,8 @@
       pre: ['medicine', 'masonry'],
       cost: { know: 180, stone: 60 },
       time: 20,
-      blurb: 'Habitats no longer lose rooms to foul ground or to industry next door.',
+      blurb:
+        'Habitats no longer lose rooms to foul ground or to industry next door, and the crew of a site that fouls its own ground no longer works the worse for it.',
     },
     guilds: {
       name: 'Guilds',
@@ -2111,8 +2148,8 @@
           note: 'Your dirtiest site closes for a minute. The river runs clean.',
           run(st) {
             const b = st.bld
-              .filter(b => EMIT[b.type] && b.storm <= 0)
-              .sort((a, c) => EMIT[c.type] * c.level * c.out - EMIT[a.type] * a.level * a.out)[0];
+              .filter(b => FOULS[b.type] && b.storm <= 0)
+              .sort((a, c) => FOULS[c.type][0] * c.level * c.out - FOULS[a.type][0] * a.level * a.out)[0];
             if (b) {
               b.storm = 60;
               st.events.push({ type: 'note', kind: 'warn', text: `The ${DEFS[b.type].name.toLowerCase()} is shut for a while.` });
@@ -2686,19 +2723,52 @@
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
   const fishHealth = st => Math.max(0.25, Math.min(1, 1 - (st.warm - 20) / 90));
   // How pollution moves, once a second. A tile hands on a share of what it holds: mostly downhill, most of all down the river, and evenly across open water.
-  const FOUL = {
-    land: 0.08,
-    sea: 0.12, // the share a tile hands on each second
-    down: 2,
-    level: 1,
-    up: 0.4,
-    river: 8,
-    wet: 2, // how the share is split: by slope, down the river, and into fresh water beside it
-    fade: { land: 0.005, forest: 0.015, marsh: 0.04, sea: 0.012, kelp: 0.06 }, // what a tile cleans of its own each second
+  // ---------- pollution ----------
+  // A working site fouls the ground around it out to a fixed range, strongest on its own tile. Ground rises toward what its sources lay on it and never falls on its own:
+  // only forest and marsh beside it soak it up, and ground fouled past the scar line will not come back that way at all.
+  // Fresh water carries what falls in it downstream to the sea. The sea spreads it, and thins it into one level for the whole ocean, which comes back only while it is low.
+  const POLLUTE = {
+    rise: 0.03, // how fast ground climbs toward what is laid on it, a second
+    soak: { forest: 0.003, marsh: 0.008, own: 0.004 }, // what each forest or marsh beside a tile takes off it a second, and what a forest or marsh takes off itself
+    scar: 0.8, // ground that has been this foul is scarred
+    scarFloor: 0.4, // and forest and marsh can bring scarred ground no lower than this
+    river: 0.6, // the share a river tile hands downstream each second
+    lake: 0.01, // what still fresh water loses a second
+    filter: 0.3, // the share of a river's load a marsh beside it takes out
+    sea: 0.12, // the share a sea tile hands to the water around it each second
+    thin: 0.02, // the share of what a sea tile holds above the ocean's level that thins into the ocean each second
+    kelp: 0.06, // what kelp breaks down a second on its own tile
+    oceanHeal: 0.0005, // what the ocean loses a second, while it is below the first line
+    oceanKelp: 0.00003, // and what each kelp forest or reef takes off it a second, down to its floor
+    lines: [0.15, 0.3, 0.5], // the ocean heals itself below the first; past the second it never falls under the first again; past the third, never under the second
+    crew: { per: 0.5, max: 0.4 }, // a crew on fouled ground loses this share of its work for each point of pollution, up to the most
+    herd: 0.2, // a herd on ground fouler than this sickens
     slickDrift: 0.1,
     slickFade: 0.004,
-    slickFouls: 0.02, // oil on the water: how fast it spreads, how slowly it goes, and how much it fouls the water under it each second
+    slickFouls: 0.02,
   };
+  const isWet = t => t.terrain === 'sea' || t.flooded;
+  const isFresh = t => (t.river || t.terrain === 'lake') && !isWet(t);
+  // how badly a working site fouls its own tile, and how far around
+  const foulOf = b => {
+    const f = FOULS[b.type];
+    return f ? { s: Math.min(1, f[0] * b.level * (b.id === -1 ? 1 : b.out) * (tierOf(b, 'metal') >= 2 ? 0.5 : 1)), r: f[1] } : null;
+  };
+  // what a site of this kind and level would lay on each tile around it: [{ t, c }]
+  function plumeOf(st, type, tile, level) {
+    const f = FOULS[type];
+    if (!f) return [];
+    const s = Math.min(1, f[0] * level),
+      out = [];
+    for (const t of st.list) {
+      const d = hexDist(t, tile);
+      if (d <= f[1]) out.push({ t, c: s * (1 - d / (f[1] + 1)) });
+    }
+    return out;
+  }
+  const oceanFloor = st =>
+    (st.oceanPeak || 0) >= POLLUTE.lines[2] ? POLLUTE.lines[1] : (st.oceanPeak || 0) >= POLLUTE.lines[1] ? POLLUTE.lines[0] : 0;
+
   const seaFoul = st => {
     let p = 0,
       n = 0;
@@ -2834,12 +2904,25 @@
       }
       if (sh.some(n => n.poll >= 0.1) || (type === 'boat' && tile.poll >= 0.1)) pips.push({ good: false, text: 'fouled water: thin nets' });
     };
+    let dirtied = false;
     const dirt = () => {
+      dirtied = true; // crops and stock take fouled ground far worse than a crew does
       if (tile.poll > 0.08) {
         const p = Math.min(0.8, 1.5 * tile.poll);
         mult *= 1 - p;
         pips.push({ good: false, text: `−${Math.round(p * 100)}% polluted ground` });
       }
+    };
+    // Any other crew on fouled ground works less. A site that fouls its own ground suffers it too, until Sanitation.
+    const sick = () => {
+      if (dirtied || !DEFS[type].jobs || type === 'habitat' || DEFS[type].on[0] === 'water' || tile.poll <= 0.08) return;
+      if (FOULS[type] && has(st, 'sanitation')) return;
+      const p = Math.min(POLLUTE.crew.max, POLLUTE.crew.per * tile.poll);
+      mult *= 1 - p;
+      pips.push({
+        good: false,
+        text: `−${Math.round(p * 100)}% its crew works on fouled ground${FOULS[type] ? ' (Sanitation ends this for sites that foul their own)' : ''}`,
+      });
     };
     const producer = !!DEFS[type].out;
     if (type === 'farm') {
@@ -2926,6 +3009,9 @@
       );
       const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type)));
       add(rock.length * 20, 'rock around it that nothing else is digging', []);
+    } else if (type === 'drill') {
+      val = 0.25 * level;
+      pips.push({ good: true, text: 'cuts ore from far below: it never runs out' });
     } else if (type === 'smelter') {
       val = 0.26 * level;
     } else if (type === 'arc') {
@@ -3248,6 +3334,26 @@
       val = LEVELUP[level - 1];
       pips.push({ good: true, text: `level ${tile.elev} ground` });
     }
+    sick();
+    if (FOULS[type]) {
+      // what it would do to the ground around it
+      const pl = plumeOf(st, type, tile, level).filter(o => o.t !== tile && !isWet(o.t)),
+        homes = pl.filter(o => o.t.b && o.t.b.type === 'habitat'),
+        crews = pl.filter(o => o.t.b && o.t.b.type !== 'habitat' && DEFS[o.t.b.type].jobs),
+        woods = pl.filter(o => liveForest(o.t)),
+        water = plumeOf(st, type, tile, level).some(o => isFresh(o.t) || isWet(o.t));
+      const hit = [
+        homes.length ? `${homes.length} home${homes.length > 1 ? 's' : ''}` : '',
+        crews.length ? `${crews.length} crew${crews.length > 1 ? 's' : ''}` : '',
+        woods.length ? `${woods.length} forest${woods.length > 1 ? 's' : ''}` : '',
+      ].filter(Boolean);
+      pips.push({
+        good: false,
+        foul: true,
+        text: `fouls the ground within ${FOULS[type][1]} tile${FOULS[type][1] > 1 ? 's' : ''}${hit.length ? ': ' + hit.join(', ') + ' in it' : ''}${water ? ', and water that will carry it off' : ''}`,
+      });
+      for (const o of homes.concat(crews)) links.push({ i: o.t.i, good: false });
+    }
     // what this kind of site likes beside it; likes with the same wording are counted together
     for (const { c, i } of chainsOf(type)) {
       const ch = chainAt(st, tile, type, c, i);
@@ -3324,7 +3430,6 @@
         pips.push({ good: false, text: `crowds ${hab.length} habitat${hab.length > 1 ? 's' : ''}` });
         for (const n of hab) links.push({ i: n.i, good: false });
       }
-      pips.push({ good: false, text: 'pollutes this ground, and it spreads: downhill, down the river and out to sea' });
     }
     if (tile.terrain === 'forest') pips.push({ good: false, text: 'clears this forest' });
     if (producer && level > 1) {
@@ -4221,6 +4326,15 @@
     }
     return out;
   }
+  // an empty platform can be taken down, for half of what it cost
+  const canScrap = (st, t) => !!t && !!t.platform && !t.b;
+  function scrapPlatform(st, t) {
+    if (!canScrap(st, t)) return false;
+    for (const [r, q] of Object.entries(LANDWORK.platform.cost)) gain(st, r, Math.floor(q / 2));
+    t.platform = false;
+    st.events.push({ type: 'scrapped', tile: t });
+    return true;
+  }
   function network(st, h) {
     if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
@@ -4633,7 +4747,7 @@
     st.events.push({ type: 'death', n, cause });
   }
 
-  // Stocks grow back when they are left alone, and pollution spreads: see FOUL.
+  // Stocks grow back when they are left alone, and pollution moves: see POLLUTE.
   function tickLand(st, dt) {
     for (const t of st.list) {
       if (t.terrain === 'forest' && !t.flooded) {
@@ -4672,6 +4786,14 @@
           st.events.push({ type: 'poisoned', tile: t, heat: true });
         }
       }
+      if (t.feat === 'herd' && !t.flooded && t.poll > POLLUTE.herd) {
+        t.stock -= t.poll * 0.006 * dt;
+        if (t.stock <= 0) {
+          t.stock = 0;
+          t.feat = null;
+          st.events.push({ type: 'herdSick', tile: t });
+        }
+      }
       if (t.feat === 'shoal' && t.poll > 0.2) {
         t.stock -= t.poll * 0.01 * dt;
         if (t.stock <= 0) {
@@ -4686,58 +4808,95 @@
     st.timers.poll += dt;
     if (st.timers.poll < 1) return;
     st.timers.poll -= 1;
-    const add = new Float32Array(st.list.length),
-      oil = new Float32Array(st.list.length);
+    tickPollution(st);
+  }
+  function tickPollution(st) {
+    const N = st.list.length,
+      laid = new Float32Array(N), // what working sites lay on each tile this second
+      add = new Float32Array(N),
+      oil = new Float32Array(N);
+    for (const b of st.bld) {
+      const f = foulOf(b);
+      if (!f || f.s <= 0 || !b.tile) continue;
+      for (const t of st.list) {
+        const d = hexDist(t, b.tile);
+        if (d <= f.r) laid[t.i] = 1 - (1 - laid[t.i]) * (1 - f.s * (1 - d / (f.r + 1))); // several sources add up, and never past 1
+      }
+    }
+    let seaTiles = 0,
+      thinned = 0,
+      cleaners = 0;
+    if (st.ocean == null) st.ocean = 0;
     for (const t of st.list) {
-      const wet = t.terrain === 'sea' || t.flooded;
+      const wet = isWet(t),
+        fresh = isFresh(t);
       if (t.slick > 0) {
         // oil sits on the water, drifts to the open water around it, fouls what is under it, and goes slowly
-        const outs = nbrs(st, t).filter(n => n && (n.terrain === 'sea' || n.flooded)),
-          flow = outs.length ? t.slick * FOUL.slickDrift : 0;
+        const outs = nbrs(st, t).filter(n => n && isWet(n)),
+          flow = outs.length ? t.slick * POLLUTE.slickDrift : 0;
         for (const n of outs) oil[n.i] += flow / outs.length;
-        t.slick = (t.slick - flow) * (1 - (t.kelp ? FOUL.fade.kelp : FOUL.slickFade));
-        t.poll = Math.min(1, t.poll + t.slick * FOUL.slickFouls);
+        t.slick = (t.slick - flow) * (1 - (t.kelp ? POLLUTE.kelp : POLLUTE.slickFade));
+        t.poll = Math.min(1, t.poll + t.slick * POLLUTE.slickFouls);
         if (t.slick < 0.01 || !wet) t.slick = 0;
       }
-      if (t.poll < 0.002) {
-        t.poll = 0;
-        continue;
-      }
-      const outs = nbrs(st, t).filter(n => n && !(wet && !(n.terrain === 'sea' || n.flooded))); // the sea does not foul the land
-      let total = 0;
-      const w = outs.map(n => {
-        const k = wet
-          ? 1
-          : (n.i === t.down ? FOUL.river : n.elev < t.elev ? FOUL.down : n.elev === t.elev ? FOUL.level : FOUL.up) *
-            (n.i !== t.down && (n.river || n.terrain === 'lake') ? FOUL.wet : 1);
-        total += k;
-        return k;
-      });
-      const flow = t.poll * (wet ? FOUL.sea : FOUL.land);
-      if (total > 0) {
-        outs.forEach((n, k) => {
-          add[n.i] += (flow * w[k]) / total;
-        });
-        t.poll -= flow;
-      }
       if (t.waste) {
-        t.poll = Math.max(t.poll, 0.8);
+        t.poll = 1; // a meltdown's ground is lost
+        t.scar = true;
         continue;
       }
-      t.poll *=
-        1 -
-        (t.kelp
-          ? FOUL.fade.kelp
-          : t.terrain === 'marsh'
-            ? FOUL.fade.marsh
-            : t.terrain === 'forest' && !wet
-              ? FOUL.fade.forest
-              : wet
-                ? FOUL.fade.sea
-                : FOUL.fade.land);
+      if (wet) {
+        // the sea: what is laid on it stays in the water, spreads to the water around it, and thins into the ocean
+        seaTiles++;
+        if (t.kelp || t.reef) cleaners++;
+        t.poll = Math.min(1, t.poll + laid[t.i] * POLLUTE.rise);
+        const over = t.poll - st.ocean;
+        if (over > 0.001) {
+          const outs = nbrs(st, t).filter(n => n && isWet(n)),
+            flow = outs.length ? over * POLLUTE.sea : 0;
+          for (const n of outs) add[n.i] += flow / outs.length;
+          const gone = (over - flow) * (t.kelp ? POLLUTE.kelp : POLLUTE.thin);
+          if (!t.kelp) thinned += gone; // kelp breaks it down; open water only thins it
+          t.poll -= flow + gone;
+        }
+      } else if (fresh) {
+        // fresh water: a river hands most of what it holds downstream every second; a lake keeps it
+        t.poll = Math.min(1, t.poll + laid[t.i] * POLLUTE.rise);
+        if (t.poll < 0.002) {
+          t.poll = 0;
+          continue;
+        }
+        const marsh = nbrs(st, t).filter(n => n && n.terrain === 'marsh' && !n.flooded).length,
+          next = t.river && t.down >= 0 ? st.list[t.down] : null;
+        if (next) {
+          const flow = t.poll * POLLUTE.river;
+          add[next.i] += flow * Math.pow(1 - POLLUTE.filter, marsh); // a marsh on the bank takes its share out
+          t.poll -= flow;
+        } else t.poll *= 1 - POLLUTE.lake;
+      } else {
+        // ground: it climbs toward what is laid on it, and comes down only where forest or marsh soaks it up
+        if (laid[t.i] > t.poll) t.poll += (laid[t.i] - t.poll) * POLLUTE.rise;
+        if (t.poll >= POLLUTE.scar) t.scar = true;
+        if (t.poll > 0) {
+          let soak = t.terrain === 'forest' || t.terrain === 'marsh' ? POLLUTE.soak.own : 0;
+          for (const n of nbrs(st, t))
+            if (n && !n.flooded) soak += n.terrain === 'marsh' ? POLLUTE.soak.marsh : liveForest(n) ? POLLUTE.soak.forest : 0;
+          if (soak) t.poll = Math.max(t.scar ? Math.min(t.poll, POLLUTE.scarFloor) : 0, t.poll - soak);
+          if (t.poll < 0.002) t.poll = 0;
+        }
+      }
     }
-    for (const t of st.list) if (oil[t.i]) t.slick = Math.min(1, (t.slick || 0) + oil[t.i]);
-    for (const t of st.list) if (add[t.i]) t.poll = Math.min(1, t.poll + add[t.i]);
+    for (const t of st.list) {
+      if (oil[t.i]) t.slick = Math.min(1, (t.slick || 0) + oil[t.i]);
+      if (add[t.i]) t.poll = Math.min(1, t.poll + add[t.i]);
+    }
+    // the ocean: one level for all of it. It takes what the sea thins, heals only while it is low, and remembers how bad it has been.
+    if (seaTiles) {
+      st.ocean = Math.min(1, st.ocean + thinned / seaTiles);
+      st.oceanPeak = Math.max(st.oceanPeak || 0, st.ocean);
+      const floor = oceanFloor(st);
+      st.ocean = Math.max(floor, st.ocean - (st.ocean < POLLUTE.lines[0] ? POLLUTE.oceanHeal : 0) - cleaners * POLLUTE.oceanKelp);
+      for (const t of st.list) if (isWet(t) && t.poll < st.ocean) t.poll = st.ocean; // no water is cleaner than the ocean it is part of
+    }
   }
   // How people feel. It moves their output by a quarter either way, and decides whether children come or people leave.
   function tickMood(st, dt) {
@@ -5187,11 +5346,10 @@
           x = Math.min(st.res.fuel, 0.05 * b.level * k * thrift * dt);
         st.res.fuel -= x;
         used.fuel += x;
-        b.tile.poll = Math.min(1, b.tile.poll + EMIT.burner * b.level * k * dt);
         continue;
       }
       if (b.type === 'pad') {
-        padWork(st, effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad'), dt, used);
+        padWork(st, effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad') * (tierOf(b, 'launch') >= 1 ? 1.25 : 1), dt, used);
         continue;
       }
       let frac = b.out;
@@ -5202,6 +5360,7 @@
           b.level *
           frac *
           (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
+          (b.type === 'cryo' && r === 'helium' && tierOf(b, 'launch') >= 2 ? 0.75 : 1) *
           (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) *
           dt;
         if (need > st.res[r]) frac *= need > 0 ? st.res[r] / need : 1;
@@ -5218,6 +5377,7 @@
             b.level *
             frac *
             (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
+            (b.type === 'cryo' && r === 'helium' && tierOf(b, 'launch') >= 2 ? 0.75 : 1) *
             (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) *
             dt,
         );
@@ -5246,7 +5406,6 @@
         );
         t.worked = true;
       }
-      if (EMIT[b.type]) t.poll = Math.min(1, t.poll + EMIT[b.type] * b.level * frac * (tierOf(b, 'metal') >= 2 ? 0.5 : 1) * dt);
       made[d.out] += e;
     }
     for (const r of RKEYS) {
@@ -5535,6 +5694,7 @@
       reef: t.reef,
       platform: t.platform,
       slick: t.slick,
+      scar: t.scar,
       waste: t.waste,
       ore: t.ore,
       poll: t.poll,
@@ -5647,7 +5807,9 @@
     gridRoutes,
     cableCost,
     SETTLE,
-    EMIT,
+    FOULS,
+    POLLUTE,
+    plumeOf,
     CROWD,
     ERAS,
     SOURCES,
@@ -5666,7 +5828,6 @@
     featTech,
     SEA_OIL,
     seaOil,
-    FOUL,
     create,
     tick,
     nbrs,
@@ -5753,6 +5914,8 @@
     powerNeed,
     jobsAt,
     WALK,
+    canScrap,
+    scrapPlatform,
     STATION_ROOM,
     stationNear,
     walkReach,

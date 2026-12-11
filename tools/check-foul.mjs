@@ -38,8 +38,8 @@ export default async function (p, expect) {
     const land = st.list.filter(t => !t.flooded && t.terrain === 'meadow' && !t.river)[8],
       sea = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[5],
       sea2 = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[40];
-    land.poll = 1;
-    land.waste = true;
+    land.poll = 0.8; // a plume as a working site would leave it: ground keeps what is laid on it
+    for (const n of S.nbrs(st, land)) if (n && !n.flooded) n.poll = Math.max(n.poll, 0.4);
     sea.poll = 1;
     S.slick(st, sea2, 1.2, 0.5);
     for (let i = 0; i < 60; i++) {
@@ -62,6 +62,6 @@ export default async function (p, expect) {
   });
   console.log(JSON.stringify(drawn));
   expect(drawn.stain && drawn.murk && drawn.slick, 'fouled ground, fouled water and an oil slick are each drawn');
-  expect(drawn.spread >= 2, `the stain has spread to the ground around it (${drawn.spread} tiles)`);
+  expect(drawn.spread >= 2, `the ground around a fouled tile is stained too (${drawn.spread} tiles)`);
   await p.screenshot({ path: 'foul-1.png' });
 }
