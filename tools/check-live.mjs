@@ -48,18 +48,21 @@ export default async function (p, expect) {
       }
       if (line) break;
     }
-    if (!line) return { farms, line: false };
-    const ok = [S.place(st, 'station', line[0]), S.place(st, 'station', line[4])].every(Boolean);
-    fill();
-    const laid = line.slice(1, 4).map(x => S.work(st, 'rail', x));
+    let ok = false,
+      laid = [];
+    if (line) {
+      ok = [S.place(st, 'station', line[0]), S.place(st, 'station', line[4])].every(Boolean);
+      fill();
+      laid = line.slice(1, 4).map(x => S.work(st, 'rail', x));
+      line[2].scar = true;
+      line[2].poll = 0.9;
+    }
     st.warm = 45;
-    line[2].scar = true;
-    line[2].poll = 0.9;
     st.res.food = 20;
     S.recompute(st);
     for (let i = 0; i < 20; i++) S.tick(st, 0.25);
     T.pick(st.bld.find(b => b.type === 'farm').tile);
-    return { farms, line: true, ok, laid, tracks: S.liveTrack(st).length };
+    return { farms, line: !!line, ok, laid, tracks: S.liveTrack(st).length };
   });
   console.log(JSON.stringify(made));
   await p.waitForTimeout(2500);
