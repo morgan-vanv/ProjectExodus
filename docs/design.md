@@ -90,7 +90,13 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Three looks:** fouled ground is a grey-brown stain, fouled water a murky olive, and a slick a black sheet with a coloured sheen.
 - **Oil under the sea** is marked by a dark upwelling with slow amber rings, and is found only once Deep survey and Oil power are both known. Oil drilling finds the oil on land.
 - **Climate tools.** Marsh and forest; the carbon capture plant; the sea pump; cloud seeding; kelp; reefs.
-- **Land works.** Plant forest, marsh (shore or shallows; pushes the shoreline out), reclaim a grown marsh into land, sea wall, raise, canal, level a peak, track, platform.
+- **Land works**, shaping the island:
+  - **Raise**, **sea wall**, **sea pump** and **fill a marsh** hold the sea back or take ground from it.
+  - **Cut down:** a hill becomes bare, dry ground a step lower, gives 80 stone, and loses its ore. With Automation, a peak becomes a hill and gives 120.
+  - **Canal:** leads the river on, from a river, a canal or a pond onto a tile beside it, no higher. It flows: it runs on to the lowest water beside it, carries what falls in it, and a wheel on it turns as strongly as the river it was led from.
+  - **Dig a pond** (100 stone, 60 fuel): still fresh water anywhere on open ground.
+  - **Irrigate** (Land care): bare, dry ground within three tiles of a river, canal or pond becomes meadow. So the road from a hill to a field is: cut down, bring water near, irrigate.
+- **Ecology works**, healing it: plant forest, marsh, kelp, the treatment works, remediation, carbon capture.
 - **Springs.** Paying the prospectors to survey sometimes strikes a spring: a pond of fresh water on dry ground. A mine can break into one: pump it out (and gain a pond beside it), shore it up and work at half for a while, or let it flood and keep the pond where the mine was.
 - **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
@@ -103,6 +109,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Works that use water do better beside it:** the smelter, arc furnace, electronics works and refinery make a quarter more beside clean fresh water. They also foul it, and a river carries that to everything downstream. The best industrial ground is upstream of what you least want to poison.
 - **A water wheel is stronger further down:** one more power for every two tiles of river above it, up to four.
 - **Clean water by home** lifts the mood a little for each such home.
+- **A sawmill on the water** passes a quarter more again to the camps, plantations and groves it touches.
 
 ## Research
 
@@ -138,7 +145,7 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **The ship** has its own tracker under the gauge, and only once Rocketry is known.
 - **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters), and a menu for the rare things (sound, interface size, how to play, new colony).
 - **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.
-- **The build tray** (bottom) is grouped by need: Food, Town, Materials, Power, Fuel, Industry, Ship, Land. A group appears once something in it is open. Each group has a letter key; the same letter again steps through what is in it. Hovering or holding a tool shows one card: what it is, what it costs, its crew and power, who it likes beside it, and the cluster its family forms.
+- **The build tray** (bottom) has nine tabs, by what you are trying to do: Food, Town, Materials, Power, Fuel, Industry, Land (shaping the island), Ecology (healing it), Ship. No tab holds more than nine tools, and each runs left to right in the order things unlock. A tab appears once something in it is open. Each has a letter key; the same letter again steps through what is in it. Hovering or holding a tool shows one card: what it is, what it costs, its crew and power, who it likes beside it, and the cluster its family forms.
 - **Guidance** is one line at the foot of the alerts column, not a caption over the tray.
 - **The colony drawer** (C) shows work as rows of job pips with a four-level priority, and stores as stock bars with a per-minute arrow and a mark for what is kept back. Exact figures are on hover.
 - **Alerts** are chips. Clicking one goes to what it is about: the site, the drawer, research, or the right group in the tray.

@@ -34,6 +34,8 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     treat: 'M3 20h18M5 20V11h6v9M13 20v-6h6v6M8 11V6M6 6h4M16 14V9M14 9h4M7 15h2M15 17h2',
     remediate: 'M3 20h18M6 20l3-7 3 4 2-3 4 6M12 3v5M9.500 5.500 12 8l2.500-2.500',
+    irrigate: 'M3 20h18M12 3c3 4 5 6.500 5 9a5 5 0 0 1-10 0c0-2.500 2-5 5-9ZM7 20v-2M17 20v-2',
+    pond: 'M3 15c0-3 4-5 9-5s9 2 9 5-4 5-9 5-9-2-9-5ZM7 15c1.500-1 3-1 4.500 0M13 16c1.500-1 3-1 4.500 0',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2',
     pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4',
     seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
@@ -1850,7 +1852,9 @@
               levee: 'A sea wall goes up.',
               fill: 'The ground is raised a level.',
               canal: 'Fresh water runs down the new canal.',
-              level: 'A peak comes down. 120 stone, and room to build.',
+              level: 'High ground is cut down for its stone.',
+              irrigate: 'Water is led onto the dry ground. It is meadow now.',
+              pond: 'A pond is dug. Fresh water for what stands beside it.',
               reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
               rail: 'A tile of track goes down.',
               remediate: 'Crews begin digging out the fouled ground. Five minutes.',
@@ -2542,17 +2546,19 @@
   }
 
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
+  // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   const CATS = {
     Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail', 'station'],
-    Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'drill', 'bore', 'umine'],
-    Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'],
-    Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
-    Industry: ['smelter', 'arc', 'factory', 'capture'],
-    Ship: ['pad', 'cryo'],
-    Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level', 'treat', 'remediate'],
+    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'station'],
+    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'plantation', 'grove', 'umine', 'drill'],
+    Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
+    Fuel: ['kiln', 'pit', 'well', 'refinery', 'still', 'platform', 'rig'],
+    Industry: ['smelter', 'factory', 'arc'],
+    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'canal', 'pond', 'irrigate'], // shaping the island
+    Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
+    Ship: ['bore', 'cryo', 'pad'],
   };
-  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 'h', Land: 'l' };
+  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food',
