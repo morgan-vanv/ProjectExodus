@@ -54,7 +54,7 @@
     plantation: { name: 'Tree plantation', cost: { timber: 60 }, jobs: 2, out: 'timber', cool: 0.0005, on: ['meadow', 'barren'], tech: 'forestry', blurb: 'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest, and it cools the world like half a stand of forest for each level.' },
     grove: { name: 'Engineered grove', cost: { timber: 80, elec: 40 }, jobs: 2, out: 'timber', cool: 0.0018, on: ['meadow', 'barren'], tech: 'biotech', blurb: 'Trees bred to grow fast and drink carbon. Three times a plantation\'s timber, and each level cools the world nearly twice as much as a stand of old forest.' },
     pub: { name: 'Pub', cost: { timber: 80 }, jobs: 2, on: LAND, tech: 'commons', blurb: 'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes a quarter more for each level of the pub, and the habitats beside it are happier. It eats 5 food a minute a level.' },
-    sawmill: { name: 'Sawmill', cost: { timber: 80 }, on: LAND, tech: 'sawmills', blurb: 'Saws for the camps around it. Every foresters camp touching it cuts half as much again for each level of the mill, and a kiln beside it burns the offcuts. It makes nothing by itself.' },
+    sawmill: { name: 'Sawmill', cost: { timber: 80 }, jobs: 3, service: true, on: LAND, tech: 'sawmills', blurb: 'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +100% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A storehouse carries this to the sites around the storehouse too.' },
     wheel: { name: 'Water wheel', cost: { timber: 60 }, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry.' },
     lab: { name: 'Lab', cost: { timber: 80 }, jobs: 2, need: 1, needBy: [1, 4, 9], out: 'know', on: LAND, blurb: 'Produces knowledge for research. Needs a power source beside it, and a great deal more power with each level: 1, then 4, then 9.' },
     storehouse: { name: 'Storehouse', cost: { timber: 70 }, on: LAND, blurb: 'A hub. Every site touching it counts as a neighbour of every other, at half strength, then three-quarters, then full as it grows. Producers beside it work 10% better a level, and it holds 250 more of every stock a level.' },
@@ -82,7 +82,7 @@
   const FIRE = { burner: { p: 8, f: 0.05 }, oilplant: { p: 20, f: 0.12 } }; // engines that burn fuel: power a level, fuel a second a level
   const PUB = { food: 5 / 60, lift: 25, mood: 0.03, moodMax: 0.15 }; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 }, FUSION = { p: 150, u: 0.012 };
-  const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'pub', 'well', 'rig', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
+  const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'pub', 'sawmill', 'well', 'rig', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
   const INDUSTRY = ['well', 'burner', 'kiln', 'pit', 'mine', 'quarry', 'smelter', 'factory', 'refinery', 'cryo'];
   const MACHINE = { types: ['well', 'rig', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'bore', 'cryo'], slots: 2, slotsOf: ty => Math.max(2, Math.round((DEFS[ty].jobs || 0) / 4)), power: 1, cost: { elec: 15, steel: 10 }, growth: 1.15 };
   const HARD = { farm: 1.6, pasture: 2.2, dock: 2, camp: 0, mine: 1.8 };
@@ -100,7 +100,7 @@
     ['boat', 'dock', 33, 'lands its catch at the dock', 'boats landing their catch'],
     ['boat', 'boat', 25, 'boats working together'],
     ['camp', 'kiln', 33, 'a kiln to take the offcuts', 'timber from the camp next door'],
-    ['camp', 'sawmill', 50, 'a sawmill beside it'], ['plantation', 'sawmill', 50, 'a sawmill beside it'], ['grove', 'sawmill', 50, 'a sawmill beside it'], ['plantation', 'camp', 25, 'cutters next door'], ['plantation', 'plantation', 25, 'rows together'], ['grove', 'grove', 25, 'groves together'], ['kiln', 'sawmill', 25, 'offcuts from the sawmill'],
+    ['camp', 'sawmill', 100, 'a working sawmill'], ['plantation', 'sawmill', 100, 'a working sawmill'], ['grove', 'sawmill', 100, 'a working sawmill'], ['plantation', 'camp', 25, 'cutters next door'], ['plantation', 'plantation', 25, 'rows together'], ['grove', 'grove', 25, 'groves together'], ['kiln', 'sawmill', 25, 'offcuts from a working sawmill'],
     ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'],
     ['mine', 'arc', 33, 'a furnace at the pithead', 'ore straight from the mine'],
     ['smelter', 'kiln', 25, 'fuel made next door', 'a smelter to feed'],
@@ -751,9 +751,16 @@
       for (const n of crews.concat(homes)) links.push({ i: n.i, good: true });
     } else if (type === 'sawmill') {
       val = 0;
-      const camps = ns.filter(n => n && n.b && !n.flooded && n.b.type === 'camp');
-      pips.push(camps.length ? { good: true, text: `lifts ${camps.length} foresters camp${camps.length > 1 ? 's' : ''} beside it by ${50 * level}%` } : { good: false, hint: true, text: 'no foresters camp beside it yet' });
-      for (const n of camps) links.push({ i: n.i, good: true });
+      // everything it lifts: what it touches, and what a storehouse or its cluster carries it to
+      const reach = new Map(); for (const n of ns) if (n && n.b && !n.flooded) reach.set(n, 1); for (const [f, w] of wt) if (!reach.has(f)) reach.set(f, w);
+      const wood = [...reach.keys()].filter(n => ['camp', 'plantation', 'grove'].includes(n.b.type)), kilns = [...reach.keys()].filter(n => n.b.type === 'kiln');
+      const far = wood.filter(n => !ns.includes(n)).length;
+      const idle = tile.b && tile.b.type === 'sawmill' && !(tile.b.out > 0);
+      if (wood.length) pips.push({ good: !idle, text: `${idle ? 'would lift' : 'lifts'} ${wood.length} timber site${wood.length > 1 ? 's' : ''} by ${100 * level}%${far ? ` (${far === wood.length ? 'all' : far} through a storehouse or its cluster${wood.some(n => reach.get(n) < 1) ? ', some at half strength' : ''})` : ''}` });
+      else pips.push({ good: false, hint: true, text: 'no foresters camp, plantation or grove in reach yet' });
+      if (kilns.length) pips.push({ good: !idle, text: `${kilns.length} kiln${kilns.length > 1 ? 's' : ''} ${idle ? 'would get' : 'get'}${kilns.length > 1 ? '' : 's'} its offcuts: +25% fuel` });
+      if (idle) pips.push({ good: false, text: 'no crew: it lifts nothing until it has one' });
+      for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
     } else if (type === 'substation') {
       val = SUB_CAP[level - 1];
       const here = { type, level, tile, link: 0 }, lone = !tile.b && loneStation(st, tile);
@@ -780,7 +787,7 @@
       pips.push({ good: true, text: `level ${tile.elev} ground` });
     }
     // what this kind of site likes beside it; likes with the same wording are counted together
-    if (type !== 'habitat') { const byText = new Map(); for (const l of LIKES[type] || []) byText.set(l.text, { pct: l.pct, list: (byText.get(l.text) || { list: [] }).list.concat(of(l.of)) }); for (const [text, g] of byText) per(g.list, g.pct, text); }
+    if (type !== 'habitat') { const byText = new Map(); for (const l of LIKES[type] || []) byText.set(l.text, { pct: l.pct, list: (byText.get(l.text) || { list: [] }).list.concat(of(l.of).filter(n => !DEFS[n.b.type].service || n.b.out > 0)) }); for (const [text, g] of byText) per(g.list, g.pct, text); }
     if (producer && type !== 'lab' && has(st, 'schooling')) per(of('lab'), 25, 'a lab beside it, teaching');
     if (DEFS[type].jobs && type !== 'pub') per(of('pub').filter(n => n.b.out > 0 || !n.b.tile), PUB.lift, 'a pub beside it');
     if (SOURCES.includes(type)) { if (tier >= 2) { val = Math.round(val * 1.25); } }
@@ -1271,7 +1278,7 @@
         b.pleft = FIRE[b.type].p * b.level * lit; b.out = lit;
         if (b.staff > 0 && !lit) b.status = 'nofuel';
       } else if (b.type === 'substation') { b.out = b.down ? 0 : 1; b.status = b.down ? (b.storm > 0 ? 'storm' : 'awash') : 'ok'; b.thru = b.down ? 0 : SUB_CAP[b.level - 1]; }
-      else if (b.type === 'habitat' || b.type === 'storehouse' || b.type === 'sawmill') { b.out = b.down ? 0 : 1; b.status = b.down ? (b.storm > 0 ? 'storm' : 'awash') : 'ok'; }
+      else if (b.type === 'habitat' || b.type === 'storehouse') { b.out = b.down ? 0 : 1; b.status = b.down ? (b.storm > 0 ? 'storm' : 'awash') : 'ok'; }
       b.pcap = b.pleft; supply += b.pleft;
     }
     let pool = supply, demand = 0, used = 0;

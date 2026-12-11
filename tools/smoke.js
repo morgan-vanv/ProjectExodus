@@ -374,9 +374,18 @@ for (const id of Object.keys(S.EVENTS)) {
   check(S.DEFS.burner.cost.ore > 0 && S.DEFS.smelter.cost.ore > 0, 'costs: the first engines and smelters are built of ore and timber');
   const st = S.create(15); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.tech.sawmills = true; st.pop = 20;
   let spot = null; for (const t of st.list) { if (!S.canPlace(st, 'camp', t).ok || t.terrain === 'forest') continue; const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest'); if (mill && S.effect(st, 'camp', t, 1).val > 0) { spot = [t, mill]; break; } }
-  S.place(st, 'camp', spot[0]); const v0 = S.effect(st, 'camp', spot[0], 1); fill(); S.place(st, 'sawmill', spot[1]); const v1 = S.effect(st, 'camp', spot[0], 1);
-  check(Math.abs(v1.x.neighbours - v0.x.neighbours - 0.5) < 1e-9, `sawmill: a camp beside one cuts half as much again (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
-  st.tech.construction = true; fill(); S.upgrade(st, spot[1]); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 1) < 1e-9, 'sawmill: and as much again at level 2');
+  S.place(st, 'camp', spot[0]); const v0 = S.effect(st, 'camp', spot[0], 1); fill(); const mill = S.place(st, 'sawmill', spot[1]); S.setPriority(st, 'sawmill', 3); S.tick(st, 0.25); const v1 = S.effect(st, 'camp', spot[0], 1);
+  check(S.DEFS.sawmill.jobs > 0 && mill.workers === S.DEFS.sawmill.jobs && Math.abs(v1.x.neighbours - v0.x.neighbours - 1) < 1e-9, `sawmill: with its crew, a camp beside it makes twice the timber (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
+  check(S.effect(st, 'sawmill', spot[1], 1).pips.some(p => /lifts 1 timber site by 100%/.test(p.text)), 'sawmill: its card says what it lifts');
+  S.setPriority(st, 'sawmill', 0); S.tick(st, 0.25); check(mill.out === 0 && Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours) < 1e-9 && S.effect(st, 'sawmill', spot[1], 1).pips.some(p => /no crew/.test(p.text)), 'sawmill: without a crew it lifts nothing, and says so');
+  S.setPriority(st, 'sawmill', 3); st.tech.construction = true; fill(); S.upgrade(st, spot[1]); st.pop = 40; S.tick(st, 0.25); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 2) < 1e-9, 'sawmill: three times at level 2');
+  // through a storehouse: a sawmill that touches only the storehouse still lifts the camps the storehouse touches, and its card counts them
+  { const s3 = S.create(21); S.settle(s3); const fl = () => { for (const k in s3.res) s3.res[k] = 290; }; fl(); s3.tech.sawmills = true; s3.pop = 40; s3.house = 60; let ok = false;
+    for (const h of s3.list) { if (!S.canPlace(s3, 'storehouse', h).ok || h.terrain === 'forest') continue; const nb = S.nbrs(s3, h).filter(Boolean);
+      const c = nb.find(n => S.canPlace(s3, 'camp', n).ok && n.terrain !== 'forest' && S.effect(s3, 'camp', n, 1).val > 0), m = c && nb.find(n => n !== c && !S.nbrs(s3, c).includes(n) && S.canPlace(s3, 'sawmill', n).ok && n.terrain !== 'forest'); if (!c || !m) continue;
+      S.place(s3, 'storehouse', h); fl(); S.place(s3, 'camp', c); fl(); const b0 = S.effect(s3, 'camp', c, 1).x.neighbours; S.place(s3, 'sawmill', m); S.setPriority(s3, 'sawmill', 3); S.tick(s3, 0.25);
+      check(Math.abs(S.effect(s3, 'camp', c, 1).x.neighbours - b0 - 1) < 1e-9 && S.effect(s3, 'sawmill', m, 1).pips.some(p => /lifts 1 timber site by 100% \(all through a storehouse/.test(p.text)), `sawmill: through a storehouse it lifts the camp, and its card says so (${S.effect(s3, 'sawmill', m, 1).pips.map(p => p.text).join(' | ')})`); ok = true; break; }
+    check(ok, 'sawmill: found a place to test the storehouse link'); }
 }
 // plantation, grove, fusion, and a worked-out site reported once
 {
