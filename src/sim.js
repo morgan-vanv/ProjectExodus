@@ -5328,11 +5328,26 @@
     st.events.push({ type: 'note', kind: e.good ? 'good' : 'bad', text: `${e.name}. ${e.now}` });
   }
   // A trading ship sells any stock you know for any other, at its worth plus their cut. Its hold is limited, and grows with the colony.
-  const WORTH = { food: 1, timber: 1, stone: 1.5, ore: 2, oil: 3, fuel: 3, steel: 5, propellant: 8, elec: 12, helium: 12, uranium: 25 },
+  // What a unit of each good is worth. One table for both of its uses: a trading ship's prices, and the points the score gives for making it.
+  const WORTH = {
+      food: 1,
+      timber: 1,
+      stone: 2,
+      ore: 2,
+      oil: 3,
+      fuel: 3,
+      steel: 5,
+      know: 5,
+      elec: 15,
+      helium: 20,
+      uranium: 25,
+      propellant: 25,
+    },
+    NO_TRADE = ['know'], // knowledge is worth points and cannot be bought or sold
     MARKUP = 1.4,
     HOLD = 200,
     TRADE_GAP = 480; // a trading ship comes rarely, and never twice inside eight minutes
-  const tradeable = st => Object.keys(WORTH).filter(r => resKnown(st, r));
+  const tradeable = st => Object.keys(WORTH).filter(r => !NO_TRADE.includes(r) && resKnown(st, r));
   const tradeRate = (want, pay) => (WORTH[want] / WORTH[pay]) * MARKUP;
   function tradeHold(st) {
     const d = st.dilemma;
@@ -5344,7 +5359,8 @@
     qty = Math.max(0, Math.floor(qty || 0));
     const out = { qty, cost: 0, worth: 0, room: 0, why: '' };
     if (!st.dilemma || !EVENTS[st.dilemma.id].trade) return { ...out, why: 'No traders here' };
-    if (!WORTH[want] || !WORTH[pay] || !resKnown(st, want) || !resKnown(st, pay)) return { ...out, why: 'Pick what you want and what you pay with' };
+    if (!WORTH[want] || !WORTH[pay] || NO_TRADE.includes(want) || NO_TRADE.includes(pay) || !resKnown(st, want) || !resKnown(st, pay))
+      return { ...out, why: 'Pick what you want and what you pay with' };
     if (want === pay) return { ...out, why: 'Pick two different goods' };
     out.cost = Math.ceil(qty * tradeRate(want, pay) - 1e-9);
     out.worth = qty * WORTH[want];
@@ -5364,7 +5380,7 @@
   }
   // The most you can take in one trade: limited by their hold, your stores and your purse.
   function tradeMax(st, want, pay) {
-    if (!WORTH[want] || !WORTH[pay] || want === pay) return 0;
+    if (!WORTH[want] || !WORTH[pay] || want === pay || NO_TRADE.includes(want) || NO_TRADE.includes(pay)) return 0;
     const room = Math.floor(capOf(st, want) - st.res[want]),
       hold = Math.floor(tradeHold(st) / WORTH[want] + 1e-9),
       purse = Math.floor(st.res[pay] / tradeRate(want, pay) + 1e-9);
@@ -5941,7 +5957,7 @@
   // Points for everything the colony has made and put in store, by what it is; for people; and against what it cost the world.
   const SEA0 = 0.5; // where the sea stands before anything is built
   const SCORE = {
-    made: { food: 1, timber: 1, stone: 2, ore: 2, fuel: 3, oil: 3, steel: 5, know: 5, elec: 15, helium: 20, uranium: 20, propellant: 25 }, // a unit made
+    made: WORTH, // a unit made: the same worth a trading ship puts on it
     person: 500,
     saved: 1000,
     death: -1000, // a colonist alive at the end; one more for each aboard the ship; a life lost

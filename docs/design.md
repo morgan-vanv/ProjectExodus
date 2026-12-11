@@ -97,6 +97,9 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
   - **Dig a pond** (100 stone, 60 fuel): still fresh water anywhere on open ground.
   - **Irrigate** (Land care): bare, dry ground within three tiles of a river, canal or pond becomes meadow. So the road from a hill to a field is: cut down, bring water near, irrigate.
 - **Ecology works**, healing it: plant forest, marsh, kelp, the treatment works, remediation, carbon capture.
+- **The trading ship** (Charles's): a rare event, never twice within eight minutes. Pick what to buy and what to pay with; the price is the ratio of their worth plus a 40% cut. Their hold is limited and grows with the colony. Knowledge cannot be traded.
+- **Castaways** come by the boatload: 4, plus 1 for every 25 colonists, at most 15, for 15 food each.
+- **Event costs** grow with the square root of the colony's size, so late costs stay within what the stores can hold.
 - **Springs.** Paying the prospectors to survey sometimes strikes a spring: a pond of fresh water on dry ground. A mine can break into one: pump it out (and gain a pond beside it), shore it up and work at half for a while, or let it flood and keep the pond where the mine was.
 - **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
@@ -127,7 +130,7 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 
 `SCORE` in `src/sim.js` holds every weight. The score is a running sum, shown on the end screen with a graph of it over the whole game.
 
-- **Made and stored:** points for every unit a site makes that reaches the stores, or that is taken by hand. By type: food and timber 1; stone and ore 2; fuel and oil 3; steel and knowledge 5; electronics 15; helium and uranium 20; propellant 25. Nothing counts while the stores are full, and stock handed back by taking a site down does not count.
+- **Made and stored:** points for every unit a site makes that reaches the stores, or that is taken by hand, at its worth. `WORTH` is one table for the score and for trade: food and timber 1; stone and ore 2; fuel and oil 3; steel and knowledge 5; electronics 15; helium 20; uranium and propellant 25. What is bought from traders is not counted as made. Nothing counts while the stores are full, and stock handed back by taking a site down does not count.
 - **People:** +500 for each colonist alive, +1,000 more for each aboard the ship, −1,000 for each life lost.
 - **The world:** +100 for each stand of forest; −200 a degree of warming; −5,000 a level the sea has risen; −200 for each tile's worth of pollution.
 - **History:** the score is noted every 15 seconds. A long game's notes are thinned by half when they pass 240, so the curve keeps its shape.

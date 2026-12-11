@@ -3039,6 +3039,47 @@ for (const id of Object.keys(S.EVENTS)) {
     'tray: the renames',
   );
 }
+// one table of worth: a trading ship's prices and the score's points are the same numbers
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.pop = 32;
+  check(S.SCORE.made === S.WORTH, 'worth: the score reads the same table the traders price from');
+  check(
+    S.WORTH.elec > S.WORTH.steel &&
+      S.WORTH.steel > S.WORTH.timber &&
+      S.WORTH.uranium === 25 &&
+      S.WORTH.propellant === 25 &&
+      S.WORTH.know === 5,
+    'worth: rarer goods are worth more',
+  );
+  check(!S.tradeable(st).includes('know') && S.tradeable(st).includes('elec'), 'worth: knowledge is worth points and cannot be traded');
+  st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
+  for (const k of Object.keys(st.res)) st.res[k] = 200;
+  st.res.know = 200;
+  st.res.elec = 0;
+  st.total = {};
+  check(
+    S.tradeQuote(st, 'know', 'food', 5).why && S.tradeQuote(st, 'food', 'know', 5).why && S.tradeMax(st, 'know', 'food') === 0,
+    'worth: neither bought nor sold',
+  );
+  const q = S.tradeQuote(st, 'elec', 'timber', 5);
+  check(
+    q.cost === Math.ceil(5 * 15 * 1.4) && S.trade(st, 'elec', 'timber', 5) && st.res.elec === 5,
+    `worth: electronics cost fifteen timber each, plus the traders' cut (${q.cost} for 5)`,
+  );
+  check(!(st.total.elec > 0) && !S.score(st).parts.some(p => p.id === 'elec'), 'worth: what is bought is not counted as made');
+  // castaways come by the boatload, and prompt costs grow gently
+  const note = S.EVENTS.castaways ? S.EVENTS.castaways.options[0].note : null;
+  st.pop = 400;
+  if (note)
+    check(
+      /\+15 people/.test(typeof note === 'function' ? note(st) : note),
+      `castaways: never more than fifteen, however large the colony (${typeof note === 'function' ? note(st) : note})`,
+    );
+  console.log('worth checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS,
@@ -3112,9 +3153,15 @@ for (const id of Object.keys(S.EVENTS)) {
   check(Math.abs(st.dilemma.hold - (hold - 200)) < 1e-9, 'trade: their hold empties');
   st.pop = 480;
   const boat = S.EVENTS.castaways.options[0];
-  check(boat.note(st).startsWith('+15 people') && S.optCost(st, boat).food === 225, `castaways: a late boat is still a boat (${boat.note(st).slice(0, 12)})`);
+  check(
+    boat.note(st).startsWith('+15 people') && S.optCost(st, boat).food === 225,
+    `castaways: a late boat is still a boat (${boat.note(st).slice(0, 12)})`,
+  );
   st.pop = 32;
-  check(S.tradeQuote(st, 'food', 'food', 5).why && S.tradeQuote(st, 'stone', 'steel', 400).why, 'trade: same goods, or more than your stores hold, refused');
+  check(
+    S.tradeQuote(st, 'food', 'food', 5).why && S.tradeQuote(st, 'stone', 'steel', 400).why,
+    'trade: same goods, or more than your stores hold, refused',
+  );
   check(!S.trade(st, 'steel', 'timber', 20), 'trade: cannot buy past their hold');
   st.dilemma = null;
   st.ev.traders = st.t;

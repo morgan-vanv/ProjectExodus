@@ -3076,36 +3076,45 @@
             `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
           : `<p class="faint">${tWant ? 'Now pick what you pay with.' : 'Pick something you want. The number is what it is worth: rarer goods cost more of commoner ones, and they take a cut.'}</p>`) +
         `<div class="thold"><span class="caps">Left in their hold</span><span class="tbar"><b style="width:${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%"></b></span></div>` +
-        E.options.map((o, i) => `<button class="opt" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))} <span class="faint">This is what happens if you wait.</span></small></button>`).join('') +
+        E.options
+          .map(
+            (o, i) =>
+              `<button class="opt" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))} <span class="faint">This is what happens if you wait.</span></small></button>`,
+          )
+          .join('') +
         '<div id="cardBar"><i></i></div>';
     }
     el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
   }
-  $('card').addEventListener('click', ev => {
-    const w = ev.target.closest('[data-tw]'),
-      p = ev.target.closest('[data-tp]'),
-      q = ev.target.closest('[data-tq]'),
-      go = ev.target.closest('[data-trade]');
-    if (!(w || p || q || go)) return;
-    ev.stopPropagation();
-    if (w) {
-      tWant = w.dataset.tw;
-      tQty = 0;
-      if (tPay === tWant) tPay = null;
-    } else if (p && !p.classList.contains('no')) {
-      tPay = p.dataset.tp;
-      tQty = 0;
-    } else if (q && tWant && tPay) {
-      const max = S.tradeMax(st, tWant, tPay),
-        k = tStep(tWant);
-      tQty = q.dataset.tq === 'max' ? max : Math.max(k, tQty + k * +q.dataset.tq);
-    } else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
-      tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay)) || tStep(tWant);
-      drainEvents();
-      hud(true);
-    }
-    renderCard();
-  }, true);
+  $('card').addEventListener(
+    'click',
+    ev => {
+      const w = ev.target.closest('[data-tw]'),
+        p = ev.target.closest('[data-tp]'),
+        q = ev.target.closest('[data-tq]'),
+        go = ev.target.closest('[data-trade]');
+      if (!(w || p || q || go)) return;
+      ev.stopPropagation();
+      if (w) {
+        tWant = w.dataset.tw;
+        tQty = 0;
+        if (tPay === tWant) tPay = null;
+      } else if (p && !p.classList.contains('no')) {
+        tPay = p.dataset.tp;
+        tQty = 0;
+      } else if (q && tWant && tPay) {
+        const max = S.tradeMax(st, tWant, tPay),
+          k = tStep(tWant);
+        tQty = q.dataset.tq === 'max' ? max : Math.max(k, tQty + k * +q.dataset.tq);
+      } else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
+        tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay)) || tStep(tWant);
+        drainEvents();
+        hud(true);
+      }
+      renderCard();
+    },
+    true,
+  );
   $('card').onclick = ev => {
     const b = ev.target.closest('[data-o]');
     if (!b || b.classList.contains('no')) return;
