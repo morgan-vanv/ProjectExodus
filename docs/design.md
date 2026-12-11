@@ -106,3 +106,8 @@ With a building selected, every tile it could stand on shows what the site would
 Tiles are ranked by what the whole colony gains (the site's own yield plus the change to its neighbours), not by raw yield alone. The best glow amber. Hovering still gives the full breakdown. The computation is cached and redone when sites, levels, research or the sea change.
 
 Card wording is tied to the rules by tests in `tools/smoke.js` ("words: ..."): if a constant changes and a card does not, the test fails.
+
+## Lab crews and the pub (food sink)
+
+- A lab needs 4, then 8, then 16 people (`jobsBy`). Knowledge is flat per person: 0.1/s for four, 0.2 for eight, 0.4 for sixteen. A half-staffed lab makes half. This is true of every crewed site: output is the share of the crew present.
+- The pub takes a crew of 4 and eats 30 food a minute a level (five people's worth). In return every crew beside it makes +50% per pub level, and habitats beside it gain 5 mood each, up to 25. With no food it does nothing.

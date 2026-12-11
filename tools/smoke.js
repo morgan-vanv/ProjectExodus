@@ -417,7 +417,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const ft = S.nbrs(st, pt).find(m => m && m !== hab.tile && S.canPlace(st, 'farm', m).ok && m.terrain === 'meadow' && !m.feat); S.place(st, 'farm', ft); fill();
   const v0 = S.effect(st, 'farm', ft, 1).x.neighbours; S.tick(st, 0.25); const mood0 = st.moodWhy.some(w => /pub/.test(JSON.stringify(w)));
   const pub = S.place(st, 'pub', pt); S.setPriority(st, 'pub', 3); fill(); S.tick(st, 0.25);
-  check(pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 0.25) < 1e-9, `pub: a crew beside it works a quarter better (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`);
+  check(pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 0.5) < 1e-9, `pub: a crew beside it works half as well again (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`);
   check(!mood0 && st.moodWhy.some(w => /pub near home/.test(JSON.stringify(w))), 'pub: the habitat beside it is happier');
   const f0 = st.res.food; st.pop = 0.0001; for (let i = 0; i < 240; i++) S.tick(st, 0.25); st.pop = 30;
   st.res.food = 0; S.tick(st, 0.25); check(pub.out === 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0) < 1e-9, 'pub: with nothing to serve it does no good');
@@ -482,13 +482,25 @@ for (const id of Object.keys(S.EVENTS)) {
   S.setPriority(st, 'burner', 0); S.tick(st, 0.25); check(sh.eff === 1 && sh.sink === 0 && S.effect(st, 'farm', f2, 1).x.hub === 1, 'tiers: cut the power and it is a storehouse again');
   console.log('storehouse tiers checked');
 }
+// labs: crews of 4, 8 and 16, and every person is worth the same
+{
+  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); st.pop = 80; for (const k of Object.keys(st.res)) st.res[k] = 5000; st.tech.construction = true;
+  const vals = [1, 2, 3].map(l => S.effect(st, 'lab', st.list.find(t => S.canPlace(st, 'lab', t).ok), l).val), crew = [1, 2, 3].map(l => S.jobsAt('lab', l));
+  check(crew.join() === '4,8,16', `labs: crews of 4, 8 and 16 (${crew})`);
+  check(vals.every((x, i) => Math.abs(x / crew[i] - vals[0] / 4) < 1e-9), `labs: each person makes the same at every level (${vals.map(x => x.toFixed(2))})`);
+  const lab = S.place(st, 'lab', st.list.find(t => S.canPlace(st, 'lab', t).ok)); check(lab.cap === 4, 'labs: a new lab asks for four');
+  for (const k of Object.keys(st.res)) st.res[k] = 5000; S.upgrade(st, lab.tile); check(lab.level === 2 && lab.cap === 8 && S.crewOf(st, lab) === 8, `labs: level 2 asks for eight (${lab.cap})`);
+  for (const k of Object.keys(st.res)) st.res[k] = 5000; S.upgrade(st, lab.tile); check(lab.level === 3 && lab.cap === 16, `labs: level 3 asks for sixteen (${lab.cap})`);
+  check(/4, then 8, then 16/.test(S.DEFS.lab.blurb), 'words: the lab card states its crews');
+  console.log('lab crews checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS, has = (txt, re) => re.test(txt);
   check(has(D.storehouse.blurb, new RegExp('×' + (1 + S.HUB))) && has(D.storehouse.blurb, /250 more/) && !/half strength|10% better/.test(D.storehouse.blurb), 'words: the storehouse card states its real multiplier and storage');
   check(has(D.burner.blurb, /Eight power a level/) && S.FIRE.burner.p === 8 && has(D.oilplant.blurb, /twenty power/) && S.FIRE.oilplant.p === 20 && has(D.reactor.blurb, /Sixty power/) && S.REACTOR.p === 60 && has(D.fusion.blurb, /hundred and fifty/) && S.FUSION.p === 150, 'words: every power source states the power it gives');
   check(has(D.lab.blurb, /1, then 4, then 9/) && D.lab.needBy.join() === '1,4,9', 'words: the lab card states its power');
-  check(has(D.pub.blurb, /5 food a minute/) && Math.abs(S.PUB.food * 60 - 5) < 1e-9 && has(D.pub.blurb, /a quarter more/) && S.PUB.lift === 25, 'words: the pub card states its food and its lift');
+  check(has(D.pub.blurb, /30 food a minute/) && Math.abs(S.PUB.food * 60 - 30) < 1e-9 && has(D.pub.blurb, /\+50%/) && S.PUB.lift === 50, 'words: the pub card states its food and its lift');
   check(has(D.sawmill.blurb, /\+100% timber/) && S.PAIRS.find(p => p[0] === 'camp' && p[1] === 'sawmill')[2] === 100 && has(S.TECH.sawmills.blurb, /\+100%/), 'words: the sawmill and its project state the same lift');
   check(has(D.substation.blurb, /10, 20 or 30/) && S.SUB_CAP.join() === '10,20,30' && has(D.substation.blurb, /six tiles/) && S.CABLE.reach === 6, 'words: the substation card states its capacity and cable reach');
   check(!/vein/.test(D.factory.blurb) && !/two levels/.test(D.pasture.blurb), 'words: rules that no longer exist are not on the cards');
