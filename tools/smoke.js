@@ -106,6 +106,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
     if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    if (ty === 'plantation') { const c = st.list.find(x => S.canPlace(st, 'camp', x).ok && x.terrain === 'meadow' && S.nbrs(st, x).some(n => n && n.terrain === 'meadow' && !n.b && !n.feat && !n.river)); if (c) S.place(st, 'camp', c); for (const k in st.res) st.res[k] = 290; }
     const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
     const [t, v1] = spots[0], v2 = S.effect(st, ty, t, 2).potential, v3 = S.effect(st, ty, t, 3).potential;
@@ -314,18 +315,28 @@ for (const id of Object.keys(S.EVENTS)) {
       const joined = S.effect(st, 'farm', fa, 1).x.neighbours; check(joined > lone && S.network(st, a).length === 2, `rail: storehouses joined by track link what both touch (×${lone.toFixed(2)} to ×${joined.toFixed(2)})`);
       check(S.ripple(st, 'farm', fa, 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works'); done = true; break; } }
   check(done, 'rail: found a place to test it');
-  // substations: a pair carries power from a source to a site six tiles off
+  // substations: a sub-grid within reach, a cable to a partner, a limit on what is carried, and more reach with each level
   fill(); st.tech.substations = true; delete st.tech.grid; let wired = false;
-  for (const spot of st.list.filter(t => S.canPlace(st, 'burner', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b))) { const near = S.nbrs(st, spot).find(n => n && S.canPlace(st, 'substation', n).ok && n.terrain === 'meadow'); if (!near) continue;
-    const far = st.list.find(t => S.hexDist(t, near) >= 3 && S.hexDist(t, near) <= S.CABLE.reach && S.canPlace(st, 'substation', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b) && S.nbrs(st, t).filter(n => n && S.canPlace(st, 'lab', n).ok && n.terrain === 'meadow' && !n.feat).length >= 2); if (!far) continue;
-    const tooFar = st.list.find(t => S.hexDist(t, near) > S.CABLE.reach && t.terrain === 'meadow' && !t.b && !t.flooded && !t.river && !t.feat && !t.rail && !t.sapling);
-    S.place(st, 'burner', spot); fill();
-    const a = S.place(st, 'substation', near); fill(); check(a && !a.link && (!tooFar || /Too far/.test(S.canPlace(st, 'substation', tooFar).why)), 'substations: the first waits for a partner, which must be within reach');
-    const steel0 = st.res.steel, d = S.hexDist(near, far), b = S.place(st, 'substation', far);
-    check(b && a.link === b.id && b.link === a.id && steel0 - st.res.steel === S.placeCost(st, 'substation').steel - 0 + S.CABLE.steel * d - (S.placeCost(st, 'substation').steel - Math.ceil(S.DEFS.substation.cost.steel * 1.1)), `substations: the second pairs with it and pays for the cable (${steel0 - st.res.steel} steel over ${d} tiles)`);
-    fill(); const lt = S.nbrs(st, far).find(n => n && S.canPlace(st, 'lab', n).ok); const lab = S.place(st, 'lab', lt); S.setPriority(st, 'lab', 3); S.setPriority(st, 'burner', 3); S.tick(st, 0.25);
-    check(lab && lab.status !== 'unplugged' && lab.out > 0.5, `substations: a lab beside the far one runs on the engine beside the near one (${lab && lab.status})`);
-    S.demolish(st, a); S.tick(st, 0.25); check(lab.status === 'unplugged' && !b.link, 'substations: take one down and the other waits again'); wired = true; break; }
+  const clear = x => x && x.terrain === 'meadow' && !x.b && !x.feat && !x.river && !x.flooded && !x.rail;
+  for (const spot of st.list.filter(t => clear(t) && S.canPlace(st, 'burner', t).ok && !S.nbrs(st, t).some(n => n && n.b))) {
+    const near = S.nbrs(st, spot).find(n => clear(n) && S.nbrs(st, n).some(m => clear(m) && m !== spot && !S.nbrs(st, spot).includes(m))); if (!near) continue;
+    const labA = S.nbrs(st, near).find(m => clear(m) && m !== spot && !S.nbrs(st, spot).includes(m));
+    const far = st.list.find(t => clear(t) && S.hexDist(t, near) >= 4 && S.hexDist(t, near) <= S.CABLE.reach && !S.nbrs(st, t).some(n => n && n.b) && S.nbrs(st, t).some(clear) && st.list.some(x => clear(x) && S.hexDist(x, t) === 2 && S.hexDist(x, near) > 3 && !S.nbrs(st, x).some(n => n && n.b))); if (!far) continue;
+    S.place(st, 'burner', spot); S.setPriority(st, 'burner', 3); S.setPriority(st, 'lab', 3); fill();
+    const lab1 = S.place(st, 'lab', labA); S.tick(st, 0.25); check(lab1.status === 'unplugged', 'substations: a lab two tiles from an engine has no power');
+    fill(); const a = S.place(st, 'substation', near); S.tick(st, 0.25);
+    check(a && !a.link && lab1.status !== 'unplugged' && lab1.out > 0.5 && Math.abs(a.thru - (S.SUB_CAP[0] - 1)) < 1e-9, `substations: one alone joins what is within a tile of it, and counts what it carries (${lab1.status}, ${a.thru} left of ${S.SUB_CAP[0]})`);
+    fill(); const steel0 = st.res.steel, d = S.hexDist(near, far), base = S.placeCost(st, 'substation').steel, b = S.place(st, 'substation', far);
+    check(b && a.link === b.id && b.link === a.id && steel0 - st.res.steel === base + S.CABLE.steel * d, `substations: a second within reach pairs with it and pays for the cable (${steel0 - st.res.steel} steel over ${d} tiles)`);
+    fill(); const lab2 = S.place(st, 'lab', S.nbrs(st, far).find(clear)); S.tick(st, 0.25);
+    check(lab2.out > 0.5, `substations: a lab beside the far one runs on the engine beside the near one (${lab2.status})`);
+    fill(); const two = st.list.find(x => clear(x) && S.hexDist(x, far) === 2 && S.hexDist(x, near) > 3 && !S.nbrs(st, x).some(n => n && n.b && S.SOURCES.includes(n.b.type))); const lab3 = S.place(st, 'lab', two); S.tick(st, 0.25);
+    check(lab3.status === 'unplugged', 'substations: at level 1 it reaches one tile and no further');
+    st.tech.construction = true; fill(); S.upgrade(st, far); S.tick(st, 0.25);
+    check(b.level === 2 && lab3.out > 0.5, `substations: at level 2 it reaches two tiles (${lab3.status})`);
+    b.thru = 0; const saved = S.SUB_CAP[1]; S.SUB_CAP[1] = 1; S.tick(st, 0.25); const starved = [lab2, lab3].filter(l => l.status === 'nopower').length; S.SUB_CAP[1] = saved;
+    check(starved >= 1, 'substations: it cannot hand on more than it can carry');
+    S.demolish(st, a); S.tick(st, 0.25); check(lab2.status === 'unplugged' && !b.link, 'substations: take one end down and the far side goes dark'); wired = true; break; }
   check(wired, 'substations: found a place to test them');
   console.log('second half of the tree checked');
 }
@@ -366,6 +377,24 @@ for (const id of Object.keys(S.EVENTS)) {
   S.place(st, 'camp', spot[0]); const v0 = S.effect(st, 'camp', spot[0], 1); fill(); S.place(st, 'sawmill', spot[1]); const v1 = S.effect(st, 'camp', spot[0], 1);
   check(Math.abs(v1.x.neighbours - v0.x.neighbours - 0.5) < 1e-9, `sawmill: a camp beside one cuts half as much again (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`);
   st.tech.construction = true; fill(); S.upgrade(st, spot[1]); check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 1) < 1e-9, 'sawmill: and as much again at level 2');
+}
+// plantation, grove, fusion, and a worked-out site reported once
+{
+  const st = S.create(16); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); for (const id in S.TECH) if (id !== 'grid') st.tech[id] = true; st.pop = 120; st.house = 200;
+  const free = st.list.find(t => S.canPlace(st, 'grove', t).ok && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && n.b) && S.nbrs(st, t).some(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat));
+  check(!S.canPlace(st, 'plantation', free).ok, 'plantation: it must stand beside a camp or a sawmill');
+  const camp = S.nbrs(st, free).find(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat); S.place(st, 'camp', camp); fill();
+  const c0 = S.warming(st).absorb, p = S.place(st, 'plantation', free); S.tick(st, 0.25);
+  check(p && p.out > 0.9 && S.warming(st).absorb > c0 + 0.0004 && S.effect(st, 'plantation', free, 1).val > 0.06, `plantation: timber of its own, and it cools (${p && p.status})`);
+  check(S.DEFS.grove.cool > 0.001 * 1.5 && S.effect(st, 'grove', st.list.find(t => S.canPlace(st, 'grove', t).ok), 1).potential >= 0.19, 'grove: three times the timber, and cools more than old forest');
+  fill(); st.res.helium = 200; const ft = st.list.find(t => S.canPlace(st, 'fusion', t).ok && !S.nbrs(st, t).some(n => n && n.b)), f = S.place(st, 'fusion', ft); S.setPriority(st, 'fusion', 3); S.tick(st, 0.25);
+  const h0 = st.res.helium; for (let i = 0; i < 40; i++) { st.res.food = 290; S.tick(st, 0.25); }
+  check(f && f.pcap === S.FUSION.p && st.res.helium < h0 && S.warming(st).industry === S.warming(st).industry, `fusion: a hundred and fifty power, burning helium (${f && f.status}, ${f && f.pcap})`);
+  st.res.helium = 0; S.tick(st, 0.25); check(f.pcap === 0 && f.status === 'nofuel', 'fusion: nothing without helium');
+  fill(); st.tech.mining = true; const hill = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b)), m = S.place(st, 'mine', hill); hill.ore = 0.5; let n = 0;
+  for (let i = 0; i < 200; i++) { st.res.food = 290; st.res.ore = 0; S.tick(st, 0.25); n += st.events.filter(e => e.type === 'spent').length; if (st.events.some(e => e.type === 'spent' && e.b !== m)) n += 100; st.events.length = 0; }
+  check(n === 1 && m.status === 'spent', `spent: a worked-out site is reported once, with the site (${n} reports)`);
+  console.log('forestry, fusion and sub-grids checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
