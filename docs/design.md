@@ -71,7 +71,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 - A source powers only the sites touching it.
 - **Substations** join every source and site within their reach into a sub-grid. Every substation within six tiles of another is cabled to it and the whole web is one grid. A new one pays for the cable to the nearest only (10 steel a tile). Power is counted against every substation it crosses, so no more crosses than the weakest on the way can carry.
-- **Clean:** water wheel (2, river only), tidal mill (3 at the coast), dam (10, twice that with Hydroelectrics), wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
+- **Clean:** water wheel (2 near the head of the river, up to 4 further down; river only), tidal mill (3 at the coast), dam (10, twice that with Hydroelectrics), wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
 - **Dirty:** steam engine (8), oil-fired plant (20).
 - **Made plain on the map.** A site short of power wears a badge: red "ϟ needs 4" with no source in reach, amber "ϟ 2 of 4" when its sources are spent. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
 
@@ -94,6 +94,15 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Springs.** Paying the prospectors to survey sometimes strikes a spring: a pond of fresh water on dry ground. A mine can break into one: pump it out (and gain a pond beside it), shore it up and work at half for a while, or let it flood and keep the pond where the mine was.
 - **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
+
+## Rivers
+
+`RIVER` in `src/sim.js`.
+
+- Fresh water beside a farm, a home or a reactor is what it always was.
+- **Works that use water do better beside it:** the smelter, arc furnace, electronics works and refinery make a quarter more beside clean fresh water. They also foul it, and a river carries that to everything downstream. The best industrial ground is upstream of what you least want to poison.
+- **A water wheel is stronger further down:** one more power for every two tiles of river above it, up to four.
+- **Clean water by home** lifts the mood a little for each such home.
 
 ## Research
 

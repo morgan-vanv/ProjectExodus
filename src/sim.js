@@ -255,7 +255,7 @@
       top: 1,
       on: LAND,
       blurb:
-        'Clean power for the sites beside it, on the river only. Stops when the river runs dry. One wheel to a tile: it cannot be raised a level.',
+        'Clean power for the sites beside it, on the river only: two near the head of the river, and up to four further down where more water runs. Stops when the river runs dry. One wheel to a tile: it cannot be raised a level.',
     },
     lab: {
       name: 'Lab',
@@ -2903,6 +2903,27 @@
   function nearRiver(st, t) {
     return nbrs(st, t).some(n => fresh(n) && !n.flooded);
   }
+  // ---------- what a river is worth ----------
+  const RIVER = {
+    likes: ['smelter', 'arc', 'factory', 'refinery'],
+    pct: 25,
+    wheel: 2,
+    flowEvery: 2,
+    flowMax: 2,
+    mood: 0.02,
+    moodMax: 0.08,
+  };
+  // how much river lies above a tile: the longest run of river that drains through it
+  const riverAbove = (st, tile) => {
+    let best = 0;
+    const walk = (t, n, seen) => {
+      best = Math.max(best, n);
+      for (const u of st.list) if (u.river && u.down === t.i && !u.flooded && !seen.has(u)) walk(u, n + 1, new Set(seen).add(u));
+    };
+    walk(tile, 0, new Set([tile]));
+    return best;
+  };
+  const wheelPower = (st, tile) => RIVER.wheel + Math.min(RIVER.flowMax, Math.floor(riverAbove(st, tile) / RIVER.flowEvery)); // the river is stronger the more of it there is above
   const upstream = (st, tile) => st.list.find(t => t.river && t.down === tile.i && t.terrain !== 'lake' && !t.flooded) || null;
   const freshTiles = (st, t) =>
     nbrs(st, t).filter(n => fresh(n) && !n.flooded && n.poll < 0.25 && !(st.fx.drought && n.terrain !== 'lake'));
@@ -3205,8 +3226,15 @@
       if (foul) pips.push({ good: false, text: '−1 room a level on polluted ground' });
       clubPips();
       return { val, pips, links, potential: val };
-    } else if (type === 'wheel') val = st.fx.drought || st.dam > st.t ? 0 : Math.round(2 * LEVELUP[level - 1]);
-    else if (type === 'turbine') {
+    } else if (type === 'wheel') {
+      const flow = wheelPower(st, tile);
+      val = st.fx.drought || st.dam > st.t ? 0 : Math.round(flow * LEVELUP[level - 1]);
+      pips.push(
+        flow > RIVER.wheel
+          ? { good: true, text: `+${flow - RIVER.wheel} power from the river above it: more water, more power` }
+          : { good: false, hint: true, text: 'near the head of the river: further down it runs stronger' },
+      );
+    } else if (type === 'turbine') {
       const sea = decked(tile),
         up = sea ? 3 : Math.min(3, Math.max(0, tile.elev - 3)),
         tb = sea ? ns.filter(n => n && n.b && n.b.type === 'turbine' && decked(n)) : beside('turbine');
@@ -3442,6 +3470,12 @@
       pips.push({ good: true, text: `level ${tile.elev} ground` });
     }
     sick();
+    if (RIVER.likes.includes(type)) {
+      // works that use water do better beside it, and foul it for everything downstream
+      const fw = freshTiles(st, tile);
+      if (fw.length) add(RIVER.pct, 'fresh water beside it', fw);
+      else pips.push({ good: true, hint: true, text: `+${RIVER.pct}% beside clean fresh water` });
+    }
     if (FOULS[type]) {
       // what it would do to the ground around it
       const pl = plumeOf(st, type, tile, level).filter(o => o.t !== tile && !isWet(o.t)),
@@ -5083,6 +5117,10 @@
             if (n && n.b && n.b.type === 'habitat') homes.add(n);
       if (homes.size) f(Math.min(PUB.moodMax, PUB.mood * homes.size), 'a pub near home');
     }
+    {
+      const byWater = st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && freshTiles(st, b.tile).length).length;
+      if (byWater) f(Math.min(RIVER.moodMax, RIVER.mood * byWater), 'clean water by home');
+    }
     if (has(st, 'commons') && st.idle > 0) f(Math.min(0.2, 0.02 * st.idle), 'people with time to spare');
     for (const b of activeBuffs(st)) if (b.mood) f(b.mood, b.name.toLowerCase());
     m = Math.max(0, Math.min(1, m));
@@ -5987,6 +6025,9 @@
     SETTLE,
     FOULS,
     POLLUTE,
+    RIVER,
+    riverAbove,
+    wheelPower,
     TREAT,
     HEAL_TIME,
     REEF_HARDY,
