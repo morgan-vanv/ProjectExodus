@@ -350,6 +350,33 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .helpgrid summary{cursor:pointer;margin-top:8px;font:12px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}.helpgrid details p{margin-top:6px;color:var(--ink-dim);font-size:14.5px}
 @media (max-width:1000px){.helpgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.helpgrid,.steps{grid-template-columns:1fr}}
+/* after Charles: one slim row of stocks, label beside number; a slim build tray; a calmer tree while a project is pointed at */
+#stores{padding:5px 14px 6px;gap:3px 16px}
+.store{flex-direction:row;align-items:baseline;gap:6px;min-width:0;position:relative}
+.store .caps{font-size:10.5px;letter-spacing:.1em}
+.store .v{font-size:19px;font-weight:500;color:var(--ink)}.store .v small{font-size:11.5px;font-weight:400}.store .v small.good,.store .v small.bad{font-size:11px;margin-left:1px}
+.store .v.fullv{color:var(--amber-hi)}.store .v.fullv::after{content:' full';font-size:9.5px}
+.store.dip{animation:dip .6s ease-out}@keyframes dip{20%{transform:translateX(-3px)}40%{transform:translateX(3px);filter:brightness(1.4)}60%{transform:translateX(-2px)}}
+.store.dip .v{animation:dipc .9s ease-out}@keyframes dipc{0%,60%{color:#ff8a78}}
+.store.bump .v{animation:bumpc .9s ease-out}@keyframes bumpc{0%,60%{color:#c8f0a4}}
+.dl{position:absolute;left:50%;top:100%;font:700 14px var(--mono);font-style:normal;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000;animation:dl 1.5s ease-out forwards}.dl.good{color:var(--good)}.dl.bad{color:#ff8a78}
+@keyframes dl{0%{opacity:0;transform:translate(-50%,-6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,2px) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,16px)}}
+@media (prefers-reduced-motion:reduce){.store.dip,.store.bump,.store.dip .v,.store.bump .v{animation:none}.dl{animation-duration:.01s;animation-delay:1.2s}}
+#techBtn{flex-direction:row;align-items:center;gap:8px;padding:6px 11px 8px;min-width:230px;position:relative;background:var(--panel);border-color:rgba(241,228,200,.16)}#techBtn>svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#techBtn .v{margin-left:auto}
+#techBtn .caps{font-size:11px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}#techBtn .v{font-size:17px;white-space:nowrap}
+#techBtn .rb{position:absolute;left:0;right:0;bottom:0;margin:0;height:2px}
+#tools{padding:3px 6px 5px;gap:2px}#tools .trow{gap:2px 4px}
+.catb{font-size:11.5px;padding:3px 8px 4px}
+.tool{flex-direction:row;width:auto;gap:6px;padding:5px 10px 5px 8px;align-items:center;min-height:32px}
+.tool svg{width:20px;height:20px}.tool .n{font-size:12.5px}.tool .c{display:none}
+.tool .pw{position:static;font-size:10px;margin-left:-2px}
+.tool.poor svg,.tool.poor .n{opacity:.45}
+.tnode{transition:opacity .15s,box-shadow .15s}#techLines path{transition:opacity .15s}
+#techCanvas.focus .tnode{opacity:.28;filter:saturate(.6)}#techCanvas.focus .tnode.hl{opacity:1;filter:none;box-shadow:0 0 0 1px rgba(255,207,134,.55)}
+#techCanvas.focus .tnode.hl.locked,#techCanvas.focus .tnode.hl.short,#techCanvas.focus .tnode.hl.can{outline:1px dashed var(--amber-hi);outline-offset:2px}
+#techCanvas.focus .tnode.hov{box-shadow:0 0 0 2px var(--amber-hi),0 0 22px rgba(255,207,134,.5);outline:0}
+#techCanvas.focus #techLines path{opacity:.07}#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.4;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
+.tnode:hover{filter:none}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 #tools{flex-direction:column;align-items:center;gap:4px}
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
@@ -433,6 +460,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
       <button class="key ico" id="guideBtn" title="Clusters and good neighbours"><svg viewBox="0 0 24 24"><path d="M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z"/></svg>Clusters</button>
       <button class="key ico" id="menuBtn" title="Sound, help, interface size, new colony" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
+    <div class="ctlrow"><button id="techBtn" title="Open research (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3"/></svg><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button></div>
     <div id="menu" class="panel" hidden>
       <button id="muteBtn">Sound on</button>
       <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution and soft edges.">Graphics: balanced</button>

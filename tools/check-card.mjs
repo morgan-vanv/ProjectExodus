@@ -46,6 +46,15 @@ export default async function (p, expect) {
   await p.waitForTimeout(200);
   const g = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/Height \d/.test(g), 'clicking Ground opens the tile under the site');
+  // with the pointer resting on the card, the upgrade button still follows what the colony can afford
+  await p.evaluate(() => (window.__tidefall.st.res.timber = 0));
+  await p.hover('#insp h2');
+  await p.waitForTimeout(700);
+  const poor = await p.evaluate(() => document.querySelector('#insp .build.up').classList.contains('no'));
+  await p.evaluate(() => (window.__tidefall.st.res.timber = 400));
+  await p.waitForTimeout(700);
+  const rich = await p.evaluate(() => document.querySelector('#insp .build.up').classList.contains('no'));
+  expect(poor && !rich, `the upgrade button unlocks the moment it can be paid for, pointer on the card or not (${poor}, ${rich})`);
   const store = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;

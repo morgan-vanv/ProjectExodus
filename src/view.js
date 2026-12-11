@@ -2084,7 +2084,29 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
   const net = r => st.rates[r].made - st.rates[r].used;
-  const trend = r => (r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '');
+  // which way a stock is going, and how fast, in units a minute
+  const trend = r =>
+    r > 0.02
+      ? `<small class="good">▲${Math.abs(r * 60) >= 1 ? Math.round(r * 60) : ''}</small>`
+      : r < -0.02
+        ? `<small class="bad">▼${Math.abs(r * 60) >= 1 ? Math.round(-r * 60) : ''}</small>`
+        : '';
+  // The top bar answers back. A stock that jumps shows by how much; a rate that climbs swells; a rate that turns down flashes red.
+  const lastStock = {},
+    JUMP = { least: 15, share: 0.04 };
+  function react(chip, cls) {
+    chip.classList.remove('bump', 'dip');
+    void chip.offsetWidth;
+    chip.classList.add(cls);
+  }
+  function jump(chip, by) {
+    const el = document.createElement('i');
+    el.className = 'dl ' + (by > 0 ? 'good' : 'bad');
+    el.textContent = `${by > 0 ? '+' : '−'}${Math.abs(Math.round(by))}`;
+    chip.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+    react(chip, by > 0 ? 'bump' : 'dip');
+  }
   let sigStores = '',
     sigTools = '',
     sigCol = '',
@@ -2385,15 +2407,14 @@
               `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
           )
           .join('') +
-        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>` +
-        `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
+        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>`;
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
     $('sPop').innerHTML =
-      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
+      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
     $('stPop').title =
-      `${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
+      `${pop} colonists, rooms for ${st.house}.\n${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
       st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') +
       `\n${st.idle} without work` +
       (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
@@ -2405,22 +2426,24 @@
       el.classList.toggle('fullv', full);
       const nn = net(r),
         ln = lastNet[r];
-      if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) {
-        const chip = $('st_' + r);
-        chip.classList.remove('bump');
-        void chip.offsetWidth;
-        chip.classList.add('bump');
-      }
+      const chip = $('st_' + r),
+        was = lastStock[r];
+      if (was !== undefined && started && Math.abs(st.res[r] - was) >= Math.max(JUMP.least, cap * JUMP.share)) jump(chip, st.res[r] - was);
+      else if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) react(chip, 'bump');
+      else if (ln !== undefined && ln >= -0.02 && nn < -0.05) react(chip, 'dip'); // it was holding, and now it is falling
+      lastStock[r] = st.res[r];
       lastNet[r] = nn;
       $('st_' + r).title = `${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
     $('sPow').innerHTML =
-      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small> of ${Math.round(p.supply)} used</small>`;
-    $('stPow').title = p.grid
-      ? 'The grid carries power to every site.'
-      : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.';
+      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small>/${Math.round(p.supply)}</small>`;
+    $('stPow').title =
+      `${Math.round(p.used)} of ${Math.round(p.supply)} power used.\n` +
+      (p.grid
+        ? 'The grid carries power to every site.'
+        : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
       canTech = S.canResearchAny(st);
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
@@ -2718,7 +2741,7 @@
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
     }
-    if (sel && (force || Math.floor(st.t * 2) % 2 === 0)) renderInsp(true);
+    if (sel) renderInsp(true);
     if ($('techVeil').classList.contains('show')) renderTech();
     if (drawer) renderColony();
     // the light turns as the world warms
@@ -3768,7 +3791,19 @@
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
-    if (soft && (el.dataset.h === h || inspHover)) return;
+    if (soft && el.dataset.h === h) return;
+    if (soft && inspHover) {
+      // The pointer is on the card, so it is not redrawn under it. The parts that must stay true are swapped in place:
+      // whether the upgrade can be paid for, the number, and the chips.
+      const next = document.createElement('div');
+      next.innerHTML = h;
+      for (const q of ['.build.up', '.chips', '.row.crew'].concat(sumOn ? [] : ['.out'])) {
+        const a = el.querySelector(q),
+          b = next.querySelector(q);
+        if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(b);
+      }
+      return;
+    }
     el.dataset.h = h;
     el.innerHTML = h;
   }
@@ -4066,6 +4101,7 @@
     if (techHover) visit(techHover);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
+    for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('hov', k === techHover);
     for (const p of techEls.line) {
       const lit = on.has(p.dataset.b) && on.has(p.dataset.a);
       if (p.classList.contains('hl') !== lit) p.classList.toggle('hl', lit);
