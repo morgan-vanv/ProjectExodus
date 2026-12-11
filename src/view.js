@@ -962,7 +962,7 @@
     if (d) {
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
-      if (d.need) facts.push(`<span><i>power</i> ${d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
+      if (d.need) facts.push(`<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);

@@ -415,8 +415,14 @@ for (const id of Object.keys(S.EVENTS)) {
   const hab = S.DEFS.habitat.cost.timber, farm = S.DEFS.farm.cost.timber;
   check(st.res.timber === 90 && st.res.timber >= hab + farm && st.res.timber < hab + 3 * farm, `start: one felled forest (${st.res.timber}) pays for a habitat and a farm, not a habitat and three`);
   check(S.BASE < 1 && (1 + 3 * S.HUB) * S.BASE > 1.6 && S.CLUSTER_X[0] < S.CLUSTER_X[1], 'start: a site alone is weaker, and a storehouse and a full cluster more than make it up');
-  check(Math.abs(S.eatRate(st) - 0.09) < 1e-12, 'food: a person eats 0.09 a second');
-  check(!S.TECH.masonry.cost.timber, 'masonry: takes no timber');
+  check(Math.abs(S.eatRate(st) - 0.1) < 1e-12, 'food: a person eats 0.1 a second');
+  check(Object.keys(S.TECH.masonry.cost).join() === 'know', 'masonry: costs knowledge and nothing else');
+  check([1, 2, 3].map(l => S.powerNeed('lab', l)).join() === '1,4,9' && S.powerNeed('farm', 3) === 0 && S.powerNeed('mine', 1) === 0 && S.powerNeed('mine', 3) === 2 && S.powerNeed('greenhouse', 2) === 2 * S.DEFS.greenhouse.need, 'power: a lab draws 1, 4, then 9 by level; other sites are unchanged');
+  { const s2 = S.create(19); S.settle(s2); for (const k in s2.res) s2.res[k] = 290; s2.tech.construction = true; s2.tech.steam = true; s2.pop = 30; s2.house = 40;
+    const lt = s2.list.find(t => S.canPlace(s2, 'lab', t).ok && t.terrain === 'meadow' && !S.nbrs(s2, t).some(n => n && n.b) && S.nbrs(s2, t).some(n => n && S.canPlace(s2, 'burner', n).ok && n.terrain === 'meadow'));
+    const lab = S.place(s2, 'lab', lt); for (const k in s2.res) s2.res[k] = 290; const eng = S.place(s2, 'burner', S.nbrs(s2, lt).find(n => n && S.canPlace(s2, 'burner', n).ok && n.terrain === 'meadow')); S.setPriority(s2, 'lab', 3); S.setPriority(s2, 'burner', 3);
+    for (const k in s2.res) s2.res[k] = 290; S.upgrade(s2, lt); for (const k in s2.res) s2.res[k] = 290; s2.res.timber = 500; S.upgrade(s2, lt); S.tick(s2, 0.25);
+    check(lab.level === 3 && lab.status === 'nopower' && Math.abs(lab.out - 8 / 9) < 0.01, `power: a level 3 lab asks for 9 and one steam engine gives 8 (${lab.status}, ${lab.out.toFixed(2)})`); }
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
