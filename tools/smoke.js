@@ -632,6 +632,26 @@ for (const id of Object.keys(S.EVENTS)) {
   const back = S.deserialize(S.serialize(st)); check(back.list[shore.i].poll === shore.poll, 'spread: pollution survives a save');
   console.log('pollution spread checked');
 }
+// the score: points for what is made and stored, for people, and against what it cost the world; noted over time for the graph
+{
+  const st = S.create(3, 'island'); S.settle(st); const part = id => (S.score(st).parts.find(p => p.id === id) || { pts: 0 }).pts, run = n => { for (let i = 0; i < n * 4; i++) { st.res.food = 200; S.tick(st, 0.25); st.events.length = 0; if (st.dilemma) S.resolveDilemma(st, 0); } };
+  const s0 = S.score(st).score; check(part('people') === 4 * S.SCORE.person && part('forest') === st.list.filter(S.liveForest).length * S.SCORE.forest, `score: it starts from the people and the forest (${s0})`);
+  const farm = S.place(st, 'farm', st.list.filter(t => S.canPlace(st, 'farm', t).ok).sort((a, b) => S.effect(st, 'farm', b, 1).val - S.effect(st, 'farm', a, 1).val)[0]); st.res.food = 0; st.total = {};
+  for (let i = 0; i < 240; i++) { S.tick(st, 0.25); st.events.length = 0; }
+  check(farm && st.total.food > 1 && part('food') === Math.round(st.total.food * S.SCORE.made.food), `score: what a site makes and stores is counted (${(st.total.food || 0).toFixed(1)} food)`);
+  const before = st.total.food; st.res.food = 100000; for (let i = 0; i < 40; i++) S.tick(st, 0.25); check(Math.abs(st.total.food - before) < 1e-6, 'score: nothing is counted while the stores are full');
+  st.res.food = 50; const wood = st.list.find(t => (S.consumable(st, t) || {}).kind === 'forest'), tw = st.total.timber || 0; st.res.timber = 0; S.consume(st, wood); check((st.total.timber || 0) - tw === st.res.timber && st.res.timber > 0, 'score: what is taken by hand is counted');
+  const tb = st.total.timber; st.res.timber = 500; const cb = S.place(st, 'camp', st.list.find(t => S.canPlace(st, 'camp', t).ok)); S.demolish(st, cb); check(st.total.timber === tb, 'score: taking a site down gives stock back and no points');
+  check(S.SCORE.made.elec > S.SCORE.made.steel && S.SCORE.made.steel > S.SCORE.made.timber, 'score: electronics are worth more than steel, and steel more than timber');
+  const a = S.score(st).score; st.stats.starved += 2; check(S.score(st).score === a + 2 * S.SCORE.death, 'score: a life lost costs'); st.stats.starved -= 2;
+  st.warm = 10; check(part('warm') === 10 * S.SCORE.warm, 'score: warming costs'); st.warm = 0; { const sea = st.sea; st.sea = S.SEA0 + 1; check(part('sea') === S.SCORE.sea, 'score: a level of sea costs'); st.sea = sea; }
+  const tl = st.list.find(t => !t.flooded && !t.b); tl.poll = 0.5; const withFoul = part('foul'); tl.poll = 0; check(withFoul <= Math.round(0.5 * S.SCORE.foul) + 1 && withFoul < 0, `score: pollution costs (${withFoul})`);
+  st.hist = []; st.histEvery = 0; run(120); check(st.hist.length >= 6 && st.hist.length <= 9 && st.hist.every((h, i) => !i || h[0] > st.hist[i - 1][0]), `score: it is noted every ${S.SCORE.every} seconds for the graph (${st.hist.length} notes in two minutes)`);
+  for (let i = 0; i < 600; i++) { st.t += 20; S.noteScore(st); } check(st.hist.length <= S.SCORE.keep && st.hist[0][0] < 200, `score: a long game's notes are thinned, not cut off (${st.hist.length})`);
+  const back = S.deserialize(S.serialize(st)); check(back.hist.length === st.hist.length && back.total.food === st.total.food, 'score: the history and the totals survive a save');
+  st.over = { win: true, saved: 10, vets: 0, left: 0, manifest: {} }; check(part('saved') === 10 * S.SCORE.saved, 'score: everyone aboard the ship counts again');
+  console.log('score checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS, has = (txt, re) => re.test(txt);

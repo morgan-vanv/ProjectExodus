@@ -83,10 +83,20 @@ Yield = base × neighbours × storehouse × cluster × 0.8.
 
 Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each commissioned by hand and hauled to a launch pad. Propellant needs helium from under the peaks. Launching ends the run.
 
+## The score
+
+`SCORE` in `src/sim.js` holds every weight. The score is a running sum, shown on the end screen with a graph of it over the whole game.
+
+- **Made and stored:** points for every unit a site makes that reaches the stores, or that is taken by hand. By type: food and timber 1; stone and ore 2; fuel and oil 3; steel and knowledge 5; electronics 15; helium and uranium 20; propellant 25. Nothing counts while the stores are full, and stock handed back by taking a site down does not count.
+- **People:** +500 for each colonist alive, +1,000 more for each aboard the ship, −1,000 for each life lost.
+- **The world:** +100 for each stand of forest; −200 a degree of warming; −5,000 a level the sea has risen; −200 for each tile's worth of pollution.
+- **History:** the score is noted every 15 seconds. A long game's notes are thinned by half when they pass 240, so the curve keeps its shape.
+- **Hidden window:** the backquote key opens the live score, table and graph, during play.
+- The weights are first guesses and have not been tuned.
+
 ## Open questions
 
 - **Converters** (issue #29): every site that turns one material into another draws a fixed input while its output takes every multiplier. The kiln is patched (level 1, 30 timber a minute); the rule itself is undecided.
-- **Scoring** is being rebuilt: points per resource by type, for people, knowledge made, and against pollution, deaths and the sea, with a graph over time on the end screen.
 - **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.
 
 ## Interface

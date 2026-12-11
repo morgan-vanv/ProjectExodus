@@ -1,7 +1,7 @@
 (function () {
   const S = Sim, $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v13', BEST_KEY = 'tidefall-best-v2', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v13', BEST_KEY = 'tidefall-best-v3', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
   const ICON = {
     habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
     pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
@@ -777,6 +777,7 @@
     cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 })); world.add(cableObj);
   }
   function hud(force) {
+    scoreWindow();
     syncCables();
     const p = st.power, w = st.warmInfo || S.warming(st), W = st.warm, pop = Math.floor(st.pop);
     // stores: a stock appears once you can make it
@@ -1545,6 +1546,7 @@
     else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) { $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' }); }
     else if (e.key === 'r' || e.key === 'R') { if ($('techVeil').classList.contains('show')) veil('techVeil', false); else $('techBtn').click(); }
     else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if (e.key === '`') { $('scoreDebug').classList.toggle('show'); scoreWindow(true); }
     else if (!e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.veil.show') && catKey(e.key.toLowerCase())) e.preventDefault();
   });
 
@@ -1595,16 +1597,43 @@
       $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one is left';
       $('endLead').innerHTML = st.pad ? 'The ship stands unfinished on the pad.' : 'The ship was never begun.';
     }
-    const rt = S.rating(st), sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
-    $('endScore').innerHTML = `<table class="score"><tbody>` + rt.parts.map(p => `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.mult ? '' : p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.mult ? '×' + p.mult.toFixed(2) : p.pts === undefined ? '' : sign(p.pts)}</td></tr>`).join('')
-      + `<tr class="total"><td>Score</td><td>${rt.title}${rt.badges.length ? ' · ' + rt.badges.map(x => `<span class="good">${x}</span>`).join(' · ') : ''}</td><td class="num">${rt.score}</td></tr></tbody></table>`;
+    S.noteScore(st, true);
+    const rt = S.score(st);
+    $('endScore').innerHTML = scoreGraph(st.hist, 620, 170) + scoreTable(rt);
     let best = [];
     try { best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]'); } catch (e) { best = []; }
-    if (o.win && !st.scored) { st.scored = true; best.push({ s: rt.score, t: rt.title, m: fmtT(st.t), p: rt.people, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
-    if (best.length) facts.push(['Best runs here', best.map(x => `${x.s} · ${x.t}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>')]);
+    if (!st.scored) { st.scored = true; best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
+    if (best.length) facts.push(['Best runs here', best.map(x => `${num(x.s)} · ${x.w ? 'launched' : 'lost'}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>')]);
     facts.push(['Map', S.MAPS[st.map].name], ['Most people at once', s.peakPop || Math.floor(st.pop)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', `${rt.deaths}` + (rt.deaths ? ` (${[['starved', s.starved], ['of exposure', s.exposed], ['of fever', s.sick], ['underground', s.buried], ['at sea', s.drowned]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}`).join(', ')})` : '')], ['Spills at sea', s.spills || 0]);
     $('endFacts').innerHTML = facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     save(); veil('endVeil', true);
+  }
+  // ---------- the score: a table, a graph over time, and a hidden window for checking it in play ----------
+  const num = n => (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US');
+  function scoreTable(rt) {
+    const row = p => `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.pts > 0 ? '+' : ''}${num(p.pts)}</td></tr>`;
+    const made = rt.parts.filter(p => p.group === 'made').sort((a, b) => b.pts - a.pts), rest = rt.parts.filter(p => p.group !== 'made');
+    return `<table class="score"><tbody>${made.length ? `<tr class="head"><td colspan="2">Made and stored</td><td class="num good">+${num(rt.made)}</td></tr>` : ''}${made.map(row).join('')}<tr class="head"><td colspan="3">The colony and the world</td></tr>${rest.map(row).join('')}<tr class="total"><td>Score</td><td></td><td class="num">${num(rt.score)}</td></tr></tbody></table>`;
+  }
+  // the score over the whole game: where it ramped, where it spiked, where it fell
+  function scoreGraph(hist, W, H) {
+    if (!hist || hist.length < 2) return '';
+    const L = 8, R = 8, T = 16, B = 20, t1 = hist[hist.length - 1][0] || 1, lo = Math.min(0, ...hist.map(h => h[1])), hi = Math.max(1, ...hist.map(h => h[1]));
+    const x = t => L + (W - L - R) * t / t1, y = s => T + (H - T - B) * (1 - (s - lo) / (hi - lo)), pts = hist.map(h => `${x(h[0]).toFixed(1)},${y(h[1]).toFixed(1)}`);
+    const peak = hist.reduce((a, h) => (h[1] > a[1] ? h : a), hist[0]), end = hist[hist.length - 1], ticks = [0.25, 0.5, 0.75, 1].map(f => f * t1);
+    return `<svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score over time"><path class="area" d="M${x(0)},${y(lo < 0 ? 0 : lo)} L${pts.join(' L')} L${x(t1)},${y(lo < 0 ? 0 : lo)} Z"/>`
+      + (lo < 0 ? `<line class="zero" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` : '')
+      + ticks.map(t => `<line class="tick" x1="${x(t)}" x2="${x(t)}" y1="${H - B}" y2="${H - B + 4}"/><text class="lbl" x="${x(t)}" y="${H - 5}" text-anchor="${t === t1 ? 'end' : 'middle'}">${fmtT(t)}</text>`).join('')
+      + `<polyline class="line" points="${pts.join(' ')}"/><circle class="peak" cx="${x(peak[0])}" cy="${y(peak[1])}" r="3.5"/><text class="lbl hi" x="${Math.min(W - R - 4, Math.max(L + 4, x(peak[0])))}" y="${Math.max(11, y(peak[1]) - 7)}" text-anchor="${x(peak[0]) > W * 0.8 ? 'end' : x(peak[0]) < W * 0.2 ? 'start' : 'middle'}">peak ${num(peak[1])} at ${fmtT(peak[0])}</text>`
+      + (end !== peak ? `<circle class="end" cx="${x(end[0])}" cy="${y(end[1])}" r="3"/>` : '') + `</svg>`;
+  }
+  // Hidden: the backquote key (`) opens a small window with the live score, for checking it without ending the game.
+  let scoreAt = 0;
+  function scoreWindow(force) {
+    const el = $('scoreDebug'); if (!el.classList.contains('show')) return;
+    if (!force && performance.now() - scoreAt < 1000) return; scoreAt = performance.now();
+    const hist = (st.hist || []).concat([[Math.round(st.t), S.score(st).score]]);
+    el.innerHTML = `<div class="caps">Score, live <span class="faint">\u0060 closes</span></div>${scoreGraph(hist, 380, 120)}${scoreTable(S.score(st))}`;
   }
   $('againNew').onclick = () => openMaps();
   $('againSame').onclick = () => { newGame(seed); paused = false; syncCtl(); };

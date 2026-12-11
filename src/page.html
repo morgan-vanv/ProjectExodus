@@ -241,6 +241,10 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .mapcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid rgba(241,228,200,.16);background:var(--panel)}.mapcard svg{width:100%;height:auto;display:block;background:#1b3038}.mapcard b{font-weight:500;font-size:18px}.mapcard span{font-size:14px;line-height:1.25;color:var(--ink-dim)}.mapcard:hover{border-color:rgba(241,228,200,.4)}.mapcard.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 .badge{min-width:20px;width:auto;padding:0 3px;border-radius:10px}
 .score{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:16px}.score td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line,#3a3226);vertical-align:baseline}.score td.num{text-align:right;font-family:var(--mono);white-space:nowrap;padding-right:0}.score td.dim{font-size:14px}.score .total td{border-bottom:0;font-size:19px;padding-top:8px}.score .total td.num{color:var(--amber-hi);font-size:24px}
+.score tr.head td{color:var(--ink-dim);font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:10px;border-bottom-color:rgba(241,228,200,.25)}.score tr.head td.num{font-size:15px;letter-spacing:0}
+.graph{display:block;width:100%;height:auto;margin:6px 0 2px}.graph .area{fill:rgba(232,163,61,.16)}.graph .line{fill:none;stroke:var(--amber-hi);stroke-width:2;stroke-linejoin:round}.graph .zero{stroke:rgba(241,228,200,.35);stroke-dasharray:3 4}
+.graph .tick{stroke:rgba(241,228,200,.4)}.graph .lbl{font:500 10.5px var(--mono);fill:var(--ink-dim)}.graph .lbl.hi{fill:var(--amber-hi)}.graph .peak{fill:var(--amber-hi)}.graph .end{fill:var(--ink)}
+#scoreDebug{display:none;position:fixed;right:14px;top:120px;width:410px;max-height:70vh;overflow:auto;padding:12px 14px;z-index:40}#scoreDebug.show{display:block}#scoreDebug .score{font-size:13px;margin:4px 0 0}#scoreDebug .score td{padding:2px 6px 2px 0}
 .veil{align-items:safe center}
 #techCard{background:#14110e;max-width:min(1500px,calc(100vw / var(--ui,1) - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh / var(--ui,1) - 24px)}
 #techHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#techHead h2{font-size:26px;margin:0}
@@ -437,6 +441,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   <p class="faint" style="font-size:15px;margin:8px 0 0">Each picture is the island you would get. What lies under the ground is still to be found.</p>
   <div class="row"><button class="cta" id="mapGo">Land here</button><button class="link" id="mapRoll">Show me other islands</button><button class="link" id="mapBack">Back</button></div>
 </div></div>
+<div id="scoreDebug" class="panel"></div>
 <div class="veil" id="endVeil"><div class="card panel">
   <div class="caps" id="endCaps"></div>
   <h2 id="endTitle"></h2>

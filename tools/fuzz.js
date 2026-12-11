@@ -26,7 +26,7 @@ for (const seed of seeds) for (const map of Object.keys(S.MAPS)) {
       else if (a < 0.86) { const b = pick(st.bld); last = 'demolish'; if (b && st.bld.length > 3) S.demolish(st, b); }
       else if (a < 0.95) { const t = pick(st.list); last = 'consume'; if (S.consumable(st, t)) S.consume(st, t); }
       else { last = 'save'; const x = S.deserialize(S.serialize(st)); if (!x) throw new Error('save round trip failed'); S.tick(x, 0.25); for (const b of x.bld) S.effect(x, b.type, b.tile, b.level); }
-      if (i % 30 === 0) { last = 'previews'; for (const ty of S.BUILD_ORDER) for (const t of st.list.filter(t => S.canPlace(st, ty, t).ok).slice(0, 6)) { S.effect(st, ty, t, 1); S.ripple(st, ty, t, 1); } for (const b of st.bld) { if (S.canUpgrade(st, b.tile).ok) S.ripple(st, b.type, b.tile, b.level + 1); S.effect(st, b.type, b.tile, b.level); } S.roles(st); S.readiness(st); S.rating(st); S.warming(st); }
+      if (i % 30 === 0) { last = 'previews'; for (const ty of S.BUILD_ORDER) for (const t of st.list.filter(t => S.canPlace(st, ty, t).ok).slice(0, 6)) { S.effect(st, ty, t, 1); S.ripple(st, ty, t, 1); } for (const b of st.bld) { if (S.canUpgrade(st, b.tile).ok) S.ripple(st, b.type, b.tile, b.level + 1); S.effect(st, b.type, b.tile, b.level); } S.roles(st); S.readiness(st); S.score(st); S.warming(st); }
     }
     const print = crypto.createHash('sha1').update(process.env.FUZZ_DROP ? S.serialize(st).replace(new RegExp(process.env.FUZZ_DROP, 'g'), '') : S.serialize(st)).digest('hex').slice(0, 12);
     console.log(`${seed} ${map.padEnd(12)} ok   ${(st.t / 60).toFixed(0)}m ${String(st.bld.length).padStart(3)} sites ${String(Object.keys(st.tech).length).padStart(2)} tech ${st.over ? 'over ' : ''}${print}`);

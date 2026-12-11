@@ -22,7 +22,7 @@ export default async function (p) {
   console.log(await p.evaluate(() => { const { st, S } = window.__tidefall; const rig = st.bld.find(b => b.type === 'rig'); st.dilemma = { id: 'blowout', expires: st.t + 50, ti: rig.tile.i }; S.resolveDilemma(st, 2); return st.bld.map(b => b.type + ':' + b.status + ':' + b.out.toFixed(2)).join(' ') + ' | oil ' + st.res.oil.toFixed(0) + ' fishHealth ' + S.fishHealth(st).toFixed(2); }));
   await p.waitForTimeout(1500); await shot('built');
   await p.evaluate(() => window.__tidefall.setTool('boat')); await p.waitForTimeout(500); await shot('boat-tool');
-  console.log(await p.evaluate(() => { const { st, S } = window.__tidefall; st.stats.starved = 2; st.stats.drowned = 1; st.t = 31 * 60; st.over = { win: true, saved: 40, vets: 12, left: 3, manifest: { growers: 20, builders: 20 } }; window.__tidefall.showEnd(); const r = S.rating(st); return 'score ' + r.score + ' base ' + r.base + ' x' + r.mult.toFixed(2); }));
+  console.log(await p.evaluate(() => { const { st, S } = window.__tidefall; st.stats.starved = 2; st.stats.drowned = 1; st.t = 31 * 60; st.over = { win: true, saved: 40, vets: 12, left: 3, manifest: { growers: 20, builders: 20 } }; window.__tidefall.showEnd(); const r = S.score(st); return 'score ' + r.score + ' in ' + r.parts.length + ' parts, graph ' + !!document.querySelector('#endScore svg.graph'); }));
   await p.waitForTimeout(800); await shot('end');
   console.log(await p.evaluate(() => { const T = window.__tidefall, { st } = T; st.over = { win: false }; T.showEnd(); return 'loss shown'; }));
   await p.waitForTimeout(500); await shot('loss');
