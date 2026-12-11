@@ -17,19 +17,28 @@ export default async function (p, expect) {
     const d = S.hexDist,
       hab = st.bld.find(b => b.type === 'habitat'),
       open = x => x && !x.b && !x.flooded && !x.river && !x.sapling && !x.feat && (x.terrain === 'meadow' || x.terrain === 'barren');
-    const A = st.list.filter(open).sort((a, b) => d(a, hab.tile) - d(b, hab.tile))[0],
-      sa = S.place(st, 'station', A);
-    let x = A,
-      laid = 0;
-    const path = [A];
-    for (let i = 0; i < 5; i++) {
-      const n = S.nbrs(st, x)
-        .filter(q => open(q) && !path.includes(q))
-        .sort((a, b) => d(b, hab.tile) - d(a, hab.tile))[0];
-      if (!n) break;
-      path.push(n);
-      x = n;
+    // the map is a different one every run: try starting points, nearest the habitat first, until one has a run of open ground beside it
+    let A = null,
+      path = [];
+    for (const a of st.list.filter(open).sort((p, q) => d(p, hab.tile) - d(q, hab.tile))) {
+      const run = [a];
+      let x = a;
+      for (let i = 0; i < 5; i++) {
+        const n = S.nbrs(st, x)
+          .filter(q => open(q) && !run.includes(q))
+          .sort((p, q) => d(q, hab.tile) - d(p, hab.tile))[0];
+        if (!n) break;
+        run.push(n);
+        x = n;
+      }
+      if (run.length >= 4) {
+        A = a;
+        path = run;
+        break;
+      }
     }
+    const sa = S.place(st, 'station', A);
+    let laid = 0;
     const B = path.pop();
     for (const q of path.slice(1)) {
       fill();
