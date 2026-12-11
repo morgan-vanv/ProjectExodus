@@ -2357,7 +2357,7 @@
     Ship: ['pad', 'cryo'],
     Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'],
   };
-  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
+  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 'h', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food',
@@ -3725,10 +3725,12 @@
       syncCtl();
     };
   });
-  // arrow keys slide the view across the map for as long as they are held: up is away from you on screen
+  // arrow keys (or WASD) slide the view across the map for as long as they are held: up is away from you on screen
   const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
+    WASD = { w: 'ArrowUp', a: 'ArrowLeft', s: 'ArrowDown', d: 'ArrowRight' },
+    dir = e => WASD[e.key.toLowerCase()] || e.key,
     held = new Set();
-  addEventListener('keyup', e => held.delete(e.key));
+  addEventListener('keyup', e => held.delete(dir(e)));
   addEventListener('blur', () => held.clear());
   addEventListener('keydown', e => {
     if (e.target.matches && e.target.matches('input')) {
@@ -3736,9 +3738,9 @@
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (ARROWS.includes(e.key) && !document.querySelector('.veil.show')) {
+    if (ARROWS.includes(dir(e)) && !document.querySelector('.veil.show')) {
       e.preventDefault();
-      held.add(e.key);
+      held.add(dir(e));
       return;
     }
     if (e.key === ' ') {
