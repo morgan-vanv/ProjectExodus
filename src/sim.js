@@ -78,7 +78,7 @@
     pad: { name: 'Launch pad', cost: { stone: 150, steel: 120 }, jobs: 24, need: 3, on: ['hill'], tech: 'rocketry', unique: true, blurb: 'High ground only. Its crew hauls stock into the ship and assembles it.' },
   };
   const BUILD_ORDER = ['boat', 'well', 'rig', 'habitat', 'farm', 'pasture', 'dock', 'camp', 'wheel', 'lab', 'storehouse', 'pub', 'sawmill', 'greenhouse', 'substation', 'tidal', 'dam', 'kiln', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'turbine', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
-  // Chains: a line of production, each step beside the one before it. Every site in a chain makes half as much again for each other step it is joined to, so the full row is worth far more than its parts. Order matters; only sites that touch count.
+  // Chains: a line of production, each step beside the one before it. Every site in a chain makes half as much again for each other step it is joined to, on top of whatever its neighbours give it. Order matters; only sites that touch count.
   const CHAINS = [
     { name: 'ore to electronics', steps: [['mine'], ['smelter', 'arc'], ['factory']] },
     { name: 'timber to charcoal', steps: [['camp', 'plantation', 'grove'], ['sawmill'], ['kiln']] },
@@ -118,6 +118,8 @@
     ['boat', 'boat', 25, 'boats working together'],
     ['camp', 'kiln', 33, 'a kiln to take the offcuts', 'timber from the camp next door'],
     ['camp', 'sawmill', 100, 'a working sawmill'], ['plantation', 'sawmill', 100, 'a working sawmill'], ['grove', 'sawmill', 100, 'a working sawmill'], ['plantation', 'camp', 25, 'cutters next door'], ['plantation', 'plantation', 25, 'rows together'], ['grove', 'grove', 25, 'groves together'],
+    ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'], ['mine', 'arc', 33, 'a furnace at the pithead', 'ore straight from the mine'], ['factory', 'smelter', 33, 'steel from next door', 'a works to take the steel'],
+    ['well', 'refinery', 33, 'piped straight to the refinery', 'crude piped straight in'], ['bore', 'cryo', 33, 'piped straight to the plant', 'helium piped straight in'], ['kiln', 'sawmill', 25, 'offcuts from a working sawmill'],
     ['smelter', 'kiln', 25, 'fuel made next door', 'a smelter to feed'],
     ['smelter', 'pit', 25, 'fuel dug next door', 'a smelter to feed'],
     ['factory', 'lab', 33, 'a lab next door', 'instruments from the works'],

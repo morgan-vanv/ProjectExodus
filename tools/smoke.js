@@ -55,7 +55,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(spot, 'hub: found a line of three tiles to test on');
   if (spot) {
     const { h, a, b } = spot;
-    st.tech.charcoal = true; S.place(st, 'kiln', a);
+    S.place(st, 'mine', a);
     const apart = S.effect(st, 'smelter', b, 1).val;
     const rip = S.ripple(st, 'storehouse', h, 1);
     S.place(st, 'storehouse', h);
@@ -64,7 +64,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const l3 = S.effect(st, 'smelter', b, 1);
     check(l1.val > apart * 1.15, `hub level 1 lifts a linked smelter (${apart.toFixed(3)} to ${l1.val.toFixed(3)})`);
     check(l3.val > l1.val, 'hub level 3 lifts it further');
-    check(l3.links.some(l => l.i === a.i && l.via === h.i), 'the link to the kiln is reported as passing through the storehouse');
+    check(l3.links.some(l => l.i === a.i && l.via === h.i), 'the link to the mine is reported as passing through the storehouse');
     check(rip.some(r => r.i === b.i || r.i === a.i), 'placing the storehouse shows a gain on what it would link');
     console.log(`hub: smelter ${apart.toFixed(3)} apart, ${l1.val.toFixed(3)} linked at level 1, ${l3.val.toFixed(3)} at level 3`);
   }
@@ -453,13 +453,13 @@ for (const id of Object.keys(S.EVENTS)) {
   const [m, sm, f] = row; S.place(st, 'mine', m); const m1 = S.effect(st, 'mine', m, 1).x.neighbours;
   check(S.effect(st, 'mine', m, 1).pips.some(p => /starts a chain/.test(p.text)), 'chains: a first step says what to put beside it');
   const rip = S.ripple(st, 'smelter', sm, 1); fill(); S.place(st, 'smelter', sm); const m2 = S.effect(st, 'mine', m, 1).x.neighbours, s2 = S.effect(st, 'smelter', sm, 1);
-  check(Math.abs(m2 - m1 - 0.5) < 1e-9 && s2.pips.some(p => /a chain of 2, ore to electronics \(1 more step/.test(p.text)), `chains: two steps, half as much again for each (×${m1.toFixed(2)} to ×${m2.toFixed(2)})`);
+  check(Math.abs(m2 - m1 - 0.5 - 0.33) < 1e-9 && s2.pips.some(p => /a chain of 2, ore to electronics \(1 more step/.test(p.text)), `chains: two steps, +50% for the chain on top of +33% for the smelter beside it (×${m1.toFixed(2)} to ×${m2.toFixed(2)})`);
   const far = S.ripple(st, 'factory', f, 1).some(r => r.tile === m || r.i === m.i || (r.b && r.b.tile === m)); fill(); S.place(st, 'factory', f);
   const m3 = S.effect(st, 'mine', m, 1).x.neighbours, f3 = S.effect(st, 'factory', f, 1);
-  check(Math.abs(m3 - m1 - 1) < 1e-9 && f3.pips.some(p => /a chain of 3, ore to electronics$/.test(p.text)), `chains: three steps, as much again, though the mine does not touch the works (×${m3.toFixed(2)})`);
+  check(Math.abs(m3 - m1 - 1 - 0.33) < 1e-9 && f3.pips.some(p => /a chain of 3, ore to electronics$/.test(p.text)), `chains: three steps, as much again, though the mine does not touch the works (×${m3.toFixed(2)})`);
   check(far, 'chains: the preview of placing the last step shows the gain at the first');
   fill(); S.demolish(st, sm.b); check(Math.abs(S.effect(st, 'mine', m, 1).x.neighbours - m1) < 1e-9, 'chains: take out the middle and the chain is broken');
-  check(!S.PAIRS.some(p => (p[0] === 'mine' && p[1] === 'smelter') || (p[0] === 'factory' && p[1] === 'smelter')), 'chains: they replace the old pair bonuses, and do not add to them');
+  check(S.PAIRS.some(p => p[0] === 'mine' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'factory' && p[1] === 'smelter') && S.PAIRS.some(p => p[0] === 'well' && p[1] === 'refinery'), 'chains: they are on top of the pair bonuses, which stay');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
