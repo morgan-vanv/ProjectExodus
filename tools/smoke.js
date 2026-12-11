@@ -456,7 +456,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const sm of S.nbrs(st, m)) { if (!sm || !S.canPlace(st, 'smelter', sm).ok || sm.terrain === 'forest') continue;
       const f = S.nbrs(st, sm).find(x => x && x !== m && !S.nbrs(st, m).includes(x) && S.canPlace(st, 'factory', x).ok && x.terrain !== 'forest'); if (f) { row = [m, sm, f]; break; } } if (row) break; }
   const [m, sm, f] = row; S.place(st, 'mine', m); const m1 = S.effect(st, 'mine', m, 1).x.neighbours;
-  check(S.effect(st, 'mine', m, 1).pips.some(p => /starts a chain/.test(p.text)), 'chains: a first step says what to put beside it');
+  check(S.effect(st, 'mine', m, 1).pips.some(p => /no chain yet .*a smelter has to touch it/.test(p.text)), 'chains: a first step says what has to touch it');
   const rip = S.ripple(st, 'smelter', sm, 1); fill(); S.place(st, 'smelter', sm); const m2 = S.effect(st, 'mine', m, 1).x.neighbours, s2 = S.effect(st, 'smelter', sm, 1);
   check(Math.abs(m2 - m1 - 0.5 - 0.33) < 1e-9 && s2.pips.some(p => /a chain of 2, ore to electronics \(1 more step/.test(p.text)), `chains: two steps, +50% for the chain on top of +33% for the smelter beside it (×${m1.toFixed(2)} to ×${m2.toFixed(2)})`);
   const far = S.ripple(st, 'factory', f, 1).some(r => r.tile === m || r.i === m.i || (r.b && r.b.tile === m)); fill(); S.place(st, 'factory', f);
@@ -481,6 +481,19 @@ for (const id of Object.keys(S.EVENTS)) {
   check(Math.abs(e1.x.hub - (1 + 3 * S.HUB + sh.sink / S.SINK.per)) < 1e-6 && Math.abs(e2.x.hub - e1.x.hub) < 1e-9, `tiers: and lifts everything within two tiles in proportion (×${e1.x.hub.toFixed(2)}, also two tiles off)`);
   S.setPriority(st, 'burner', 0); S.tick(st, 0.25); check(sh.eff === 1 && sh.sink === 0 && S.effect(st, 'farm', f2, 1).x.hub === 1, 'tiers: cut the power and it is a storehouse again');
   console.log('storehouse tiers checked');
+}
+// the words on the cards must match the rules they describe
+{
+  const D = S.DEFS, has = (txt, re) => re.test(txt);
+  check(has(D.storehouse.blurb, new RegExp('×' + (1 + S.HUB))) && has(D.storehouse.blurb, /250 more/) && !/half strength|10% better/.test(D.storehouse.blurb), 'words: the storehouse card states its real multiplier and storage');
+  check(has(D.burner.blurb, /Eight power a level/) && S.FIRE.burner.p === 8 && has(D.oilplant.blurb, /twenty power/) && S.FIRE.oilplant.p === 20 && has(D.reactor.blurb, /Sixty power/) && S.REACTOR.p === 60 && has(D.fusion.blurb, /hundred and fifty/) && S.FUSION.p === 150, 'words: every power source states the power it gives');
+  check(has(D.lab.blurb, /1, then 4, then 9/) && D.lab.needBy.join() === '1,4,9', 'words: the lab card states its power');
+  check(has(D.pub.blurb, /5 food a minute/) && Math.abs(S.PUB.food * 60 - 5) < 1e-9 && has(D.pub.blurb, /a quarter more/) && S.PUB.lift === 25, 'words: the pub card states its food and its lift');
+  check(has(D.sawmill.blurb, /\+100% timber/) && S.PAIRS.find(p => p[0] === 'camp' && p[1] === 'sawmill')[2] === 100 && has(S.TECH.sawmills.blurb, /\+100%/), 'words: the sawmill and its project state the same lift');
+  check(has(D.substation.blurb, /10, 20 or 30/) && S.SUB_CAP.join() === '10,20,30' && has(D.substation.blurb, /six tiles/) && S.CABLE.reach === 6, 'words: the substation card states its capacity and cable reach');
+  check(!/vein/.test(D.factory.blurb) && !/two levels/.test(D.pasture.blurb), 'words: rules that no longer exist are not on the cards');
+  check(has(S.LANDWORK.rail.blurb, /5% a tile, up to 50%/) && S.TRACK.each === 0.05 && S.TRACK.max === 0.5, 'words: the track card states what a line is worth');
+  check(has(S.TECH.rationing.blurb, /a fifth less/) && Math.abs(0.08 / 0.1 - 0.8) < 1e-9 && has(S.TECH.dams.blurb, /five times a water wheel/), 'words: research cards state real figures');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

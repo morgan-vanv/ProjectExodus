@@ -93,3 +93,16 @@ An incremental-inspired colony game you can lose. You are outpacing something, a
 - **Graphics setting** in the menu. Low: about 1.3 million pixels and no shadows. Balanced (the default): sharp up to 2560×1440, drawn at that and scaled up beyond it, with shadows. High: full resolution and the soft blurred edges at the top and bottom of the screen.
 - **Measuring.** `node tools/shot.mjs perf.mjs` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed.
 
+
+## Placement overlay
+
+With a building selected, every tile it could stand on shows what the site would make there and, under the number, why:
+
+- `×1.35` a storehouse (or warehouse, or hub) would multiply it
+- `◆×1.25` it would join or complete a cluster
+- `●●` / `●●●` the length of the chain it would be part of (gold when the chain is whole)
+- `▲2` neighbours whose output it would raise, `▼1` neighbours it would hurt
+
+Tiles are ranked by what the whole colony gains (the site's own yield plus the change to its neighbours), not by raw yield alone. The best glow amber. Hovering still gives the full breakdown. The computation is cached and redone when sites, levels, research or the sea change.
+
+Card wording is tied to the rules by tests in `tools/smoke.js` ("words: ..."): if a constant changes and a card does not, the test fails.
