@@ -125,3 +125,18 @@ The sea cannot drown what stands on a platform. Taking a site down leaves the pl
 ## Level limits
 
 Water wheels, tidal mills and charcoal kilns cannot be raised a level (`top: 1`). A wheel or mill is worth what its tile is worth; for more, find another tile.
+
+## Pub tiers
+
+The pub follows the storehouse pattern: three named tiers, each behind research.
+
+| Tier | Needs | Reach | Crews in reach | Eats a minute | Also |
+|---|---|---|---|---|---|
+| Pub | Commons | touching | +50% | 30 food | |
+| Tavern | Urbanism | touching | +100% | 60 food | 1 power |
+| Festival hall | Arcologies (and Construction, as any level 3) | 2 tiles | +100% | 120 food, 6 fuel | 1 power |
+
+- A site takes the bonus of only its best pub. Pubs do not stack.
+- Homes in reach are happier: 5 mood each, up to 25.
+- With no food (or, for the hall, no fuel, or no power for the upper two) it is shut and gives nothing.
+- Crew is 4 a level.

@@ -422,6 +422,23 @@ for (const id of Object.keys(S.EVENTS)) {
   check(!mood0 && st.moodWhy.some(w => /pub near home/.test(JSON.stringify(w))), 'pub: the habitat beside it is happier');
   const f0 = st.res.food; st.pop = 0.0001; for (let i = 0; i < 240; i++) S.tick(st, 0.25); st.pop = 30;
   st.res.food = 0; S.tick(st, 0.25); check(pub.out === 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0) < 1e-9, 'pub: with nothing to serve it does no good');
+  // tiers: tavern behind Urbanism, festival hall behind Arcologies
+  st.over = null; // the food measurement above emptied the colony st.pop = 30; fill(); st.res.fuel = 200; S.tick(st, 0.25);
+  check(!st.over, 'pub: the test colony is still running');
+  check(!S.canUpgrade(st, pt).ok && /tavern needs research: Urbanism/.test(S.canUpgrade(st, pt).why), `pub: a tavern needs Urbanism (${S.canUpgrade(st, pt).why})`);
+  st.tech.apartments = true; fill(); S.upgrade(st, pt); S.tick(st, 0.25);
+  check(pub.level === 2 && S.nameOf(pub) === 'Tavern' && S.powerNeed('pub', 2) === 1 && S.powerNeed('pub', 1) === 0, `pub: level 2 is a tavern and takes 1 power (${S.nameOf(pub)})`);
+  st.tech.steam = true; st.tech.charcoal = true; fill();
+  { const bn = S.place(st, 'burner', S.nbrs(st, pt).find(n => n && n !== ft && S.canPlace(st, 'burner', n).ok)); S.setPriority(st, 'burner', 3); fill(); st.res.fuel = 500; S.tick(st, 0.25); S.tick(st, 0.25);
+    check(bn && pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 1) < 1e-9, `pub: a powered tavern gives +100% (${pub.status}, ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`); }
+  { const p2t = S.nbrs(st, ft).find(n => n && n !== pt && S.canPlace(st, 'pub', n).ok); if (p2t) { fill(); const p2 = S.place(st, 'pub', p2t); S.tick(st, 0.25); S.tick(st, 0.25); check(p2.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 1) < 1e-9, `pub: only the best one counts (×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`); S.demolish(st, p2); } }
+  check(/festival hall needs research: Arcologies/.test(S.canUpgrade(st, pt).why), `pub: a festival hall needs Arcologies (${S.canUpgrade(st, pt).why})`);
+  st.tech.arcology = st.tech.construction = true; for (const k in st.res) st.res[k] = 5000; S.upgrade(st, pt); fill(); st.res.fuel = 500; S.tick(st, 0.25); S.tick(st, 0.25);
+  const far = st.list.find(n => S.hexDist(n, pt) === 2 && !n.b && S.canPlace(st, 'farm', n).ok && !S.nbrs(st, n).some(m => m && m.b));
+  check(pub.level === 3 && S.nameOf(pub) === 'Festival hall' && pub.out > 0, `pub: level 3 is a festival hall (${pub.status})`);
+  if (far) check(S.effect(st, 'farm', far, 1).pips.some(p => /\+100% a festival hall in reach/.test(p.text)), `pub: a festival hall reaches two tiles (${S.effect(st, 'farm', far, 1).pips.map(p => p.text).join('; ')})`);
+  { st.res.food = 200; const u0 = st.res.fuel = 200; for (let i = 0; i < 4; i++) S.tick(st, 0.25); check(st.res.fuel < u0, `pub: a festival hall burns fuel (${pub.status} ${pub.out} ${pub.staff} fuel ${st.res.fuel} over ${st.over} dil ${st.dilemma && st.dilemma.id} t ${st.t})`); }
+  st.res.fuel = 0; for (const b of st.bld) if (b.type === 'kiln' || b.type === 'burner') b.paused = true; S.tick(st, 0.25); st.res.fuel = 0; S.tick(st, 0.25); check(pub.out === 0, `pub: a festival hall with no fuel does no good (${pub.out})`);
   console.log('pub checked');
 }
 // a slow start: one felled forest no longer pays for a breadbasket, and a lone site makes less than its plain figure
@@ -541,7 +558,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(has(D.storehouse.blurb, new RegExp('×' + (1 + S.HUB))) && has(D.storehouse.blurb, /250 more/) && !/half strength|10% better/.test(D.storehouse.blurb), 'words: the storehouse card states its real multiplier and storage');
   check(has(D.burner.blurb, /Eight power a level/) && S.FIRE.burner.p === 8 && has(D.oilplant.blurb, /twenty power/) && S.FIRE.oilplant.p === 20 && has(D.reactor.blurb, /Sixty power/) && S.REACTOR.p === 60 && has(D.fusion.blurb, /hundred and fifty/) && S.FUSION.p === 150, 'words: every power source states the power it gives');
   check(has(D.lab.blurb, /1, then 4, then 9/) && D.lab.needBy.join() === '1,4,9', 'words: the lab card states its power');
-  check(has(D.pub.blurb, /30 food a minute/) && Math.abs(S.PUB.food * 60 - 30) < 1e-9 && has(D.pub.blurb, /\+50%/) && S.PUB.lift === 50, 'words: the pub card states its food and its lift');
+  check(S.PUB_TIERS.every(p => has(D.pub.blurb, new RegExp(Math.round(p.food * 60) + ' food')) && has(D.pub.blurb, new RegExp('\\+' + p.lift + '%'))) && has(D.pub.blurb, /6 fuel/) && S.PUB_TIERS[2].fuel * 60 === 6 && has(D.pub.blurb, /Urbanism/) && has(D.pub.blurb, /Arcologies/), 'words: the pub card states its food and its lift');
   check(has(D.sawmill.blurb, /\+100% timber/) && S.PAIRS.find(p => p[0] === 'camp' && p[1] === 'sawmill')[2] === 100 && has(S.TECH.sawmills.blurb, /\+100%/), 'words: the sawmill and its project state the same lift');
   check(has(D.substation.blurb, /10, 20 or 30/) && S.SUB_CAP.join() === '10,20,30' && has(D.substation.blurb, /six tiles/) && S.CABLE.reach === 6, 'words: the substation card states its capacity and cable reach');
   check(!/vein/.test(D.factory.blurb) && !/two levels/.test(D.pasture.blurb), 'words: rules that no longer exist are not on the cards');
