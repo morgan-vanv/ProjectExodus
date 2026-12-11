@@ -13,7 +13,7 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
-    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', pub: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5M9 11h6M16 4v3', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
@@ -370,6 +370,8 @@
     } else if (ty === 'fusion') {
       part(g, 'box', 0x8f979b, 0.84, 0.08, 0.72, 0, 0.04, 0); part(g, 'cyl', 0xdfe6e4, 0.36, 0.26, 0.36, 0, 0.21, 0); part(g, 'cyl', 0x55524c, 0.2, 0.3, 0.2, 0, 0.23, 0); part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
       for (const a of [0.6, 2.7, 4.8]) part(g, 'box', 0xcfd6d8, 0.08, 0.34, 0.08, Math.cos(a) * 0.38, 0.25, Math.sin(a) * 0.38);
+    } else if (ty === 'pub') {
+      part(g, 'box', 0xd9c9a3, 0.6, 0.3, 0.46, 0, 0.15, 0); part(g, 'roof', 0x6f3f2a, 0.5, 0.26, 0.4, 0, 0.42, 0); part(g, 'box', 0x4a3524, 0.12, 0.2, 0.02, 0, 0.1, 0.24); part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.18, 0.2, 0.24); part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, 0.18, 0.2, 0.24); part(g, 'cyl', 0x8a6238, 0.07, 0.12, 0.07, 0.4, 0.06, 0.2); part(g, 'box', 0x55524c, 0.05, 0.3, 0.05, 0.2, 0.5, -0.1);
     } else if (ty === 'sawmill') {
       part(g, 'box', 0x8a6238, 0.62, 0.26, 0.44, 0, 0.13, 0); part(g, 'roof', 0x6b4a2e, 0.5, 0.22, 0.36, 0, 0.37, 0); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.1, 0.05, 0.36); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.06, 0.12, 0.36);
       v.spin = new THREE.Group(); v.spin.position.set(-0.36, 0.2, 0.1); g.add(v.spin); part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
@@ -918,7 +920,7 @@
 
   const LABEL = { plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Homes: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Homes: 'h', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   let cat = 'Food', cardFor = null, sigTCard = '';
@@ -1187,6 +1189,7 @@
       case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
+      case 'pub': return b.out > 0 ? `Open. The crews beside it work ${S.PUB.lift * b.level}% better and the homes beside it are happier, for ${Math.round(S.PUB.food * 60 * b.level)} food a minute.` : st.res.food <= 1 ? 'Nothing to serve. It does no good until there is food.' : `Shut.${short}`;
       case 'sawmill': { const c = S.nbrs(st, b.tile).filter(n => n && n.b && n.b.type === 'camp').length; return c ? `Sawing for ${c} foresters camp${c > 1 ? 's' : ''} beside it: each cuts ${50 * b.level}% more.` : 'No foresters camp beside it. It has nothing to saw.'; }
       case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${b.link ? ', and by cable its partner\'s too' : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
       case 'fusion': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`;
@@ -1229,7 +1232,7 @@
     let h = '';
     if (t.poll > 0.08) h += `<p class="bad">Polluted: ${Math.round(t.poll * 100)}%.</p>`;
     if (t.terrain === 'marsh' && !t.flooded) h += t.settle > 0 ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>` : S.grownMarsh(t) ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>' : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
-    if (t.rail && !t.flooded) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
+    if (t.rail && !t.flooded && !t.b) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${(S.floodLevel(t)).toFixed(1)} to take it.</p>`;
     else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t)) h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
     if (t.b && t.b.type === 'farm') h += `<p class="${t.soil < 0.5 ? 'bad' : 'dim'}">Soil at ${Math.round(t.soil * 100)}%.</p>`;
@@ -1300,17 +1303,22 @@
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
-  const TT = { w: 236, h: 58, gapX: 64, pitch: 66, laneGap: 16, left: 92, top: 34 };
+  const TT = { w: 236, h: 58, gapX: 64, pitch: 66, laneGap: 16, left: 24, top: 34 };
   const LANE_ICON = { society: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5', ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5', industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15', space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z' };
   let techSig = '', techHover = null, techPos = null;
+  // Laid out after Civilization: each era is as many columns as it needs to fit the height, projects in lane order, short columns centred so the rows stagger. Only ever scrolls sideways.
+  // the height the tree may take: the window, less what sits above it and the detail panel under it
+  const techRoom = () => { const top = $('techScroll').getBoundingClientRect().top / UI; return Math.max(300, Math.round((innerHeight / UI - (top > 0 ? top : 150) - ($('techDetail').offsetHeight || 130) - 44) / 10) * 10); };
   function techLayout() {
-    const rows = {}, laneY = {};
-    for (const t of Object.values(TECH)) rows[t.side] = Math.max(rows[t.side] || 0, t.row + 1);
-    let y = TT.top;
-    for (const l of S.LANES) { laneY[l] = y; y += rows[l] * TT.pitch + TT.laneGap; }
-    const pos = {};
-    for (const [k, t] of Object.entries(TECH)) pos[k] = { x: TT.left + t.era * (TT.w + TT.gapX), y: laneY[t.side] + t.row * TT.pitch };
-    return { pos, laneY, rows, width: TT.left + S.ERAS.length * (TT.w + TT.gapX) - TT.gapX + 24, height: y - TT.laneGap + 12 };
+    const avail = techRoom(), fit = Math.max(4, Math.floor((avail - TT.top - 8) / TT.pitch));
+    const pos = {}, eraX = [], eraW = []; let x = TT.left;
+    for (let e = 0; e < S.ERAS.length; e++) {
+      const ids = Object.keys(TECH).filter(k => TECH[k].era === e).sort((a, b) => S.LANES.indexOf(TECH[a].side) - S.LANES.indexOf(TECH[b].side) || TECH[a].row - TECH[b].row);
+      const cols = Math.max(1, Math.ceil(ids.length / fit)), per = Math.ceil(ids.length / cols); eraX[e] = x;
+      for (let c = 0; c < cols; c++) { const part = ids.slice(c * per, (c + 1) * per), off = TT.top + (fit - part.length) * TT.pitch / 2; part.forEach((k, r) => { pos[k] = { x, y: Math.round(off + r * TT.pitch) }; }); x += TT.w + TT.gapX; }
+      eraW[e] = x - eraX[e] - TT.gapX;
+    }
+    return { pos, eraX, eraW, h0: avail, width: x - TT.gapX + 24, height: TT.top + fit * TT.pitch + 4 };
   }
   // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
   function techKind(k) {
@@ -1324,14 +1332,14 @@
   const techUnlocks = k => Object.keys(DEFS).filter(d => DEFS[d].tech === k).concat(Object.keys(LW).filter(d => LW[d].tech === k));
   const techChips = k => Object.entries(TECH[k].cost).map(([r, q]) => `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join('');
   function renderTech() {
+    if (techPos && techPos.h0 !== techRoom()) { techPos = null; techSig = ''; } // the panel has a different height now: lay it out again
     const L = techPos || (techPos = techLayout()), rs = st.research;
     const kinds = Object.keys(TECH).map(k => techKind(k) + Object.entries(TECH[k].cost).map(([r, q]) => (st.res[r] < q ? 0 : 1)).join(''));
     const sig = kinds.join() + '|' + st.queue.join();
     if (sig !== techSig) {
       techSig = sig;
       const canvas = $('techCanvas'); canvas.style.width = L.width + 'px'; canvas.style.height = L.height + 'px';
-      let h = S.ERAS.map((e, i) => `<div class="tera caps" style="left:${TT.left + i * (TT.w + TT.gapX)}px;width:${TT.w}px">${e}</div>`).join('');
-      for (const l of S.LANES) h += `<div class="tlane" style="top:${L.laneY[l] - 8}px;height:${L.rows[l] * TT.pitch + 4}px;--side:${SIDE[l]}"><span class="caps">${S.BRANCHES[l]}</span></div>`;
+      let h = S.ERAS.map((e, i) => `<div class="tera caps" style="left:${L.eraX[i]}px;width:${L.eraW[i]}px">${e}</div>`).join('');
       for (const [k, t] of Object.entries(TECH)) {
         const kind = techKind(k), p = L.pos[k], qi = st.queue.indexOf(k);
         const mark = kind === 'known' ? '✓' : kind === 'active' ? '' : kind === 'queued' ? String(qi + 1) : kind === 'locked' ? '' : '';
@@ -1416,7 +1424,10 @@
     addEventListener('pointerup', () => { grab = null; sc.classList.remove('grab'); setTimeout(() => { dragged = false; }, 0); });
     sc.addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && sc.scrollHeight <= sc.clientHeight + 1) { sc.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
   }
+  addEventListener('resize', () => { techPos = null; techSig = ''; });
   function openTech() {
+    techPos = null; techSig = '';
+    if (!$('techLegend').querySelector('.lgl')) $('techLegend').insertAdjacentHTML('beforeend', S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''));
     techSig = ''; techHover = null; veil('techVeil', true); renderTech();
     // open on the frontier: the leftmost project you could be working towards
     const live = Object.keys(TECH).filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k))).map(k => techPos.pos[k].x);

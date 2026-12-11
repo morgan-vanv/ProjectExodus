@@ -311,7 +311,7 @@ for (const id of Object.keys(S.EVENTS)) {
       const fb = S.nbrs(st, b).find(x => x && x !== m && x !== fa && !S.nbrs(st, a).includes(x) && (!fa || !S.nbrs(st, fa).includes(x)) && S.canPlace(st, 'farm', x).ok && x.terrain === 'meadow' && !x.feat); if (!fa || !fb) continue;
       check(!S.canWork(st, 'rail', m).ok, 'rail: track must start at a storehouse');
       S.place(st, 'storehouse', a); fill(); S.place(st, 'storehouse', b); fill(); S.place(st, 'farm', fa); fill(); S.place(st, 'farm', fb); fill();
-      const lone = S.effect(st, 'farm', fa, 1).x.neighbours; check(S.work(st, 'rail', m) && m.rail && !S.canPlace(st, 'habitat', m).ok, 'rail: a tile of track goes down, and nothing can be built on it');
+      const lone = S.effect(st, 'farm', fa, 1).x.neighbours; check(S.work(st, 'rail', m) && m.rail && S.canPlace(st, 'habitat', m).ok, 'rail: a tile of track goes down, and a site can still stand on it');
       const joined = S.effect(st, 'farm', fa, 1).x.neighbours; check(joined > lone && S.network(st, a).length === 2, `rail: storehouses joined by track link what both touch (×${lone.toFixed(2)} to ×${joined.toFixed(2)})`);
       check(S.ripple(st, 'farm', fa, 1).length >= 0, 'rail: the preview of what a site does to its neighbours still works'); done = true; break; } }
   check(done, 'rail: found a place to test it');
@@ -395,6 +395,19 @@ for (const id of Object.keys(S.EVENTS)) {
   for (let i = 0; i < 200; i++) { st.res.food = 290; st.res.ore = 0; S.tick(st, 0.25); n += st.events.filter(e => e.type === 'spent').length; if (st.events.some(e => e.type === 'spent' && e.b !== m)) n += 100; st.events.length = 0; }
   check(n === 1 && m.status === 'spent', `spent: a worked-out site is reported once, with the site (${n} reports)`);
   console.log('forestry, fusion and sub-grids checked');
+}
+// the pub: crews beside it work better, homes beside it are happier, and it does nothing without food
+{
+  const st = S.create(17); S.settle(st); const fill = () => { for (const k in st.res) st.res[k] = 290; }; fill(); st.tech.commons = true; st.pop = 30; st.house = 40;
+  const hab = st.bld.find(b => b.type === 'habitat'), pt = S.nbrs(st, hab.tile).find(n => n && S.canPlace(st, 'pub', n).ok && n.terrain === 'meadow' && S.nbrs(st, n).some(m => m && m !== hab.tile && S.canPlace(st, 'farm', m).ok && m.terrain === 'meadow' && !m.feat));
+  const ft = S.nbrs(st, pt).find(m => m && m !== hab.tile && S.canPlace(st, 'farm', m).ok && m.terrain === 'meadow' && !m.feat); S.place(st, 'farm', ft); fill();
+  const v0 = S.effect(st, 'farm', ft, 1).x.neighbours; S.tick(st, 0.25); const mood0 = st.moodWhy.some(w => /pub/.test(JSON.stringify(w)));
+  const pub = S.place(st, 'pub', pt); S.setPriority(st, 'pub', 3); fill(); S.tick(st, 0.25);
+  check(pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 0.25) < 1e-9, `pub: a crew beside it works a quarter better (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`);
+  check(!mood0 && st.moodWhy.some(w => /pub near home/.test(JSON.stringify(w))), 'pub: the habitat beside it is happier');
+  const f0 = st.res.food; st.pop = 0.0001; for (let i = 0; i < 240; i++) S.tick(st, 0.25); st.pop = 30;
+  st.res.food = 0; S.tick(st, 0.25); check(pub.out === 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0) < 1e-9, 'pub: with nothing to serve it does no good');
+  console.log('pub checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
