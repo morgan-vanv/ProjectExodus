@@ -11,10 +11,17 @@ npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html
 npm test          # the rules test
 npm run check     # every browser check in headless Chrome (needs Playwright and Chrome; see tools/shot.mjs)
+npm run format    # format the source with Prettier (140 columns)
 node tools/fuzz.js  # seeded random play on every map; same fingerprints before and after a refactor mean the same game
 ```
 
 Pushing to `main` runs the rules test, then builds and deploys `dist/` to GitHub Pages.
+
+## Branches
+
+- `main` is the live game and is protected: changes arrive by pull request.
+- `morgan-cooking` and `charles-cooking` are personal test branches. Each is built beside the live game, at `/morgan/` and `/charles/` on the same site, and keeps its own saves. A push to either refreshes its build.
+- Working branches are deleted when their pull request is merged.
 
 ## Layout
 

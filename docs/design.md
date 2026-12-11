@@ -130,4 +130,5 @@ With a building selected, every tile it could stand on shows what the site would
 - `npm test` runs the rules test. It includes a registry check (every site is in the tray, has an icon and is in the build and crew orders) and a words check (figures on cards match the constants).
 - `npm run check` runs every browser check in headless Chrome.
 - `node tools/fuzz.js` plays every map at random from a seed and prints a fingerprint of each final state. Run it before and after a refactor: the same fingerprints mean the same game.
+- `npm run format` formats the source with Prettier. Run it before committing.
 - Pushing to `main` runs the rules test, then builds and deploys.
