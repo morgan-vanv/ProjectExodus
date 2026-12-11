@@ -25,6 +25,7 @@
     burner: 'M13 2 5 14h6l-1 8 8-12h-6Z',
     turbine: 'M12 12v9M12 12V3M12 12l8 4M12 12l-8 4',
     storehouse: 'M3 10 12 4l9 6v10H3Z M8 20v-6h8v6M8 17h8',
+    station: 'M2 20h20M5 20v-9h14v9M3 11l9-6 9 6M9 20v-5h6v5M12 8v0M5 23h2M10 23h4M17 23h2',
     lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3',
     refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
     still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6',
@@ -1033,6 +1034,15 @@
       v.spin.position.set(-0.36, 0.2, 0.1);
       g.add(v.spin);
       part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+    } else if (ty === 'station') {
+      part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
+      part(g, 'box', 0xd9c9a3, 0.5, 0.26, 0.3, -0.16, 0.2, 0.06);
+      part(g, 'roof', 0x8c3b2e, 0.44, 0.18, 0.3, -0.16, 0.42, 0.06);
+      for (const x of [0.2, 0.44]) part(g, 'box', 0x4a3524, 0.03, 0.3, 0.03, x, 0.22, 0.26);
+      part(g, 'box', 0x8c3b2e, 0.4, 0.03, 0.3, 0.32, 0.38, 0.14); // the canopy
+      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.16, 0.22, 0.215);
+      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.2);
+      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.34);
     } else if (ty === 'substation') {
       part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
       part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0);
@@ -2349,7 +2359,7 @@
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   const CATS = {
     Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'],
+    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail', 'station'],
     Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'],
     Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'],
     Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
@@ -2588,7 +2598,7 @@
           }),
         ),
         whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
-      const x = ef.x || { neighbours: 1, hub: 1, cluster: 1 };
+      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
         t,
@@ -2653,12 +2663,20 @@
       if (!d.same && d.own > 0) {
         if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
-        if (d.chain > 1) marks.push(`<i class="mk${d.whole ? ' whole' : ''}" title="chain">${'●'.repeat(d.chain)}</i>`);
+        if (d.x.commute < 0.999 && d.x.commute > S.WALK.floor + 0.001)
+          marks.push(
+            `<i class="mw" title="share of the work done: only part of the crew can live within reach">⌂${Math.round(d.x.commute * 100)}%</i>`,
+          ); // a tile with no homes in reach at all is dimmed instead, so the map is not covered in the same warning
       }
       if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
       const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '');
+      const cls =
+        'lab ' +
+        d.rank +
+        (d.ok ? '' : ' poor') +
+        (marks.length ? ' rich' : '') +
+        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -3002,6 +3020,12 @@
         return b.out > 0
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
           : `Not sawing. It lifts nothing without a crew.${short}`;
+      case 'station': {
+        const n = S.lineOf(st, b).length;
+        return n > 1
+          ? `On a line of ${n} stations. Homes within ${S.stationReach(st)} tiles of any of them count as beside the sites within ${S.stationReach(st)} tiles of any other.`
+          : `No other station on its track yet. Lay track from here to another station, and the homes around one count as beside the sites around the other.`;
+      }
       case 'substation': {
         const cap = S.SUB_CAP[b.level - 1],
           used = cap - (b.thru === undefined ? cap : b.thru);

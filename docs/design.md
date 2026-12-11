@@ -25,7 +25,7 @@ An incremental-inspired colony game on a hex island. You start with nothing, and
 
 ## What a site makes
 
-Yield = base × neighbours × storehouse × cluster × 0.8.
+Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the work its crew gets done (see The commute).
 
 - **Neighbours.** Each good neighbour adds 25%, 33%, 50% or 100% for each of its levels, summed. `PAIRS` in `src/sim.js` lists who likes whom, and the Clusters guide is drawn from it.
 - **Chains.** A line of production, each step touching the one before, gives every site in it +50% for each other step, on top of neighbour bonuses: mine, smelter (or arc furnace), electronics works; camp (or plantation or grove), sawmill, kiln; well (or rig), refinery, oil-fired plant; deep bore, propellant plant, launch pad; uranium mine, reactor. An idle sawmill breaks its chain.
@@ -51,6 +51,19 @@ Yield = base × neighbours × storehouse × cluster × 0.8.
 - **Track** can be laid under a site, and a site can stand on track.
 - **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it.
 
+## The commute
+
+`WALK` in `src/sim.js` holds the numbers.
+
+- A site that makes something and has a crew needs rooms for that crew within reach. The share of the crew that can be housed works in full; the rest travel, and work at half. A site with no homes in reach does half its work.
+- Rooms are counted, not handed out: the same home counts for every site in its reach.
+- **On foot:** one tile at the start, two with Commons, three with Guilds.
+- **By rail:** a station (Rail) gathers homes and sites within two tiles. Stations joined by track are a line of up to ten tiles of track, and the homes around any station on a line count as beside the sites around every other. Track can start at a station.
+- **High-speed rail** (Departure) removes the length limit and widens a station to three tiles. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless power grid.
+- Power sources, sites on the water and homes themselves do not commute.
+- The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
+- The placement overlay dims every tile with no homes in reach and marks part-housed tiles with `⌂60%`.
+
 ## Power
 
 - A source powers only the sites touching it.
@@ -73,7 +86,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8.
 
 ## Research
 
-54 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+56 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
 
 - A prerequisite is always from one or two eras back. Asking for a project queues everything it stands on.
 - Knowledge costs 20, 50, 100, 180, 300, 450 by era.

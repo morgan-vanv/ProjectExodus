@@ -193,6 +193,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k in st.res) st.res[k] = 500;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 60;
+  st.noCommute = true; // levels are measured here, not housing
   const got = [];
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
@@ -643,6 +644,7 @@ for (const id of Object.keys(S.EVENTS)) {
     st.tech[id] = true;
   st.pop = 60;
   st.house = 100;
+  st.noCommute = true;
   const open = () =>
     st.list.find(
       t => S.canPlace(st, 'greenhouse', t).ok && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && (n.b || n.river)),
@@ -2002,6 +2004,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'island');
   S.settle(st);
+  st.noCommute = true;
   const part = id => (S.score(st).parts.find(p => p.id === id) || { pts: 0 }).pts,
     run = n => {
       for (let i = 0; i < n * 4; i++) {
@@ -2089,6 +2092,201 @@ for (const id of Object.keys(S.EVENTS)) {
   st.over = { win: true, saved: 10, vets: 0, left: 0, manifest: {} };
   check(part('saved') === 10 * S.SCORE.saved, 'score: everyone aboard the ship counts again');
   console.log('score checked');
+}
+// the commute: a site that makes something needs rooms for its crew within reach, or the rest travel and work at half
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'rail', 'construction']) st.tech[id] = true;
+  st.pop = 80;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  };
+  fill();
+  const d = S.hexDist,
+    hab0 = st.bld.find(b => b.type === 'habitat'),
+    clear = x => x && !x.b && !x.flooded && !x.river && !x.feat && (x.terrain === 'meadow' || x.terrain === 'barren');
+  const far = st.list.filter(
+    x => clear(x) && d(x, hab0.tile) >= 5 && S.canPlace(st, 'farm', x).ok && S.nbrs(st, x).filter(clear).length >= 4,
+  )[0];
+  const cx = (ty, x, lv) => S.effect(st, ty, x, lv || 1).x.commute;
+  check(cx('farm', far) === S.WALK.floor, `commute: a site with no homes in reach does half its work (${cx('farm', far)})`);
+  check(
+    S.effect(st, 'farm', far, 1).pips.some(p => p.commute && /no homes within reach/.test(p.text)),
+    'commute: and its card says why',
+  );
+  const by = S.nbrs(st, far).find(clear),
+    h = S.place(st, 'habitat', by);
+  fill();
+  S.tick(st, 0.25);
+  check(h.rooms >= 2 && cx('farm', far) === 1, `commute: a habitat beside it houses its crew (${h.rooms} rooms)`);
+  const crew3 = S.jobsAt('smelter', 3),
+    want = S.WALK.floor + (1 - S.WALK.floor) * Math.min(1, h.rooms / crew3);
+  check(
+    crew3 > h.rooms && Math.abs(cx('smelter', far, 3) - want) < 1e-9,
+    `commute: a crew bigger than the rooms in reach is housed in part (${h.rooms} of ${crew3}: ×${cx('smelter', far, 3).toFixed(2)})`,
+  );
+  const two = st.list.find(x => clear(x) && d(x, by) === 2 && d(x, hab0.tile) > 4),
+    three = st.list.find(x => clear(x) && d(x, by) === 3 && d(x, hab0.tile) > 4);
+  check(cx('farm', two) === S.WALK.floor && S.walkReach(st) === 1, 'commute: at the start people walk one tile');
+  st.tech.commons = true;
+  check(cx('farm', two) === 1 && (!three || cx('farm', three) === S.WALK.floor), 'commute: with Commons they walk two');
+  st.tech.guilds = true;
+  check(!three || cx('farm', three) === 1, 'commute: with Guilds they walk three');
+  delete st.tech.commons;
+  delete st.tech.guilds;
+  // rooms are counted, not handed out: two sites beside one home are both housed
+  const other = S.nbrs(st, by).find(x => x !== far && clear(x));
+  check(cx('farm', far) === 1 && cx('farm', other) === 1, 'commute: the same rooms count for every site in reach');
+  check(
+    S.commute(st, 'burner', far, 1).x === 1 && S.commute(st, 'boat', far, 1).x === 1 && S.commute(st, 'habitat', far, 1).x === 1,
+    'commute: power sources, sites at sea and homes do not commute',
+  );
+  // a home tried out in a preview lifts the sites it would reach
+  const lone = st.list.filter(x => clear(x) && d(x, by) >= 4 && d(x, hab0.tile) >= 4 && S.nbrs(st, x).some(clear))[0],
+    f2 = S.place(st, 'farm', lone);
+  fill();
+  const rip = S.ripple(st, 'habitat', S.nbrs(st, lone).find(clear), 1);
+  check(
+    rip.some(r => r.i === lone.i && r.pct > 50),
+    `commute: trying a habitat beside a site shows the lift (${JSON.stringify(rip)})`,
+  );
+  check(!st.trial, 'commute: the preview leaves nothing behind');
+  S.tick(st, 0.25);
+  const made0 = S.effect(st, 'farm', lone, 1).val;
+  S.place(st, 'habitat', S.nbrs(st, lone).find(clear));
+  fill();
+  S.tick(st, 0.25);
+  check(
+    Math.abs(S.effect(st, 'farm', lone, 1).val / made0 - 2) < 0.35,
+    `commute: and placing it about doubles what the site makes (×${(S.effect(st, 'farm', lone, 1).val / made0).toFixed(2)})`,
+  );
+  check(
+    f2 && /travel, and work at half/.test(JSON.stringify(S.effect(st, 'smelter', far, 3).pips)),
+    'commute: the card names the shortfall',
+  );
+  console.log('commute checked');
+}
+// stations: homes around one station count as beside the sites around every other on the same line of track
+{
+  let done = false;
+  for (const [seed, map] of [
+    [3, 'island'],
+    [5, 'island'],
+    [6, 'ridge'],
+    [2, 'crescent'],
+    [4, 'island'],
+  ]) {
+    const st = S.create(seed, map);
+    S.settle(st);
+    for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'rail']) st.tech[id] = true;
+    st.pop = 80;
+    const fill = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    };
+    fill();
+    const d = S.hexDist,
+      hab0 = st.bld.find(b => b.type === 'habitat'),
+      open = x =>
+        x && !x.b && !x.flooded && !x.river && !x.sapling && (x.terrain === 'meadow' || x.terrain === 'barren' || x.terrain === 'hill');
+    // a run of open ground: station, five tiles of track, station, with room for a home at one end and a site at the other, all far from the first habitat
+    let plan = null;
+    for (const A of st.list) {
+      if (!open(A) || d(A, hab0.tile) < 5) continue;
+      const seen = new Map([[A, null]]),
+        todo = [A];
+      while (todo.length && !plan) {
+        const x = todo.shift();
+        let n = 0;
+        for (let y = x; seen.get(y); y = seen.get(y)) n++;
+        if (n === 6 && d(x, A) >= 5 && d(x, hab0.tile) >= 5) {
+          const path = [];
+          for (let y = x; y; y = seen.get(y)) path.unshift(y);
+          const home = S.nbrs(st, A).find(q => open(q) && !path.includes(q)),
+            site = S.nbrs(st, x).find(q => open(q) && !path.includes(q) && d(q, A) > 4 && S.canPlace(st, 'farm', q).ok);
+          if (home && site) plan = { path, home, site };
+          continue;
+        }
+        if (n < 6)
+          for (const q of S.nbrs(st, x))
+            if (open(q) && !seen.has(q)) {
+              seen.set(q, x);
+              todo.push(q);
+            }
+      }
+      if (plan) break;
+    }
+    if (!plan) continue;
+    const { path, home, site } = plan,
+      A = path[0],
+      B = path[path.length - 1],
+      cx = () => S.effect(st, 'farm', site, 1).x.commute;
+    const h = S.place(st, 'habitat', home);
+    fill();
+    S.tick(st, 0.25);
+    check(h && cx() === S.WALK.floor, 'stations: before anything, the far site has no homes in reach');
+    const sa = S.place(st, 'station', A);
+    fill();
+    const sb = S.place(st, 'station', B);
+    fill();
+    check(
+      sa && sb && cx() === S.WALK.floor && S.lineOf(st, sa).length === 1,
+      'stations: two stations with no track between them are not a line',
+    );
+    check(!S.canUpgrade(st, A).ok, 'stations: a station has one level');
+    let laid = 0;
+    for (const x of path.slice(1, -1)) {
+      fill();
+      if (S.canWork(st, 'rail', x).ok) {
+        S.work(st, 'rail', x);
+        laid++;
+      }
+    }
+    check(laid === 5, `stations: track can be laid from a station (${laid} of 5 tiles)`);
+    check(
+      S.lineOf(st, sa).length === 2 && cx() === 1,
+      `stations: joined by track, the home at one end houses the site at the other (×${cx()})`,
+    );
+    check(
+      S.effect(st, 'farm', site, 1).pips.some(p => p.commute && /by rail/.test(p.text)),
+      'stations: and the card says by rail',
+    );
+    check(
+      S.effect(st, 'station', A, 1).pips.some(p => /line of 2 stations/.test(p.text)),
+      'stations: a station reports its line',
+    );
+    const saved = S.WALK.line;
+    S.WALK.line = 4;
+    check(cx() === S.WALK.floor, 'stations: a line reaches only so far');
+    st.tech.hsr = true;
+    check(cx() === 1 && S.stationReach(st) === S.WALK.fast, 'stations: High-speed rail takes the limit away and widens a station');
+    delete st.tech.hsr;
+    S.WALK.line = saved;
+    S.demolish(st, sb);
+    check(cx() === S.WALK.floor, 'stations: take one down and the line is cut');
+    st.tech.drones = true;
+    check(cx() === 1, 'stations: with Commuter drones every home counts');
+    done = true;
+    break;
+  }
+  check(done, 'stations: found a place to test a line');
+  check(
+    S.TECH.hsr &&
+      S.TECH.drones &&
+      S.DEFS.station.tech === 'rail' &&
+      /two tiles/.test(S.DEFS.station.blurb) &&
+      S.WALK.station === 2 &&
+      /ten tiles/.test(S.DEFS.station.blurb) &&
+      S.WALK.line === 10 &&
+      /three tiles/.test(S.DEFS.station.blurb) &&
+      S.WALK.fast === 3,
+    'words: the station card states its reach and the length of a line',
+  );
+  check(
+    /two tiles/.test(S.TECH.commons.blurb) && /three tiles/.test(S.TECH.guilds.blurb) && S.WALK.more.join() === 'commons,guilds',
+    'words: Commons and Guilds say how far people walk',
+  );
+  console.log('stations checked');
 }
 // the words on the cards must match the rules they describe
 {

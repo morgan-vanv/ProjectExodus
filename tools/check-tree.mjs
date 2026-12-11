@@ -36,6 +36,7 @@ export default async function (p, expect) {
         stagger = xs.slice(1).filter((x, i) => Math.min(...cols[x]) !== Math.min(...cols[xs[i]])).length;
       return {
         nodes: nodes.length,
+        projects: Object.keys(window.__tidefall.S.TECH).length,
         columns: xs.length,
         tallest: Math.max(...xs.map(x => cols[x].length)),
         staggered: stagger,
@@ -51,7 +52,7 @@ export default async function (p, expect) {
   const a = await measure();
   console.log(JSON.stringify(a));
   expect(
-    a.nodes === 54 && a.tallest <= 4 && a.columns >= 12,
+    a.nodes === a.projects && a.tallest <= 4 && a.columns >= 12,
     `no column is taller than four, and the tree runs sideways (${a.tallest} tall, ${a.columns} columns)`,
   );
   expect(a.staggered === a.columns - 1, `neighbouring columns sit at different heights (${a.staggered} of ${a.columns - 1})`);
