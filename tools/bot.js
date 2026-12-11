@@ -103,7 +103,6 @@ function run(seed, style, verbose) {
     'construction',
     'wind',
     'replant',
-    'rationing',
     'biofuel',
     'masonry',
     'arc',

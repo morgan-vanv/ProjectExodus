@@ -500,9 +500,20 @@
       blurb:
         'Joins every power source and every site within its reach into one sub-grid. Its reach is its level in tiles, and it carries 10, 20 or 30 power. Every other substation within six tiles is cabled to it, and the whole web is one grid: you pay steel by the tile for the cable to the nearest. No more power crosses the grid than the weakest substation on the way can carry. It can stand on an offshore platform, to bring power ashore.',
     },
+    treat: {
+      name: 'Treatment works',
+      short: 'Treatment',
+      cost: { stone: 150, steel: 120, elec: 60 },
+      jobs: 10,
+      need: 6,
+      on: LAND,
+      tech: 'treatment',
+      blurb:
+        'Catches what the sites around it would lay on the ground. Every site within two tiles fouls 40% less, 55% at level 2 and 70% at level 3. It cleans nothing that is already fouled.',
+    },
     capture: {
       name: 'Carbon capture',
-      cost: { steel: 200, elec: 120 },
+      cost: { stone: 150, steel: 200, elec: 120 },
       jobs: 10,
       need: 6,
       cool: 0.012,
@@ -513,7 +524,7 @@
     },
     pump: {
       name: 'Sea pump',
-      cost: { steel: 80, elec: 30 },
+      cost: { stone: 60, steel: 80, elec: 30 },
       jobs: 2,
       need: 3,
       on: LAND,
@@ -586,6 +597,7 @@
     'bore',
     'cryo',
     'capture',
+    'treat',
     'pump',
     'pad',
   ];
@@ -673,6 +685,7 @@
     'bore',
     'cryo',
     'capture',
+    'treat',
     'pump',
     'pad',
   ];
@@ -785,6 +798,14 @@
         { name: 'Grand station', perk: 'every source in it gives a quarter more' },
       ],
     },
+    restore: {
+      name: 'Restoration',
+      types: ['treat', 'capture', 'pump'],
+      tiers: [
+        { name: 'Restoration works', perk: 'its treatment works catch a quarter more, and its carbon capture cools a quarter more' },
+        { name: 'Sanctuary', perk: 'and half as much again' },
+      ],
+    },
     launch: {
       name: 'Launch',
       types: ['bore', 'cryo', 'pad'],
@@ -873,16 +894,6 @@
       cost: { know: 50, timber: 40 },
       time: 12,
       blurb: 'Unlocks the fishing boat, which works the open sea and cannot be drowned.',
-    },
-    rationing: {
-      name: 'Rationing',
-      era: 0,
-      side: 'society',
-      row: 1,
-      pre: [],
-      cost: { know: 20 },
-      time: 8,
-      blurb: 'Colonists eat a fifth less.',
     },
     replant: {
       name: 'Replanting',
@@ -1205,7 +1216,7 @@
       pre: ['pumps'],
       cost: { know: 300, steel: 40 },
       time: 26,
-      blurb: 'Sink a reef in open water. It becomes a shoal that warm seas cannot kill.',
+      blurb: 'Sink a reef in open water. It becomes a shoal that stands warm seas twice as long as a wild one.',
     },
     hydro: {
       name: 'Hydroelectrics',
@@ -1320,6 +1331,27 @@
       time: 32,
       blurb: 'Unlocks the deep drill: ore without end from under any hill, for a great deal of power and a large crew.',
     },
+    treatment: {
+      name: 'Waste treatment',
+      era: 3,
+      side: 'ecology',
+      row: 3,
+      pre: ['earthworks', 'electronics'],
+      cost: { know: 180, stone: 80, steel: 30 },
+      time: 20,
+      blurb: 'Unlocks the treatment works, which catches much of what the sites around it would lay on the ground.',
+    },
+    remediation: {
+      name: 'Remediation',
+      era: 4,
+      side: 'ecology',
+      row: 3,
+      pre: ['treatment'],
+      cost: { know: 300, stone: 150, steel: 60 },
+      time: 26,
+      blurb:
+        'Clean fouled ground, a tile at a time and at great cost. Scarred ground comes back only part of the way, and a meltdown not at all.',
+    },
     grid: {
       name: 'Wireless power grid',
       era: 5,
@@ -1400,7 +1432,8 @@
       pre: ['pumps'],
       cost: { know: 300, timber: 80 },
       time: 26,
-      blurb: 'Plant kelp on open sea. It cools like half a forest, takes no land, and lifts the boats beside it.',
+      blurb:
+        'Plant kelp on open sea. It cools like half a forest, takes no land, and lifts the boats beside it. It breaks down what fouls the water around it. A badly fouled or overheated ocean sickens it, and kills it in the end.',
     },
   };
   const LANES = ['society', 'ecology', 'industry', 'space'];
@@ -1805,10 +1838,18 @@
         {
           label: 'Pay them to survey instead',
           cost: st => ({ food: sc(st, 30) }),
-          note: st => `Mines work a quarter better for two minutes, and +${sc(st, 15)} knowledge.`,
-          run(st) {
+          note: st =>
+            `Mines work a quarter better for two minutes, and +${sc(st, 15)} knowledge. A proper survey sometimes finds water as well.`,
+          run(st, t) {
             addBuff(st, 'Surveyed ground', 120, { mine: 1.25 });
             give(st, 'know', sc(st, 15));
+            const spot = st.rnd() < 0.5 ? springSpot(st, t) : null;
+            if (spot && makePond(st, spot))
+              st.events.push({
+                type: 'note',
+                kind: 'good',
+                text: 'The survey struck a spring. There is fresh water where there was none.',
+              });
           },
         },
         {
@@ -1816,6 +1857,50 @@
           note: 'Nothing now. They may dig somewhere anyway.',
           run(st, t) {
             later(st, 100, 'wildcat', t.i);
+          },
+        },
+      ],
+    },
+    floodmine: {
+      name: 'Water in the mine',
+      tone: 'blow',
+      decision: true,
+      text: 'The crew at the marked mine have broken into an underground spring. The workings are filling.',
+      w: st => (st.bld.some(b => b.type === 'mine' && b.tile.ore > 0) ? 0.8 : 0),
+      setup: st => {
+        const m = st.bld.filter(b => b.type === 'mine' && b.tile.ore > 0);
+        return m.length ? m[Math.floor(st.rnd() * m.length)].tile : false;
+      },
+      options: [
+        {
+          label: 'Pump it out',
+          cost: st => ({ fuel: sc(st, 40), steel: sc(st, 20) }),
+          note: 'The mine is saved, and the water is led off to a pond beside it.',
+          run(st, t) {
+            const spot = springSpot(st, t);
+            if (spot && hexDist(spot, t) <= 2) makePond(st, spot);
+          },
+        },
+        {
+          label: 'Shore it up and keep digging',
+          cost: st => ({ timber: sc(st, 60) }),
+          note: 'The mine works at half for three minutes while the crew bail.',
+          run(st) {
+            addBuff(st, 'Bailing out the mine', 180, { mine: 0.5 });
+          },
+        },
+        {
+          label: 'Let it flood',
+          note: 'The mine is lost with what was left in it. A pond stands where it was: fresh water for whatever is beside it.',
+          run(st, t) {
+            if (t.b) {
+              const b = t.b;
+              removeBuilding(st, b);
+              st.events.push({ type: 'removed', b });
+              st.stats.lostBuildings++;
+            }
+            t.ore = 0;
+            makePond(st, t);
           },
         },
       ],
@@ -2386,7 +2471,7 @@
   const tierOfStore = b => (b && b.type === 'storehouse' ? b.eff || 1 : 0); // the level it is working at: 1 if it has no power
   const TRACK = { each: 0.05, max: 0.5 },
     SINK = { per: 60, reach: 2 }; // a line of track adds 5% a tile, to +50%; a logistics hub adds +100% for every 60 power it swallows, and reaches two tiles
-  const eatRate = st => (has(st, 'rationing') ? 0.08 : 0.1) * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
+  const eatRate = st => 0.1 * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
   const topLevel = (st, b) => DEFS[b.type].top || MAXLVL + (b.type === 'habitat' && has(st, 'apartments') ? 1 : 0);
   const SUB_CAP = [10, 20, 30]; // what a substation can hand on, by level. Its reach in tiles is its level.
   const CABLE = { reach: 6, steel: 10 };
@@ -2747,6 +2832,9 @@
     slickFade: 0.004,
     slickFouls: 0.02,
   };
+  const REEF_HARDY = 0.5; // a reef loses stock to warm seas at this share of a wild shoal's rate
+  const HEAL_TIME = 300; // seconds a tile takes to clean
+  const TREAT = { reach: 2, cut: [0.4, 0.55, 0.7] }; // a treatment works: how far it reaches, and the share it catches by level
   const isWet = t => t.terrain === 'sea' || t.flooded;
   const isFresh = t => (t.river || t.terrain === 'lake') && !isWet(t);
   // how badly a working site fouls its own tile, and how far around
@@ -2754,11 +2842,26 @@
     const f = FOULS[b.type];
     return f ? { s: Math.min(1, f[0] * b.level * (b.id === -1 ? 1 : b.out) * (tierOf(b, 'metal') >= 2 ? 0.5 : 1)), r: f[1] } : null;
   };
+  // the share of a site's pollution caught by the best working treatment works in reach of this tile
+  const caughtAt = (st, tile) => {
+    let best = 0;
+    for (const b of st.bld)
+      if (b.type === 'treat' && b.tile && !b.tile.flooded && (b.out > 0 || b.id === -1) && hexDist(b.tile, tile) <= TREAT.reach)
+        best = Math.max(
+          best,
+          TREAT.cut[Math.min(3, b.level) - 1] *
+            (b.id === -1 ? 1 : b.out) *
+            (tierOf(b, 'restore') >= 2 ? 1.5 : tierOf(b, 'restore') >= 1 ? 1.25 : 1),
+        );
+    if (st.trial && st.trial.type === 'treat' && hexDist(st.trial.tile, tile) <= TREAT.reach)
+      best = Math.max(best, TREAT.cut[st.trial.level - 1]);
+    return Math.min(0.9, best);
+  };
   // what a site of this kind and level would lay on each tile around it: [{ t, c }]
   function plumeOf(st, type, tile, level) {
     const f = FOULS[type];
     if (!f) return [];
-    const s = Math.min(1, f[0] * level),
+    const s = Math.min(1, f[0] * level) * (1 - caughtAt(st, tile)),
       out = [];
     for (const t of st.list) {
       const d = hexDist(t, tile);
@@ -2766,6 +2869,10 @@
     }
     return out;
   }
+  // Kelp works less well as the ocean fouls past its first line, and not at all at its last. Warm seas past the second tipping point halve it again.
+  const kelpHealth = st =>
+    Math.max(0, Math.min(1, 1 - ((st.ocean || 0) - POLLUTE.lines[0]) / (POLLUTE.lines[2] - POLLUTE.lines[0]))) *
+    (st.warm >= TIP2 ? 0.5 : 1);
   const oceanFloor = st =>
     (st.oceanPeak || 0) >= POLLUTE.lines[2] ? POLLUTE.lines[1] : (st.oceanPeak || 0) >= POLLUTE.lines[1] ? POLLUTE.lines[0] : 0;
 
@@ -3607,6 +3714,7 @@
         why: tile.settle > 0 ? `Still settling: ${Math.ceil(tile.settle / 60)} more minutes` : 'Marsh. Nothing can stand here',
       };
     if (tile.sapling) return { ok: false, why: 'Saplings are growing here' };
+    if (tile.heal > 0) return { ok: false, why: `Being cleaned: ${Math.ceil(tile.heal / 60)} more minutes` };
     if (tile.burn > 0) return { ok: false, why: 'On fire' };
     if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
     if (d.unique && st.pad) return { ok: false, why: 'Only one launch pad. Add levels to it instead' };
@@ -3840,6 +3948,15 @@
       cost: { stone: 40, steel: 10 },
       blurb: `Holds the sea back ${WALL} levels on this tile, site and all. Ground behind an unbroken line of wall stays dry too. The river cannot be walled.`,
     },
+    remediate: {
+      name: 'Clean the ground',
+      short: 'Remediate',
+      tech: 'remediation',
+      kind: 'living',
+      cost: { stone: 200, steel: 250, elec: 100, fuel: 150 },
+      blurb:
+        'Digs out and replaces fouled ground on one empty tile. It takes five minutes, and nothing can stand there meanwhile. Scarred ground comes back only to 40%; a meltdown cannot be cleaned.',
+    },
     kelp: {
       name: 'Plant kelp',
       short: 'Kelp',
@@ -3864,7 +3981,7 @@
       kind: 'living',
       cost: { stone: 80, steel: 20 },
       blurb:
-        'In open water with nothing under it. It becomes a full shoal that warm seas cannot kill, for docks beside it and boats on it.',
+        'In open water with nothing under it. It becomes a full shoal for docks beside it and boats on it. Warm seas thin it half as fast as a wild shoal, and fouled water as fast.',
     },
     fill: {
       name: 'Raise ground',
@@ -3924,6 +4041,16 @@
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
       if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil')) return no('Something is here already');
+      const short = missing(st, L.cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'remediate') {
+      if (!t || isWet(t) || isFresh(t)) return no('Only ground can be cleaned');
+      if (t.b) return no('Take the site down first');
+      if (t.waste) return no('A meltdown. This ground is lost');
+      if (t.heal > 0) return no('Already being cleaned');
+      if (t.poll <= (t.scar ? POLLUTE.scarFloor + 0.02 : 0.08))
+        return no(t.scar ? 'Scarred ground comes back no further than this' : 'This ground is clean enough');
       const short = missing(st, L.cost);
       return short ? no(short) : { ok: true };
     }
@@ -3994,6 +4121,8 @@
     } else if (id === 'rail') {
       t.rail = true;
       st.netMemo = null;
+    } else if (id === 'remediate') {
+      t.heal = HEAL_TIME;
     } else if (id === 'kelp') {
       t.kelp = true;
     } else if (id === 'platform') {
@@ -4165,9 +4294,14 @@
     let capture = 0;
     for (const b of st.bld)
       if (b.type === 'capture')
-        capture += DEFS.capture.cool * LEVELUP[b.level - 1] * b.out * (nbrs(st, b.tile).some(n => n && n.b && FIRE[n.b.type]) ? 0.4 : 1);
+        capture +=
+          DEFS.capture.cool *
+          LEVELUP[b.level - 1] *
+          b.out *
+          (nbrs(st, b.tile).some(n => n && n.b && FIRE[n.b.type]) ? 0.4 : 1) *
+          (tierOf(b, 'restore') >= 2 ? 1.5 : tierOf(b, 'restore') >= 1 ? 1.25 : 1);
     const green = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1) + planted,
-      wet = (marsh + st.list.filter(t => t.kelp).length) * ABSORB * 0.5,
+      wet = (marsh + st.list.filter(t => t.kelp).length * kelpHealth(st)) * ABSORB * 0.5,
       absorb = green + wet + capture;
     const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
     const raw = people + industry + feedback - absorb,
@@ -4777,12 +4911,13 @@
         }
       }
       if ((t.feat === 'shoal' || t.feat === 'herd') && !t.worked && t.stock < 1)
-        t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' && !t.reef ? fishHealth(st) : 1));
-      if (t.feat === 'shoal' && !t.reef && st.warm >= TIP2) {
-        t.stock -= 0.0012 * past(st, TIP2) * dt;
+        t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' ? (t.reef ? (1 + fishHealth(st)) / 2 : fishHealth(st)) : 1));
+      if (t.feat === 'shoal' && st.warm >= TIP2) {
+        t.stock -= 0.0012 * past(st, TIP2) * dt * (t.reef ? REEF_HARDY : 1); // a reef stands warm seas better than a wild shoal, and still not for ever
         if (t.stock <= 0) {
           t.stock = 0;
           t.feat = null;
+          t.reef = false;
           st.events.push({ type: 'poisoned', tile: t, heat: true });
         }
       }
@@ -4818,6 +4953,7 @@
     for (const b of st.bld) {
       const f = foulOf(b);
       if (!f || f.s <= 0 || !b.tile) continue;
+      f.s *= 1 - caughtAt(st, b.tile);
       for (const t of st.list) {
         const d = hexDist(t, b.tile);
         if (d <= f.r) laid[t.i] = 1 - (1 - laid[t.i]) * (1 - f.s * (1 - d / (f.r + 1))); // several sources add up, and never past 1
@@ -4827,6 +4963,7 @@
       thinned = 0,
       cleaners = 0;
     if (st.ocean == null) st.ocean = 0;
+    const kh = kelpHealth(st);
     for (const t of st.list) {
       const wet = isWet(t),
         fresh = isFresh(t);
@@ -4835,7 +4972,7 @@
         const outs = nbrs(st, t).filter(n => n && isWet(n)),
           flow = outs.length ? t.slick * POLLUTE.slickDrift : 0;
         for (const n of outs) oil[n.i] += flow / outs.length;
-        t.slick = (t.slick - flow) * (1 - (t.kelp ? POLLUTE.kelp : POLLUTE.slickFade));
+        t.slick = (t.slick - flow) * (1 - (t.kelp ? Math.max(POLLUTE.slickFade, POLLUTE.kelp * kelpHealth(st)) : POLLUTE.slickFade));
         t.poll = Math.min(1, t.poll + t.slick * POLLUTE.slickFouls);
         if (t.slick < 0.01 || !wet) t.slick = 0;
       }
@@ -4847,15 +4984,20 @@
       if (wet) {
         // the sea: what is laid on it stays in the water, spreads to the water around it, and thins into the ocean
         seaTiles++;
-        if (t.kelp || t.reef) cleaners++;
+        if (t.kelp || t.reef) cleaners += kh;
+        if (t.kelp && kh < 0.25 && st.rnd() < 1 / 90) {
+          t.kelp = false; // a kelp forest does not outlive the sea it grew in
+          st.events.push({ type: 'kelpDied', tile: t });
+        }
         t.poll = Math.min(1, t.poll + laid[t.i] * POLLUTE.rise);
         const over = t.poll - st.ocean;
         if (over > 0.001) {
           const outs = nbrs(st, t).filter(n => n && isWet(n)),
             flow = outs.length ? over * POLLUTE.sea : 0;
           for (const n of outs) add[n.i] += flow / outs.length;
-          const gone = (over - flow) * (t.kelp ? POLLUTE.kelp : POLLUTE.thin);
-          if (!t.kelp) thinned += gone; // kelp breaks it down; open water only thins it
+          const eat = t.kelp ? POLLUTE.kelp * kh : 0, // what healthy kelp breaks down for good
+            gone = (over - flow) * Math.max(eat, POLLUTE.thin);
+          thinned += eat >= POLLUTE.thin ? 0 : gone; // open water, and kelp too sick to work, only thin it into the ocean
           t.poll -= flow + gone;
         }
       } else if (fresh) {
@@ -4874,6 +5016,15 @@
         } else t.poll *= 1 - POLLUTE.lake;
       } else {
         // ground: it climbs toward what is laid on it, and comes down only where forest or marsh soaks it up
+        if (t.heal > 0) {
+          t.heal -= 1;
+          if (t.heal <= 0) {
+            t.heal = 0;
+            t.poll = t.scar ? POLLUTE.scarFloor : 0; // scarred ground never comes all the way back
+            st.events.push({ type: 'healed', tile: t });
+          }
+          continue;
+        }
         if (laid[t.i] > t.poll) t.poll += (laid[t.i] - t.poll) * POLLUTE.rise;
         if (t.poll >= POLLUTE.scar) t.scar = true;
         if (t.poll > 0) {
@@ -4958,6 +5109,32 @@
     st.events.push({ type: 'meltdown', tile: t, b });
     recompute(st);
   }
+  // fresh water where there was none: the tile becomes a pond
+  function makePond(st, t) {
+    if (!t || t.b || isWet(t)) return false;
+    t.terrain = 'lake';
+    t.river = false;
+    t.feat = null;
+    t.stand = 0;
+    t.sapling = 0;
+    t.rail = false;
+    st.netMemo = null;
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    return true;
+  }
+  const springSpot = (st, near) =>
+    st.list
+      .filter(
+        t =>
+          !t.b &&
+          !isWet(t) &&
+          !t.river &&
+          !t.feat &&
+          !t.rail &&
+          (t.terrain === 'meadow' || t.terrain === 'barren') &&
+          !nbrs(st, t).some(n => fresh(n)),
+      )
+      .sort((a, b) => (near ? hexDist(a, near) - hexDist(b, near) : 0))[0] || null;
   function pickTile(st, pred) {
     const c = st.list.filter(pred);
     return c.length ? c[Math.floor(st.rnd() * c.length)] : null;
@@ -5695,6 +5872,7 @@
       platform: t.platform,
       slick: t.slick,
       scar: t.scar,
+      heal: t.heal,
       waste: t.waste,
       ore: t.ore,
       poll: t.poll,
@@ -5809,6 +5987,12 @@
     SETTLE,
     FOULS,
     POLLUTE,
+    TREAT,
+    HEAL_TIME,
+    REEF_HARDY,
+    kelpHealth,
+    caughtAt,
+    makePond,
     plumeOf,
     CROWD,
     ERAS,

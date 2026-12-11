@@ -722,8 +722,7 @@ for (const id of Object.keys(S.EVENTS)) {
       S.TECH.grid.name === 'Wireless power grid' &&
       S.TECH.grid.pre.join() === 'fission' &&
       S.TECH.rail.pre.includes('steam') &&
-      S.TECH.rationing.pre.length === 0 &&
-      !Object.values(S.TECH).some(t => t.pre.includes('rationing')),
+      !S.TECH.rationing,
     'tree: the moves asked for are made',
   );
   const half = S.refund(g, st).steel;
@@ -2567,8 +2566,8 @@ for (const id of Object.keys(S.EVENTS)) {
     'families: the pub and station are with Homes, the uranium mine and drill with Metal, and the bore, propellant plant and pad are Launch',
   );
   check(
-    ['storehouse', 'substation', 'capture', 'pump'].every(k => !S.FAM_OF[k]),
-    'families: connectors and climate works have none',
+    ['storehouse', 'substation'].every(k => !S.FAM_OF[k]) && ['treat', 'capture', 'pump'].every(k => S.FAM_OF[k] === 'restore'),
+    'families: connectors have none, and the clean-up works are Restoration',
   );
   // a habitat, a pub and a station together are a Village
   const hb = st.bld.find(b => b.type === 'habitat'),
@@ -2710,7 +2709,7 @@ for (const id of Object.keys(S.EVENTS)) {
     'words: the track card states what a line is worth',
   );
   check(
-    has(S.TECH.rationing.blurb, /a fifth less/) && Math.abs(0.08 / 0.1 - 0.8) < 1e-9 && has(S.TECH.dams.blurb, /five times a water wheel/),
+    Math.abs(S.eatRate({ tech: {} }) - 0.1) < 1e-9 && has(S.TECH.dams.blurb, /five times a water wheel/),
     'words: research cards state real figures',
   );
 }
