@@ -1451,6 +1451,8 @@
   // Weather is forecast and simply happens. Decisions wait for you. Every option costs something; the last one is always open,
   // and is what happens if you wait too long. Many point at a place on the map (st.dilemma.ti) and change it.
   // What an event asks for and gives grows with the colony, so a choice that mattered at ten people matters at fifty.
+  // How long the island is left alone between events, in seconds: [least, and up to this much more]. About 30% fewer than there were.
+  const EV_GAP = { first: 100, after: [100, 70], weather: [80, 55] };
   const big = st => Math.max(1, Math.sqrt(st.pop / 16)); // ×2 at 64 people, ×3 at 144: it grows with the colony, but not past what its stores can hold
   // A boat of castaways is a boat: a few more aboard as the colony grows and its name travels, never more than fifteen.
   const boatload = st => Math.min(15, 4 + Math.floor(st.pop / 25));
@@ -2556,7 +2558,7 @@
       clusters: [],
       miles: {},
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
-      ev: { next: 70, pending: null, active: null, count: 0, last: null, queue: [] },
+      ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
       fx: {},
       dilemma: null,
       rates: Object.fromEntries(RKEYS.map(r => [r, { made: 0, used: 0 }])),
@@ -3576,7 +3578,8 @@
       for (const n of users) links.push({ i: n.i, good: true });
     }
     let unplugged = false;
-    if (DEFS[type].need && !has(st, 'grid') && !(DEFS[type].hand && level < 2)) {
+    if (DEFS[type].need && !has(st, 'grid') && !(DEFS[type].hand && level < 2) && !(type === 'storehouse' && level < 2)) {
+      // a plain storehouse needs no power: only a warehouse does
       let src = feeds(st, tile)
         .map(x => x.tile)
         .filter(Boolean);
@@ -5407,7 +5410,7 @@
       t = d.ti >= 0 ? st.list[d.ti] : null;
     pay(st, optCost(st, opt));
     st.dilemma = null;
-    st.ev.next = 70 + st.rnd() * 50;
+    st.ev.next = EV_GAP.after[0] + st.rnd() * EV_GAP.after[1];
     st.events.push({ type: 'log', text: `${E.name}: ${opt.label}.` });
     opt.run(st, t);
     st.events.push({ type: 'resolved', id: d.id, i, tile: t });
@@ -5431,7 +5434,7 @@
       if (ev.active.t <= 0) {
         st.events.push({ type: 'log', text: `${EVENTS[ev.active.id].name} has passed.` });
         ev.active = null;
-        ev.next = 55 + st.rnd() * 40;
+        ev.next = EV_GAP.weather[0] + st.rnd() * EV_GAP.weather[1];
       }
     } else if (ev.pending) {
       ev.pending.t -= dt;
@@ -5439,7 +5442,7 @@
         const id = ev.pending.id;
         ev.pending = null;
         fireWeather(st, id);
-        if (!ev.active) ev.next = 55 + st.rnd() * 40;
+        if (!ev.active) ev.next = EV_GAP.weather[0] + st.rnd() * EV_GAP.weather[1];
       }
     } else {
       ev.next -= dt;

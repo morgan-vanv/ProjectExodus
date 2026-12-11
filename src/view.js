@@ -3515,7 +3515,7 @@
         return `Smelting steel with power alone${pct}.${short}`;
       case 'storehouse':
         return (
-          `Room for ${e.val} more of every stock.` +
+          `${(t => (t ? t[0].toUpperCase() + t.slice(1) + '.' : 'Holds more of every stock.'))((e.pips.find(q => /^lifts/.test(q.text)) || {}).text)}` +
           (b.level >= 2 && (b.eff || 1) < b.level
             ? ` It has no power, so it works as a plain storehouse.`
             : b.level >= 3

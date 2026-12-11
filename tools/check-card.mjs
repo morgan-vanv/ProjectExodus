@@ -46,6 +46,19 @@ export default async function (p, expect) {
   await p.waitForTimeout(200);
   const g = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/Height \d/.test(g), 'clicking Ground opens the tile under the site');
+  const store = await p.evaluate(() => {
+    const T = window.__tidefall,
+      { st, S } = T;
+    st.res.timber = 500;
+    const t = st.list.find(x => S.canPlace(st, 'storehouse', x).ok);
+    S.place(st, 'storehouse', t);
+    S.recompute(st);
+    T.pick(t);
+    return document.querySelector('#insp .out .big').textContent;
+  });
+  expect(+store > 0, 'a new storehouse says how much room it adds: ' + store);
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: 'card-3.png' });
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
   await p.waitForTimeout(900);
   expect(await p.evaluate(() => !!document.querySelector('.toast.won')), 'finishing research raises a reward toast');

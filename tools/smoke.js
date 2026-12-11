@@ -2080,6 +2080,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const heal = S.POLLUTE.oceanHeal;
   S.POLLUTE.oceanHeal = 0;
   deep.poll = 1;
+  st.ev.next = 1e9; // no event may foul the land while this is measured
   run(8);
   check(
     deep.poll < 0.6 && S.nbrs(st, deep).every(x => x.poll > st.ocean) && st.ocean > 0,
