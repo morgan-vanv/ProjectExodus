@@ -74,7 +74,7 @@
     quarry: { name: 'Quarry', cost: { timber: 60 }, jobs: 3, need: 1, hand: true, out: 'stone', on: ['hill'], tech: 'masonry', warm: 0.001, blurb: 'Cuts stone from the hills, for as long as you like. The first level is cut by hand; each level above it needs power. Makes more for every rock tile around it that nothing else is digging.' },
     bore: { name: 'Deep bore', cost: { steel: 120, elec: 20 }, jobs: 10, need: 2, out: 'helium', on: ['peak'], tech: 'survey', warm: 0.002, blurb: 'Drills a peak for the helium trapped under it. Only a bore or a uranium mine can stand on a peak, and it needs power beside it.' },
     greenhouse: { name: 'Greenhouse', cost: { steel: 80, stone: 60 }, jobs: 4, need: 2, out: 'food', on: LAND, tech: 'greenhouses', blurb: 'Food under glass, on any open ground. It does not care about soil, dry spells or a warming world, only about power and hands.' },
-    substation: { name: 'Substation', cost: { steel: 60, elec: 10 }, on: LAND, tech: 'substations', blurb: 'Joins every power source and every site within its reach into one sub-grid. Its reach is its level in tiles, and it carries 10, 20 or 30 power. A second substation within six tiles is cabled to it, for steel by the tile, and the two become one sub-grid. It can stand on an offshore platform, to bring power ashore.' },
+    substation: { name: 'Substation', cost: { steel: 60, elec: 10 }, on: LAND, tech: 'substations', blurb: 'Joins every power source and every site within its reach into one sub-grid. Its reach is its level in tiles, and it carries 10, 20 or 30 power. Every other substation within six tiles is cabled to it, and the whole web is one grid: you pay steel by the tile for the cable to the nearest. No more power crosses the grid than the weakest substation on the way can carry. It can stand on an offshore platform, to bring power ashore.' },
     capture: { name: 'Carbon capture', cost: { steel: 200, elec: 120 }, jobs: 10, need: 6, cool: 0.012, on: LAND, tech: 'capture', blurb: 'Pulls heat-trapping gas out of the sky: one level cools like twelve forests, and it is the only cooling strong enough to turn a runaway world. It needs a great deal of power, and steam power beside it undoes most of its work.' },
     pump: { name: 'Sea pump', cost: { steel: 80, elec: 30 }, jobs: 2, need: 3, on: LAND, tech: 'pumps', blurb: 'Keeps its own tile and every tile beside it dry against a sea up to a level higher, for as long as it has power and a crew. When it stops, the sea comes straight back.' },
     cryo: { name: 'Propellant plant', cost: { steel: 150, elec: 40 }, jobs: 20, need: 3, out: 'propellant', inp: { fuel: 0.3, helium: 0.1 }, on: LAND, tech: 'cryo', warm: 0.004, blurb: 'Chills fuel and helium into propellant, the only thing that will lift a ship. Wants a bore and a fuel maker beside it.' },
@@ -227,7 +227,7 @@
     apartments: { name: 'Urbanism', era: 4, side: 'society', row: 0, pre: ['sanitation', 'construction'], cost: { know: 300, steel: 60 }, time: 26, blurb: 'Habitats can be built to a fourth level.' },
     recycling: { name: 'Recycling', era: 4, side: 'ecology', row: 3, pre: ['wind'], cost: { know: 300, steel: 40 }, time: 26, blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.' },
     rail: { name: 'Rail', era: 2, side: 'industry', row: 3, pre: ['steam', 'smelting'], cost: { know: 100, steel: 80 }, time: 16, blurb: 'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes.' },
-    substations: { name: 'Substations', era: 3, side: 'industry', row: 2, pre: ['electronics'], cost: { know: 180, steel: 40 }, time: 20, blurb: 'Unlocks the substation, which joins the power sources and sites within its reach into one sub-grid, and can be cabled to a second up to six tiles away.' },
+    substations: { name: 'Substations', era: 3, side: 'industry', row: 2, pre: ['electronics'], cost: { know: 180, steel: 40 }, time: 20, blurb: 'Unlocks the substation, which joins the power sources and sites within its reach into one sub-grid, and is cabled to every other within six tiles.' },
     grid: { name: 'Wireless power grid', era: 5, side: 'industry', row: 0, pre: ['fission'], cost: { know: 450, elec: 40, steel: 40 }, time: 32, blurb: 'Power reaches every site on the island, not only the ones beside a source.' },
     cryo: { name: 'Cryogenics', era: 4, side: 'space', row: 0, pre: ['propulsion', 'survey'], cost: { know: 300, elec: 20, helium: 20 }, time: 26, blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.' },
     commons: { name: 'Commons', era: 2, side: 'society', row: 2, pre: ['schooling'], cost: { know: 100, timber: 60 }, time: 16, blurb: 'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub, which lifts the crews and the homes beside it.' },
@@ -451,9 +451,9 @@
   const SUB_CAP = [10, 20, 30]; // what a substation can hand on, by level. Its reach in tiles is its level.
   const CABLE = { reach: 6, steel: 10 };
   const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-  // the nearest substation with no partner, if one is within a cable's reach of this tile: a new one here would pair with it
-  const loneStation = (st, tile) => st.bld.filter(b => b.type === 'substation' && !b.link && b.tile !== tile && hexDist(b.tile, tile) <= CABLE.reach).sort((a, b) => hexDist(a.tile, tile) - hexDist(b.tile, tile))[0] || null;
-  const cableCost = (st, tile) => { const a = loneStation(st, tile); return a ? { steel: CABLE.steel * hexDist(a.tile, tile) } : {}; };
+  // the nearest substation within a cable's reach of this tile: a new one here pays for the cable to it (and joins every other in reach for nothing)
+  const nearStation = (st, tile) => st.bld.filter(b => b.type === 'substation' && b.tile !== tile && hexDist(b.tile, tile) <= CABLE.reach).sort((a, b) => hexDist(a.tile, tile) - hexDist(b.tile, tile))[0] || null;
+  const cableCost = (st, tile) => { const a = nearStation(st, tile); return a ? { steel: CABLE.steel * hexDist(a.tile, tile) } : {}; };
   const jobsAt = (type, level) => { const d = DEFS[type]; return d.jobsBy ? d.jobsBy[Math.min(level, d.jobsBy.length) - 1] : (d.jobs || 0) * level; }; // hands a site of this level needs
   const crewOf = (st, b) => Math.ceil(jobsAt(b.type, b.level)); // hands a site needs to run in full
   const maxLevel = st => (has(st, 'construction') ? MAXLVL : 2);
@@ -806,15 +806,16 @@
       for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
     } else if (type === 'substation') {
       val = SUB_CAP[level - 1];
-      const here = { type, level, tile, link: 0 }, lone = !tile.b && loneStation(st, tile);
+      const others = st.bld.filter(b => b.type === 'substation' && b.tile !== tile && hexDist(b.tile, tile) <= CABLE.reach), nearest = !tile.b && nearStation(st, tile);
       const reachT = st.list.filter(t => t !== tile && hexDist(t, tile) <= level), srcs = reachT.filter(t => t.b && SOURCES.includes(t.b.type)), users = reachT.filter(t => t.b && !t.flooded && DEFS[t.b.type].need);
       pips.push({ good: true, text: `joins everything within ${level} tile${level > 1 ? 's' : ''} into one sub-grid, and carries ${SUB_CAP[level - 1]} power` });
       pips.push(srcs.length ? { good: true, text: `${srcs.length} power source${srcs.length > 1 ? 's' : ''} in reach` } : { good: false, hint: true, text: 'no power source in reach of this one' });
       if (users.length) pips.push({ good: true, text: `${users.length} site${users.length > 1 ? 's' : ''} in reach that need power` });
       for (const t of srcs.concat(users)) links.push({ i: t.i, good: true });
-      if (tile.b && tile.b.link) pips.push({ good: true, text: 'cabled to a partner: both ends are one sub-grid' });
-      else if (lone) { const d = hexDist(lone.tile, tile); pips.push({ good: true, text: `pairs with the substation ${d} tile${d > 1 ? 's' : ''} away: ${CABLE.steel * d} steel of cable` }); links.push({ i: lone.tile.i, good: true }); }
-      else pips.push({ good: true, hint: true, text: `a second within ${CABLE.reach} tiles would pair with it by cable` });
+      if (nearest) { const d = hexDist(nearest.tile, tile); pips.push({ good: true, text: `joins ${others.length > 1 ? `${others.length} substations` : 'the substation'} within ${CABLE.reach} tiles: ${CABLE.steel * d} steel of cable to the nearest` }); }
+      else if (others.length) pips.push({ good: true, text: `cabled to ${others.length} other${others.length > 1 ? 's' : ''}: one grid, and no more power crosses it than its weakest substation carries` });
+      else pips.push({ good: true, hint: true, text: `any other within ${CABLE.reach} tiles joins it by cable` });
+      for (const o of others) links.push({ i: o.tile.i, good: true });
     } else if (type === 'greenhouse') {
       val = 0.4 * LEVELUP[level - 1];
     } else if (type === 'capture') {
@@ -943,10 +944,9 @@
     if (!canPlace(st, type, tile).ok) return null;
     pay(st, placeCost(st, type));
     if (tile.terrain === 'forest') { gain(st, 'timber', Math.round(WOOD * tile.stand * CLEAR)); tile.terrain = 'meadow'; tile.stand = 0; st.warm += CONSUME.forest.warm; st.stats.cleared++; }
-    const mate = type === 'substation' ? loneStation(st, tile) : null;
+    const mate = type === 'substation' ? nearStation(st, tile) : null;
     if (mate) pay(st, cableCost(st, tile));
     const b = addBuilding(st, type, tile);
-    if (type === 'substation') { b.link = mate ? mate.id : 0; if (mate) mate.link = b.id; }
     st.events.push({ type: 'built', b });
     // a dam drowns the river tile above it into a pond, with whatever stood there
     if (type === 'dam') { const up = upstream(st, tile); if (up) { if (up.b) { const x = up.b; st.stats.lostBuildings++; st.machines -= x.machines || 0; removeBuilding(st, x); st.events.push({ type: 'removed', b: x }); } up.terrain = 'lake'; up.river = false; up.feat = null; up.stand = 0; up.sapling = false; st.events.push({ type: 'redraw', tile: up, pulse: true }); } }
@@ -985,7 +985,6 @@
     recompute(st);
   }
   function removeBuilding(st, b) {
-    if (b.type === 'substation' && b.link) { const m = st.bld.find(x => x.id === b.link); if (m) m.link = 0; }
     st.netMemo = null;
     b.tile.b = null; b.gone = true;
     st.bld = st.bld.filter(x => x !== b);
@@ -1258,11 +1257,20 @@
   }
   // what can power a tile: the sources beside it, and the sources beside the partner of any substation beside it
   const srcBeside = (st, t) => nbrs(st, t).filter(n => n && n.b && (!n.flooded || atSea(n.b)) && SOURCES.includes(n.b.type)).map(n => n.b);
-  // A substation joins every source and every site within its reach (its level, in tiles) into one sub-grid. A pair joined by cable is one sub-grid.
+  // A substation joins every source and every site within its reach (its level, in tiles) into one sub-grid.
+  // Every substation within a cable's reach of another is joined to it, and the whole web is one grid.
   const liveStation = b => b && b.type === 'substation' && !b.down && (!b.tile.flooded || decked(b.tile));
   const stationsFor = (st, t) => st.bld.filter(b => liveStation(b) && hexDist(b.tile, t) <= b.level);
-  const gridOf = (st, x) => { const m = x.link ? st.bld.find(y => y.id === x.link) : null; return liveStation(m) ? [x, m] : [x]; };
-  const gridSources = (st, x) => { const ends = gridOf(st, x); return st.bld.filter(s => SOURCES.includes(s.type) && s.tile && (!s.tile.flooded || atSea(s)) && ends.some(e => hexDist(s.tile, e.tile) <= e.level)); };
+  const stationLinks = (st, x) => st.bld.filter(y => y !== x && liveStation(y) && hexDist(x.tile, y.tile) <= CABLE.reach);
+  // every substation on x's grid, each with the shortest chain of substations from x to it
+  const gridPaths = (st, x) => { const paths = new Map([[x, [x]]]), todo = [x]; while (todo.length) { const a = todo.shift(); for (const y of stationLinks(st, a)) if (!paths.has(y)) { paths.set(y, paths.get(a).concat(y)); todo.push(y); } } return paths; };
+  const gridOf = (st, x) => [...gridPaths(st, x).keys()];
+  const liveSource = s => SOURCES.includes(s.type) && s.tile && (!s.tile.flooded || atSea(s));
+  // every source x's grid can draw on, with the substations its power must cross to arrive. No more crosses than the weakest of them has left.
+  const gridRoutes = (st, x) => { const out = [], got = new Set(); for (const [e, path] of gridPaths(st, x)) for (const s of st.bld) if (liveSource(s) && !got.has(s) && hexDist(s.tile, e.tile) <= e.level) { got.add(s); out.push({ s, path }); } return out; };
+  const routeRoom = r => Math.min(...r.path.map(n => n.thru || 0));
+  const drawRoute = (r, x) => { r.s.pleft -= x; for (const n of r.path) n.thru -= x; };
+  const gridSources = (st, x) => gridRoutes(st, x).map(r => r.s);
   function feeds(st, t) {
     const src = srcBeside(st, t);
     for (const x of stationsFor(st, t)) for (const y of gridSources(st, x)) if (!src.includes(y)) src.push(y);
@@ -1366,7 +1374,7 @@
           const direct = new Set(); for (const t of tiles) for (const x of srcBeside(st, t)) direct.add(x);
           for (const s0 of [...direct]) if (tierOf(s0, 'power') >= 1) for (const i of st.clusters[s0.cid].tiles) { const m = st.list[i].b; if (m) direct.add(m); }
           for (const s of [...direct].sort((x, y) => y.pleft - x.pleft)) { const x = Math.min(need - got, s.pleft); s.pleft -= x; got += x; if (got >= need - 1e-9) break; }
-          if (got < need - 1e-9) for (const st8 of stationsFor(st, b.tile).sort((x, y) => (y.thru || 0) - (x.thru || 0))) for (const s of gridSources(st, st8).sort((x, y) => y.pleft - x.pleft)) { const x = Math.min(need - got, s.pleft, st8.thru || 0); if (x <= 0) continue; s.pleft -= x; st8.thru -= x; got += x; if (got >= need - 1e-9) break; }
+          if (got < need - 1e-9) for (const st8 of stationsFor(st, b.tile).sort((x, y) => (y.thru || 0) - (x.thru || 0))) for (const r of gridRoutes(st, st8).sort((x, y) => y.s.pleft - x.s.pleft)) { const x = Math.min(need - got, r.s.pleft, routeRoom(r)); if (x <= 0) continue; drawRoute(r, x); got += x; if (got >= need - 1e-9) break; }
         }
       }
       used += got;
@@ -1384,7 +1392,7 @@
       if (grid) { got = Math.min(want, pool); pool -= got; }
       else {
         for (const s of srcBeside(st, b.tile).sort((x, y) => y.pleft - x.pleft)) { const x = Math.min(want - got, s.pleft); s.pleft -= x; got += x; if (got >= want - 1e-9) break; }
-        if (got < want - 1e-9) for (const x8 of stationsFor(st, b.tile)) for (const s of gridSources(st, x8)) { const x = Math.min(want - got, s.pleft, x8.thru || 0); if (x <= 0) continue; s.pleft -= x; x8.thru -= x; got += x; if (got >= want - 1e-9) break; }
+        if (got < want - 1e-9) for (const x8 of stationsFor(st, b.tile)) for (const r of gridRoutes(st, x8)) { const x = Math.min(want - got, r.s.pleft, routeRoom(r)); if (x <= 0) continue; drawRoute(r, x); got += x; if (got >= want - 1e-9) break; }
       }
       return got;
     };
@@ -1832,7 +1840,7 @@
 
   G.Sim = {
     LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
-    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, loneStation, cableCost, SETTLE,
+    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, nearStation, stationLinks, gridOf, gridRoutes, cableCost, SETTLE,
     HARD, EMIT, CROWD, ERAS, SOURCES, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, setMode, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,

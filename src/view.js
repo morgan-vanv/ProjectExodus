@@ -757,7 +757,7 @@
   let sigStores = '', sigTools = '', sigCol = '', sigCard = '', fresh = null;
   let cableSig = '', cableObj = null;
   function syncCables() {
-    const pairs = st.bld.filter(b => b.type === 'substation' && b.link && b.id < b.link).map(b => [b, st.bld.find(x => x.id === b.link)]).filter(p => p[1]);
+    const subs = st.bld.filter(b => b.type === 'substation'), pairs = []; for (const a of subs) for (const b of subs) if (a.id < b.id && S.hexDist(a.tile, b.tile) <= S.CABLE.reach) pairs.push([a, b]);
     const sig = pairs.map(p => p[0].id + '-' + p[1].id).join() + '|' + (world ? world.uuid : '');
     if (sig === cableSig) return; cableSig = sig;
     if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj); cableObj = null;
@@ -1231,7 +1231,7 @@
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'pub': { const P = S.pubT(b.level), where = P.reach > 1 ? 'within two tiles' : 'beside it'; return b.out > 0 ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.` : st.res.food <= 1 ? 'Nothing to serve. It does no good until there is food.' : P.fuel && st.res.fuel <= 0.5 ? 'No fuel to light the hall. It does no good until there is some.' : `Shut.${short}`; }
       case 'sawmill': return b.out > 0 ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.` : `Not sawing. It lifts nothing without a crew.${short}`;
-      case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${b.link ? ', and by cable its partner\'s too' : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
+      case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${S.stationLinks(st, b).length ? `, cabled to ${S.stationLinks(st, b).length} other${S.stationLinks(st, b).length > 1 ? 's' : ''}` : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
       case 'fusion': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`;
       case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
