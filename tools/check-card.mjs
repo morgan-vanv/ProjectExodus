@@ -29,10 +29,11 @@ export default async function (p, expect) {
     };
   });
   console.log(JSON.stringify(card));
+  expect(/LEVEL\s*1/i.test(card.text), 'the level stands beside the number');
   expect(+card.big > 0, 'the card leads with what the site makes: ' + card.big);
   expect(card.rm && /Remove/.test(card.text), 'removing is a button called Remove');
   expect(!/Priority|Staff first|Take it down|veteran/i.test(card.text), 'no priority, no old wording on the card');
-  expect(!/Ground level/.test(card.text), 'the ground is not on the card until asked for');
+  expect(!/Height \d/.test(card.text), 'the ground is not on the card until asked for');
   await p.hover('#insp .out');
   await p.waitForTimeout(200);
   const sum = await p.evaluate(() => {
@@ -44,7 +45,7 @@ export default async function (p, expect) {
   await p.click('#insp [data-a=ground]');
   await p.waitForTimeout(200);
   const g = await p.evaluate(() => document.getElementById('insp').innerText);
-  expect(/Ground level/.test(g), 'clicking Ground opens the tile under the site');
+  expect(/Height \d/.test(g), 'clicking Ground opens the tile under the site');
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
   await p.waitForTimeout(900);
   expect(await p.evaluate(() => !!document.querySelector('.toast.won')), 'finishing research raises a reward toast');

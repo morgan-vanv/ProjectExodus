@@ -4055,7 +4055,7 @@
       tech: 'earthworks',
       kind: 'engineering',
       cost: { stone: 50, fuel: 10 },
-      blurb: 'Lifts an empty tile one level, up to level 4.',
+      blurb: 'Lifts an empty tile by one, up to height 4.',
     },
     canal: {
       name: 'Dig a canal',

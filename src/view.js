@@ -1908,7 +1908,7 @@
             {
               marsh: 'Reeds go in along the shore. They take hold in two minutes.',
               levee: 'A sea wall goes up.',
-              fill: 'The ground is raised a level.',
+              fill: 'The ground is raised by one.',
               canal: 'Fresh water runs down the new canal.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
@@ -1933,7 +1933,7 @@
       } else if (e.type === 'silted') {
         reshape(e.tile);
         pulse(e.tile, 0xa6d382);
-        note('A marsh has silted up into meadow, a level higher than it was.', 'good');
+        note('A marsh has silted up into meadow, one higher than it was.', 'good');
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
@@ -3626,6 +3626,12 @@
     selLines.renderOrder = 5;
     world.add(selLines);
   }
+  const UI_ICON = {
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    layers: 'M12 4 3 9l9 5 9-5ZM3 14l9 5 9-5',
+    bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+    up: 'M12 20V5M5 12l7-7 7 7',
+  };
   function renderInsp(soft) {
     showSelLinks();
     const el = $('insp');
@@ -3647,7 +3653,7 @@
           ? 'Under water.'
           : S.awash(st, t)
             ? 'Awash in the king tide.'
-            : `Ground level ${t.elev}${t.river ? ', in the river bed' : ''}.` +
+            : `Height ${t.elev}${t.river ? ', in the river bed' : ''}.` +
               (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [
       t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain],
@@ -3691,14 +3697,23 @@
         (want > 0 && b.status !== 'unplugged' && b.status !== 'nopower'
           ? `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`
           : '');
-      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2>`;
-      h += `<button class="out" data-a="sum" aria-label="How this adds up">${now ? `<span class="big">${now}</span><span class="unit">${unit}</span>` : '<span class="unit">How this adds up</span>'}</button>`;
+      const topL = S.topLevel(st, b),
+        svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || UI_ICON[k] || ''}"/></svg>`,
+        big = now || (b.type === 'storehouse' ? `+${Math.round(e.val)}` : ''),
+        bigUnit = now ? unit : b.type === 'storehouse' ? 'room for every stock' : '';
+      // the name with its picture; then the number that matters, and at its right hand the level
+      h += `<h2 class="ttl">${svg(b.type)}<span>${S.nameOf(b)}</span></h2>`;
+      h += `<div class="hero"><button class="out" data-a="sum" aria-label="How this adds up">${big ? `<span class="big">${big}</span><span class="unit">${bigUnit}</span>` : `<span class="unit">How this adds up</span>`}</button>${
+        topL > 1 || b.level > 1
+          ? `<div class="lv" title="Level ${b.level} of ${topL}"><span class="caps">Level</span><b>${b.level}</b><span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, topL - b.level))}</span></div>`
+          : ''
+      }</div>`;
       if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
       h += `<p>${describe(b)}</p>`;
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
       if (d.jobs)
-        h += `<div class="row"><span class="caps">Crew</span><button class="step" data-a="less" aria-label="Fewer crew">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More crew">+</button></div>`;
+        h += `<div class="row crew">${svg('people')}<span class="caps">Crew</span><button class="step" data-a="less" aria-label="Fewer crew">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More crew">+</button></div>`;
       if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
         const why = S.whyNotMachine(st, b);
         h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
@@ -3708,14 +3723,14 @@
         h +=
           b.level >= S.topLevel(st, b)
             ? ''
-            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+            : `<button class="build up${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${svg('up')}<span>${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
                 const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
                   z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
-              })()}</button>`;
+              })()}</span></button>`;
       }
       const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
-      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${groundOpen ? '▾' : '▸'} Ground</button><button class="rm" data-a="raze" title="Remove this site and get back part of what it cost">Remove <small>+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))}</small></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button><button class="rm" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove <small>+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))}</small></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
       if (groundOpen)
         h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
