@@ -1190,7 +1190,7 @@
       case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
       case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'pub': return b.out > 0 ? `Open. The crews beside it work ${S.PUB.lift * b.level}% better and the homes beside it are happier, for ${Math.round(S.PUB.food * 60 * b.level)} food a minute.` : st.res.food <= 1 ? 'Nothing to serve. It does no good until there is food.' : `Shut.${short}`;
-      case 'sawmill': { const c = S.nbrs(st, b.tile).filter(n => n && n.b && n.b.type === 'camp').length; return c ? `Sawing for ${c} foresters camp${c > 1 ? 's' : ''} beside it: each cuts ${50 * b.level}% more.` : 'No foresters camp beside it. It has nothing to saw.'; }
+      case 'sawmill': return b.out > 0 ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.` : `Not sawing. It lifts nothing without a crew.${short}`;
       case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${b.link ? ', and by cable its partner\'s too' : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
       case 'fusion': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`;
       case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
@@ -1244,7 +1244,7 @@
     el.hidden = false;
     const t = sel, b = t.b, kf = S.knownFeat(st, t);
     const lvl = S.floodLevel(t);
-    const when = t.terrain === 'sea' ? '' : t.flooded ? 'Under water.' : S.awash(st, t) ? 'Awash in the king tide.' : `Level ${t.elev}${t.river ? ', in the river bed' : ''}.` + (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
+    const when = t.terrain === 'sea' ? '' : t.flooded ? 'Under water.' : S.awash(st, t) ? 'Awash in the king tide.' : `Ground level ${t.elev}${t.river ? ', in the river bed' : ''}.` + (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain], t.river && !t.flooded ? (t.canal ? 'canal' : 'river') : '', t.levee && !t.flooded ? 'sea wall' : '', t.sapling ? 'saplings' : '', t.burn > 0 ? 'burning' : ''].filter(Boolean).join(' · ');
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
