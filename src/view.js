@@ -13,7 +13,7 @@
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
-    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', pub: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5M9 11h6M16 4v3', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', pub: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5M9 11h6M16 4v3', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5', platform: 'M3 21c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M4 10h16v3H4zM7 13v6M17 13v6M12 13v6M9 10V6h6v4',
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
     marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
@@ -202,6 +202,7 @@
       }
     }
     if (t.kelp) for (const [x, z, hh] of [[-0.3, -0.1, 0.34], [0.05, 0.25, 0.42], [0.28, -0.2, 0.3], [-0.05, -0.32, 0.38]]) part(d, 'box', 0x4f7f3a, 0.07, hh, 0.07, x, hh / 2 - 0.08, z);
+    if (t.platform && t.flooded && !t.b) { for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(d, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z); part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0); }
     if (t.rail && !t.flooded) { part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0); for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0); for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z); }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee) for (let i = 0; i < 6; i++) {
@@ -465,6 +466,11 @@
       v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
       v.rflame.scale.set(0.14, 0.7, 0.14); v.rflame.rotation.x = Math.PI; v.rflame.position.y = -0.1; v.rflame.visible = false; r.add(v.rflame);
     }
+    if (b.tile.platform && b.tile.flooded && ty !== 'rig') { // standing on an offshore platform: lift the model onto a deck
+      for (const c of g.children) c.position.y += 0.455;
+      for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z); part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+      v.afloat = true; v.fixed = true;
+    }
     { const keep = []; for (const x of Object.values(v)) { if (x && x.isObject3D) keep.push(x); else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y); } bake(g, keep); shadowDirty = true; } // weld the parts of the model that never move
     g.position.set(b.tile.x, topY(b.tile), b.tile.z);
     g.rotation.y = turn;
@@ -693,7 +699,7 @@
       else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
       else if (e.type === 'landwork') {
         reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', kelp: 'Kelp goes in.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
+        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.', kelp: 'Kelp goes in.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
         refreshOverlay();
       }
       else if (e.type === 'resolved') { sigCard = ''; }
@@ -923,11 +929,12 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
+  const LABEL = { platform: 'Platform', plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
+  const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food', cardFor = null, sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
@@ -1015,7 +1022,7 @@
     if (sig === ovSig && now - ovAt < 2000) { for (const d of ovCache) { const same = d.t.b && d.t.b.type === tool; d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok; } return ovCache; }
     ovSig = sig; ovAt = now; const out = [], isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
-      if (t.flooded !== onWater(tool) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
+      if (wrongSide(tool, t) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
       const same = !!(t.b && t.b.type === tool);
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
@@ -1263,6 +1270,7 @@
     let h = '';
     if (t.poll > 0.08) h += `<p class="bad">Polluted: ${Math.round(t.poll * 100)}%.</p>`;
     if (t.terrain === 'marsh' && !t.flooded) h += t.settle > 0 ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>` : S.grownMarsh(t) ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>' : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
+    if (t.platform && t.flooded && !t.b) h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (t.rail && !t.flooded && !t.b) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${(S.floodLevel(t)).toFixed(1)} to take it.</p>`;
     else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t)) h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
@@ -1717,7 +1725,7 @@
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
     for (const el of cluLabels) { let x = 0, z = 0, y = 0; for (const i of el.c.tiles) { const t = st.list[i]; x += t.x; z += t.z; y = Math.max(y, topY(t)); } const n = el.c.tiles.length; place2d(el, x / n, Math.max(y, wy) + 1.25, z / n); }
-    if (tool !== fitsFor || time - fitsAt > 0.25) { fitsFor = tool; fitsAt = time; fits.clear(); if (tool) for (const t of st.list) if (t.flooded === onWater(tool) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) fits.add(t); }
+    if (tool !== fitsFor || time - fitsAt > 0.25) { fitsFor = tool; fitsAt = time; fits.clear(); if (tool) for (const t of st.list) if ((LW[tool] || !wrongSide(tool, t)) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) fits.add(t); }
     for (const t of st.list) {
       const v = t.v, m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
@@ -1762,7 +1770,7 @@
       if (v.level !== b.level) { if (v.level) v.born = 0.6; setPips(v); }
       const size = 1 + 0.15 * (b.level - 1);
       if (v.born < 1) { v.born = Math.min(1, v.born + dt * 3.5); const s = 1 + Math.sin(v.born * Math.PI) * 0.18; g.scale.setScalar(v.born * s * size); } else if (g.scale.x !== size) g.scale.setScalar(size);
-      if (v.afloat) { const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025; g.position.y = wy + (b.type === 'rig' ? 0.02 : bob); if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05; v.pips.position.y = wy; }
+      if (v.afloat) { const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025; g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob); if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05; v.pips.position.y = wy; }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
       if (v.flame) { v.flame.visible = b.out > 0; v.flame.scale.y = 0.16 + Math.random() * 0.1; }

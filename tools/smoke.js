@@ -27,7 +27,7 @@ for (const id of Object.keys(S.EVENTS)) {
     put('reactor'); for (const k in st.res) st.res[k] = 290;
     for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
     const herd = st.list.find(t => t.feat === 'herd'); if (herd) S.place(st, 'pasture', herd);
-    const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => S.canPlace(st, 'rig', t).ok); if (oil) S.place(st, 'rig', oil);
+    const sea = st.list.find(t => S.canPlace(st, 'boat', t).ok); if (sea) S.place(st, 'boat', sea); const oil = st.list.find(t => t.flooded && t.feat === 'oil' && S.canWork(st, 'platform', t).ok); if (oil) { S.work(st, 'platform', oil); for (const k of Object.keys(st.res)) st.res[k] = Math.max(st.res[k], 2000); if (S.canPlace(st, 'rig', oil).ok) S.place(st, 'rig', oil); }
     const wall = st.list.find(t => S.canWork(st, 'levee', t).ok && S.nbrs(st, t).some(S.isWater)); if (wall) S.work(st, 'levee', wall);
     const reach = st.list.find(t => t.river && !t.flooded); if (reach) reach.poll = 0.5;
     for (let k = 0; k < 20; k++) S.tick(st, 0.25);
@@ -108,6 +108,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const ty of Object.keys(S.DEFS)) {
     const d = S.DEFS[ty];
     if (ty === 'storehouse' || !(d.out || S.SOURCES.includes(ty) || ty === 'habitat' || ty === 'pad')) continue;
+    if (ty === 'rig') { for (const x of st.list) if (x.flooded && x.feat === 'oil') x.platform = true; }
     if (ty === 'plantation') { const c = st.list.find(x => S.canPlace(st, 'camp', x).ok && x.terrain === 'meadow' && S.nbrs(st, x).some(n => n && n.terrain === 'meadow' && !n.b && !n.feat && !n.river)); if (c) S.place(st, 'camp', c); for (const k in st.res) st.res[k] = 290; }
     const spots = st.list.filter(t => S.canPlace(st, ty, t).ok).map(t => [t, S.effect(st, ty, t, 1).potential]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!spots.length) { check(false, `levels: nowhere to test a ${d.name}`); continue; }
@@ -503,6 +504,36 @@ for (const id of Object.keys(S.EVENTS)) {
   const made = st.bld.filter(b => b.type === 'camp').length; // camps may add timber; measure the kiln's draw from the ledger instead
   check(S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber a minute/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb), 'words: the kiln card states its draw and its limit');
   check(n >= 1 && st.res.fuel > 0, `kiln: a staffed kiln makes fuel (${st.res.fuel.toFixed(1)})`);
+}
+// offshore platforms: a deck in the sea for an oil rig, a wind turbine or a substation
+{
+  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction']) st.tech[id] = true; st.pop = 80;
+  const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
+  const oil = st.list.find(t => t.flooded && t.feat === 'oil');
+  if (oil) {
+    check(!S.canPlace(st, 'rig', oil).ok && /platform/.test(S.canPlace(st, 'rig', oil).why), `platform: a rig needs one (${S.canPlace(st, 'rig', oil).why})`);
+    check(S.canWork(st, 'platform', oil).ok, 'platform: goes on open water over oil'); S.work(st, 'platform', oil); fill();
+    check(oil.platform && S.canPlace(st, 'rig', oil).ok, 'platform: then the rig fits'); const rig = S.place(st, 'rig', oil); S.setPriority(st, 'rig', 3); st.res.oil = 0; st.full = {}; S.tick(st, 0.25); st.res.oil = 0; S.tick(st, 0.25);
+    check(rig && rig.status === 'ok' && rig.out > 0, `platform: the rig on it works (${rig && rig.status})`);
+  } else console.log('no oil under the sea on this map: rig test skipped');
+  // a turbine on a platform, cabled ashore through two substations, runs a lab
+  const lab = S.place(st, 'lab', st.list.find(t => S.canPlace(st, 'lab', t).ok && !S.nbrs(st, t).some(n => n && n.b && S.SOURCES.includes(n.b.type)) && S.nbrs(st, t).some(n => n && n.flooded && n.terrain === 'sea' && !n.feat && S.nbrs(st, n).some(m => m && m.flooded && m.terrain === 'sea' && !m.feat && m !== n)))); fill();
+  const a = S.nbrs(st, lab.tile).find(n => n && n.flooded && n.terrain === 'sea' && !n.feat), b = S.nbrs(st, a).find(m => m && m.flooded && m.terrain === 'sea' && !m.feat && !S.nbrs(st, lab.tile).includes(m)) || S.nbrs(st, a).find(m => m && m.flooded && m.terrain === 'sea' && !m.feat);
+  check(!S.canPlace(st, 'turbine', a).ok && !S.canPlace(st, 'farm', a).ok, 'platform: nothing stands on open water without one');
+  S.work(st, 'platform', a); fill(); S.work(st, 'platform', b); fill();
+  check(S.canPlace(st, 'turbine', b).ok && S.canPlace(st, 'substation', a).ok && !S.canPlace(st, 'farm', a).ok && !S.canPlace(st, 'boat', a).ok, `platform: takes a turbine or a substation and nothing else (${S.canPlace(st, 'farm', a).why})`);
+  const tv = S.effect(st, 'turbine', b, 1); check(tv.val === 5 && tv.pips.some(p => /open sea wind/.test(p.text)), `platform: a turbine at sea gets the best wind (${tv.val})`);
+  S.tick(st, 0.25); const before = lab.status;
+  const tb = S.place(st, 'turbine', b); fill(); const sub = S.place(st, 'substation', a); fill(); S.setPriority(st, 'lab', 3); S.tick(st, 0.25); S.tick(st, 0.25);
+  check(tb && sub && lab.out > 0 && lab.status === 'ok', `platform: a turbine and a substation at sea power a lab on shore (${before} to ${lab.status})`);
+  check(!S.canUpgrade(st, sub.tile).why || !/Under water/.test(S.canUpgrade(st, sub.tile).why), 'platform: a site on a deck is not under water');
+  const back = S.deserialize(S.serialize(st)); check(back.list[a.i].platform && back.list[b.i].platform, 'platform: survives a save');
+  console.log('offshore platforms checked');
+}
+// water wheels and tidal mills stay at level 1
+{
+  const st = S.create(3, 'isle'); S.settle(st); powerUp(st); st.tech.tides = true; st.tech.construction = true; const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
+  for (const ty of ['wheel', 'tidal']) { const tl = st.list.find(t => S.canPlace(st, ty, t).ok); if (!tl) { console.log(`no place for a ${ty}`); continue; } S.place(st, ty, tl); fill(); check(!S.canUpgrade(st, tl).ok && /cannot be raised/.test(S.canUpgrade(st, tl).why), `${ty}: cannot be raised a level (${S.canUpgrade(st, tl).why})`); }
 }
 // the words on the cards must match the rules they describe
 {
