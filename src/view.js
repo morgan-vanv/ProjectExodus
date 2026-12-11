@@ -925,7 +925,6 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  const LABEL = { platform: 'Platform', plantation: 'Plantation', grove: 'Grove', fusion: 'Fusion', kelp: 'Kelp', substation: 'Substation', reclaim: 'Reclaim', rail: 'Track', tidal: 'Tidal mill', dam: 'Dam', oilplant: 'Oil plant', reactor: 'Reactor', umine: 'Uranium', reef: 'Reef', boat: 'Boat', well: 'Oil well', rig: 'Sea rig', quarry: 'Quarry', bore: 'Bore', cryo: 'Propellant', marsh: 'Marsh', levee: 'Sea wall', fill: 'Raise', canal: 'Canal', level: 'Level peak', plant: 'Plant', dock: 'Dock', camp: 'Forester', wheel: 'Wheel', storehouse: 'Store', factory: 'Works', turbine: 'Turbine', still: 'Biofuel', burner: 'Engine', kiln: 'Kiln', pit: 'Coal pit', arc: 'Arc' };
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
@@ -940,7 +939,7 @@
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
     $('tools').innerHTML = `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` + CATS[cat].filter(open).map(ty => {
-      const n = LABEL[ty] || DEFS[ty].name;
+      const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
       const isNew = fresh && techOf(ty) === fresh;
       return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
     }).join('') + '</div>';

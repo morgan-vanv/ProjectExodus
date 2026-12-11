@@ -586,6 +586,24 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(3, 'isle'); S.settle(st); powerUp(st); st.tech.tides = true; st.tech.construction = true; const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 5000; }; fill();
   for (const ty of ['wheel', 'tidal']) { const tl = st.list.find(t => S.canPlace(st, ty, t).ok); if (!tl) { console.log(`no place for a ${ty}`); continue; } S.place(st, ty, tl); fill(); check(!S.canUpgrade(st, tl).ok && /cannot be raised/.test(S.canUpgrade(st, tl).why), `${ty}: cannot be raised a level (${S.canUpgrade(st, tl).why})`); }
 }
+// everything that must know about a site knows about every site: adding one and forgetting a list fails here
+{
+  const fs = require('fs'), view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
+  const groups = eval('(' + /const CATS = (\{.*?\});/.exec(view)[1] + ')'), inTray = [].concat(...Object.values(groups)), icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
+  for (const k of Object.keys(S.DEFS)) {
+    const d = S.DEFS[k];
+    check(inTray.filter(x => x === k).length === 1, `registry: ${k} is in exactly one tray group`);
+    check(new RegExp('\\b' + k + ": '").test(icons), `registry: ${k} has an icon`);
+    check(S.BUILD_ORDER.includes(k), `registry: ${k} is in the build order`);
+    if (d.jobs) check(S.FILL_ORDER.includes(k), `registry: ${k} has a crew, so it is in the order crews are filled`);
+    check(d.blurb && d.name && d.cost && d.on, `registry: ${k} has a name, a cost, a place and a description`);
+    if (d.tech) check(S.TECH[d.tech], `registry: ${k} is unlocked by a project that exists`);
+  }
+  for (const k of Object.keys(S.LANDWORK)) { check(inTray.filter(x => x === k).length === 1, `registry: land work ${k} is in exactly one tray group`); check(new RegExp('\\b' + k + ": '").test(icons), `registry: land work ${k} has an icon`); }
+  for (const k of inTray) check(S.DEFS[k] || S.LANDWORK[k], `registry: the tray's ${k} exists`);
+  for (const [id, p] of Object.entries(S.TECH)) for (const q of p.pre || []) check(S.TECH[q], `registry: ${id} follows a project that exists (${q})`);
+  check(S.SOURCES.length === 8 && S.DIGS.length === 5 && S.DRAINS.length === 6 && S.MACHINE.types.length === 11 && Object.keys(S.EMIT).length === 12, 'registry: the lists read off the definitions are the size they were');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS, has = (txt, re) => re.test(txt);
