@@ -471,7 +471,7 @@
       tech: 'rail',
       top: 1,
       blurb:
-        'Carries people to work. Every home within two tiles of a station counts as living beside every site within two tiles of any station on the same line of track. A line reaches ten tiles of track; High-speed rail takes the limit away and widens a station to three tiles.',
+        'Carries people to work. Every home within two tiles of a station counts as living beside every site within two tiles of any station on the same line of track. A line reaches ten tiles of track; High-speed rail takes the limit away and widens a station to three tiles. A habitat within its reach has one more room a level.',
     },
     substation: {
       name: 'Substation',
@@ -678,6 +678,7 @@
   const PAIRS = [
     ['farm', 'pasture', 33, 'manure from the pasture', 'fodder from the farms'],
     ['farm', 'farm', 25, 'fields together'],
+    ['greenhouse', 'greenhouse', 25, 'greenhouses together'],
     ['still', 'farm', 33, 'crops from next door'],
     ['dock', 'habitat', 25, 'a market at the door'],
     ['dock', 'dock', 25, 'a working waterfront'],
@@ -720,7 +721,7 @@
   const FAMILIES = {
     fields: {
       name: 'Fields',
-      types: ['farm', 'pasture'],
+      types: ['farm', 'pasture', 'greenhouse'],
       tiers: [
         { name: 'Breadbasket', perk: 'its soil never tires' },
         { name: 'Granary', perk: 'the colony can store 300 more food' },
@@ -752,7 +753,7 @@
     },
     fuel: {
       name: 'Fuel and timber',
-      types: ['camp', 'sawmill', 'plantation', 'grove', 'kiln', 'pit', 'well', 'refinery', 'still'],
+      types: ['camp', 'sawmill', 'plantation', 'grove', 'kiln', 'pit', 'well', 'rig', 'refinery', 'still'],
       tiers: [
         { name: 'Fuelworks', perk: 'steam engines beside it burn a third less' },
         { name: 'Depot', perk: 'it warms the world a quarter less' },
@@ -2965,12 +2966,22 @@
       const clean = has(st, 'sanitation'),
         foul = !clean && tile.poll > 0.3 ? 1 : 0,
         village = tier ? 1 : 0;
-      const near = f.length + cnt(hab);
+      const near = f.length + cnt(hab),
+        stop = stationNear(st, tile);
       val = Math.round(
         LEVELUP[level - 1] *
           Math.max(
             1,
-            Math.round(4 + (has(st, 'carpentry') ? 1 : 0) + (fw.length ? 1 : 0) + 0.5 * near + village - (clean ? 0 : ind.length) - foul),
+            Math.round(
+              4 +
+                (has(st, 'carpentry') ? 1 : 0) +
+                (fw.length ? 1 : 0) +
+                0.5 * near +
+                village +
+                (stop ? STATION_ROOM : 0) -
+                (clean ? 0 : ind.length) -
+                foul,
+            ),
           ),
       );
       if (level > 1) pips.push({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the room of level 1` });
@@ -2988,6 +2999,10 @@
           text: `+½ room a level for each habitat beside it${hab.some(n => via.has(n)) ? ' or linked by a storehouse' : ''} (${hab.length})`,
         });
         for (const n of hab) links.push(via.has(n) ? { i: n.i, good: true, via: via.get(n).i } : { i: n.i, good: true });
+      }
+      if (stop) {
+        pips.push({ good: true, text: `+${STATION_ROOM} room a level with a station within ${stationReach(st)} tiles` });
+        if (stop.tile) links.push({ i: stop.tile.i, good: true });
       }
       if (village) pips.push({ good: true, text: 'Village: +1 room a level' });
       if (ind.length) {
@@ -3392,7 +3407,15 @@
       // a home lifts the sites its people can reach; a station lifts the sites around every station on its line
       const near = (c, r) => {
         for (const n of st.list)
-          if (n !== tile && n.b && !n.flooded && commutes(n.b.type) && !around.includes(n) && hexDist(n, c) <= r) around.push(n);
+          if (
+            n !== tile &&
+            n.b &&
+            !n.flooded &&
+            (commutes(n.b.type) || (type === 'station' && n.b.type === 'habitat')) &&
+            !around.includes(n) &&
+            hexDist(n, c) <= r
+          )
+            around.push(n);
       };
       const ghost = { type, level: level || 1, tile, id: -1 },
         sr = stationReach(st);
@@ -4087,6 +4110,12 @@
   const walkReach = st => WALK.base + WALK.more.filter(id => has(st, id)).length;
   const stationReach = st => (has(st, 'hsr') ? WALK.fast : WALK.station);
   const liveSite = b => b && !b.down && b.tile && !b.tile.flooded;
+  const STATION_ROOM = 1; // people want to live by the line: a habitat within a station's reach has this many more rooms a level
+  const stationNear = (st, tile) => {
+    const sr = stationReach(st);
+    if (st.trial && st.trial.type === 'station' && st.trial.tile !== tile && hexDist(st.trial.tile, tile) <= sr) return st.trial;
+    return st.bld.find(b => b.type === 'station' && liveSite(b) && b.tile !== tile && hexDist(b.tile, tile) <= sr) || null;
+  };
   const roomsOf = (st, b) => (b.id === -1 ? 5 * b.level : b.rooms != null ? b.rooms : effect(st, 'habitat', b.tile, b.level).val);
   const commutes = type => !!DEFS[type].out && !!DEFS[type].jobs && DEFS[type].on[0] !== 'water'; // crews at sea live aboard
   // every station on the same line as this one: along track, no further than a line reaches
@@ -4251,13 +4280,13 @@
   function clusterAt(st, tile, type) {
     const fam = FAM_OF[type];
     if (!fam) return null;
-    const inFam = n => n && n.b && !n.flooded && FAM_OF[n.b.type] === fam;
+    const inFam = n => n && n.b && (!n.flooded || atSea(n.b)) && FAM_OF[n.b.type] === fam; // boats, tidal mills and anything on a platform stand on water and still belong
     const seen = new Set([tile]),
       todo = [tile];
     while (todo.length) {
       const t = todo.pop();
       for (const n of nbrs(st, t)) {
-        if (!n || n.flooded || !n.b) continue;
+        if (!n || !n.b) continue;
         if (inFam(n) && !seen.has(n)) {
           seen.add(n);
           todo.push(n);
@@ -5724,6 +5753,8 @@
     powerNeed,
     jobsAt,
     WALK,
+    STATION_ROOM,
+    stationNear,
     walkReach,
     stationReach,
     lineOf,

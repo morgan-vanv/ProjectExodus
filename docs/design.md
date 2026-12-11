@@ -30,7 +30,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Neighbours.** Each good neighbour adds 25%, 33%, 50% or 100% for each of its levels, summed. `PAIRS` in `src/sim.js` lists who likes whom, and the Clusters guide is drawn from it.
 - **Chains.** A line of production, each step touching the one before, gives every site in it +50% for each other step, on top of neighbour bonuses: mine, smelter (or arc furnace), electronics works; camp (or plantation or grove), sawmill, kiln; well (or rig), refinery, oil-fired plant; deep bore, propellant plant, launch pad; uranium mine, reactor. An idle sawmill breaks its chain.
 - **Storehouse.** A producer touching one is multiplied, and everything touching it counts as a neighbour of everything else touching it.
-- **Clusters.** Three touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make ×1.25; five make ×2. Each family also has a gift at three and at five. Touching through a storehouse counts.
+- **Clusters.** Three touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Sea) make ×1.25; five make ×2. Each family also has a gift at three and at five. Touching through a storehouse counts. Sites that stand on the water (boats, tidal mills, anything on a platform) belong to clusters like any other. The greenhouse is in Fields and the oil rig in Fuel and timber.
 - **Levels.** Most sites have three; a level does 1, 2, 3 times the work with as many crews, and costs double the last. Each further site of a kind costs a tenth more. Level 3 needs Construction.
 - **Crew.** A part-staffed site makes its share. Seasoned crews make more.
 
@@ -61,6 +61,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **By rail:** a station (Rail) gathers homes and sites within two tiles. Stations joined by track are a line of up to ten tiles of track, and the homes around any station on a line count as beside the sites around every other. Track can start at a station.
 - **High-speed rail** (Departure) removes the length limit and widens a station to three tiles. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless power grid.
 - Power sources, sites on the water and homes themselves do not commute.
+- A habitat within a station's reach has one more room a level.
 - The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
 - **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
 - The placement overlay dims every tile with no homes in reach and marks part-housed tiles with `⌂60%`.
