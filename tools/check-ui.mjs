@@ -46,7 +46,7 @@ export default async function (p, expect) {
   console.log('build bar height:', barH);
   expect(barH < 80, `the build bar is slim (${barH}px)`);
   const topH = await p.evaluate(() => document.getElementById('stores').offsetHeight);
-  expect(topH < 70, `the top bar is slim: one row, or two once there are many stocks (${topH}px)`);
+  expect(topH < 50, `the top bar is one slim row (${topH}px)`);
   await shot('1-island');
 
   // point at the lab's !

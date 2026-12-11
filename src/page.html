@@ -428,7 +428,8 @@ p.gl{margin:2px 0 6px;font-size:14px}
 .store{flex-direction:row;align-items:baseline;gap:6px;min-width:0}
 .store .caps{font-size:10.5px;letter-spacing:.1em}
 .store .v{font-size:15px}.store .v small{font-size:11px}
-#techBtn{flex-direction:row;align-items:baseline;gap:6px;padding:2px 9px 4px;min-width:0;position:relative}
+#techBtn{flex-direction:row;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 11px 7px;min-width:0;position:relative;align-self:stretch;background:var(--panel);border-color:rgba(241,228,200,.16)}
+#techBtn .caps{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:12px}#techBtn .v{font-size:15px;white-space:nowrap}
 #techBtn .rb{position:absolute;left:0;right:0;bottom:0;margin:0;height:2px}
 /* the build bar's hover card: cost, what it gives, what it likes beside it */
 #toolCard{width:auto;min-width:200px;max-width:400px}
@@ -486,6 +487,7 @@ p.gl{margin:2px 0 6px;font-size:14px}
       <button class="key ico" id="guideBtn" title="Clusters and good neighbours"><svg viewBox="0 0 24 24"><path d="M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z"/></svg>Clusters</button>
       <button class="key ico" id="menuBtn" title="Sound, help, interface size, new colony" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
+    <button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>
     <div id="menu" class="panel" hidden>
       <button id="muteBtn">Sound on</button>
       <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution and soft edges.">Graphics: balanced</button>

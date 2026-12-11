@@ -2279,9 +2279,7 @@
               `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
           )
           .join('') +
-        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>` +
-        `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
-      $('techBtn').onclick = openTech;
+        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>`;
     }
     const mw = moodWord(st.mood);
     $('sPop').innerHTML =
@@ -4104,6 +4102,7 @@
     sc.scrollTop = live ? Math.max(0, live.offsetTop - sc.clientHeight / 2) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
+  $('techBtn').onclick = openTech;
   // ---------- the guide: families, their clusters, and who likes whom ----------
   function renderGuide() {
     const ico = ty =>
