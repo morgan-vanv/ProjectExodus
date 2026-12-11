@@ -208,7 +208,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 #chron{pointer-events:auto;display:flex;flex-direction:column;gap:2px}
 #chronBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-faint);padding:2px 0}#chronBtn:hover{color:var(--amber-hi)}
 #chronBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#chron.open #chronBtn svg{transform:rotate(180deg)}
-#chron:not(.open) #log p:nth-last-child(n+3){display:none}
+#chron:not(.open) #log p{display:none}
 #chron.open #log{max-height:240px;overflow-y:auto;background:var(--panel);padding:6px 9px;border:1px solid rgba(241,228,200,.12);pointer-events:auto}
 #log time{font:11.500px var(--mono);color:var(--ink-faint);margin-right:7px}
 #colony{position:absolute;right:12px;top:104px;bottom:12px;width:372px;overflow-y:auto;z-index:4;font-size:15px;border-top:3px solid var(--amber);padding-bottom:12px}
@@ -319,6 +319,29 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .toast.won .big{font:500 24px var(--mono);color:var(--amber-hi);white-space:nowrap}
 @keyframes won{from{transform:translateX(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.toast.won{animation:none}}
+.floatf.slam{font:700 34px var(--mono);color:var(--amber-hi);text-shadow:0 2px 4px #000,0 0 26px rgba(255,207,134,.85);white-space:nowrap;animation:slam .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes slam{from{font-size:90px;letter-spacing:.2em}to{font-size:34px;letter-spacing:0}}
+@media (prefers-reduced-motion:reduce){.floatf.slam{animation:none}}
+.lab:not(.best):not(.hov) span{display:none}.lab.rich:not(.best):not(.hov):not(.good):not(.up){opacity:.7;background:rgba(16,13,11,.5);padding:0 5px;border-color:transparent}
+.lab.hov{opacity:1;background:rgba(16,13,11,.92);border-color:var(--amber);z-index:2}
+#tide{cursor:default}#tide:not(:hover):not(.open) #heatChips,#tide:not(:hover):not(.open) #coolChips,#tide:not(:hover):not(.open) #tideWords,#tide:not(:hover):not(.open) #seaWords,#tide:not(:hover):not(.open) #heatWhy{display:none}
+#tide:not(:hover):not(.open)::after{content:'Point here for causes and cooling';display:block;margin-top:6px;font:11px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint)}
+#alerts:not(:hover)>*:nth-child(n+3){display:none}#alerts:not(:hover)>*:nth-child(2):not(:last-child)::after{content:'more ▾';font:11px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);white-space:nowrap}
+#welcome{width:min(600px,100%)}#welcome .lede{font-size:18px}
+.steps{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:st}
+.steps li{counter-increment:st;display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
+.steps li b{font-weight:500;font-size:16px;color:var(--ink)}.steps li b::before{content:counter(st) '. ';color:var(--amber);font-family:var(--mono);font-size:13px}
+.steps li span{font-size:14px;color:var(--ink-dim);line-height:1.3}
+[data-ico] svg{width:30px;height:30px;fill:none;stroke:var(--amber-hi);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--ink-dim);margin:10px 0 4px}.keys kbd{font:12px var(--mono);color:var(--ink);border:1px solid rgba(241,228,200,.3);border-radius:3px;padding:1px 6px;margin-right:5px}
+#welcome .row{margin-top:12px}#welcome .cta{margin-top:0}#welcome .key,#helpClose{min-height:40px;padding:0 14px;border:1px solid rgba(241,228,200,.3)}
+#helpCard{background:#14110e}#helpVeil{background:rgba(5,6,10,.86)}#helpCard .ghead{display:flex;justify-content:space-between;align-items:center}
+.helpgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.helpgrid section{padding:12px 14px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
+.helpgrid h3{margin:6px 0 4px;font-size:19px;font-weight:500;color:var(--ink)}.helpgrid p{font-size:15px;margin:0;line-height:1.35}
+.helpgrid summary{cursor:pointer;margin-top:8px;font:12px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}.helpgrid details p{margin-top:6px;color:var(--ink-dim);font-size:14.5px}
+@media (max-width:1000px){.helpgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.helpgrid,.steps{grid-template-columns:1fr}}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 #tools{flex-direction:column;align-items:center;gap:4px}
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
@@ -420,21 +443,40 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 <div id="tip" class="panel"></div>
 <div id="sumtip" class="panel"></div>
 
-<div class="veil show" id="intro"><div class="card panel">
-  <div class="caps">Proof of concept, eighth pass</div>
+<div class="veil show" id="intro"><div class="card panel" id="welcome">
+  <div class="caps">A colony prototype</div>
   <h2>Tidefall</h2>
-  <p>An untouched island, and nobody on it yet. <b>Nothing here is against you.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
-  <p><b>Pick a building, then read the island.</b> Every spot shows what the site would make there, and under the number, why: ×n for a storehouse, ◆ for a cluster, dots for a chain, ▲ and ▼ for neighbours it would lift or hurt. The best spots for the whole colony glow. Hover for the detail. Click a site you already have with the same tool to add a level.</p>
-  <p><b>Buildings take only what grows back.</b> A foresters camp, pasture, dock or farm lasts for ever and gives a steady trickle. For a lot at once, click the tile and take it by hand: fell the stand, take the herd, fish out the shoal, strip the vein. It is gone for good. Ore is finite either way. Industry fouls the ground around it out to a fixed distance, and that ground stays fouled unless forest or marsh beside it soaks it up; crews, homes, herds and crops on it all suffer. Water carries it to the sea, and in time to the whole ocean.</p>
-  <p><b>Power reaches only the sites right beside its source.</b> A substation carries it further. <b>Three things multiply each other:</b> good neighbours, a storehouse touching the site, and a cluster of three or five of one family. <b>A chain</b> is a row of production, each step touching the one before, and every step in it makes more. A site on its own is weak; the Clusters button lists what goes with what.</p>
-  <p><b>Crews have to live near their work.</b> A site makes its full amount only if there are rooms for its whole crew within reach: one tile at first, further with Commons and Guilds. The rest travel, and work at half. Homes do badly in fouled air, so put them close but upwind and upstream. Later, a station at each end of a line of track joins the homes around one to the sites around the other.</p>
-  <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
-  <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
-  <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
-  <p><b>You start with nothing.</b> Fell a forest by hand, raise a habitat, and four colonists move in. From there the colony runs as long as you can keep it alive.</p>
-  <p><b>The ship is the way out.</b> If the world turns, build it on high ground and choose who boards. Launching ends the game.</p>
-  <p class="faint" style="font-size:15px">Drag to turn the island, arrow keys or WASD to move around it, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
-  <button class="cta" id="beginBtn">Begin</button>
+  <p class="lede">An untouched island. <b>Nothing here is against you</b>: the world warms only as much as you make it.</p>
+  <ol class="steps">
+    <li><i data-ico="axe"></i><b>Fell a forest</b><span>Click a stand and take its timber by hand.</span></li>
+    <li><i data-ico="habitat"></i><b>Raise a habitat</b><span>Four colonists move in.</span></li>
+    <li><i data-ico="hexes"></i><b>Build together</b><span>Pick a building and the island shows what it would make on every tile.</span></li>
+    <li><i data-ico="pad"></i><b>Stay, or leave</b><span>Keep them alive as long as you can, or build the ship.</span></li>
+  </ol>
+  <div class="keys"><span><kbd>Drag</kbd> turn</span><span><kbd>WASD</kbd> move</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Space</kbd> pause</span></div>
+  <div class="row"><button class="cta" id="beginBtn">Begin</button><button class="key" id="howBtn">How to play</button></div>
+</div></div>
+<div class="veil" id="helpVeil"><div class="card panel xwide" id="helpCard">
+  <div class="ghead"><h2>How to play</h2><button class="key" id="helpClose">Back to the island</button></div>
+  <div class="helpgrid">
+    <section><i data-ico="cursor"></i><h3>Read the island</h3><p>Pick a building. Every tile shows what it would make there. The best glow.</p>
+      <details><summary>More</summary><p>Point at a tile for why. Click a site you already have with the same tool to upgrade it. Click any site to see its number; point at the number for how it adds up.</p></details></section>
+    <section><i data-ico="hexes"></i><h3>Together is stronger</h3><p><b>Neighbours × storehouse × cluster.</b> The three multiply each other.</p>
+      <details><summary>More</summary><p>A cluster is three or five of one family touching. A chain is a row of production, each step touching the one before. The Clusters button lists what goes with what.</p></details></section>
+    <section><i data-ico="people"></i><h3>Crews live near work</h3><p>A site works fully only with homes for its crew in reach. The rest travel, and work at half.</p>
+      <details><summary>More</summary><p>Reach is one tile, then more with Commons and Guilds. A station at each end of a line of track joins homes to sites far away. A site kept working runs in and makes more. Colony (C) sets who gets crew first.</p></details></section>
+    <section><i data-ico="burner"></i><h3>Power is local</h3><p>It reaches only the sites beside its source. A substation carries it further.</p>
+      <details><summary>More</summary><p>A site with no power works as level 1. A red ϟ over a site says it is short.</p></details></section>
+    <section><i data-ico="camp"></i><h3>Take what grows back</h3><p>Camps, farms, pastures and docks last for ever. Taking by hand gives a lot once, and it is gone.</p>
+      <details><summary>More</summary><p>Ore, coal, oil and helium are finite either way. Research (R) finds what is under the hills, the peaks and the sea.</p></details></section>
+    <section><i data-ico="sun"></i><h3>You warm the world</h3><p>People, industry and what you use up warm it. Forest cools it. Past the marks it runs away.</p>
+      <details><summary>More</summary><p>Warming brings dry spells, then a rising sea. Sea walls, raised ground and marsh hold it back for a while.</p></details></section>
+    <section><i data-ico="treat"></i><h3>Industry fouls the ground</h3><p>Out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer.</p>
+      <details><summary>More</summary><p>Forest and marsh beside it soak it up. Water carries it to the sea, and in time to the whole ocean. Scarred ground never fully heals.</p></details></section>
+    <section><i data-ico="pad"></i><h3>The ship is the way out</h3><p>Build it on high ground, choose who boards, and launch. That ends the game.</p>
+      <details><summary>More</summary><p>It flies on propellant made from fuel and helium, and nothing else.</p></details></section>
+  </div>
+  <div class="keys"><span><kbd>Drag</kbd> turn the island</span><span><kbd>WASD</kbd> move</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Space</kbd> pause</span><span><kbd>1 2 3</kbd> speed</span><span><kbd>R</kbd> research</span><span><kbd>C</kbd> colony</span><span class="faint">The game saves itself in this browser.</span></div>
 </div></div>
 <div class="veil" id="techVeil"><div class="card panel" id="techCard">
   <div id="techHead">

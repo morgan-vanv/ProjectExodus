@@ -191,6 +191,39 @@
   const capMat = new THREE.MeshBasicMaterial({ colorWrite: false });
   // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+  // Scarred ground is cracked, and stays cracked: dark lines drawn once and laid flat on the tile.
+  const crackGeo = new THREE.PlaneGeometry(1.5, 1.5);
+  let crackTex = null;
+  const crackMat = () => {
+    if (!crackTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.strokeStyle = 'rgba(14,10,8,.9)';
+      g.lineCap = 'round';
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
+      for (let i = 0; i < 7; i++) {
+        let a = rnd() * 6.28,
+          x = 64 + Math.cos(a) * 8,
+          y = 64 + Math.sin(a) * 8;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) {
+          a += (rnd() - 0.5) * 1.3;
+          x += Math.cos(a) * 9;
+          y += Math.sin(a) * 9;
+          if (Math.hypot(x - 64, y - 64) > 50) break;
+          g.lineTo(x, y);
+          g.lineWidth = Math.max(1, g.lineWidth - 0.4);
+        }
+        g.stroke();
+      }
+      crackTex = new THREE.CanvasTexture(c);
+    }
+    return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
+  };
   const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
     murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
     slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
@@ -377,6 +410,15 @@
     saveAcc = 0,
     drawer = false;
   const topY = t => S.groundLevel(t) * H;
+  // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
+  function railArms(t) {
+    const arms = S.nbrs(st, t)
+      .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
+      .map(n => ({ a: Math.atan2(n.x - t.x, n.z - t.z), len: Math.hypot(n.x - t.x, n.z - t.z) / 2 }));
+    if (!arms.length) arms.push({ a: 0, len: 0.6 }, { a: Math.PI, len: 0.6 });
+    else if (arms.length === 1) arms.push({ a: arms[0].a + Math.PI, len: 0.4 });
+    return arms;
+  }
   const store = (() => {
     try {
       localStorage.setItem('__t', '1');
@@ -609,8 +651,13 @@
     }
     if (t.rail && !t.flooded) {
       part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0);
-      for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0);
-      for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z);
+      for (const arm of railArms(t)) {
+        const g = new THREE.Group();
+        g.rotation.y = arm.a;
+        d.add(g);
+        for (const x of [-0.14, 0.14]) part(g, 'box', 0x2f2b28, 0.035, 0.035, arm.len, x, 0.05, arm.len / 2);
+        for (const z of [0.3, 0.62, 0.94]) part(g, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, arm.len * z);
+      }
     }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee)
@@ -1880,8 +1927,10 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
-      } else if (e.type === 'built') decorate(e.b.tile);
-      else if (e.type === 'silted') {
+      } else if (e.type === 'built') {
+        decorate(e.b.tile);
+        if (e.b.type === 'station' || e.b.type === 'storehouse') for (const n of S.nbrs(st, e.b.tile)) if (n && n.v && n.rail) decorate(n); // track turns to meet it
+      } else if (e.type === 'silted') {
         reshape(e.tile);
         pulse(e.tile, 0xa6d382);
         note('A marsh has silted up into meadow, a level higher than it was.', 'good');
@@ -1955,10 +2004,12 @@
         reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
         say(`${e.name}!`, 4);
         cluSig = '';
-        for (const i of e.tiles) {
-          pulse(st.list[i], 0xffcf86);
-          floater(st.list[i], e.name, 'good');
-        }
+        e.tiles.forEach((i, n) => {
+          pulse(st.list[i], 0xffcf86, n * 0.08);
+          pulse(st.list[i], 0xfff0c2, 0.3 + n * 0.08);
+          if (n) floater(st.list[i], `×${S.CLUSTER_X[e.tier - 1]}`, 'good', 0.25 + n * 0.08);
+        });
+        floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
       } else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
       else if (e.type === 'decision') {
         snd('decision');
@@ -2079,6 +2130,7 @@
   let railSig = null,
     railGlow = [],
     railWorld = null;
+  let trains = [];
   const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
   function syncRail() {
     if (!world) return;
@@ -2102,6 +2154,8 @@
     railWorld = world;
     for (const o of railGlow) if (o.m.parent) o.m.parent.remove(o.m);
     railGlow = [];
+    for (const tr of trains) if (tr.g.parent) tr.g.parent.remove(tr.g);
+    trains = [];
     lines.forEach((l, k) => {
       const len = Math.max(1, ...l.tiles.map(t => t.d));
       for (const { i, d } of l.tiles) {
@@ -2109,16 +2163,42 @@
           grp = new THREE.Group();
         grp.position.set(t.x, topY(t) + 0.075, t.z);
         const mat = railMat();
-        for (const x of [-0.14, 0.14]) {
-          const m = new THREE.Mesh(GEO.box, mat);
-          m.scale.set(0.05, 0.02, 1.2);
-          m.position.x = x;
-          m.castShadow = false;
-          m.renderOrder = 4;
-          grp.add(m);
+        for (const arm of railArms(t)) {
+          const sub = new THREE.Group();
+          sub.rotation.y = arm.a;
+          grp.add(sub);
+          for (const x of [-0.14, 0.14]) {
+            const m = new THREE.Mesh(GEO.box, mat);
+            m.scale.set(0.05, 0.02, arm.len);
+            m.position.set(x, 0, arm.len / 2);
+            m.castShadow = false;
+            m.renderOrder = 4;
+            sub.add(m);
+          }
         }
         world.add(grp);
         railGlow.push({ m: grp, mat, d, len });
+      }
+      {
+        // a train for every working line: it runs from one end of the track to the other and back
+        const far = new Map(l.tiles.map(o => [o.i, o.d]));
+        let d = len;
+        const end = l.tiles.reduce((a, o) => (o.d > a.d ? o : a), l.tiles[0]);
+        d = end.d;
+        const path = [st.list[end.i]];
+        while (d > 0) {
+          const n = S.nbrs(st, path[path.length - 1]).find(x => x && far.get(x.i) === d - 1);
+          if (!n) break;
+          path.push(n);
+          d--;
+        }
+        if (path.length > 1) {
+          const g = new THREE.Group();
+          part(g, 'box', 0x2a2420, 0.26, 0.13, 0.5, 0, 0.065, 0);
+          part(g, 'box', glow(0xffcf86), 0.27, 0.035, 0.44, 0, 0.1, 0).castShadow = false;
+          world.add(g);
+          trains.push({ g, path, off: k * 2.3 });
+        }
       }
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
@@ -2150,6 +2230,102 @@
     for (const o of railGlow) {
       const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
+    }
+    for (const tr of trains) {
+      const n = tr.path.length - 1,
+        span = n / 1.6 + 1.6, // one way, with a stop at the end
+        ph = (time + tr.off) % (2 * span),
+        one = ph < span ? ph : 2 * span - ph,
+        u = Math.max(0, Math.min(n - 0.0001, (one - 0.8) * 1.6)),
+        i = Math.floor(u),
+        f = u - i,
+        a = tr.path[i],
+        b = tr.path[i + 1];
+      tr.g.position.set(a.x + (b.x - a.x) * f, topY(a) + (topY(b) - topY(a)) * f + 0.08, a.z + (b.z - a.z) * f);
+      tr.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    }
+  }
+  // ---------- people: a few figures walk between each working site and the home its crew lives in; idle people stand about among the homes ----------
+  let folk = [],
+    folkSig = '',
+    folkAt = 0,
+    folkWorld = null;
+  const FOLK = { max: 60, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
+  function syncFolk(now) {
+    if (!world || !started || now - folkAt < 1500) return;
+    folkAt = now;
+    const sig =
+      st.bld.length +
+      '|' +
+      st.bld.reduce((a, b) => a + (b.workers || 0) * ((b.id % 7) + 1), 0) +
+      '|' +
+      Math.min(FOLK.idle, st.idle | 0) +
+      '|' +
+      gfxAt;
+    if (sig === folkSig && folkWorld === world) return;
+    folkSig = sig;
+    folkWorld = world;
+    for (const f of folk) if (f.m.parent) f.m.parent.remove(f.m);
+    folk = [];
+    if (gfxAt === 0) return; // low graphics: nobody is drawn
+    const body = (tone, x, y, z) => {
+      const m = new THREE.Mesh(GEO.box, mat(FOLK.tones[tone % FOLK.tones.length]));
+      m.scale.set(0.07, 0.16, 0.07);
+      m.position.set(x, y, z);
+      world.add(m);
+      return m;
+    };
+    for (const b of st.bld) {
+      if (folk.length >= FOLK.max) break;
+      if (!DEFS[b.type].jobs || !(b.workers > 0) || b.tile.flooded || !S.commutes(b.type)) continue;
+      const t = b.tile,
+        home = S.commute(st, b.type, t, b.level)
+          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded)
+          .map(o => o.h.tile)
+          .sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
+      if (!home) continue;
+      const dx = t.x - home.x,
+        dz = t.z - home.z,
+        len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++) {
+        const side = (i - (n - 1) / 2) * 0.13; // walk abreast, not in each other
+        folk.push({
+          m: body(b.id + i, home.x, topY(home) + 0.08, home.z),
+          ax: home.x + (dx / len) * 0.4 - (dz / len) * side,
+          az: home.z + (dz / len) * 0.4 + (dx / len) * side,
+          ay: topY(home),
+          bx: t.x - (dx / len) * 0.4 - (dz / len) * side,
+          bz: t.z - (dz / len) * 0.4 + (dx / len) * side,
+          by: topY(t),
+          len: Math.max(0.3, len - 0.8),
+          ph: ((b.id * 37 + i * 91) % 100) / 7,
+        });
+      }
+    }
+    const homes = st.bld.filter(b => b.type === 'habitat' && !b.tile.flooded);
+    for (let j = 0, n = homes.length ? Math.min(FOLK.idle, st.idle | 0) : 0; j < n; j++) {
+      const h = homes[j % homes.length].tile,
+        a = j * 2.4 + h.i;
+      folk.push({ m: body(j, h.x + Math.cos(a) * 0.62, topY(h) + 0.08, h.z + Math.sin(a) * 0.62), stand: true, y: topY(h) + 0.08, ph: j });
+    }
+  }
+  function animFolk(time) {
+    for (const f of folk) {
+      if (f.stand) {
+        f.m.position.y = f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.012;
+        continue;
+      }
+      const span = f.len / FOLK.speed + FOLK.rest * 2,
+        ph = (time + f.ph) % (2 * span),
+        one = ph < span ? ph : 2 * span - ph,
+        u = Math.max(0, Math.min(1, ((one - FOLK.rest) * FOLK.speed) / f.len)),
+        moving = u > 0 && u < 1;
+      f.m.position.set(
+        f.ax + (f.bx - f.ax) * u,
+        f.ay + (f.by - f.ay) * u + 0.08 + (moving ? Math.abs(Math.sin(time * 9 + f.ph)) * 0.025 : 0),
+        f.az + (f.bz - f.az) * u,
+      );
     }
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
@@ -2472,7 +2648,7 @@
         al.push([
           'warn',
           spent.length > 1
-            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.`
+            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Remove them.`
             : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Remove it.`,
           't' + spent[0].tile.i,
         ]);
@@ -2877,7 +3053,8 @@
         d.rank +
         (d.ok ? '' : ' poor') +
         (marks.length ? ' rich' : '') +
-        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '');
+        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '') +
+        (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -2962,7 +3139,7 @@
     el.textContent = text;
     el.style.opacity = 0;
     $('labels').appendChild(el);
-    fxList.push({ kind: 'float', el, tile: t, t: -(delay || 0), life: 1.6 });
+    fxList.push({ kind: 'float', el, tile: t, t: -(delay || 0), life: cls === 'slam' ? 2.8 : 1.6 });
   }
   const snapshot = t =>
     S.nbrs(st, t)
@@ -3415,7 +3592,42 @@
     if (t.b && t.b.type === 'farm') h += `<p class="${t.soil < 0.5 ? 'bad' : 'dim'}">Soil at ${Math.round(t.soil * 100)}%.</p>`;
     return h;
   }
+  let selLines = null,
+    selKey = '';
+  function showSelLinks() {
+    const b = sel && sel.b && !sel.b.gone && !tool ? sel.b : null,
+      key = b ? b.id + '|' + b.level + '|' + st.bld.length : '';
+    if (key === selKey) return;
+    selKey = key;
+    if (selLines) {
+      if (selLines.parent) selLines.parent.remove(selLines);
+      selLines.geometry.dispose();
+      selLines = null;
+    }
+    if (!b) return;
+    const t = sel,
+      pos = [],
+      col = [];
+    const seg = (n, c) => {
+      pos.push(t.x, topY(t) + 0.3, t.z, n.x, topY(n) + 0.3, n.z);
+      col.push(...c, ...c);
+    };
+    for (const l of S.effect(st, b.type, t, b.level).links) seg(st.list[l.i], l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35]);
+    if (S.commutes(b.type)) for (const o of S.commute(st, b.type, t, b.level).homes) if (o.by === 'foot') seg(o.h.tile, [0.44, 0.76, 0.88]);
+    if (S.powerNeed(b.type, b.level) > 0) for (const x of S.sourcesFor(st, b)) seg(x.tile, [1, 0.88, 0.48]);
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    selLines = new THREE.LineSegments(
+      g,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthTest: false }),
+    );
+    selLines.renderOrder = 5;
+    world.add(selLines);
+  }
   function renderInsp(soft) {
+    showSelLinks();
     const el = $('insp');
     if (!sel) {
       el.hidden = true;
@@ -4028,16 +4240,30 @@
     veil('guideVeil', true);
   };
   $('guideClose').onclick = () => veil('guideVeil', false);
-  $('helpBtn').onclick = () => {
-    $('beginBtn').textContent = started ? 'Back to the island' : 'Begin';
-    veil('intro', true);
-  };
+  $('helpBtn').onclick = () => veil('helpVeil', true);
   $('beginBtn').onclick = () => {
     if (started) veil('intro', false);
     else openMaps(true);
     snd('tick');
   };
   $('newBtn').onclick = () => openMaps();
+  $('tide').addEventListener('click', ev => {
+    if (!ev.target.closest('button')) $('tide').classList.toggle('open');
+  });
+  // every [data-ico] in the page is drawn from the same icons as the build tray
+  const EXTRA_ICON = {
+    sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500 19 19M5 19l1.500-1.500M17.500 6.500 19 5',
+    hexes:
+      'M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z',
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    waves: 'M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+    axe: 'M5 21 15 8M13 4l7 7-3 2-6-6Z',
+    cursor: 'M5 3l14 8-6 2-2 6Z',
+  };
+  for (const el of document.querySelectorAll('[data-ico]'))
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[el.dataset.ico] || EXTRA_ICON[el.dataset.ico] || ''}"/></svg>`;
+  $('howBtn').onclick = () => veil('helpVeil', true);
+  $('helpClose').onclick = () => veil('helpVeil', false);
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
   const SIZES = [
     ['small', 0.85],
@@ -4529,6 +4755,7 @@
   };
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
+    SCORCH = new THREE.Color(0xb8763a),
     TIRED = new THREE.Color(0xcdbb8c),
     proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth,
@@ -4677,6 +4904,8 @@
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
     animRail(time);
+    syncFolk(now);
+    animFolk(time);
     placePower();
     for (const el of cluLabels) {
       let x = 0,
@@ -4703,6 +4932,7 @@
           )
             fits.add(t);
     }
+    const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       const v = t.v,
         m = v.mesh.material;
@@ -4719,7 +4949,20 @@
         }
       }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
+      if (heatK > 0.03 && !t.flooded && (t.terrain === 'meadow' || t.terrain === 'forest' || t.terrain === 'marsh'))
+        m.color.lerp(SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.85, t.poll * 1.5));
+      if ((t.scar || t.waste) && !t.flooded) {
+        if (!v.crack) {
+          v.crack = new THREE.Mesh(crackGeo, crackMat());
+          v.crack.rotation.x = -Math.PI / 2;
+          v.crack.rotation.z = hash(t, 9) * 6.28;
+          v.crack.renderOrder = 3;
+          world.add(v.crack);
+        }
+        v.crack.visible = true;
+        v.crack.position.set(t.x, topY(t) + 0.012, t.z);
+      } else if (v.crack) v.crack.visible = false;
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
@@ -5055,6 +5298,9 @@
     pick(t) {
       sel = t;
       renderInsp();
+    },
+    get live() {
+      return { trains: trains.length, folk: folk.length, walking: folk.filter(f => !f.stand).length };
     },
     settle() {
       S.settle(st);
