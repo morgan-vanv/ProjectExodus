@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build.js",
     "bots": "node tools/bot.js 3,1,5,7,2,4,6",
-    "test": "node tools/smoke.js"
+    "test": "node tools/smoke.js",
+    "check": "node tools/checks.mjs"
   },
   "devDependencies": {
     "three": "0.128.0"
