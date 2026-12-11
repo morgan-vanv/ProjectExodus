@@ -1577,6 +1577,17 @@
     logLine(text);
     toast(text, kind);
   };
+  // Something earned: what kind of thing, its name, what it gives, and the number if there is one. It stays longer than a plain toast.
+  function reward(kind, title, sub, big) {
+    const box = $('toasts'),
+      el = document.createElement('div');
+    el.className = 'toast won';
+    el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
+    box.prepend(el);
+    while (box.children.length > 4) box.lastChild.remove();
+    setTimeout(() => el.classList.add('out'), 8200);
+    setTimeout(() => el.remove(), 8800);
+  }
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
@@ -1934,16 +1945,14 @@
         decorate(e.tile);
         pulse(e.tile, 0xffcf86);
         pulse(e.tile, 0xffcf86, 0.4);
-        note(
-          `The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`,
-          'warn',
-        );
+        note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Remove it to free its crew.`, 'warn');
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
       } else if (e.type === 'combo') {
         snd('combo');
-        note(`${e.name}: ${e.perk}.`, 'good');
+        logLine(`${e.name}: ${e.perk}.`);
+        reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
         say(`${e.name}!`, 4);
         cluSig = '';
         for (const i of e.tiles) {
@@ -1963,7 +1972,8 @@
       else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
-        note(`Research complete: ${TECH[e.id].name}.`, 'good');
+        logLine(`Research complete: ${TECH[e.id].name}.`);
+        reward('Research complete', TECH[e.id].name, un.length ? `Unlocked: ${un.join(', ')}` : TECH[e.id].blurb);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -2463,7 +2473,7 @@
           'warn',
           spent.length > 1
             ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.`
-            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`,
+            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Remove it.`,
           't' + spent[0].tile.i,
         ]);
     }
@@ -3227,7 +3237,7 @@
       case 'unplugged':
         return 'No power source beside it. Put a water wheel, steam engine or turbine on a tile next to it.';
       case 'spent':
-        return 'The deposit is worked out. Take it down and dig elsewhere.';
+        return 'The deposit is worked out. Remove it and dig elsewhere.';
       case 'waiting':
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
@@ -3396,7 +3406,7 @@
     if (t.platform && t.flooded && !t.b)
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
-      h += `<div class="row"><button class="link" data-a="scrap">Take the platform down (+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))})</button></div>`;
+      h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
     if (t.rail && !t.flooded && !t.b)
       h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
@@ -3410,6 +3420,7 @@
     if (!sel) {
       el.hidden = true;
       el.dataset.h = '';
+      hideSum();
       return;
     }
     el.hidden = false;
@@ -3435,49 +3446,66 @@
     ]
       .filter(Boolean)
       .join(' · ');
-    let h = `<div class="caps">${tag}</div>`;
+    let h = b && !b.gone ? '' : `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type],
         e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
-      if (S.powerNeed(b.type, b.level) > 0) {
-        const want = S.powerNeed(b.type, b.level),
-          from = [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))];
-        h +=
-          b.status === 'unplugged'
-            ? '' // its description already says so, and what to do
-            : b.status === 'nopower'
-              ? `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`
-              : `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`;
-      }
-      if (d.jobs && b.workers > 0)
-        h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
-      h += `<p class="dim">${when}</p>`;
+      const vb = d.jobs ? S.vetBonus(st, b) : 1,
+        made = d.out && !S.SOURCES.includes(b.type),
+        unit = yieldUnit(b.type);
+      // The one number on the card is what the site makes right now. How it adds up is behind a hover; the ground is behind a click.
+      const now = yieldText(b.type, made ? e.val * (b.out || 0) * vb * S.outMult(st, b.type) : e.val);
+      const mx = e.x ? e.x.neighbours * e.x.hub * e.x.cluster : 1,
+        want = S.powerNeed(b.type, b.level),
+        from = want > 0 ? [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))] : [];
+      const chipList = [];
+      if (Math.abs(mx - 1) > 0.004) chipList.push([mx > 1 ? 'amb' : 'bad', `×${+mx.toFixed(2)}`]);
+      if (d.jobs && b.workers > 0 && vb > 1.004)
+        chipList.push(b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% run in`] : ['dim', `running in ${Math.round(b.xp * 100)}%`]);
+      if (e.x && e.x.commute < 0.999) chipList.push(['bad', `−${Math.round((1 - e.x.commute) * 100)}% travel`]);
+      if (t.poll > 0.08) chipList.push(['bad', `fouled ${Math.round(t.poll * 100)}%`]);
+      if (b.status === 'unplugged') chipList.push(['bad', 'ϟ no power']);
+      else if (b.status === 'nopower') chipList.push(['bad', `ϟ ${Math.floor(b.pgot || 0)} of ${want}`]);
       const pips = e.pips.filter(p => !/clears/.test(p.text));
-      if (pips.length)
-        h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
+      sumHtml =
+        `<b>${now ? `${now} ${unit}` : S.nameOf(b)}</b>` +
+        (pips.length
+          ? `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
+          : '<p class="dim">Nothing beside it changes what it makes.</p>') +
+        (d.jobs && b.workers > 0
+          ? `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `Run in: +${Math.round((vb - 1) * 100)}%. A site kept working runs like a well-oiled machine.` : `Running in: ${Math.round(b.xp * 100)}% of the way to +${Math.round(((vb - 1) / Math.max(0.01, b.xp)) * 100)}%. It starts over if the site stands empty.`}</p>`
+          : '') +
+        (made && (b.out || 0) < 0.995 ? `<p class="bad">Working at ${Math.round((b.out || 0) * 100)}% of what it could.</p>` : '') +
+        (want > 0 && b.status !== 'unplugged' && b.status !== 'nopower'
+          ? `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`
+          : '');
+      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2>`;
+      h += `<button class="out" data-a="sum" aria-label="How this adds up">${now ? `<span class="big">${now}</span><span class="unit">${unit}</span>` : '<span class="unit">How this adds up</span>'}</button>`;
+      if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
+      h += `<p>${describe(b)}</p>`;
+      if (b.status === 'nopower')
+        h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
+      if (d.jobs)
+        h += `<div class="row"><span class="caps">Crew</span><button class="step" data-a="less" aria-label="Fewer crew">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More crew">+</button></div>`;
+      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
+        const why = S.whyNotMachine(st, b);
+        h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
+      }
       {
         const u = S.canUpgrade(st, t);
         h +=
           b.level >= S.topLevel(st, b)
             ? ''
-            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
                 const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
                   z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
               })()}</button>`;
       }
-      h += landRow(t);
-      if (d.jobs)
-        h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
-      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
-        const why = S.whyNotMachine(st, b);
-        h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
-      }
-      if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
-      if (kf && b.type !== 'mine') h += consumeRow(t);
-      h += takeRow(t);
-      h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
+      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${groundOpen ? '▾' : '▸'} Ground</button><button class="rm" data-a="raze" title="Remove this site and get back part of what it cost">Remove <small>+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))}</small></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      if (groundOpen)
+        h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
@@ -3517,19 +3545,57 @@
     el.dataset.h = h;
     el.innerHTML = h;
   }
-  let inspHover = false;
+  let inspHover = false,
+    groundOpen = false,
+    sumHtml = '',
+    sumOn = false;
+  // How a site's number adds up: a panel beside the card, shown while the number is pointed at (or tapped).
+  function showSum() {
+    const out = $('insp').querySelector('.out'),
+      tip = $('sumtip');
+    if (!out || !sumHtml) return hideSum();
+    tip.innerHTML = sumHtml;
+    tip.style.display = 'block';
+    const card = $('insp').getBoundingClientRect(),
+      box = tip.getBoundingClientRect(),
+      x = card.right + 10 + box.width < innerWidth ? card.right + 10 : card.left - box.width - 10;
+    tip.style.left = Math.max(8, x) / UI + 'px';
+    tip.style.top = Math.max(8, Math.min(innerHeight - box.height - 8, out.getBoundingClientRect().top)) / UI + 'px';
+    sumOn = true;
+  }
+  function hideSum() {
+    $('sumtip').style.display = 'none';
+    sumOn = false;
+  }
   $('insp').onpointerenter = () => {
     inspHover = true;
   };
   $('insp').onpointerleave = () => {
     inspHover = false;
+    hideSum();
   };
+  $('insp').addEventListener('pointerover', ev => {
+    if (ev.pointerType === 'mouse' && ev.target.closest('.out')) showSum();
+  });
+  $('insp').addEventListener('pointerout', ev => {
+    if (
+      ev.pointerType === 'mouse' &&
+      ev.target.closest('.out') &&
+      !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.out'))
+    )
+      hideSum();
+  });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
     const a = ev.target.closest('[data-a]');
     if (!a || !sel) return;
     const b = sel.b,
       act = a.dataset.a;
+    if (act === 'sum') return sumOn ? hideSum() : showSum();
+    if (act === 'ground') {
+      groundOpen = !groundOpen;
+      return renderInsp();
+    }
     if (act === 'take') {
       const c = S.consumable(st, sel);
       if (c && S.consume(st, sel)) {
@@ -3557,10 +3623,9 @@
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
-      if (act === 'pin') b.pin = !b.pin;
       if (act === 'raze') {
         S.demolish(st, b);
-        logLine(`You take down the ${d.name.toLowerCase()}.`);
+        logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
     S.recompute(st);
@@ -4354,7 +4419,7 @@
     } else if (hover.b && hover.b.type === tool) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
-        ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
+        ? `<b>${DEFS[tool].name}: upgrade to level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
         : `<span class="bad">${ok.why}</span>`;
     } else {
       const ok = S.canPlace(st, tool, hover),
@@ -4986,6 +5051,10 @@
       });
       if (reset) for (const k of Object.keys(PERF)) PERF[k] = 0;
       return o;
+    },
+    pick(t) {
+      sel = t;
+      renderInsp();
     },
     settle() {
       S.settle(st);

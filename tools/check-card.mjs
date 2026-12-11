@@ -1,0 +1,52 @@
+// Browser check: a site's card shows one big number, opens its sum on hover and its ground on a click, and has no priority control.
+export default async function (p, expect) {
+  await p.click('#beginBtn');
+  await p.waitForTimeout(300);
+  await p.click('#mapGo');
+  await p.evaluate(() => window.__tidefall.settle());
+  await p.waitForTimeout(400);
+  const made = await p.evaluate(() => {
+    const T = window.__tidefall,
+      { st, S } = T;
+    for (const k of Object.keys(st.res)) st.res[k] = 3000;
+    const t = st.list.find(x => S.canPlace(st, 'farm', x).ok && S.nbrs(st, x).some(n => n && n.b && n.b.type === 'habitat'));
+    if (!t) return null;
+    S.place(st, 'farm', t);
+    st.res.food = 20;
+    S.recompute(st);
+    for (let i = 0; i < 40; i++) S.tick(st, 0.25);
+    T.pick(t);
+    return t.i;
+  });
+  expect(made !== null, 'a farm could be placed beside a home');
+  await p.waitForTimeout(500);
+  const card = await p.evaluate(() => {
+    const el = document.getElementById('insp');
+    return {
+      text: el.innerText,
+      big: (el.querySelector('.out .big') || {}).textContent || '',
+      rm: !!el.querySelector('button.rm[data-a=raze]'),
+    };
+  });
+  console.log(JSON.stringify(card));
+  expect(+card.big > 0, 'the card leads with what the site makes: ' + card.big);
+  expect(card.rm && /Remove/.test(card.text), 'removing is a button called Remove');
+  expect(!/Priority|Staff first|Take it down|veteran/i.test(card.text), 'no priority, no old wording on the card');
+  expect(!/Ground level/.test(card.text), 'the ground is not on the card until asked for');
+  await p.hover('#insp .out');
+  await p.waitForTimeout(200);
+  const sum = await p.evaluate(() => {
+    const el = document.getElementById('sumtip');
+    return { on: getComputedStyle(el).display !== 'none', text: el.innerText };
+  });
+  expect(sum.on && /a minute/.test(sum.text), 'pointing at the number shows how it adds up: ' + sum.text.slice(0, 80));
+  await p.screenshot({ path: 'card-1.png' });
+  await p.click('#insp [data-a=ground]');
+  await p.waitForTimeout(200);
+  const g = await p.evaluate(() => document.getElementById('insp').innerText);
+  expect(/Ground level/.test(g), 'clicking Ground opens the tile under the site');
+  await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
+  await p.waitForTimeout(900);
+  expect(await p.evaluate(() => !!document.querySelector('.toast.won')), 'finishing research raises a reward toast');
+  await p.screenshot({ path: 'card-2.png' });
+}

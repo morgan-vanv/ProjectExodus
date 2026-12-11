@@ -1009,7 +1009,7 @@
       era: 2,
       side: 'society',
       row: 1,
-      pre: ['schooling'],
+      pre: ['commons'],
       cost: { know: 100, food: 60 },
       time: 16,
       blurb: 'Children arrive sooner when there is room and food.',
@@ -1249,14 +1249,14 @@
     },
     schooling: {
       name: 'Schooling',
-      era: 1,
+      era: 2,
       side: 'society',
-      row: 1,
-      pre: ['carpentry'],
-      cost: { know: 50 },
-      time: 12,
+      row: 2,
+      pre: ['commons'],
+      cost: { know: 100 },
+      time: 16,
       blurb:
-        'Crews learn their work twice as fast and a seasoned crew is worth more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.',
+        'A site runs in twice as fast, and a site that is run in is worth more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.',
     },
     apartments: {
       name: 'Urbanism',
@@ -1373,12 +1373,12 @@
     },
     commons: {
       name: 'Commons',
-      era: 2,
+      era: 1,
       side: 'society',
-      row: 2,
-      pre: ['schooling'],
-      cost: { know: 100, timber: 60 },
-      time: 16,
+      row: 1,
+      pre: ['carpentry'],
+      cost: { know: 50, timber: 40 },
+      time: 12,
       blurb:
         'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub, which lifts the crews and the homes beside it. People will walk two tiles to work, not one.',
     },
@@ -1401,7 +1401,8 @@
       pre: ['commons'],
       cost: { know: 180, food: 80 },
       time: 20,
-      blurb: 'A seasoned crew is worth twice as much: the bonus for keeping a site staffed doubles. People will walk three tiles to work.',
+      blurb:
+        'A site that is run in is worth twice as much: the bonus for keeping a site working doubles. People will walk three tiles to work.',
     },
     arcology: {
       name: 'Arcologies',
@@ -1931,7 +1932,7 @@
         },
         {
           label: 'Work it carefully',
-          note: 'Mines work a tenth better for two minutes, and the crew here comes out of it seasoned.',
+          note: 'Mines work a tenth better for two minutes, and this mine comes out of it run in.',
           run(st, t) {
             if (t.b) t.b.xp = Math.min(1, t.b.xp + 0.5);
             addBuff(st, 'Rich seam', 120, { mine: 1.1 });
@@ -4732,13 +4733,7 @@
   function workOrder(st) {
     return st.bld
       .filter(b => DEFS[b.type].jobs)
-      .sort(
-        (a, b) =>
-          (b.pin ? 1 : 0) - (a.pin ? 1 : 0) ||
-          st.prio[b.type] - st.prio[a.type] ||
-          FILL_ORDER.indexOf(a.type) - FILL_ORDER.indexOf(b.type) ||
-          a.id - b.id,
-      );
+      .sort((a, b) => st.prio[b.type] - st.prio[a.type] || FILL_ORDER.indexOf(a.type) - FILL_ORDER.indexOf(b.type) || a.id - b.id);
   }
   // Work out every cluster on the island, and tell the player when one forms or grows.
   function findCombos(st) {
