@@ -17,7 +17,7 @@ export default async function (p, expect) {
     const d = S.hexDist,
       hab = st.bld.find(b => b.type === 'habitat'),
       open = x => x && !x.b && !x.flooded && !x.river && !x.sapling && !x.feat && (x.terrain === 'meadow' || x.terrain === 'barren');
-    const A = S.nbrs(st, hab.tile).find(open),
+    const A = st.list.filter(open).sort((a, b) => d(a, hab.tile) - d(b, hab.tile))[0],
       sa = S.place(st, 'station', A);
     let x = A,
       laid = 0;
@@ -44,7 +44,15 @@ export default async function (p, expect) {
     T.setTool('farm');
     return { stations: !!(sa && sb), laid, line: S.lineOf(st, sa).length };
   });
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(700);
+  const fx = await p.evaluate(() => [...document.querySelectorAll('#labels .floatf')].map(e => e.textContent));
+  console.log('floaters:', fx.join(' | '));
+  expect(
+    fx.some(x => /Line open: 2 stations/.test(x)),
+    'opening a line is announced on the map: ' + fx.join(' | '),
+  );
+  await p.screenshot({ path: 'commute-0.png' });
+  await p.waitForTimeout(900);
   const chips = await p.evaluate(() => ({
     away: document.querySelectorAll('#labels .lab.far').length,
     all: document.querySelectorAll('#labels .lab').length,
@@ -65,4 +73,31 @@ export default async function (p, expect) {
   const card = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/line of 2 stations/i.test(card), 'the station card reports its line: ' + card.slice(0, 160).replace(/\n+/g, ' / '));
   await p.screenshot({ path: 'commute-2.png' });
+  // power: a lab with no source beside it wears a red badge; its card says what to do; tools that need power are marked
+  await p.evaluate(() => {
+    const T = window.__tidefall,
+      { st, S } = T;
+    for (const k of Object.keys(st.res)) st.res[k] = 3000;
+    const spot = st.list.find(t => S.canPlace(st, 'lab', t).ok && !S.nbrs(st, t).some(n => n && n.b));
+    S.place(st, 'lab', spot);
+    T.select(spot);
+  });
+  await p.waitForTimeout(1200);
+  const badge = await p.evaluate(() => ({
+    off: [...document.querySelectorAll('#labels .pbadge.off')].map(e => e.textContent),
+    card: document.getElementById('insp').innerText,
+  }));
+  console.log(JSON.stringify(badge.off));
+  expect(
+    badge.off.some(x => /needs 1/.test(x)) && /No power source beside it/.test(badge.card || ''),
+    'an unpowered lab wears a badge and its card says what to do: ' + JSON.stringify(badge.off),
+  );
+  await p.screenshot({ path: 'commute-3.png' });
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('t');
+  await p.waitForTimeout(400);
+  expect(
+    (await p.evaluate(() => document.querySelectorAll('#tools .tool .pw').length)) >= 1,
+    'tools that need power are marked in the tray',
+  );
 }

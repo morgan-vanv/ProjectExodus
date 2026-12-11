@@ -62,6 +62,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **High-speed rail** (Departure) removes the length limit and widens a station to three tiles. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless power grid.
 - Power sources, sites on the water and homes themselves do not commute.
 - The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
+- **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
 - The placement overlay dims every tile with no homes in reach and marks part-housed tiles with `⌂60%`.
 
 ## Power
@@ -70,6 +71,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - **Substations** join every source and site within their reach into a sub-grid. Every substation within six tiles of another is cabled to it and the whole web is one grid. A new one pays for the cable to the nearest only (10 steel a tile). Power is counted against every substation it crosses, so no more crosses than the weakest on the way can carry.
 - **Clean:** water wheel (2, river only), tidal mill (3 at the coast), dam (10, twice that with Hydroelectrics), wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
 - **Dirty:** steam engine (8), oil-fired plant (20).
+- **Made plain on the map.** A site short of power wears a badge: red "ϟ needs 4" with no source in reach, amber "ϟ 2 of 4" when its sources are spent. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
 
 ## The world
 

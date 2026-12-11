@@ -4141,6 +4141,57 @@
       share = Math.min(1, rooms / crew);
     return { x: WALK.floor + (1 - WALK.floor) * share, rooms, crew, homes, share };
   }
+  // Every run of track that is doing a job: it joins two stations that are one line, or two working warehouses.
+  // Returns [{ tiles: [{ i, d }], stations: [site], wares: [tile] }], with d the number of tiles from the run's first end, for drawing a light that travels along it.
+  function liveTrack(st) {
+    const seen = new Set(),
+      out = [];
+    for (const t0 of st.list) {
+      if (!t0.rail || t0.flooded || seen.has(t0)) continue;
+      const run = [],
+        stations = [],
+        wares = [],
+        todo = [t0];
+      seen.add(t0);
+      while (todo.length) {
+        const t = todo.shift();
+        run.push(t);
+        for (const n of nbrs(st, t)) {
+          if (!n || n.flooded) continue;
+          if (n.rail && !seen.has(n)) {
+            seen.add(n);
+            todo.push(n);
+          }
+          if (n.b && n.b.type === 'station' && liveSite(n.b) && !stations.includes(n.b)) stations.push(n.b);
+          if (isWare(n) && !wares.includes(n)) wares.push(n);
+        }
+      }
+      const people = stations.length > 1 && stations.some(x => lineOf(st, x).length > 1),
+        goods = wares.length > 1;
+      if (!people && !goods) continue;
+      // number the tiles outward from one end, so that a light can run along them
+      const start = people ? stations[0].tile : wares[0],
+        dist = new Map(),
+        q = nbrs(st, start).filter(n => n && run.includes(n));
+      q.forEach(n => dist.set(n, 0));
+      while (q.length) {
+        const t = q.shift();
+        for (const n of nbrs(st, t))
+          if (n && run.includes(n) && !dist.has(n)) {
+            dist.set(n, dist.get(t) + 1);
+            q.push(n);
+          }
+      }
+      out.push({
+        tiles: run.map(t => ({ i: t.i, d: dist.has(t) ? dist.get(t) : 0 })),
+        stations: people ? stations : [],
+        wares: goods ? wares : [],
+        people,
+        goods,
+      });
+    }
+    return out;
+  }
   function network(st, h) {
     if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
@@ -4480,6 +4531,8 @@
       }
       used += got;
       const pf = need > 0 ? got / need : 1;
+      b.pneed = need; // what it asked for and what it got, for the card and the badge over it
+      b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
@@ -5674,6 +5727,7 @@
     walkReach,
     stationReach,
     lineOf,
+    liveTrack,
     homesFor,
     commute,
     commutes,

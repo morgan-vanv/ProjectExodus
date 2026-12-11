@@ -2229,6 +2229,7 @@ for (const id of Object.keys(S.EVENTS)) {
     fill();
     const sb = S.place(st, 'station', B);
     fill();
+    check(S.liveTrack(st).length === 0, 'stations: track that joins nothing is not reported as working');
     check(
       sa && sb && cx() === S.WALK.floor && S.lineOf(st, sa).length === 1,
       'stations: two stations with no track between them are not a line',
@@ -2243,6 +2244,17 @@ for (const id of Object.keys(S.EVENTS)) {
       }
     }
     check(laid === 5, `stations: track can be laid from a station (${laid} of 5 tiles)`);
+    {
+      const live = S.liveTrack(st);
+      check(
+        live.length === 1 &&
+          live[0].people &&
+          live[0].stations.length === 2 &&
+          live[0].tiles.length === 5 &&
+          Math.max(...live[0].tiles.map(x => x.d)) === 4,
+        `stations: the track between them is reported as working, numbered end to end (${JSON.stringify(live.map(l => l.tiles.map(x => x.d)))})`,
+      );
+    }
     check(
       S.lineOf(st, sa).length === 2 && cx() === 1,
       `stations: joined by track, the home at one end houses the site at the other (×${cx()})`,
