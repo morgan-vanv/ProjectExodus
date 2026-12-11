@@ -53,10 +53,10 @@
     umine: { name: 'Uranium mine', cost: { steel: 180, elec: 60 }, jobs: 10, need: 2, out: 'uranium', on: ['peak', 'hill'], tech: 'fission', warm: 0.001, blurb: 'Digs uranium from the seam under a peak, until it is gone.' },
     plantation: { name: 'Tree plantation', cost: { timber: 60 }, jobs: 2, out: 'timber', cool: 0.0005, on: ['meadow', 'barren'], tech: 'forestry', blurb: 'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest, and it cools the world like half a stand of forest for each level.' },
     grove: { name: 'Engineered grove', cost: { timber: 80, elec: 40 }, jobs: 2, out: 'timber', cool: 0.0018, on: ['meadow', 'barren'], tech: 'biotech', blurb: 'Trees bred to grow fast and drink carbon. Three times a plantation\'s timber, and each level cools the world nearly twice as much as a stand of old forest.' },
-    pub: { name: 'Pub', cost: { timber: 80 }, jobs: 2, on: LAND, tech: 'commons', blurb: 'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes a quarter more for each level of the pub, and the habitats beside it are happier. It eats 5 food a minute a level.' },
+    pub: { name: 'Pub', cost: { timber: 80 }, jobs: 4, on: LAND, tech: 'commons', blurb: 'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes +50% for each level of the pub, and the habitats beside it are much happier. It eats 30 food a minute a level, as much as five people.' },
     sawmill: { name: 'Sawmill', cost: { timber: 80 }, jobs: 3, service: true, on: LAND, tech: 'sawmills', blurb: 'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +100% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A storehouse carries this to the sites around the storehouse too.' },
     wheel: { name: 'Water wheel', cost: { timber: 60 }, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry.' },
-    lab: { name: 'Lab', cost: { timber: 80 }, jobs: 2, need: 1, needBy: [1, 4, 9], out: 'know', on: LAND, blurb: 'Produces knowledge for research. Needs a power source beside it, and a great deal more power with each level: 1, then 4, then 9.' },
+    lab: { name: 'Lab', cost: { timber: 80 }, jobs: 4, jobsBy: [4, 8, 16], need: 1, needBy: [1, 4, 9], out: 'know', on: LAND, blurb: 'Produces knowledge for research, the same amount for every person working in it. A crew of 4, then 8, then 16. Needs a power source beside it, and a great deal more power with each level: 1, then 4, then 9.' },
     storehouse: { name: 'Storehouse', cost: { timber: 70 }, need: 1, needBy: [0, 1, 1], on: LAND, blurb: 'Holds 250 more of every stock a level. Every producer touching it makes ×1.35, and every site touching it counts as a neighbour of every other. With Rail it becomes a warehouse (×1.7, takes 1 power, joins others by track); with Logistics, a logistics hub.' },
     mine: { name: 'Mine', cost: { timber: 60 }, jobs: 3, need: 1, hand: true, out: 'ore', on: ['hill'], tech: 'mining', warm: 0.0015, blurb: 'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.' },
     smelter: { name: 'Smelter', cost: { timber: 50, ore: 60 }, jobs: 6, out: 'steel', inp: { ore: 0.45, fuel: 0.12 }, on: LAND, tech: 'smelting', warm: 0.003, blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.' },
@@ -97,7 +97,7 @@
   const DIGS = ['quarry', 'mine', 'pit', 'bore', 'umine']; // sites that work rock: one beside another takes the rock the other would have had
   const SOURCES = ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion'];
   const FIRE = { burner: { p: 8, f: 0.05 }, oilplant: { p: 20, f: 0.12 } }; // engines that burn fuel: power a level, fuel a second a level
-  const PUB = { food: 5 / 60, lift: 25, mood: 0.03, moodMax: 0.15 }; // food a second a level; percent for crews beside it; mood for each habitat beside one
+  const PUB = { food: 30 / 60, lift: 50, mood: 0.05, moodMax: 0.25 }; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 }, FUSION = { p: 150, u: 0.012 };
   const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'pub', 'sawmill', 'well', 'rig', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
   const INDUSTRY = ['well', 'burner', 'kiln', 'pit', 'mine', 'quarry', 'smelter', 'factory', 'refinery', 'cryo'];
@@ -442,7 +442,8 @@
   // the nearest substation with no partner, if one is within a cable's reach of this tile: a new one here would pair with it
   const loneStation = (st, tile) => st.bld.filter(b => b.type === 'substation' && !b.link && b.tile !== tile && hexDist(b.tile, tile) <= CABLE.reach).sort((a, b) => hexDist(a.tile, tile) - hexDist(b.tile, tile))[0] || null;
   const cableCost = (st, tile) => { const a = loneStation(st, tile); return a ? { steel: CABLE.steel * hexDist(a.tile, tile) } : {}; };
-  const crewOf = (st, b) => Math.ceil((DEFS[b.type].jobs || 0) * b.level); // hands a site needs to run in full
+  const jobsAt = (type, level) => { const d = DEFS[type]; return d.jobsBy ? d.jobsBy[Math.min(level, d.jobsBy.length) - 1] : (d.jobs || 0) * level; }; // hands a site of this level needs
+  const crewOf = (st, b) => Math.ceil(jobsAt(b.type, b.level)); // hands a site needs to run in full
   const maxLevel = st => (has(st, 'construction') ? MAXLVL : 2);
   const capOf = (st, r) => RES[r].cap + (r === 'know' ? 0 : levels(st, 'storehouse') * STORE) + (r === 'food' ? 300 * st.clusters.filter(c => c.fam === 'fields' && c.tier >= 2).length : 0);
   function gain(st, r, q) { st.res[r] = Math.max(0, Math.min(Math.max(capOf(st, r), st.res[r]), st.res[r] + q)); }
@@ -707,7 +708,8 @@
     } else if (type === 'cryo') {
       val = 0.2 * level;
     } else if (type === 'lab') {
-      val = 0.1 * level;
+      val = 0.1 * jobsAt('lab', level) / jobsAt('lab', 1); // every person in a lab is worth the same
+      if (level > 1) pips.push({ good: true, text: `level ${level}: a crew of ${jobsAt('lab', level)}, each worth as much as the first four` });
     } else if (type === 'habitat') {
       const fw = freshTiles(st, tile), f = ns.filter(liveForest), hab = of('habitat');
       const ind = ns.filter(n => n && n.b && INDUSTRY.includes(n.b.type));
@@ -947,7 +949,7 @@
     if (!canUpgrade(st, tile).ok) return false;
     const b = tile.b;
     pay(st, upgradeCost(st, b));
-    b.level++; b.cap += DEFS[b.type].jobs || 0;
+    b.cap += jobsAt(b.type, b.level + 1) - jobsAt(b.type, b.level); b.level++;
     st.events.push({ type: 'upgraded', b });
     recompute(st);
     return true;
@@ -1139,7 +1141,7 @@
   function whyNotMachine(st, b) {
     if (!b || !MACHINE.types.includes(b.type)) return 'This work cannot be automated';
     if (!has(st, 'automation')) return 'Needs research: Automation';
-    if ((b.machines + 1) * MACHINE.slotsOf(b.type) > DEFS[b.type].jobs * b.level) return 'No room for another machine. Add a level';
+    if ((b.machines + 1) * MACHINE.slotsOf(b.type) > crewOf(st, b)) return 'No room for another machine. Add a level';
     return missing(st, machineCost(st));
   }
   function buyMachine(st, b) {
@@ -1796,7 +1798,7 @@
       const st = o;
       st.tiles = new Map(); st.events = []; st.pad = null;
       for (const t of st.list) { t.b = null; st.tiles.set(key(t.q, t.r), t); }
-      for (const b of st.bld) { b.tile = st.list[b.ti]; delete b.ti; b.tile.b = b; if (b.type === 'pad') st.pad = b; }
+      for (const b of st.bld) { b.tile = st.list[b.ti]; delete b.ti; b.tile.b = b; if (b.type === 'pad') st.pad = b; if ((b.type === 'lab' || b.type === 'pub') && b.cap === (b.type === 'lab' ? 2 : 2) * b.level) b.cap = jobsAt(b.type, b.level); } // labs and pubs saved before their crews grew
       st.rnd = () => rand(st);
       recompute(st);
       return st;
@@ -1810,6 +1812,6 @@
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,
-    LEVELUP, STORE_NAMES, STORE_TECH, nameOf, tierOfStore, TRACK, SINK, hubWorth, isWare, CHAINS, CHAIN_PCT, chainsOf, chainAt, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
+    LEVELUP, STORE_NAMES, STORE_TECH, nameOf, tierOfStore, TRACK, SINK, hubWorth, isWare, CHAINS, CHAIN_PCT, chainsOf, chainAt, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, jobsAt, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -966,7 +966,7 @@
     let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
     if (d) {
       const facts = [];
-      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobs} a level</span>`);
+      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
       if (d.need) facts.push(`<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
