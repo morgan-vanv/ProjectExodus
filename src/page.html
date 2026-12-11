@@ -231,6 +231,12 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .lab.good{color:var(--ink);border-color:rgba(232,163,61,.5)}
 .lab.best{color:#1a1006;background:var(--amber-hi);border-color:var(--amber-hi);font-weight:700;font-size:13.5px;box-shadow:0 0 12px rgba(255,207,134,.7)}
 .lab.nil{opacity:.45}.lab.poor{opacity:.5}.lab.up{color:var(--good);border-color:var(--good)}
+.lab{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}.lab b{font-weight:inherit}
+.lab span{display:flex;gap:3px;font-size:9.500px;font-weight:600;margin-top:1px;white-space:nowrap}.lab i{font-style:normal}
+.lab.rich{opacity:1;background:rgba(16,13,11,.82);padding:2px 6px 3px;border-color:rgba(241,228,200,.28)}
+.lab .mh{color:#ffd58a}.lab .mc{color:#d9c3ff}.lab .mk{color:#9fd8ff;letter-spacing:-1px}.lab .mk.whole{color:#ffe07a}.lab .mu{color:#9be08a}.lab .md{color:#ff9a8a}
+.lab.best.rich{background:var(--amber-hi)}.lab.best .mh,.lab.best .mc,.lab.best .mk,.lab.best .mu{color:#3a2408}.lab.best .md{color:#a01f10}
+.lab.best b{font-size:15px}.lab.good b{font-size:13px}
 #mapCards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}@media(max-width:760px){#mapCards{grid-template-columns:repeat(2,1fr)}}
 .mapcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid rgba(241,228,200,.16);background:var(--panel)}.mapcard svg{width:100%;height:auto;display:block;background:#1b3038}.mapcard b{font-weight:500;font-size:18px}.mapcard span{font-size:14px;line-height:1.25;color:var(--ink-dim)}.mapcard:hover{border-color:rgba(241,228,200,.4)}.mapcard.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 .badge{min-width:20px;width:auto;padding:0 3px;border-radius:10px}
@@ -391,9 +397,9 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   <div class="caps">Proof of concept, eighth pass</div>
   <h2>Tidefall</h2>
   <p>An untouched island, and nobody on it yet. <b>Nothing here is against you.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
-  <p><b>Pick a building, then read the island.</b> Every spot shows what it would yield there, and the best ones glow. Most of a site's worth comes from what stands beside it, so hover to see the lines. Click a site you already have with the same tool to add a level.</p>
-  <p><b>Everything renewable has a limit.</b> Worked carefully, a forest, herd, shoal or field lasts but gives little. Worked hard, it gives many times more and then it is gone. Ore is finite either way, and industry fouls the ground and water below it.</p>
-  <p><b>Power reaches only the sites right beside its source</b>, so industry has to gather round a wheel or an engine. Neighbour bonuses stack without limit, so a tight cluster is worth far more than its parts. <b>A storehouse is a hub:</b> everything touching it counts as a neighbour of everything else touching it. <b>Three of a family touching make a cluster</b>, with a gift of its own; the Clusters button lists them.</p>
+  <p><b>Pick a building, then read the island.</b> Every spot shows what the site would make there, and under the number, why: ×n for a storehouse, ◆ for a cluster, dots for a chain, ▲ and ▼ for neighbours it would lift or hurt. The best spots for the whole colony glow. Hover for the detail. Click a site you already have with the same tool to add a level.</p>
+  <p><b>Buildings take only what grows back.</b> A foresters camp, pasture, dock or farm lasts for ever and gives a steady trickle. For a lot at once, click the tile and take it by hand: fell the stand, take the herd, fish out the shoal, strip the vein. It is gone for good. Ore is finite either way, and industry fouls the ground and water below it.</p>
+  <p><b>Power reaches only the sites right beside its source.</b> A substation carries it further. <b>Three things multiply each other:</b> good neighbours, a storehouse touching the site, and a cluster of three or five of one family. <b>A chain</b> is a row of production, each step touching the one before, and every step in it makes more. A site on its own is weak; the Clusters button lists what goes with what.</p>
   <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>

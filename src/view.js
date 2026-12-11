@@ -1006,27 +1006,52 @@
   let overlay = [], chips = [], linkGood = new Set(), linkBad = new Set(), linkLines = null, lastHoverKey = '';
   function clearOverlay() { for (const o of overlay) o.el.remove(); overlay = []; clearLinks(); }
   function clearLinks() { for (const c of chips) c.el.remove(); chips = []; linkGood = new Set(); linkBad = new Set(); if (linkLines) { world.remove(linkLines); linkLines = null; } lastHoverKey = ''; }
-  function refreshOverlay() {
-    if (!tool || LW[tool] || !started) { for (const o of overlay) o.el.remove(); overlay = []; return; }
-    const have = new Map(overlay.map(o => [o.t.i, o])), next = [];
-    let best = 0; const vals = [];
+  // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
+  // ×n for a storehouse, ◆ for a cluster, a chain mark with its length, and ▲ / ▼ for neighbours it would lift or hurt.
+  // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
+  let ovSig = '', ovAt = 0, ovCache = [];
+  function overlayData() {
+    const sig = tool + '|' + st.bld.length + '|' + st.bld.reduce((a, b) => a + b.level * 7 + (b.eff || 0), 0) + '|' + Object.keys(st.tech).length + '|' + Math.floor(st.sea * 4), now = performance.now();
+    if (sig === ovSig && now - ovAt < 2000) { for (const d of ovCache) { const same = d.t.b && d.t.b.type === tool; d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok; } return ovCache; }
+    ovSig = sig; ovAt = now; const out = [], isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
-      if (t.flooded !== onWater(tool) || (t.terrain === 'peak' && tool !== 'bore')) continue;
-      const same = t.b && t.b.type === tool;
+      if (t.flooded !== onWater(tool) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
+      const same = !!(t.b && t.b.type === tool);
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
-      const lvl = same ? t.b.level + 1 : 1;
-      const ef = S.effect(st, tool, t, lvl), isSrc = S.SOURCES.includes(tool);
-      const val = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val + 10 * ef.links.length : ef.unplugged ? -1 : ef.val;
-      t._ov = isSrc ? `${Math.round(ef.val)}` : null;
-      vals.push([t, val, same, ok.ok]); if (!same && val > best) best = val;
+      const lvl = same ? t.b.level + 1 : 1, ef = S.effect(st, tool, t, lvl);
+      const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
+      const rip = busy ? S.ripple(st, tool, t, lvl) : [];
+      const up = rip.filter(r => r.pct > 0), down = rip.filter(r => r.pct < 0), lift = rip.reduce((a, r) => a + r.pct, 0);
+      const chain = Math.max(0, ...ef.pips.map(q => { const m = /a chain of (\d)/.exec(q.text || ''); return m ? +m[1] : 0; })), whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
+      const x = ef.x || { neighbours: 1, hub: 1, cluster: 1 };
+      const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
+      out.push({ t, same, ok: ok.ok, own, ef, x, up: up.length, down: down.length, lift, chain, whole, text: same ? '▲' : own === -1 ? 'ϟ' : isSrc ? `${Math.round(ef.val)}` : tool === 'storehouse' ? (own ? `+${own}` : '·') : yieldText(tool, own) || '·' });
     }
-    for (const [t, val, same, ok] of vals) {
-      let o = have.get(t.i);
+    // rank: what the site makes, as a share of the best, plus what it does for the others
+    const top = Math.max(0.0001, ...out.filter(d => !d.same).map(d => Math.max(0, d.own)));
+    for (const d of out) d.score = (d.own <= 0 ? 0 : d.own / top) + d.lift / 100 * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
+    const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
+    for (const d of out) d.rank = d.same ? 'up' : best > 0 && d.score >= best * 0.97 ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
+    return (ovCache = out);
+  }
+  function refreshOverlay() {
+    if (!tool || LW[tool] || !started) { for (const o of overlay) o.el.remove(); overlay = []; ovSig = ''; return; }
+    const have = new Map(overlay.map(o => [o.t.i, o])), next = [];
+    for (const d of overlayData()) {
+      const t = d.t; let o = have.get(t.i);
       if (!o) { const el = document.createElement('div'); $('labels').appendChild(el); o = { t, el }; } else have.delete(t.i);
-      const text = same ? '▲' : val === -1 ? 'ϟ' : t._ov ? t._ov : tool === 'storehouse' ? (val ? `+${val}` : '·') : yieldText(tool, val) || '·';
-      const cls = 'lab' + (same ? ' up' : best > 0 && val >= best * 0.97 ? ' best' : best > 0 && val >= best * 0.72 ? ' good' : val <= 0 ? ' nil' : '') + (ok ? '' : ' poor');
-      if (o.el.textContent !== text) o.el.textContent = text;
+      const marks = [];
+      if (!d.same && d.own > 0) {
+        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
+        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
+        if (d.chain > 1) marks.push(`<i class="mk${d.whole ? ' whole' : ''}" title="chain">${'●'.repeat(d.chain)}</i>`);
+      }
+      if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
+      if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
+      const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '');
+      if (o.html !== html) { o.el.innerHTML = html; o.html = html; }
       if (o.el.className !== cls) o.el.className = cls;
       next.push(o);
     }
@@ -1451,7 +1476,7 @@
         + F.tiers.map((t, i) => `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`).join('') + '</tr>';
     }
     h += '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' + S.CHAIN_PCT + '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' + S.CHAINS.map(c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`).join('') + '</tbody></table>';
-    h += '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour, and half as much again on top. Bonuses stack without limit.</p><div class="pairs">';
+    h += '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
     const seen = new Set();
     for (const [a, b, pct, ta, tb] of S.PAIRS) {
       if (!open(a) || !open(b)) continue;
