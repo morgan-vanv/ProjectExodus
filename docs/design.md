@@ -112,6 +112,8 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **The chronicle** shows its last two lines; the rest opens on request, with times.
 - **The inspector** is a card beside the tile it describes, not a panel in the corner.
 
+- **The research tree** is laid out after Civilization: a few rows tall (three to five, by the window's height) and as wide as it needs to be, so it only scrolls sideways. An era takes as many columns as it needs; each column keeps one row free so that neighbouring columns sit half a row apart. Within an era, projects are ordered by where their prerequisites sit, to keep lines from crossing. Cards are built once and updated in place, and everything around the tree is a fixed height, so pointing at a project moves nothing. Costs show on a card only once it can be researched; the rest is in the panel underneath.
+
 ## Performance
 
 - **Welding.** Everything on a tile that never moves (trees, rocks, flat detail) is welded into one mesh, with colour carried on the mesh. The same is done for the still parts of each building, its level pips and its extras. Moving parts (wheels, smoke, flames, the rocket) stay separate.
