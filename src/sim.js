@@ -199,7 +199,7 @@
     landcare: { name: 'Land care', era: 2, side: 'ecology', row: 0, pre: ['replant'], cost: { know: 100, timber: 40 }, time: 16, blurb: 'Terrace farms onto the hills.' },
     biofuel: { name: 'Biofuel', era: 2, side: 'ecology', row: 1, pre: ['replant'], cost: { know: 100, food: 40 }, time: 16, blurb: 'Unlocks the biofuel still, the clean way to fuel.' },
     electronics: { name: 'Electronics', era: 2, side: 'industry', row: 0, pre: ['steam', 'smelting'], cost: { know: 100, steel: 30 }, time: 16, blurb: 'Unlocks the electronics works.' },
-    drilling: { name: 'Oil drilling', era: 2, side: 'industry', row: 1, pre: ['smelting'], cost: { know: 100, steel: 20 }, time: 16, blurb: 'Finds the oil under land and sea, and unlocks the oil well and the refinery.' },
+    drilling: { name: 'Oil drilling', era: 2, side: 'industry', row: 1, pre: ['smelting'], cost: { know: 100, steel: 20 }, time: 16, blurb: 'Finds the oil under the land, and unlocks the oil well and the refinery.' },
     earthworks: { name: 'Earthworks', era: 2, side: 'industry', row: 2, pre: ['smelting', 'masonry'], cost: { know: 100, stone: 40, steel: 10 }, time: 16, blurb: 'Reshape the island: sea walls, raised ground, canals, and peaks cut down to hills.' },
     rocketry: { name: 'Rocketry', era: 2, side: 'space', row: 1, pre: ['smelting'], cost: { know: 100, steel: 40 }, time: 16, blurb: 'Unlocks the launch pad and the hull.' },
     medicine: { name: 'Medicine', era: 2, side: 'society', row: 1, pre: ['schooling'], cost: { know: 100, food: 60 }, time: 16, blurb: 'Children arrive sooner when there is room and food.' },
@@ -208,7 +208,7 @@
     automation: { name: 'Automation', era: 4, side: 'industry', row: 1, pre: ['substations'], cost: { know: 300, elec: 30 }, time: 26, blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.' },
     offshore: { name: 'Offshore platforms', era: 3, side: 'industry', row: 0, pre: ['electronics', 'drilling'], cost: { know: 180, elec: 15, steel: 20 }, time: 20, blurb: 'Build a platform on open water. An oil rig, a wind turbine or a substation can stand on it.' },
     propulsion: { name: 'Propulsion', era: 3, side: 'space', row: 0, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 20 }, time: 20, blurb: 'Unlocks the propulsion system.' },
-    survey: { name: 'Deep survey', era: 3, side: 'space', row: 1, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 10 }, time: 20, blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.' },
+    survey: { name: 'Deep survey', era: 3, side: 'space', row: 1, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 10 }, time: 20, blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. With Oil power, it finds the oil under the sea bed too.' },
     lifesupport: { name: 'Life support', era: 3, side: 'space', row: 2, pre: ['electronics', 'rocketry'], cost: { know: 180, elec: 30 }, time: 20, blurb: 'Unlocks life support.' },
     arc: { name: 'Arc furnace', era: 4, side: 'industry', row: 0, pre: ['substations'], cost: { know: 300, elec: 30 }, time: 26, blurb: 'Unlocks the electric smelter: steel with no fuel and no smoke.' },
     pumps: { name: 'Sea pumps', era: 3, side: 'ecology', row: 2, pre: ['landcare', 'electronics'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the sea pump, which holds a stretch of coast dry for as long as it runs.' },
@@ -221,7 +221,7 @@
     fusion: { name: 'Fusion', era: 5, side: 'industry', row: 1, pre: ['fission', 'cryo'], cost: { know: 450, elec: 120, helium: 60 }, time: 32, blurb: 'Unlocks the fusion reactor: the most power there is, on helium.' },
     tides: { name: 'Tide mills', era: 1, side: 'ecology', row: 1, pre: ['carpentry'], cost: { know: 50, timber: 30 }, time: 12, blurb: 'Unlocks the tidal mill: steady power from the shallows, for as long as the coast stays where it is.' },
     dams: { name: 'Dams', era: 2, side: 'ecology', row: 2, pre: ['masonry'], cost: { know: 100, stone: 40 }, time: 16, blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.' },
-    oilpower: { name: 'Oil power', era: 3, side: 'industry', row: 1, pre: ['drilling'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier.' },
+    oilpower: { name: 'Oil power', era: 3, side: 'industry', row: 1, pre: ['drilling'], cost: { know: 180, steel: 30 }, time: 20, blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier. With Deep survey, it finds the oil under the sea bed.' },
     reefs: { name: 'Reef building', era: 4, side: 'ecology', row: 2, pre: ['pumps'], cost: { know: 300, steel: 40 }, time: 26, blurb: 'Sink a reef in open water. It becomes a shoal that warm seas cannot kill.' },
     hydro: { name: 'Hydroelectrics', era: 3, side: 'ecology', row: 3, pre: ['dams', 'electronics'], cost: { know: 180, elec: 60, steel: 60 }, time: 20, blurb: 'Every dam gives twice the power.' },
     fission: { name: 'Fission', era: 4, side: 'industry', row: 2, pre: ['survey', 'substations'], cost: { know: 300, elec: 80, steel: 80 }, time: 26, blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.' },
@@ -269,7 +269,7 @@
     wreck: { name: 'A wreck offshore', good: true, tone: 'gift', decision: true, text: 'Something is drifting in on the current, heavy with old cargo.', w: st => goodW(st) * 1.5,
       setup: st => pickTile(st, t => t.terrain === 'sea' && !t.feat && nbrs(st, t).some(n => n && n.terrain !== 'sea' && !n.flooded)),
       options: [
-        { label: 'Strip it where it lies', note: st => `+${sc(st, 70)} timber now. Its oil fouls the water around it, and any shoal there.`, run(st, t) { give(st, 'timber', sc(st, 70)); if (t) { t.poll = Math.min(1, t.poll + 0.6); for (const n of nbrs(st, t)) if (n && isWater(n)) n.poll = Math.min(1, n.poll + 0.35); } } },
+        { label: 'Strip it where it lies', note: st => `+${sc(st, 70)} timber now. Its oil fouls the water around it, and any shoal there.`, run(st, t) { give(st, 'timber', sc(st, 70)); if (t) { t.poll = Math.min(1, t.poll + 0.6); for (const n of nbrs(st, t)) if (n && isWater(n)) { n.poll = Math.min(1, n.poll + 0.35); if (n.flooded) n.slick = Math.min(1, (n.slick || 0) + 0.35); } } } },
         { label: 'Tow it in and study it', note: st => `+${sc(st, 30)} timber and +${sc(st, 25)} knowledge. The crews are slowed for a minute.`, run(st) { give(st, 'timber', sc(st, 30)); give(st, 'know', sc(st, 25)); addBuff(st, 'Hauling the wreck', 60, { all: 0.85 }); } },
         { label: 'Leave it to the sea', note: 'Nothing now. Wrecks make reefs, in time.', run(st, t) { if (t) later(st, 200, 'reef', t.i); } }] },
     whales: { name: 'A pod offshore', good: true, tone: 'gift', decision: true, text: 'Whales are passing the marked water, slow and close in. They follow the fish.', w: st => (count(st, 'dock') + count(st, 'boat') ? goodW(st) * 1.5 : 0),
@@ -594,9 +594,18 @@
   const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission' };
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
   const fishHealth = st => Math.max(0.25, Math.min(1, 1 - (st.warm - 20) / 90));
+  // How pollution moves, once a second. A tile hands on a share of what it holds: mostly downhill, most of all down the river, and evenly across open water.
+  const FOUL = {
+    land: 0.08, sea: 0.12, // the share a tile hands on each second
+    down: 2, level: 1, up: 0.4, river: 8, wet: 2, // how the share is split: by slope, down the river, and into fresh water beside it
+    fade: { land: 0.005, forest: 0.015, marsh: 0.04, sea: 0.012, kelp: 0.06 }, // what a tile cleans of its own each second
+    slickDrift: 0.1, slickFade: 0.004, slickFouls: 0.02, // oil on the water: how fast it spreads, how slowly it goes, and how much it fouls the water under it each second
+  };
   const seaFoul = st => { let p = 0, n = 0; for (const t of st.list) if (t.flooded) { p += t.poll; n++; } return n ? p / n : 0; };
   const shoalWorth = n => (0.3 + 0.7 * n.stock) * (1 - Math.min(0.8, n.poll * 1.5));
-  const knownFeat = (st, t) => (t && t.feat && (!featTech[t.feat] || has(st, featTech[t.feat])) ? t.feat : null);
+  const SEA_OIL = ['survey', 'oilpower']; // the oil under the sea bed is found only once both are known
+  const seaOil = t => !!t && t.feat === 'oil' && t.terrain === 'sea';
+  const knownFeat = (st, t) => (!t || !t.feat ? null : seaOil(t) ? (SEA_OIL.every(id => has(st, id)) ? 'oil' : null) : !featTech[t.feat] || has(st, featTech[t.feat]) ? t.feat : null);
   const liveForest = n => !!n && !n.flooded && n.terrain === 'forest';
   function nearRiver(st, t) { return nbrs(st, t).some(n => fresh(n) && !n.flooded); }
   const upstream = (st, tile) => st.list.find(t => t.river && t.down === tile.i && t.terrain !== 'lake' && !t.flooded) || null;
@@ -858,7 +867,7 @@
     if (INDUSTRY.includes(type)) {
       const hab = beside('habitat');
       if (hab.length) { pips.push({ good: false, text: `crowds ${hab.length} habitat${hab.length > 1 ? 's' : ''}` }); for (const n of hab) links.push({ i: n.i, good: false }); }
-      pips.push({ good: false, text: 'pollutes this ground and what lies below it' });
+      pips.push({ good: false, text: 'pollutes this ground, and it spreads: downhill, down the river and out to sea' });
     }
     if (tile.terrain === 'forest') pips.push({ good: false, text: 'clears this forest' });
     if (producer && level > 1) { val *= LEVELUP[level - 1] / level; pips.unshift({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the work of level 1, with ${level} crews` }); }
@@ -1414,7 +1423,7 @@
     st.events.push({ type: 'death', n, cause });
   }
 
-  // Stocks grow back when they are left alone, and pollution creeps downhill and down the river.
+  // Stocks grow back when they are left alone, and pollution spreads: see FOUL.
   function tickLand(st, dt) {
     for (const t of st.list) {
       if (t.terrain === 'forest' && !t.flooded) {
@@ -1431,16 +1440,25 @@
     st.timers.poll += dt;
     if (st.timers.poll < 1) return;
     st.timers.poll -= 1;
-    const add = new Float32Array(st.list.length);
+    const add = new Float32Array(st.list.length), oil = new Float32Array(st.list.length);
     for (const t of st.list) {
-      if (t.poll < 0.01) { t.poll = 0; continue; }
-      const outs = nbrs(st, t).filter(n => n && n.elev <= t.elev);
-      let total = 0; const w = outs.map(n => { const k = n.i === t.down ? 5 : 1; total += k; return k; });
-      const flow = t.poll * 0.06;
+      const wet = t.terrain === 'sea' || t.flooded;
+      if (t.slick > 0) { // oil sits on the water, drifts to the open water around it, fouls what is under it, and goes slowly
+        const outs = nbrs(st, t).filter(n => n && (n.terrain === 'sea' || n.flooded)), flow = outs.length ? t.slick * FOUL.slickDrift : 0;
+        for (const n of outs) oil[n.i] += flow / outs.length;
+        t.slick = (t.slick - flow) * (1 - (t.kelp ? FOUL.fade.kelp : FOUL.slickFade)); t.poll = Math.min(1, t.poll + t.slick * FOUL.slickFouls);
+        if (t.slick < 0.01 || !wet) t.slick = 0;
+      }
+      if (t.poll < 0.002) { t.poll = 0; continue; }
+      const outs = nbrs(st, t).filter(n => n && !(wet && !(n.terrain === 'sea' || n.flooded))); // the sea does not foul the land
+      let total = 0;
+      const w = outs.map(n => { const k = wet ? 1 : (n.i === t.down ? FOUL.river : n.elev < t.elev ? FOUL.down : n.elev === t.elev ? FOUL.level : FOUL.up) * (n.i !== t.down && (n.river || n.terrain === 'lake') ? FOUL.wet : 1); total += k; return k; });
+      const flow = t.poll * (wet ? FOUL.sea : FOUL.land);
       if (total > 0) { outs.forEach((n, k) => { add[n.i] += flow * w[k] / total; }); t.poll -= flow; }
       if (t.waste) { t.poll = Math.max(t.poll, 0.8); continue; }
-      t.poll *= t.terrain === 'forest' ? 0.985 : t.terrain === 'sea' || t.flooded ? 0.97 : 0.995;
+      t.poll *= 1 - (t.kelp ? FOUL.fade.kelp : t.terrain === 'marsh' ? FOUL.fade.marsh : t.terrain === 'forest' && !wet ? FOUL.fade.forest : wet ? FOUL.fade.sea : FOUL.fade.land);
     }
+    for (const t of st.list) if (oil[t.i]) t.slick = Math.min(1, (t.slick || 0) + oil[t.i]);
     for (const t of st.list) if (add[t.i]) t.poll = Math.min(1, t.poll + add[t.i]);
   }
   // How people feel. It moves their output by a quarter either way, and decides whether children come or people leave.
@@ -1493,7 +1511,7 @@
     }
   }
   function ignite(st, t, already) { t.burn = 12; st.fire = already; st.events.push({ type: 'redraw', tile: t }); }
-  function slick(st, c, reach, amount) { st.stats.spills++; for (const t of st.list) if (t.flooded && Math.hypot(t.x - c.x, t.z - c.z) < reach) { t.poll = Math.min(1, t.poll + (t === c ? 1 : amount)); if (t.feat === 'shoal') t.stock *= 0.5; } st.events.push({ type: 'spill', tile: c }); }
+  function slick(st, c, reach, amount) { st.stats.spills++; for (const t of st.list) if (t.flooded && Math.hypot(t.x - c.x, t.z - c.z) < reach) { t.poll = Math.min(1, t.poll + (t === c ? 1 : amount)); t.slick = Math.min(1, (t.slick || 0) + (t === c ? 1 : amount)); if (t.feat === 'shoal') t.stock *= 0.5; } st.events.push({ type: 'spill', tile: c }); }
   function cleanRiver(st) { for (const t of st.list) if (t.river || t.terrain === 'lake') t.poll *= 0.15; }
   function dropPasture(st, t) { const b = t.b; if (b && b.type === 'pasture') { for (const [r, q] of Object.entries(refund(b, st))) gain(st, r, Math.floor(q)); removeBuilding(st, b); st.events.push({ type: 'removed', b }); } }
   function pickEvent(st) {
@@ -1806,7 +1824,7 @@
   function serialize(st) {
     const o = {};
     for (const k of Object.keys(st)) if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo'].includes(k)) o[k] = st[k];
-    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, marsh: t.marsh, kelp: t.kelp, settle: t.settle, rail: t.rail, pumped: t.pumped, reef: t.reef, platform: t.platform, waste: t.waste, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
+    o.list = st.list.map(t => ({ i: t.i, q: t.q, r: t.r, x: t.x, z: t.z, elev: t.elev, terrain: t.terrain, feat: t.feat, river: t.river, flooded: t.flooded, sapling: t.sapling, burn: t.burn, stand: t.stand, soil: t.soil, stock: t.stock, marsh: t.marsh, kelp: t.kelp, settle: t.settle, rail: t.rail, pumped: t.pumped, reef: t.reef, platform: t.platform, slick: t.slick, waste: t.waste, ore: t.ore, poll: t.poll, down: t.down, levee: t.levee, canal: t.canal, ring: t.ring }));
     o.bld = st.bld.map(b => { const c = {}; for (const k of Object.keys(b)) if (k !== 'tile') c[k] = b[k]; c.ti = b.tile.i; return c; });
     return JSON.stringify(o);
   }
@@ -1826,8 +1844,8 @@
 
   G.Sim = {
     LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
-    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, nearStation, stationLinks, gridOf, gridRoutes, cableCost, SETTLE,
-    EMIT, CROWD, ERAS, SOURCES, DIGS, DRAINS, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
+    slick, PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, nearStation, stationLinks, gridOf, gridRoutes, cableCost, SETTLE,
+    EMIT, CROWD, ERAS, SOURCES, DIGS, DRAINS, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, SEA_OIL, seaOil, FOUL, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,
