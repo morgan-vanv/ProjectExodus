@@ -7,9 +7,11 @@
     "build": "node build.js",
     "bots": "node tools/bot.js 3,1,5,7,2,4,6",
     "test": "node tools/smoke.js",
-    "check": "node tools/checks.mjs"
+    "check": "node tools/checks.mjs",
+    "format": "prettier --write src/sim.js src/view.js tools build.js"
   },
   "devDependencies": {
+    "prettier": "3.10.2",
     "three": "0.128.0"
   }
 }

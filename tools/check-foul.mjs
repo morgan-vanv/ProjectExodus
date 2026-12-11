@@ -1,17 +1,67 @@
 // Browser check: sea oil appears on the right research, and fouled ground, fouled water and oil slicks each draw.
 export default async function (p, expect) {
-  await p.click('#beginBtn'); await p.waitForTimeout(300); await p.click('#mapGo'); await p.evaluate(() => window.__tidefall.settle()); await p.waitForTimeout(400);
-  const before = await p.evaluate(() => { const { st, S } = window.__tidefall; st.tech.drilling = true; return st.list.filter(t => S.seaOil(t)).map(t => !!(t.v && t.v.seep)); });
+  await p.click('#beginBtn');
+  await p.waitForTimeout(300);
+  await p.click('#mapGo');
+  await p.evaluate(() => window.__tidefall.settle());
+  await p.waitForTimeout(400);
+  const before = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    st.tech.drilling = true;
+    return st.list.filter(t => S.seaOil(t)).map(t => !!(t.v && t.v.seep));
+  });
   expect(before.length > 0 && before.every(x => !x), `sea oil is hidden before the research (${before.length} fields)`);
-  await p.evaluate(() => { const { st, S } = window.__tidefall; st.res.know = 5000; st.res.elec = 500; st.res.steel = 500; for (const id of ['smelting', 'electronics', 'rocketry', 'mining', 'masonry', 'charcoal', 'steam']) st.tech[id] = true; st.tech.survey = true; S.queueResearch(st, 'oilpower'); });
-  for (let i = 0; i < 40; i++) { await p.waitForTimeout(1000); if (await p.evaluate(() => !!window.__tidefall.st.tech.oilpower)) break; }
+  await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    st.res.know = 5000;
+    st.res.elec = 500;
+    st.res.steel = 500;
+    for (const id of ['smelting', 'electronics', 'rocketry', 'mining', 'masonry', 'charcoal', 'steam']) st.tech[id] = true;
+    st.tech.survey = true;
+    S.queueResearch(st, 'oilpower');
+  });
+  for (let i = 0; i < 40; i++) {
+    await p.waitForTimeout(1000);
+    if (await p.evaluate(() => !!window.__tidefall.st.tech.oilpower)) break;
+  }
   await p.waitForTimeout(600);
-  const after = await p.evaluate(() => { const { st, S } = window.__tidefall; return st.list.filter(t => S.seaOil(t)).map(t => !!(t.v && t.v.seep)); });
-  expect(after.length > 0 && after.every(x => x), `sea oil is drawn once Deep survey and Oil power are known (${after.filter(x => x).length} of ${after.length})`);
-  const seen = await p.evaluate(() => { const { st, S } = window.__tidefall; const land = st.list.filter(t => !t.flooded && t.terrain === 'meadow' && !t.river)[8], sea = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[5], sea2 = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[40];
-    land.poll = 1; land.waste = true; sea.poll = 1; S.slick(st, sea2, 1.2, 0.5); for (let i = 0; i < 60; i++) { S.tick(st, 0.25); sea.poll = Math.max(sea.poll, 0.8); } window.__foul = [land.i, sea.i, sea2.i]; return true; });
+  const after = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    return st.list.filter(t => S.seaOil(t)).map(t => !!(t.v && t.v.seep));
+  });
+  expect(
+    after.length > 0 && after.every(x => x),
+    `sea oil is drawn once Deep survey and Oil power are known (${after.filter(x => x).length} of ${after.length})`,
+  );
+  const seen = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    const land = st.list.filter(t => !t.flooded && t.terrain === 'meadow' && !t.river)[8],
+      sea = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[5],
+      sea2 = st.list.filter(t => t.terrain === 'sea' && !t.feat && S.nbrs(st, t).every(n => n && n.terrain === 'sea'))[40];
+    land.poll = 1;
+    land.waste = true;
+    sea.poll = 1;
+    S.slick(st, sea2, 1.2, 0.5);
+    for (let i = 0; i < 60; i++) {
+      S.tick(st, 0.25);
+      sea.poll = Math.max(sea.poll, 0.8);
+    }
+    window.__foul = [land.i, sea.i, sea2.i];
+    return true;
+  });
   await p.waitForTimeout(2500);
-  const drawn = await p.evaluate(() => { const { st } = window.__tidefall, [a, b, c] = window.__foul.map(i => st.list[i]); return { stain: a.v.foul.visible, murk: b.v.foul.visible, slick: !!(c.v.slick && c.v.slick.visible), spread: window.__tidefall.S.nbrs(st, a).filter(n => n && n.v.foul.visible).length }; });
-  console.log(JSON.stringify(drawn)); expect(drawn.stain && drawn.murk && drawn.slick, 'fouled ground, fouled water and an oil slick are each drawn'); expect(drawn.spread >= 2, `the stain has spread to the ground around it (${drawn.spread} tiles)`);
+  const drawn = await p.evaluate(() => {
+    const { st } = window.__tidefall,
+      [a, b, c] = window.__foul.map(i => st.list[i]);
+    return {
+      stain: a.v.foul.visible,
+      murk: b.v.foul.visible,
+      slick: !!(c.v.slick && c.v.slick.visible),
+      spread: window.__tidefall.S.nbrs(st, a).filter(n => n && n.v.foul.visible).length,
+    };
+  });
+  console.log(JSON.stringify(drawn));
+  expect(drawn.stain && drawn.murk && drawn.slick, 'fouled ground, fouled water and an oil slick are each drawn');
+  expect(drawn.spread >= 2, `the stain has spread to the ground around it (${drawn.spread} tiles)`);
   await p.screenshot({ path: 'foul-1.png' });
 }

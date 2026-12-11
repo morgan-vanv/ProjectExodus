@@ -1,62 +1,181 @@
 (function () {
-  const S = Sim, $ = id => document.getElementById(id);
+  const S = Sim,
+    $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
-  const H = 0.42, BOT = -1.6, SAVE_KEY = 'tidefall-save-v13', BEST_KEY = 'tidefall-best-v3', MAP_KEY = 'tidefall-map', NN = S.R + S.SEA, WIDE = (NN + 0.8) / 7.8;
+  const H = 0.42,
+    BOT = -1.6,
+    SAVE_KEY = 'tidefall-save-v13',
+    BEST_KEY = 'tidefall-best-v3',
+    MAP_KEY = 'tidefall-map',
+    NN = S.R + S.SEA,
+    WIDE = (NN + 0.8) / 7.8;
   const ICON = {
-    habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5', farm: 'M3 8h18M3 12h18M3 16h18M3 20h18', camp: 'M12 3l7 11H5Z M12 14v7',
-    pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18', dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+    habitat: 'M4 11 12 4l8 7v9H4Z M10 20v-5h4v5',
+    farm: 'M3 8h18M3 12h18M3 16h18M3 20h18',
+    camp: 'M12 3l7 11H5Z M12 14v7',
+    pasture: 'M3 9v10M9 9v10M15 9v10M21 9v10M3 12h18M3 16h18',
+    dock: 'M3 10h14v4H3ZM7 14v6M13 14v6M2 21c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
     wheel: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7',
-    mine: 'M3 19 9 8l4 6 3-4 5 9Z', pit: 'M3 20h18M6 20 12 6l6 14M9 13h6M12 6V3', kiln: 'M5 20V12a7 7 0 0 1 14 0v8ZM10 20v-4h4v4M12 5V2', arc: 'M4 20V10h16v10ZM13 3 9 11h4l-2 6', smelter: 'M4 20V11l5 3v-3l5 3V5h4v15Z', factory: 'M7 7h10v10H7ZM10 10h4v4h-4ZM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
-    burner: 'M13 2 5 14h6l-1 8 8-12h-6Z', turbine: 'M12 12v9M12 12V3M12 12l8 4M12 12l-8 4', storehouse: 'M3 10 12 4l9 6v10H3Z M8 20v-6h8v6M8 17h8',
-    lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3', refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
-    still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6', pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
+    mine: 'M3 19 9 8l4 6 3-4 5 9Z',
+    pit: 'M3 20h18M6 20 12 6l6 14M9 13h6M12 6V3',
+    kiln: 'M5 20V12a7 7 0 0 1 14 0v8ZM10 20v-4h4v4M12 5V2',
+    arc: 'M4 20V10h16v10ZM13 3 9 11h4l-2 6',
+    smelter: 'M4 20V11l5 3v-3l5 3V5h4v15Z',
+    factory: 'M7 7h10v10H7ZM10 10h4v4h-4ZM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
+    burner: 'M13 2 5 14h6l-1 8 8-12h-6Z',
+    turbine: 'M12 12v9M12 12V3M12 12l8 4M12 12l-8 4',
+    storehouse: 'M3 10 12 4l9 6v10H3Z M8 20v-6h8v6M8 17h8',
+    lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3',
+    refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
+    still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6',
+    pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
-    capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2', pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4', seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
-    tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8', dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4', oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3', reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3', reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
-    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8', plantation: 'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9', grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2', fusion: 'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2', pub: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5M9 11h6M16 4v3', sawmill: 'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200', kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5', platform: 'M3 21c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M4 10h16v3H4zM7 13v6M17 13v6M12 13v6M9 10V6h6v4',
-    substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18', reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3', rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
-    quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13', bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4', cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
-    marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2', levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
-    boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0', well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2', rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
-    fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3', canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6', level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
+    capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2',
+    pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4',
+    seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
+    tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8',
+    dam: 'M3 20h18M7 20L9 5h6l2 15M3 9c2-1.500 3-1.500 5 0M10 13h4M10 16.500h4',
+    oilplant: 'M3 20h18M5 20V10h8v10M15 20V4h4v16M7 14h4M17 4c0-1.500 1.500-1.500 1.500-3',
+    reactor: 'M4 20h16M6 20c0-7 2-8 2-14h8c0 6 2 7 2 14M9 6V4h6v2M12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+    umine: 'M3 20h18M6 20l6-14 6 14M12 12a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3ZM12 6V3',
+    reef: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 15V9M8 9L6 7M8 11l2-2M15 15V7M15 10l2-2M15 12l-2-1.500',
+    greenhouse: 'M3 20h18M5 20v-8l7-6 7 6v8M5 12h14M12 6v14M8.500 12v8M15.500 12v8',
+    plantation:
+      'M3 20h18M6 20v-5M6 15l-2.500-1M6 13l2.500-1.500M6 15V9M12 20v-7M12 13l-2.500-1.500M12 11l2.500-1.500M12 13V6M18 20v-5M18 15l-2.500-1M18 13l2.500-1.500M18 15V9',
+    grove: 'M3 20h18M8 20v-6M8 14a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7ZM16 20v-4M16 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM12 4v2M11 5h2',
+    fusion:
+      'M4 20h16M12 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 13.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM12 3v2M12 17v3M5 11H3M21 11h-2',
+    pub: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-5h6v5M9 11h6M16 4v3',
+    sawmill:
+      'M3 20h18M5 20v-7l7-4 7 4v7M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 11v6M9 14h6M9.900 11.900l4.200 4.200M14.100 11.900l-4.200 4.200',
+    kelp: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 17c-2-3 2-5 0-8s2-4 0-6M15 17c2-3-2-5 0-8s-1-3 0-5',
+    platform: 'M3 21c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0M4 10h16v3H4zM7 13v6M17 13v6M12 13v6M9 10V6h6v4',
+    substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18',
+    reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3',
+    rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
+    quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13',
+    bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4',
+    cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
+    marsh: 'M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M7 17V8M12 17V5M17 17V9M6 8h2M11 5h2M16 9h2',
+    levee: 'M3 20h18M5 20l3-9h8l3 9M2 14c2-1.5 3-1.5 4 0',
+    boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
+    well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2',
+    rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
+    fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
+    canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
+    level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
-  const TERRAIN = { meadow: 'Meadow', forest: 'Forest', hill: 'Hills', peak: 'Peak', barren: 'Parched ground', sea: 'Open sea', lake: 'Pond', marsh: 'Marsh' };
-  const FEAT = { herd: 'A herd grazes here', vein: 'An ore vein', shoal: 'A shoal of fish', coal: 'A coal seam', helium: 'A helium pocket', uranium: 'A uranium seam', oil: 'Oil' };
-  const COLOR = { meadow: 0x86ab5c, forest: 0x557f49, hill: 0xa3956c, peak: 0x8b8a91, barren: 0xc0a56f, sea: 0x3f6f78, lake: 0x6d6753, marsh: 0x6f8f5a };
-  const RCOL = { food: '#a6d382', timber: '#d0a079', ore: '#b9b0a3', steel: '#9fc2d6', elec: '#7fe0d8', fuel: '#f0b040', know: '#c9a3f5', stone: '#cfcabb', helium: '#bfe8ff', uranium: '#b6f06a', propellant: '#f58fb0', oil: '#8f8496' };
+  const TERRAIN = {
+    meadow: 'Meadow',
+    forest: 'Forest',
+    hill: 'Hills',
+    peak: 'Peak',
+    barren: 'Parched ground',
+    sea: 'Open sea',
+    lake: 'Pond',
+    marsh: 'Marsh',
+  };
+  const FEAT = {
+    herd: 'A herd grazes here',
+    vein: 'An ore vein',
+    shoal: 'A shoal of fish',
+    coal: 'A coal seam',
+    helium: 'A helium pocket',
+    uranium: 'A uranium seam',
+    oil: 'Oil',
+  };
+  const COLOR = {
+    meadow: 0x86ab5c,
+    forest: 0x557f49,
+    hill: 0xa3956c,
+    peak: 0x8b8a91,
+    barren: 0xc0a56f,
+    sea: 0x3f6f78,
+    lake: 0x6d6753,
+    marsh: 0x6f8f5a,
+  };
+  const RCOL = {
+    food: '#a6d382',
+    timber: '#d0a079',
+    ore: '#b9b0a3',
+    steel: '#9fc2d6',
+    elec: '#7fe0d8',
+    fuel: '#f0b040',
+    know: '#c9a3f5',
+    stone: '#cfcabb',
+    helium: '#bfe8ff',
+    uranium: '#b6f06a',
+    propellant: '#f58fb0',
+    oil: '#8f8496',
+  };
   const LW = S.LANDWORK;
-  const costHtml = c => Object.entries(c).map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join(' ');
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const costHtml = c =>
+    Object.entries(c)
+      .map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`)
+      .join(' ');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   // ---------- three ----------
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   // Graphics: how many pixels are drawn (the picture is scaled up to the window), whether shadows are cast, and the soft top and bottom edges.
-  const GFX = [['low', 1.3e6, false, false], ['balanced', 3.7e6, true, false], ['high', 9e6, true, true]];
+  const GFX = [
+    ['low', 1.3e6, false, false],
+    ['balanced', 3.7e6, true, false],
+    ['high', 9e6, true, true],
+  ];
   let gfxAt = 1;
-  try { const k = localStorage.getItem('tidefall-gfx'); if (k !== null && +k >= 0 && +k < GFX.length) gfxAt = +k; } catch (e) { /* no storage */ }
-  const pixelRatio = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1); return Math.max(0.5, Math.min(dpr, Math.sqrt(GFX[gfxAt][1] / Math.max(1, w * h)))); };
+  try {
+    const k = localStorage.getItem('tidefall-gfx');
+    if (k !== null && +k >= 0 && +k < GFX.length) gfxAt = +k;
+  } catch (e) {
+    /* no storage */
+  }
+  const pixelRatio = () => {
+    const w = canvas.clientWidth || innerWidth,
+      h = canvas.clientHeight || innerHeight,
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+    return Math.max(0.5, Math.min(dpr, Math.sqrt(GFX[gfxAt][1] / Math.max(1, w * h))));
+  };
   renderer.setPixelRatio(pixelRatio());
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 320);
   const cam = { theta: 0.55, phi: 0.9, dist: 56, target: new THREE.Vector3(0, 1.1, 0.8) };
   function placeCam() {
-    camera.position.set(cam.target.x + cam.dist * Math.sin(cam.phi) * Math.sin(cam.theta), cam.target.y + cam.dist * Math.cos(cam.phi), cam.target.z + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta));
+    camera.position.set(
+      cam.target.x + cam.dist * Math.sin(cam.phi) * Math.sin(cam.theta),
+      cam.target.y + cam.dist * Math.cos(cam.phi),
+      cam.target.z + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta),
+    );
     camera.lookAt(cam.target);
   }
-  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5); scene.add(hemi);
-  const HEMI0 = new THREE.Color(0xfff0d8), HEMI1 = new THREE.Color(0xffb27a);
+  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5);
+  scene.add(hemi);
+  const HEMI0 = new THREE.Color(0xfff0d8),
+    HEMI1 = new THREE.Color(0xffb27a);
   const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
-  sun.position.set(11, 18, 8); sun.castShadow = true;
+  sun.position.set(11, 18, 8);
+  sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 60 });
   sun.shadow.bias = -0.0015;
   scene.add(sun);
-  const SUN0 = new THREE.Color(0xffdfae), SUN1 = new THREE.Color(0xff8a5c);
+  const SUN0 = new THREE.Color(0xffdfae),
+    SUN1 = new THREE.Color(0xff8a5c);
 
   const mats = new Map();
-  const mat = c => { let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0, flatShading: true }); m.userData.plain = true; mats.set(c, m); } return m; };
+  const mat = c => {
+    let m = mats.get(c);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0, flatShading: true });
+      m.userData.plain = true;
+      mats.set(c, m);
+    }
+    return m;
+  };
   const PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true }); // one material for every plain-coloured part, with the colour carried by the mesh
   const glow = c => new THREE.MeshBasicMaterial({ color: c });
   const riverMat = new THREE.MeshStandardMaterial({ color: 0x58b4e0, roughness: 0.4, metalness: 0, flatShading: true });
@@ -66,31 +185,65 @@
   const capMat = new THREE.MeshBasicMaterial({ colorWrite: false });
   // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
-  const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)), murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)), slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
+  const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
+    murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
+    slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
   const sheenMat = [sheet(0xb57bd6, 0.55), sheet(0x4fd0c0, 0.5), sheet(0xe6c35a, 0.45)];
-  const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }), seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
+  const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }),
+    seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
   const SEEP_RING = new THREE.TorusGeometry(1, 0.035, 5, 28).rotateX(Math.PI / 2);
   const oilMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.15, metalness: 0.6, flatShading: true });
   const pipMat = glow(0xe8a33d);
   const GEO = {
-    hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.ConeGeometry(1, 1, 6), roof: new THREE.ConeGeometry(1, 1, 4),
-    cyl: new THREE.CylinderGeometry(1, 1, 1, 8), rock: new THREE.DodecahedronGeometry(1, 0), dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), puff: new THREE.IcosahedronGeometry(1, 0),
+    hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6),
+    box: new THREE.BoxGeometry(1, 1, 1),
+    cone: new THREE.ConeGeometry(1, 1, 6),
+    roof: new THREE.ConeGeometry(1, 1, 4),
+    cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+    rock: new THREE.DodecahedronGeometry(1, 0),
+    dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    puff: new THREE.IcosahedronGeometry(1, 0),
   };
   function part(parent, geo, material, sx, sy, sz, x, y, z) {
     const m = new THREE.Mesh(GEO[geo], typeof material === 'number' ? mat(material) : material);
-    m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
-    parent.add(m); return m;
+    m.scale.set(sx, sy, sz);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
   }
 
-  let world, water, st, tileMeshes = [], views = new Map(), seaVis = 0.5, seaPrev = 0.5, seaSpeed = 0;
+  let world,
+    water,
+    st,
+    tileMeshes = [],
+    views = new Map(),
+    seaVis = 0.5,
+    seaPrev = 0.5,
+    seaSpeed = 0;
   // climate warnings waiting to be shown, the one on screen, and the ground the sea will take soon (tile -> eta in seconds)
-  let climQ = [], climCur = null, climT = 0, reach = new Map();
-  const SEA0 = new THREE.Color(0x2f86a6), SEA1 = new THREE.Color(0x5e7d5c), PARCH = new THREE.Color(0xc4a265);
-  const tideMat = [0.28, 0.5, 0.8].map(o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }));
-  const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2); RING.rotateX(-Math.PI / 2);
+  let climQ = [],
+    climCur = null,
+    climT = 0,
+    reach = new Map();
+  const SEA0 = new THREE.Color(0x2f86a6),
+    SEA1 = new THREE.Color(0x5e7d5c),
+    PARCH = new THREE.Color(0xc4a265);
+  const tideMat = [0.28, 0.5, 0.8].map(
+    o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }),
+  );
+  const RING = new THREE.RingGeometry(0.8, 0.95, 6, 1, Math.PI / 2);
+  RING.rotateX(-Math.PI / 2);
   const FAMCOL = { fields: 0xcfe07a, homes: 0xf2b27a, learning: 0xc9a3f5, metal: 0xa9c4d8, fuel: 0xf0b040, power: 0xfff0a0, sea: 0x7fd0e8 };
-  const cluMat = Object.fromEntries(Object.entries(FAMCOL).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false })]));
-  let cluSig = '', cluLabels = [];
+  const cluMat = Object.fromEntries(
+    Object.entries(FAMCOL).map(([k, c]) => [
+      k,
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false }),
+    ]),
+  );
+  let cluSig = '',
+    cluLabels = [];
   function syncClusters() {
     const sig = st.clusters.map(c => c.fam + c.tier + ':' + c.tiles.join('.')).join('|');
     if (sig === cluSig) return;
@@ -98,77 +251,237 @@
     for (const t of st.list) if (t.v && t.v.clu) t.v.clu.visible = false;
     for (const el of cluLabels) el.remove();
     cluLabels = st.clusters.map(c => {
-      for (const i of c.tiles) { const t = st.list[i]; if (!t.v.clu) { t.v.clu = new THREE.Mesh(RING, cluMat[c.fam]); t.v.clu.renderOrder = 4; world.add(t.v.clu); } t.v.clu.material = cluMat[c.fam]; t.v.clu.visible = true; t.v.clu.position.set(t.x, 0, t.z); }
-      const el = document.createElement('div'); el.className = 'clab'; el.style.setProperty('--c', '#' + FAMCOL[c.fam].toString(16).padStart(6, '0'));
-      el.textContent = c.name; el.title = S.FAMILIES[c.fam].tiers.slice(0, c.tier).map(x => x.perk).join('; ');
-      el.c = c; $('labels').appendChild(el); return el;
+      for (const i of c.tiles) {
+        const t = st.list[i];
+        if (!t.v.clu) {
+          t.v.clu = new THREE.Mesh(RING, cluMat[c.fam]);
+          t.v.clu.renderOrder = 4;
+          world.add(t.v.clu);
+        }
+        t.v.clu.material = cluMat[c.fam];
+        t.v.clu.visible = true;
+        t.v.clu.position.set(t.x, 0, t.z);
+      }
+      const el = document.createElement('div');
+      el.className = 'clab';
+      el.style.setProperty('--c', '#' + FAMCOL[c.fam].toString(16).padStart(6, '0'));
+      el.textContent = c.name;
+      el.title = S.FAMILIES[c.fam].tiers
+        .slice(0, c.tier)
+        .map(x => x.perk)
+        .join('; ');
+      el.c = c;
+      $('labels').appendChild(el);
+      return el;
     });
   }
-  let seed = (Date.now() % 100000) | 0, mapId = 'island';
-  try { const m = localStorage.getItem(MAP_KEY); if (S.MAPS[m]) mapId = m; } catch (e) { /* no storage */ }
+  let seed = (Date.now() % 100000) | 0,
+    mapId = 'island';
+  try {
+    const m = localStorage.getItem(MAP_KEY);
+    if (S.MAPS[m]) mapId = m;
+  } catch (e) {
+    /* no storage */
+  }
   // ---------- choosing a map: every new colony starts here ----------
-  let pickSeed = 0, pickMap = 'island';
-  const MAPCOL = { sea: '#2c4f5a', meadow: '#a8c66c', forest: '#3b7046', hill: '#b08c5a', peak: '#8f8d96', lake: '#58b4e0', barren: '#c0a56f', marsh: '#6f8f5a' };
+  let pickSeed = 0,
+    pickMap = 'island';
+  const MAPCOL = {
+    sea: '#2c4f5a',
+    meadow: '#a8c66c',
+    forest: '#3b7046',
+    hill: '#b08c5a',
+    peak: '#8f8d96',
+    lake: '#58b4e0',
+    barren: '#c0a56f',
+    marsh: '#6f8f5a',
+  };
   function mapSvg(k) {
     const w = S.create(pickSeed, k);
     let h = '';
-    for (const t of w.list) { let pts = ''; for (let c = 0; c < 6; c++) pts += `${(t.x + Math.sin(c * Math.PI / 3) * 0.98).toFixed(2)},${(t.z + Math.cos(c * Math.PI / 3) * 0.98).toFixed(2)} `; h += `<polygon points="${pts}" fill="${t.river ? MAPCOL.lake : MAPCOL[t.terrain]}"/>`; }
+    for (const t of w.list) {
+      let pts = '';
+      for (let c = 0; c < 6; c++)
+        pts += `${(t.x + Math.sin((c * Math.PI) / 3) * 0.98).toFixed(2)},${(t.z + Math.cos((c * Math.PI) / 3) * 0.98).toFixed(2)} `;
+      h += `<polygon points="${pts}" fill="${t.river ? MAPCOL.lake : MAPCOL[t.terrain]}"/>`;
+    }
     return `<svg viewBox="-17 -15 34 30" aria-hidden="true">${h}</svg>`;
   }
   function drawMaps() {
-    $('mapCards').innerHTML = Object.keys(S.MAPS).map(k => `<button class="mapcard${k === pickMap ? ' on' : ''}" data-m="${k}">${mapSvg(k)}<b>${S.MAPS[k].name}</b><span>${S.MAPS[k].blurb}</span></button>`).join('');
+    $('mapCards').innerHTML = Object.keys(S.MAPS)
+      .map(
+        k =>
+          `<button class="mapcard${k === pickMap ? ' on' : ''}" data-m="${k}">${mapSvg(k)}<b>${S.MAPS[k].name}</b><span>${S.MAPS[k].blurb}</span></button>`,
+      )
+      .join('');
     $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`;
   }
   function openMaps(keepSeed) {
-    pickSeed = keepSeed ? seed : ((seed * 7 + 13) % 99991) | 0; pickMap = mapId;
+    pickSeed = keepSeed ? seed : ((seed * 7 + 13) % 99991) | 0;
+    pickMap = mapId;
     $('mapBack').textContent = started && !st.over ? 'Back to this colony' : 'Back';
-    drawMaps(); veil('endVeil', false); veil('intro', false); veil('mapVeil', true);
+    drawMaps();
+    veil('endVeil', false);
+    veil('intro', false);
+    veil('mapVeil', true);
   }
-  $('mapCards').onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; pickMap = b.dataset.m; snd('tick'); for (const c of $('mapCards').children) c.classList.toggle('on', c.dataset.m === pickMap); $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`; };
-  $('mapRoll').onclick = () => { pickSeed = ((pickSeed * 7 + 13) % 99991) | 0; drawMaps(); };
-  $('mapGo').onclick = () => { veil('mapVeil', false); newGame(pickSeed, pickMap); started = true; paused = false; syncCtl(); snd('tick'); };
-  $('mapBack').onclick = () => { veil('mapVeil', false); if (st.over) veil('endVeil', true); else if (!started) veil('intro', true); };
-  let speed = 1, paused = true, started = false, tool = null, sel = null, hover = null, launching = null, acc = 0, saveAcc = 0, drawer = false;
+  $('mapCards').onclick = ev => {
+    const b = ev.target.closest('[data-m]');
+    if (!b) return;
+    pickMap = b.dataset.m;
+    snd('tick');
+    for (const c of $('mapCards').children) c.classList.toggle('on', c.dataset.m === pickMap);
+    $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`;
+  };
+  $('mapRoll').onclick = () => {
+    pickSeed = ((pickSeed * 7 + 13) % 99991) | 0;
+    drawMaps();
+  };
+  $('mapGo').onclick = () => {
+    veil('mapVeil', false);
+    newGame(pickSeed, pickMap);
+    started = true;
+    paused = false;
+    syncCtl();
+    snd('tick');
+  };
+  $('mapBack').onclick = () => {
+    veil('mapVeil', false);
+    if (st.over) veil('endVeil', true);
+    else if (!started) veil('intro', true);
+  };
+  let speed = 1,
+    paused = true,
+    started = false,
+    tool = null,
+    sel = null,
+    hover = null,
+    launching = null,
+    acc = 0,
+    saveAcc = 0,
+    drawer = false;
   const topY = t => S.groundLevel(t) * H;
-  const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch (e) { return null; } })();
-  function save() { if (!store || !st || !started) return; try { if (st.over) store.removeItem(SAVE_KEY); else store.setItem(SAVE_KEY, S.serialize(st)); } catch (e) { /* saving is a convenience only */ } }
+  const store = (() => {
+    try {
+      localStorage.setItem('__t', '1');
+      localStorage.removeItem('__t');
+      return localStorage;
+    } catch (e) {
+      return null;
+    }
+  })();
+  function save() {
+    if (!store || !st || !started) return;
+    try {
+      if (st.over) store.removeItem(SAVE_KEY);
+      else store.setItem(SAVE_KEY, S.serialize(st));
+    } catch (e) {
+      /* saving is a convenience only */
+    }
+  }
 
-  function hash(t, n) { const x = Math.sin(t.q * 127.1 + t.r * 311.7 + n * 74.7) * 43758.5453; return x - Math.floor(x); }
+  function hash(t, n) {
+    const x = Math.sin(t.q * 127.1 + t.r * 311.7 + n * 74.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
 
   const standQ = t => (t.stand < 0.3 ? 0 : Math.ceil(t.stand * 4));
   // Trees, rocks and the like never move, so each tile's are welded into one mesh a material. A forest tile draws in two calls, not thirty.
-  const flat = new Map(), _m4 = new THREE.Matrix4(), _n3 = new THREE.Matrix3(), _v = new THREE.Vector3();
+  const flat = new Map(),
+    _m4 = new THREE.Matrix4(),
+    _n3 = new THREE.Matrix3(),
+    _v = new THREE.Vector3();
   let shadowDirty = true;
-  function flatGeo(g) { let f = flat.get(g); if (!f) { const n = g.index ? g.toNonIndexed() : g; f = { pos: n.attributes.position.array, nor: n.attributes.normal.array }; flat.set(g, f); } return f; }
+  function flatGeo(g) {
+    let f = flat.get(g);
+    if (!f) {
+      const n = g.index ? g.toNonIndexed() : g;
+      f = { pos: n.attributes.position.array, nor: n.attributes.normal.array };
+      flat.set(g, f);
+    }
+    return f;
+  }
   function bake(group, keep) {
     const by = new Map();
-    for (const c of group.children) if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) { const m0 = c.material.userData.plain ? PAINT : c.material, key = m0.uuid + (c.castShadow ? 's' : 'f'); let a = by.get(key); if (!a) by.set(key, a = { material: m0, cast: c.castShadow, list: [] }); a.list.push(c); }
+    for (const c of group.children)
+      if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) {
+        const m0 = c.material.userData.plain ? PAINT : c.material,
+          key = m0.uuid + (c.castShadow ? 's' : 'f');
+        let a = by.get(key);
+        if (!a) by.set(key, (a = { material: m0, cast: c.castShadow, list: [] }));
+        a.list.push(c);
+      }
     for (const { material, cast, list } of by.values()) {
       if (list.length < 2 && material !== PAINT) continue;
       if (list.length < 2 && list[0].material.userData.plain) continue;
-      let total = 0; for (const c of list) total += flatGeo(c.geometry).pos.length;
-      const pos = new Float32Array(total), nor = new Float32Array(total), col = material === PAINT ? new Float32Array(total) : null; let o = 0;
+      let total = 0;
+      for (const c of list) total += flatGeo(c.geometry).pos.length;
+      const pos = new Float32Array(total),
+        nor = new Float32Array(total),
+        col = material === PAINT ? new Float32Array(total) : null;
+      let o = 0;
       for (const c of list) {
-        c.updateMatrix(); _m4.copy(c.matrix); _n3.getNormalMatrix(_m4); const f = flatGeo(c.geometry);
-        for (let k = 0; k < f.pos.length; k += 3) { _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4); pos[o + k] = _v.x; pos[o + k + 1] = _v.y; pos[o + k + 2] = _v.z; _v.set(f.nor[k], f.nor[k + 1], f.nor[k + 2]).applyMatrix3(_n3).normalize(); nor[o + k] = _v.x; nor[o + k + 1] = _v.y; nor[o + k + 2] = _v.z; if (col) { const cc = c.material.color; col[o + k] = cc.r; col[o + k + 1] = cc.g; col[o + k + 2] = cc.b; } }
-        o += f.pos.length; group.remove(c);
+        c.updateMatrix();
+        _m4.copy(c.matrix);
+        _n3.getNormalMatrix(_m4);
+        const f = flatGeo(c.geometry);
+        for (let k = 0; k < f.pos.length; k += 3) {
+          _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4);
+          pos[o + k] = _v.x;
+          pos[o + k + 1] = _v.y;
+          pos[o + k + 2] = _v.z;
+          _v.set(f.nor[k], f.nor[k + 1], f.nor[k + 2])
+            .applyMatrix3(_n3)
+            .normalize();
+          nor[o + k] = _v.x;
+          nor[o + k + 1] = _v.y;
+          nor[o + k + 2] = _v.z;
+          if (col) {
+            const cc = c.material.color;
+            col[o + k] = cc.r;
+            col[o + k + 1] = cc.g;
+            col[o + k + 2] = cc.b;
+          }
+        }
+        o += f.pos.length;
+        group.remove(c);
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, material); m.castShadow = cast; m.receiveShadow = true; m.userData.baked = true; group.add(m);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(g, material);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      m.userData.baked = true;
+      group.add(m);
     }
   }
   function decorate(t) {
     const d = t.v.decor;
-    while (d.children.length) { const c = d.children[0]; if (c.userData.baked) c.geometry.dispose(); d.remove(c); }
-    t.v.shoal = null; t.v.flow = null; t.v.seep = null;
-    const feat = S.knownFeat(st, t), wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
+    while (d.children.length) {
+      const c = d.children[0];
+      if (c.userData.baked) c.geometry.dispose();
+      d.remove(c);
+    }
+    t.v.shoal = null;
+    t.v.flow = null;
+    t.v.seep = null;
+    const feat = S.knownFeat(st, t),
+      wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.base.setHex(wetT ? 0x6d6753 : COLOR[t.terrain]).offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
-      if (t.v.q === 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
+      if (t.v.q === 0)
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.57 + 0.4;
+          part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42);
+        }
       for (let i = 0; i < t.v.q; i++) {
-        const a = i * 1.57 + hash(t, i) * 1.2, r = 0.28 + hash(t, i + 9) * 0.3, s = 0.75 + hash(t, i + 5) * 0.5;
+        const a = i * 1.57 + hash(t, i) * 1.2,
+          r = 0.28 + hash(t, i + 9) * 0.3,
+          s = 0.75 + hash(t, i + 5) * 0.5;
         part(d, 'cyl', 0x6b4a2e, 0.04, 0.16, 0.04, Math.cos(a) * r, 0.08, Math.sin(a) * r);
         part(d, 'cone', i % 2 ? 0x2f6040 : 0x3b7046, 0.24 * s, 0.62 * s, 0.24 * s, Math.cos(a) * r, 0.14 + 0.31 * s, Math.sin(a) * r);
       }
@@ -178,14 +491,42 @@
         part(d, 'cone', 0x7d7b84, 0.82, 1.0 + (t.elev - 7) * 0.5, 0.82, 0, 0.5 + (t.elev - 7) * 0.25, 0);
         part(d, 'cone', 0xf2f1ec, 0.36, 0.44, 0.36, 0, 0.8 + (t.elev - 7) * 0.5, 0);
       }
-      if (feat === 'helium') for (let i = 0; i < 4; i++) { const a = i * 1.6 + hash(t, 6) * 2, r = 0.62 + hash(t, i + 30) * 0.12; part(d, 'puff', glow(i % 2 ? 0xdff4ff : 0xa9dcf5), 0.07, 0.07, 0.07, Math.cos(a) * r, 0.16 + hash(t, i + 40) * 0.3, Math.sin(a) * r).castShadow = false; }
+      if (feat === 'helium')
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.6 + hash(t, 6) * 2,
+            r = 0.62 + hash(t, i + 30) * 0.12;
+          part(
+            d,
+            'puff',
+            glow(i % 2 ? 0xdff4ff : 0xa9dcf5),
+            0.07,
+            0.07,
+            0.07,
+            Math.cos(a) * r,
+            0.16 + hash(t, i + 40) * 0.3,
+            Math.sin(a) * r,
+          ).castShadow = false;
+        }
     } else if (t.terrain === 'hill' && !t.river && !t.b) {
-      for (let i = 0; i < 2; i++) { const a = hash(t, i) * 6.28; part(d, 'rock', 0x8a7f66, 0.13, 0.1, 0.13, Math.cos(a) * 0.62, 0.05, Math.sin(a) * 0.62); }
+      for (let i = 0; i < 2; i++) {
+        const a = hash(t, i) * 6.28;
+        part(d, 'rock', 0x8a7f66, 0.13, 0.1, 0.13, Math.cos(a) * 0.62, 0.05, Math.sin(a) * 0.62);
+      }
     } else if (t.terrain === 'barren' && !t.b) {
-      const a = hash(t, 1) * 6.28; part(d, 'cyl', 0x4d4034, 0.025, 0.3, 0.025, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5);
+      const a = hash(t, 1) * 6.28;
+      part(d, 'cyl', 0x4d4034, 0.025, 0.3, 0.025, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5);
     } else if (t.terrain === 'marsh') {
-      for (let i = 0; i < 3; i++) { const a = i * 2.1 + hash(t, 2) * 3; part(d, 'cyl', lakeMat, 0.2, 0.012, 0.2, Math.cos(a) * 0.4, 0.006, Math.sin(a) * 0.4).castShadow = false; }
-      for (let i = 0; i < 9; i++) { const a = hash(t, i) * 6.28, r = 0.2 + hash(t, i + 9) * 0.6, h = 0.2 + hash(t, i + 5) * 0.18; part(d, 'cyl', 0xb9b56c, 0.014, h, 0.014, Math.cos(a) * r, h / 2, Math.sin(a) * r); part(d, 'cyl', 0x6b4a2e, 0.024, 0.07, 0.024, Math.cos(a) * r, h, Math.sin(a) * r); }
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + hash(t, 2) * 3;
+        part(d, 'cyl', lakeMat, 0.2, 0.012, 0.2, Math.cos(a) * 0.4, 0.006, Math.sin(a) * 0.4).castShadow = false;
+      }
+      for (let i = 0; i < 9; i++) {
+        const a = hash(t, i) * 6.28,
+          r = 0.2 + hash(t, i + 9) * 0.6,
+          h = 0.2 + hash(t, i + 5) * 0.18;
+        part(d, 'cyl', 0xb9b56c, 0.014, h, 0.014, Math.cos(a) * r, h / 2, Math.sin(a) * r);
+        part(d, 'cyl', 0x6b4a2e, 0.024, 0.07, 0.024, Math.cos(a) * r, h, Math.sin(a) * r);
+      }
     }
     if (wetT) {
       // a bed cut below the banks, water filling it edge to edge, and a little movement on top
@@ -193,103 +534,308 @@
       part(d, 'hex', lake ? lakeMat : riverMat, 0.95, 0.07, 0.95, 0, 0.035, 0).castShadow = false;
       for (const n of S.nbrs(st, t)) {
         if (!n || n.flooded || n.river || n.terrain === 'lake') continue;
-        const dx = n.x - t.x, dz = n.z - t.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
-        for (let k = -1; k <= 1; k += 2) { const s = 0.05 + hash(n, k + 3) * 0.05; part(d, 'rock', 0x8f8a78, s, s * 0.7, s, ux * 0.78 - uz * 0.26 * k, 0.09, uz * 0.78 + ux * 0.26 * k); }
+        const dx = n.x - t.x,
+          dz = n.z - t.z,
+          L = Math.hypot(dx, dz),
+          ux = dx / L,
+          uz = dz / L;
+        for (let k = -1; k <= 1; k += 2) {
+          const s = 0.05 + hash(n, k + 3) * 0.05;
+          part(d, 'rock', 0x8f8a78, s, s * 0.7, s, ux * 0.78 - uz * 0.26 * k, 0.09, uz * 0.78 + ux * 0.26 * k);
+        }
         if (hash(n, t.i) > 0.45) part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, ux * 0.7 - uz * 0.05, 0.16, uz * 0.7 + ux * 0.05);
       }
-      if (lake) { for (let i = 0; i < 2; i++) { const a = hash(t, i + 2) * 6.28; part(d, 'cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4).castShadow = false; } }
-      else if (t.down >= 0) {
-        const n = st.list[t.down], dx = n.x - t.x, dz = n.z - t.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+      if (lake) {
+        for (let i = 0; i < 2; i++) {
+          const a = hash(t, i + 2) * 6.28;
+          part(d, 'cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4).castShadow = false;
+        }
+      } else if (t.down >= 0) {
+        const n = st.list[t.down],
+          dx = n.x - t.x,
+          dz = n.z - t.z,
+          L = Math.hypot(dx, dz),
+          ux = dx / L,
+          uz = dz / L;
         const drop = topY(t) - (n.terrain === 'sea' || n.flooded ? st.sea * H - 0.07 : topY(n));
-        if (drop > 0.1) { const f = part(d, 'box', fallMat, 0.56, drop, 0.05, ux * 0.86, 0.07 - drop / 2, uz * 0.86); f.rotation.y = Math.atan2(ux, uz); f.castShadow = false; }
-        const fl = t.v.flow = { ux, uz, m: [] };
-        for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(GEO.box, streakMat); s.scale.set(0.2, 0.008, 0.03); s.rotation.y = Math.atan2(-uz, ux); d.add(s); fl.m.push(s); }
+        if (drop > 0.1) {
+          const f = part(d, 'box', fallMat, 0.56, drop, 0.05, ux * 0.86, 0.07 - drop / 2, uz * 0.86);
+          f.rotation.y = Math.atan2(ux, uz);
+          f.castShadow = false;
+        }
+        const fl = (t.v.flow = { ux, uz, m: [] });
+        for (let i = 0; i < 3; i++) {
+          const s = new THREE.Mesh(GEO.box, streakMat);
+          s.scale.set(0.2, 0.008, 0.03);
+          s.rotation.y = Math.atan2(-uz, ux);
+          d.add(s);
+          fl.m.push(s);
+        }
       }
     }
-    if (t.kelp) for (const [x, z, hh] of [[-0.3, -0.1, 0.34], [0.05, 0.25, 0.42], [0.28, -0.2, 0.3], [-0.05, -0.32, 0.38]]) part(d, 'box', 0x4f7f3a, 0.07, hh, 0.07, x, hh / 2 - 0.08, z);
-    if (t.platform && t.flooded && !t.b) { for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(d, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z); part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0); }
-    if (t.rail && !t.flooded) { part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0); for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0); for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z); }
+    if (t.kelp)
+      for (const [x, z, hh] of [
+        [-0.3, -0.1, 0.34],
+        [0.05, 0.25, 0.42],
+        [0.28, -0.2, 0.3],
+        [-0.05, -0.32, 0.38],
+      ])
+        part(d, 'box', 0x4f7f3a, 0.07, hh, 0.07, x, hh / 2 - 0.08, z);
+    if (t.platform && t.flooded && !t.b) {
+      for (const [x, z] of [
+        [-0.34, -0.34],
+        [0.34, -0.34],
+        [-0.34, 0.34],
+        [0.34, 0.34],
+      ])
+        part(d, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
+      part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+    }
+    if (t.rail && !t.flooded) {
+      part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0);
+      for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0);
+      for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z);
+    }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
-    if (t.levee) for (let i = 0; i < 6; i++) {
-      const th = Math.PI / 6 + i * Math.PI / 3, hgt = S.WALL * H;
-      const w = part(d, 'box', i % 2 ? 0x9a968c : 0xa8a498, 0.98, hgt, 0.12, Math.sin(th) * 0.79, hgt / 2, Math.cos(th) * 0.79); w.rotation.y = th;
-    }
-    if (feat === 'herd') for (let i = 0; i < 3; i++) {
-      const a = i * 2.1 + hash(t, 4) * 3, r = 0.42, g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.rotation.y = hash(t, i + 20) * 6.28; d.add(g);
-      part(g, 'box', i === 1 ? 0x7a5236 : 0xf2ede2, 0.24, 0.13, 0.12, 0, 0.14, 0); part(g, 'box', i === 1 ? 0x7a5236 : 0x3d3936, 0.09, 0.09, 0.09, 0.15, 0.2, 0);
-      part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, -0.08, 0.04, 0); part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, 0.08, 0.04, 0);
-    }
-    if (feat === 'vein') for (let i = 0; i < 4; i++) {
-      const a = i * 1.6 + hash(t, 6) * 2, r = (t.b ? 0.62 : 0.2) + hash(t, i + 30) * (t.b ? 0.1 : 0.3);
-      const c = part(d, 'cone', i % 2 ? glow(0x9fe8f2) : 0x58b9cc, 0.08, 0.2 + hash(t, i + 40) * 0.16, 0.08, Math.cos(a) * r, 0.1, Math.sin(a) * r); c.rotation.z = (hash(t, i + 50) - 0.5) * 0.6;
-    }
+    if (t.levee)
+      for (let i = 0; i < 6; i++) {
+        const th = Math.PI / 6 + (i * Math.PI) / 3,
+          hgt = S.WALL * H;
+        const w = part(d, 'box', i % 2 ? 0x9a968c : 0xa8a498, 0.98, hgt, 0.12, Math.sin(th) * 0.79, hgt / 2, Math.cos(th) * 0.79);
+        w.rotation.y = th;
+      }
+    if (feat === 'herd')
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + hash(t, 4) * 3,
+          r = 0.42,
+          g = new THREE.Group();
+        g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        g.rotation.y = hash(t, i + 20) * 6.28;
+        d.add(g);
+        part(g, 'box', i === 1 ? 0x7a5236 : 0xf2ede2, 0.24, 0.13, 0.12, 0, 0.14, 0);
+        part(g, 'box', i === 1 ? 0x7a5236 : 0x3d3936, 0.09, 0.09, 0.09, 0.15, 0.2, 0);
+        part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, -0.08, 0.04, 0);
+        part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, 0.08, 0.04, 0);
+      }
+    if (feat === 'vein')
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.6 + hash(t, 6) * 2,
+          r = (t.b ? 0.62 : 0.2) + hash(t, i + 30) * (t.b ? 0.1 : 0.3);
+        const c = part(
+          d,
+          'cone',
+          i % 2 ? glow(0x9fe8f2) : 0x58b9cc,
+          0.08,
+          0.2 + hash(t, i + 40) * 0.16,
+          0.08,
+          Math.cos(a) * r,
+          0.1,
+          Math.sin(a) * r,
+        );
+        c.rotation.z = (hash(t, i + 50) - 0.5) * 0.6;
+      }
     if (feat === 'shoal') {
-      const g = new THREE.Group(); d.add(g); t.v.shoal = g;
-      for (let i = 0; i < 5; i++) { const a = i * 1.257, f = part(g, 'cone', glow(0xd8eef2), 0.05, 0.2, 0.02, Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36); f.rotation.x = Math.PI / 2; f.rotation.z = a; f.castShadow = false; }
+      const g = new THREE.Group();
+      d.add(g);
+      t.v.shoal = g;
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.257,
+          f = part(g, 'cone', glow(0xd8eef2), 0.05, 0.2, 0.02, Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+        f.rotation.x = Math.PI / 2;
+        f.rotation.z = a;
+        f.castShadow = false;
+      }
     }
     if (feat === 'oil') {
-      if (t.terrain === 'sea' || t.flooded) { // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
-        const g = new THREE.Group(); d.add(g); t.v.seep = g; g.userData.rings = [];
+      if (t.terrain === 'sea' || t.flooded) {
+        // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
+        const g = new THREE.Group();
+        d.add(g);
+        t.v.seep = g;
+        g.userData.rings = [];
         part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
-        for (let i = 0; i < 5; i++) { const a = i * 1.257 + hash(t, 6) * 3; part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false; }
-        for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(SEEP_RING, seepRing[i]); r.castShadow = false; r.renderOrder = 4; g.add(r); g.userData.rings.push(r); }
-      }
-      else for (let i = 0; i < 4; i++) { const a = i * 1.7 + hash(t, 6) * 3, r = t.b ? 0.66 : i ? 0.36 : 0; part(d, 'cyl', oilMat, 0.1 + hash(t, i + 3) * 0.1, 0.012, 0.09 + hash(t, i + 8) * 0.08, Math.cos(a) * r, 0.008, Math.sin(a) * r).castShadow = false; }
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.257 + hash(t, 6) * 3;
+          part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
+        }
+        for (let i = 0; i < 2; i++) {
+          const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
+          r.castShadow = false;
+          r.renderOrder = 4;
+          g.add(r);
+          g.userData.rings.push(r);
+        }
+      } else
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.7 + hash(t, 6) * 3,
+            r = t.b ? 0.66 : i ? 0.36 : 0;
+          part(
+            d,
+            'cyl',
+            oilMat,
+            0.1 + hash(t, i + 3) * 0.1,
+            0.012,
+            0.09 + hash(t, i + 8) * 0.08,
+            Math.cos(a) * r,
+            0.008,
+            Math.sin(a) * r,
+          ).castShadow = false;
+        }
     }
-    if (feat === 'coal') for (let i = 0; i < 5; i++) { const a = i * 1.3 + hash(t, 6) * 2, r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3); part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r); }
-    if (t.sapling > 0) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42); }
+    if (feat === 'coal')
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.3 + hash(t, 6) * 2,
+          r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3);
+        part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r);
+      }
+    if (t.sapling > 0)
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.57 + 0.4;
+        part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42);
+      }
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
   // Ground that has been raised, cut or dug needs its column redrawn.
   function reshape(t) {
-    const top = topY(t), v = t.v;
-    v.mesh.scale.y = top - BOT; v.mesh.position.y = (top + BOT) / 2; v.decor.position.y = top;
-    if (t.b) { const bv = views.get(t.b.id); if (bv) { bv.g.position.y = top; bv.pips.position.y = top; } }
+    const top = topY(t),
+      v = t.v;
+    v.mesh.scale.y = top - BOT;
+    v.mesh.position.y = (top + BOT) / 2;
+    v.decor.position.y = top;
+    if (t.b) {
+      const bv = views.get(t.b.id);
+      if (bv) {
+        bv.g.position.y = top;
+        bv.pips.position.y = top;
+      }
+    }
     decorate(t);
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
   }
 
   // ---------- sound: a few soft synthesized cues, and the sea ----------
-  let AC = null, master = null, noiseBuf = null, muted = !!store && store.getItem('tidefall-mute') === '1', sndAt = {}, hush = 0;
+  let AC = null,
+    master = null,
+    noiseBuf = null,
+    muted = !!store && store.getItem('tidefall-mute') === '1',
+    sndAt = {},
+    hush = 0;
   function audio() {
     if (AC) return AC;
-    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
-    master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
-    const len = AC.sampleRate * 2; noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480;
-    const g = AC.createGain(); g.gain.value = 0.05;
-    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.035; lfo.connect(lg); lg.connect(g.gain);
-    src.connect(lp); lp.connect(g); g.connect(master); src.start(); lfo.start();
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) {
+      return null;
+    }
+    master = AC.createGain();
+    master.gain.value = muted ? 0 : 0.5;
+    master.connect(AC.destination);
+    const len = AC.sampleRate * 2;
+    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const lp = AC.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 480;
+    const g = AC.createGain();
+    g.gain.value = 0.05;
+    const lfo = AC.createOscillator(),
+      lg = AC.createGain();
+    lfo.frequency.value = 0.11;
+    lg.gain.value = 0.035;
+    lfo.connect(lg);
+    lg.connect(g.gain);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    src.start();
+    lfo.start();
     return AC;
   }
   function tone(f, at, dur, type, vol, f2) {
-    const t0 = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    const t0 = AC.currentTime + at,
+      o = AC.createOscillator(),
+      g = AC.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
   }
   function hiss(at, dur, freq, vol) {
-    const t0 = AC.currentTime + at, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-    s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05);
+    const t0 = AC.currentTime + at,
+      s = AC.createBufferSource(),
+      f = AC.createBiquadFilter(),
+      g = AC.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 0.8;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(master);
+    s.start(t0, Math.random());
+    s.stop(t0 + dur + 0.05);
   }
   const CUES = {
-    place() { tone(150, 0, 0.16, 'sine', 0.5, 90); hiss(0, 0.09, 1100, 0.2); },
-    up() { tone(523, 0, 0.2, 'triangle', 0.25); tone(659, 0.08, 0.2, 'triangle', 0.25); tone(784, 0.16, 0.34, 'triangle', 0.25); },
-    combo() { for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2); },
-    research() { for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22); },
-    decision() { tone(660, 0, 0.7, 'sine', 0.3); tone(1320, 0, 0.5, 'sine', 0.08); tone(495, 0.28, 0.8, 'sine', 0.26); },
-    good() { tone(587, 0, 0.22, 'triangle', 0.18); tone(880, 0.09, 0.3, 'triangle', 0.16); },
-    warn() { tone(330, 0, 0.32, 'triangle', 0.2); },
-    bad() { tone(196, 0, 0.55, 'triangle', 0.26); tone(185, 0.02, 0.55, 'triangle', 0.2); },
-    flood() { hiss(0, 1.1, 240, 0.55); tone(70, 0, 0.9, 'sine', 0.3, 45); },
-    land() { hiss(0, 0.3, 500, 0.4); tone(110, 0, 0.22, 'sine', 0.4, 70); },
-    launch() { hiss(0, 4, 260, 0.7); tone(60, 0, 4, 'sawtooth', 0.12, 240); },
-    tick() { tone(1200, 0, 0.04, 'sine', 0.06); },
+    place() {
+      tone(150, 0, 0.16, 'sine', 0.5, 90);
+      hiss(0, 0.09, 1100, 0.2);
+    },
+    up() {
+      tone(523, 0, 0.2, 'triangle', 0.25);
+      tone(659, 0.08, 0.2, 'triangle', 0.25);
+      tone(784, 0.16, 0.34, 'triangle', 0.25);
+    },
+    combo() {
+      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
+    },
+    research() {
+      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
+    },
+    decision() {
+      tone(660, 0, 0.7, 'sine', 0.3);
+      tone(1320, 0, 0.5, 'sine', 0.08);
+      tone(495, 0.28, 0.8, 'sine', 0.26);
+    },
+    good() {
+      tone(587, 0, 0.22, 'triangle', 0.18);
+      tone(880, 0.09, 0.3, 'triangle', 0.16);
+    },
+    warn() {
+      tone(330, 0, 0.32, 'triangle', 0.2);
+    },
+    bad() {
+      tone(196, 0, 0.55, 'triangle', 0.26);
+      tone(185, 0.02, 0.55, 'triangle', 0.2);
+    },
+    flood() {
+      hiss(0, 1.1, 240, 0.55);
+      tone(70, 0, 0.9, 'sine', 0.3, 45);
+    },
+    land() {
+      hiss(0, 0.3, 500, 0.4);
+      tone(110, 0, 0.22, 'sine', 0.4, 70);
+    },
+    launch() {
+      hiss(0, 4, 260, 0.7);
+      tone(60, 0, 4, 'sawtooth', 0.12, 240);
+    },
+    tick() {
+      tone(1200, 0, 0.04, 'sine', 0.06);
+    },
   };
   function snd(name, soft) {
     if (!name || muted || !started) return;
@@ -300,292 +846,695 @@
     sndAt[name] = now;
     if (!audio()) return;
     if (AC.state === 'suspended') AC.resume();
-    try { CUES[name](); } catch (e) { /* sound is a nicety */ }
+    try {
+      CUES[name]();
+    } catch (e) {
+      /* sound is a nicety */
+    }
   }
-  function syncMute() { const b = $('muteBtn'); b.textContent = muted ? 'Sound off' : 'Sound on'; if (master) master.gain.value = muted ? 0 : 0.5; }
-  $('muteBtn').onclick = () => { muted = !muted; if (store) try { store.setItem('tidefall-mute', muted ? '1' : '0'); } catch (e) { /* fine */ } syncMute(); if (!muted) snd('tick'); };
+  function syncMute() {
+    const b = $('muteBtn');
+    b.textContent = muted ? 'Sound off' : 'Sound on';
+    if (master) master.gain.value = muted ? 0 : 0.5;
+  }
+  $('muteBtn').onclick = () => {
+    muted = !muted;
+    if (store)
+      try {
+        store.setItem('tidefall-mute', muted ? '1' : '0');
+      } catch (e) {
+        /* fine */
+      }
+    syncMute();
+    if (!muted) snd('tick');
+  };
   syncMute();
 
   function addSmoke(v, g, x, y, z) {
-    v.smoke = []; v.smokeAt = [x, y, z];
-    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(GEO.puff, new THREE.MeshBasicMaterial({ color: 0x4b4743, transparent: true, opacity: 0 })); p.position.set(x, y, z); g.add(p); v.smoke.push(p); }
+    v.smoke = [];
+    v.smokeAt = [x, y, z];
+    for (let i = 0; i < 4; i++) {
+      const p = new THREE.Mesh(GEO.puff, new THREE.MeshBasicMaterial({ color: 0x4b4743, transparent: true, opacity: 0 }));
+      p.position.set(x, y, z);
+      g.add(p);
+      v.smoke.push(p);
+    }
   }
   function model(b) {
-    const g = new THREE.Group(), v = { g, b, born: 0, level: 0 };
+    const g = new THREE.Group(),
+      v = { g, b, born: 0, level: 0 };
     const ty = b.type;
-    let turn = Math.floor(hash(b.tile, 7) * 6) * Math.PI / 3;
+    let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
     if (ty === 'habitat') {
-      part(g, 'box', 0xdccdb0, 0.5, 0.3, 0.4, -0.16, 0.15, -0.08); part(g, 'roof', 0xa8553a, 0.42, 0.22, 0.36, -0.16, 0.41, -0.08).rotation.y = Math.PI / 4;
-      part(g, 'box', 0xcfbf9f, 0.3, 0.24, 0.3, 0.32, 0.12, 0.26); part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0.32, 0.33, 0.26).rotation.y = Math.PI / 4;
-      part(g, 'box', glow(0xffcf86), 0.1, 0.1, 0.02, -0.16, 0.16, 0.125); part(g, 'box', glow(0xffcf86), 0.08, 0.08, 0.02, 0.32, 0.13, 0.415);
+      part(g, 'box', 0xdccdb0, 0.5, 0.3, 0.4, -0.16, 0.15, -0.08);
+      part(g, 'roof', 0xa8553a, 0.42, 0.22, 0.36, -0.16, 0.41, -0.08).rotation.y = Math.PI / 4;
+      part(g, 'box', 0xcfbf9f, 0.3, 0.24, 0.3, 0.32, 0.12, 0.26);
+      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0.32, 0.33, 0.26).rotation.y = Math.PI / 4;
+      part(g, 'box', glow(0xffcf86), 0.1, 0.1, 0.02, -0.16, 0.16, 0.125);
+      part(g, 'box', glow(0xffcf86), 0.08, 0.08, 0.02, 0.32, 0.13, 0.415);
     } else if (ty === 'farm') {
       part(g, 'cyl', 0x8a6a3a, 0.82, 0.04, 0.82, 0, 0.02, 0).rotation.y = 0.26;
       for (let i = -2; i <= 2; i++) part(g, 'box', i % 2 ? 0xc9b64f : 0x7fae4a, 1.1 - Math.abs(i) * 0.22, 0.07, 0.13, 0, 0.06, i * 0.24);
-      part(g, 'box', 0x9a3b2e, 0.24, 0.2, 0.2, 0.42, 0.14, -0.42); part(g, 'roof', 0x5b4638, 0.2, 0.14, 0.2, 0.42, 0.31, -0.42).rotation.y = Math.PI / 4;
+      part(g, 'box', 0x9a3b2e, 0.24, 0.2, 0.2, 0.42, 0.14, -0.42);
+      part(g, 'roof', 0x5b4638, 0.2, 0.14, 0.2, 0.42, 0.31, -0.42).rotation.y = Math.PI / 4;
     } else if (ty === 'pasture') {
       turn = 0;
-      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; part(g, 'box', 0x8a6238, 0.05, 0.2, 0.05, Math.cos(a) * 0.78, 0.1, Math.sin(a) * 0.78); const r = part(g, 'box', 0xa87440, 0.76, 0.03, 0.03, Math.cos(a + Math.PI / 6) * 0.675, 0.14, Math.sin(a + Math.PI / 6) * 0.675); r.rotation.y = -(a + Math.PI / 6) + Math.PI / 2; }
-      part(g, 'box', 0x9a3b2e, 0.2, 0.16, 0.18, 0, 0.08, -0.5); part(g, 'roof', 0x5b4638, 0.17, 0.12, 0.17, 0, 0.22, -0.5).rotation.y = Math.PI / 4;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6;
+        part(g, 'box', 0x8a6238, 0.05, 0.2, 0.05, Math.cos(a) * 0.78, 0.1, Math.sin(a) * 0.78);
+        const r = part(g, 'box', 0xa87440, 0.76, 0.03, 0.03, Math.cos(a + Math.PI / 6) * 0.675, 0.14, Math.sin(a + Math.PI / 6) * 0.675);
+        r.rotation.y = -(a + Math.PI / 6) + Math.PI / 2;
+      }
+      part(g, 'box', 0x9a3b2e, 0.2, 0.16, 0.18, 0, 0.08, -0.5);
+      part(g, 'roof', 0x5b4638, 0.17, 0.12, 0.17, 0, 0.22, -0.5).rotation.y = Math.PI / 4;
     } else if (ty === 'dock') {
-      const n = S.nbrs(st, b.tile).map((n, i) => ({ n, i })).filter(o => S.isWater(o.n)).sort((a, c) => ((c.n && c.n.feat === 'shoal') ? 1 : 0) - ((a.n && a.n.feat === 'shoal') ? 1 : 0))[0];
-      const d = n ? S.DIRS[n.i] : [1, 0], dx = Math.sqrt(3) * (d[0] + d[1] / 2), dz = 1.5 * d[1];
+      const n = S.nbrs(st, b.tile)
+        .map((n, i) => ({ n, i }))
+        .filter(o => S.isWater(o.n))
+        .sort((a, c) => (c.n && c.n.feat === 'shoal' ? 1 : 0) - (a.n && a.n.feat === 'shoal' ? 1 : 0))[0];
+      const d = n ? S.DIRS[n.i] : [1, 0],
+        dx = Math.sqrt(3) * (d[0] + d[1] / 2),
+        dz = 1.5 * d[1];
       turn = Math.atan2(-dz, dx);
-      part(g, 'box', 0x8a6238, 0.3, 0.22, 0.3, -0.25, 0.11, 0); part(g, 'roof', 0x3f6f8a, 0.28, 0.18, 0.28, -0.25, 0.31, 0).rotation.y = Math.PI / 4;
+      part(g, 'box', 0x8a6238, 0.3, 0.22, 0.3, -0.25, 0.11, 0);
+      part(g, 'roof', 0x3f6f8a, 0.28, 0.18, 0.28, -0.25, 0.31, 0).rotation.y = Math.PI / 4;
       part(g, 'box', 0xa87440, 1.3, 0.04, 0.22, 0.75, 0.05, 0);
       for (const x of [0.5, 1.0, 1.35]) part(g, 'box', 0x6b4a2e, 0.05, 0.5, 0.05, x, -0.2, 0.1);
     } else if (ty === 'camp') {
-      part(g, 'box', 0x8a6238, 0.32, 0.22, 0.3, -0.25, 0.11, -0.1); part(g, 'roof', 0x4f6b3a, 0.3, 0.2, 0.3, -0.25, 0.32, -0.1).rotation.y = Math.PI / 4;
-      for (let i = 0; i < 3; i++) part(g, 'cyl', 0xa87440, 0.06, 0.55, 0.06, 0.3, 0.06 + (i === 2 ? 0.1 : 0), 0.18 + (i === 2 ? 0.06 : i * 0.12)).rotation.z = Math.PI / 2;
+      part(g, 'box', 0x8a6238, 0.32, 0.22, 0.3, -0.25, 0.11, -0.1);
+      part(g, 'roof', 0x4f6b3a, 0.3, 0.2, 0.3, -0.25, 0.32, -0.1).rotation.y = Math.PI / 4;
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0xa87440, 0.06, 0.55, 0.06, 0.3, 0.06 + (i === 2 ? 0.1 : 0), 0.18 + (i === 2 ? 0.06 : i * 0.12)).rotation.z =
+          Math.PI / 2;
     } else if (ty === 'wheel') {
       const r = S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
       turn = r ? Math.atan2(-(r.z - b.tile.z), r.x - b.tile.x) + Math.PI / 2 : 0;
-      part(g, 'box', 0xdccdb0, 0.3, 0.3, 0.3, -0.45, 0.15, 0); part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, -0.45, 0.39, 0).rotation.y = Math.PI / 4;
-      v.spin = new THREE.Group(); v.spin.position.set(0, 0.3, 0); g.add(v.spin);
+      part(g, 'box', 0xdccdb0, 0.3, 0.3, 0.3, -0.45, 0.15, 0);
+      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, -0.45, 0.39, 0).rotation.y = Math.PI / 4;
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.3, 0);
+      g.add(v.spin);
       part(v.spin, 'cyl', 0x8a6238, 0.3, 0.07, 0.3, 0, 0, 0).rotation.x = Math.PI / 2;
-      for (let i = 0; i < 6; i++) { const h = new THREE.Group(); h.rotation.z = i * Math.PI / 3; part(h, 'box', 0x6b4a2e, 0.05, 0.14, 0.2, 0, 0.34, 0); v.spin.add(h); }
+      for (let i = 0; i < 6; i++) {
+        const h = new THREE.Group();
+        h.rotation.z = (i * Math.PI) / 3;
+        part(h, 'box', 0x6b4a2e, 0.05, 0.14, 0.2, 0, 0.34, 0);
+        v.spin.add(h);
+      }
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, -0.2, 0.3, 0);
     } else if (ty === 'mine') {
-      part(g, 'box', 0x77736d, 0.7, 0.14, 0.7, 0, 0.07, 0); part(g, 'box', 0x3b3632, 0.3, 0.2, 0.26, -0.12, 0.2, -0.1);
-      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.3, 0.38, 0.28); part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.1, 0.38, 0.28); part(g, 'box', 0xd0a23a, 0.3, 0.05, 0.05, 0.2, 0.68, 0.28);
+      part(g, 'box', 0x77736d, 0.7, 0.14, 0.7, 0, 0.07, 0);
+      part(g, 'box', 0x3b3632, 0.3, 0.2, 0.26, -0.12, 0.2, -0.1);
+      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.3, 0.38, 0.28);
+      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.1, 0.38, 0.28);
+      part(g, 'box', 0xd0a23a, 0.3, 0.05, 0.05, 0.2, 0.68, 0.28);
       part(g, 'cone', 0x7a6a58, 0.16, 0.16, 0.16, 0.32, 0.22, -0.26);
     } else if (ty === 'smelter') {
-      part(g, 'box', 0x6a5f58, 0.6, 0.38, 0.5, -0.05, 0.19, 0); part(g, 'box', glow(0xff8a3a), 0.3, 0.1, 0.02, -0.05, 0.14, 0.26);
-      part(g, 'cyl', 0x3f3a36, 0.1, 0.8, 0.1, 0.22, 0.4, -0.1); part(g, 'roof', 0x4b443f, 0.44, 0.16, 0.38, -0.12, 0.46, 0).rotation.y = Math.PI / 4;
+      part(g, 'box', 0x6a5f58, 0.6, 0.38, 0.5, -0.05, 0.19, 0);
+      part(g, 'box', glow(0xff8a3a), 0.3, 0.1, 0.02, -0.05, 0.14, 0.26);
+      part(g, 'cyl', 0x3f3a36, 0.1, 0.8, 0.1, 0.22, 0.4, -0.1);
+      part(g, 'roof', 0x4b443f, 0.44, 0.16, 0.38, -0.12, 0.46, 0).rotation.y = Math.PI / 4;
       addSmoke(v, g, 0.22, 0.86, -0.1);
     } else if (ty === 'factory') {
       part(g, 'box', 0xb9c2c4, 0.74, 0.24, 0.5, 0, 0.12, 0);
-      for (let i = -1; i <= 1; i++) { const r = part(g, 'box', 0x7d8a90, 0.22, 0.14, 0.5, i * 0.25, 0.29, 0); r.rotation.z = 0.5; }
-      part(g, 'box', glow(0x7fe0d8), 0.5, 0.06, 0.02, 0, 0.12, 0.26); part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.33, 0.5, -0.2);
+      for (let i = -1; i <= 1; i++) {
+        const r = part(g, 'box', 0x7d8a90, 0.22, 0.14, 0.5, i * 0.25, 0.29, 0);
+        r.rotation.z = 0.5;
+      }
+      part(g, 'box', glow(0x7fe0d8), 0.5, 0.06, 0.02, 0, 0.12, 0.26);
+      part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.33, 0.5, -0.2);
     } else if (ty === 'storehouse') {
-      part(g, 'box', 0x8a8170, 0.7, 0.28, 0.46, 0, 0.14, 0); const r = part(g, 'roof', 0x4b443f, 0.56, 0.2, 0.38, 0, 0.38, 0); r.rotation.y = Math.PI / 4;
-      part(g, 'box', 0x4b443f, 0.24, 0.2, 0.02, 0, 0.1, 0.235); part(g, 'box', 0xa87440, 0.14, 0.14, 0.14, 0.5, 0.07, 0.1);
+      part(g, 'box', 0x8a8170, 0.7, 0.28, 0.46, 0, 0.14, 0);
+      const r = part(g, 'roof', 0x4b443f, 0.56, 0.2, 0.38, 0, 0.38, 0);
+      r.rotation.y = Math.PI / 4;
+      part(g, 'box', 0x4b443f, 0.24, 0.2, 0.02, 0, 0.1, 0.235);
+      part(g, 'box', 0xa87440, 0.14, 0.14, 0.14, 0.5, 0.07, 0.1);
     } else if (ty === 'kiln') {
-      part(g, 'dome', 0x8a5a44, 0.34, 0.4, 0.34, 0, 0, 0); part(g, 'box', glow(0xff8a3a), 0.12, 0.1, 0.02, 0, 0.1, 0.33);
-      for (let i = 0; i < 3; i++) part(g, 'cyl', 0xa87440, 0.05, 0.4, 0.05, 0.52, 0.05 + (i === 2 ? 0.09 : 0), -0.1 + (i === 2 ? 0.05 : i * 0.1)).rotation.x = Math.PI / 2;
+      part(g, 'dome', 0x8a5a44, 0.34, 0.4, 0.34, 0, 0, 0);
+      part(g, 'box', glow(0xff8a3a), 0.12, 0.1, 0.02, 0, 0.1, 0.33);
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0xa87440, 0.05, 0.4, 0.05, 0.52, 0.05 + (i === 2 ? 0.09 : 0), -0.1 + (i === 2 ? 0.05 : i * 0.1)).rotation.x =
+          Math.PI / 2;
       addSmoke(v, g, 0, 0.42, 0);
     } else if (ty === 'pit') {
-      part(g, 'box', 0x3a3632, 0.72, 0.12, 0.72, 0, 0.06, 0); part(g, 'cone', 0x1f1d22, 0.3, 0.3, 0.3, -0.25, 0.25, -0.2); part(g, 'cone', 0x25232a, 0.2, 0.2, 0.2, 0.05, 0.2, -0.32);
-      part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.3, 0.42, 0.28); part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.08, 0.42, 0.28); part(g, 'box', 0x6b4a2e, 0.32, 0.05, 0.05, 0.19, 0.76, 0.28);
+      part(g, 'box', 0x3a3632, 0.72, 0.12, 0.72, 0, 0.06, 0);
+      part(g, 'cone', 0x1f1d22, 0.3, 0.3, 0.3, -0.25, 0.25, -0.2);
+      part(g, 'cone', 0x25232a, 0.2, 0.2, 0.2, 0.05, 0.2, -0.32);
+      part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.3, 0.42, 0.28);
+      part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.08, 0.42, 0.28);
+      part(g, 'box', 0x6b4a2e, 0.32, 0.05, 0.05, 0.19, 0.76, 0.28);
     } else if (ty === 'arc') {
-      part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0); part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
+      part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0);
+      part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
       for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
       part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
     } else if (ty === 'plantation' || ty === 'grove') {
       const big = ty === 'grove';
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = (c - 1) * 0.34, z = (r - 1) * 0.34, hh = (big ? 0.5 : 0.34) + ((r * 3 + c) % 3) * 0.04; part(g, 'cyl', 0x6b4a2e, 0.03, 0.14, 0.03, x, 0.07, z); part(g, 'cone', big ? 0x4fb07a : 0x5f9950, big ? 0.15 : 0.12, hh, big ? 0.15 : 0.12, x, 0.14 + hh / 2, z); }
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) {
+          const x = (c - 1) * 0.34,
+            z = (r - 1) * 0.34,
+            hh = (big ? 0.5 : 0.34) + ((r * 3 + c) % 3) * 0.04;
+          part(g, 'cyl', 0x6b4a2e, 0.03, 0.14, 0.03, x, 0.07, z);
+          part(g, 'cone', big ? 0x4fb07a : 0x5f9950, big ? 0.15 : 0.12, hh, big ? 0.15 : 0.12, x, 0.14 + hh / 2, z);
+        }
       if (big) part(g, 'box', glow(0x9fe8c8), 0.06, 0.06, 0.06, 0.5, 0.1, 0.5);
     } else if (ty === 'fusion') {
-      part(g, 'box', 0x8f979b, 0.84, 0.08, 0.72, 0, 0.04, 0); part(g, 'cyl', 0xdfe6e4, 0.36, 0.26, 0.36, 0, 0.21, 0); part(g, 'cyl', 0x55524c, 0.2, 0.3, 0.2, 0, 0.23, 0); part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
+      part(g, 'box', 0x8f979b, 0.84, 0.08, 0.72, 0, 0.04, 0);
+      part(g, 'cyl', 0xdfe6e4, 0.36, 0.26, 0.36, 0, 0.21, 0);
+      part(g, 'cyl', 0x55524c, 0.2, 0.3, 0.2, 0, 0.23, 0);
+      part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
       for (const a of [0.6, 2.7, 4.8]) part(g, 'box', 0xcfd6d8, 0.08, 0.34, 0.08, Math.cos(a) * 0.38, 0.25, Math.sin(a) * 0.38);
     } else if (ty === 'pub') {
-      part(g, 'box', 0xd9c9a3, 0.6, 0.3, 0.46, 0, 0.15, 0); part(g, 'roof', 0x6f3f2a, 0.5, 0.26, 0.4, 0, 0.42, 0); part(g, 'box', 0x4a3524, 0.12, 0.2, 0.02, 0, 0.1, 0.24); part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.18, 0.2, 0.24); part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, 0.18, 0.2, 0.24); part(g, 'cyl', 0x8a6238, 0.07, 0.12, 0.07, 0.4, 0.06, 0.2); part(g, 'box', 0x55524c, 0.05, 0.3, 0.05, 0.2, 0.5, -0.1);
-      if (b.level >= 2) { part(g, 'box', 0xd9c9a3, 0.44, 0.2, 0.36, -0.06, 0.4, 0); part(g, 'roof', 0x6f3f2a, 0.38, 0.2, 0.32, -0.06, 0.6, 0); part(g, 'box', glow(0xffcf86), 0.1, 0.08, 0.02, -0.06, 0.42, 0.19); }
-      if (b.level >= 3) { for (const x of [-0.42, 0.42]) part(g, 'cyl', 0x4a3524, 0.025, 0.7, 0.025, x, 0.35, 0.36); part(g, 'box', 0xc9553a, 0.84, 0.05, 0.02, 0, 0.66, 0.36); for (const x of [-0.28, 0, 0.28]) part(g, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, x, 0.58, 0.36); part(g, 'cyl', 0x8a7350, 0.5, 0.03, 0.5, 0.05, 0.015, 0.3); }
+      part(g, 'box', 0xd9c9a3, 0.6, 0.3, 0.46, 0, 0.15, 0);
+      part(g, 'roof', 0x6f3f2a, 0.5, 0.26, 0.4, 0, 0.42, 0);
+      part(g, 'box', 0x4a3524, 0.12, 0.2, 0.02, 0, 0.1, 0.24);
+      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.18, 0.2, 0.24);
+      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, 0.18, 0.2, 0.24);
+      part(g, 'cyl', 0x8a6238, 0.07, 0.12, 0.07, 0.4, 0.06, 0.2);
+      part(g, 'box', 0x55524c, 0.05, 0.3, 0.05, 0.2, 0.5, -0.1);
+      if (b.level >= 2) {
+        part(g, 'box', 0xd9c9a3, 0.44, 0.2, 0.36, -0.06, 0.4, 0);
+        part(g, 'roof', 0x6f3f2a, 0.38, 0.2, 0.32, -0.06, 0.6, 0);
+        part(g, 'box', glow(0xffcf86), 0.1, 0.08, 0.02, -0.06, 0.42, 0.19);
+      }
+      if (b.level >= 3) {
+        for (const x of [-0.42, 0.42]) part(g, 'cyl', 0x4a3524, 0.025, 0.7, 0.025, x, 0.35, 0.36);
+        part(g, 'box', 0xc9553a, 0.84, 0.05, 0.02, 0, 0.66, 0.36);
+        for (const x of [-0.28, 0, 0.28]) part(g, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, x, 0.58, 0.36);
+        part(g, 'cyl', 0x8a7350, 0.5, 0.03, 0.5, 0.05, 0.015, 0.3);
+      }
     } else if (ty === 'sawmill') {
-      part(g, 'box', 0x8a6238, 0.62, 0.26, 0.44, 0, 0.13, 0); part(g, 'roof', 0x6b4a2e, 0.5, 0.22, 0.36, 0, 0.37, 0); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.1, 0.05, 0.36); part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.06, 0.12, 0.36);
-      v.spin = new THREE.Group(); v.spin.position.set(-0.36, 0.2, 0.1); g.add(v.spin); part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+      part(g, 'box', 0x8a6238, 0.62, 0.26, 0.44, 0, 0.13, 0);
+      part(g, 'roof', 0x6b4a2e, 0.5, 0.22, 0.36, 0, 0.37, 0);
+      part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.1, 0.05, 0.36);
+      part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.06, 0.12, 0.36);
+      v.spin = new THREE.Group();
+      v.spin.position.set(-0.36, 0.2, 0.1);
+      g.add(v.spin);
+      part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
     } else if (ty === 'substation') {
-      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0); part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0); part(g, 'box', 0x6b6257, 0.04, 0.6, 0.04, 0, 0.36, 0); part(g, 'box', 0x6b6257, 0.34, 0.03, 0.03, 0, 0.6, 0); part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.1, 0.2, 0.13);
+      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
+      part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0);
+      part(g, 'box', 0x6b6257, 0.04, 0.6, 0.04, 0, 0.36, 0);
+      part(g, 'box', 0x6b6257, 0.34, 0.03, 0.03, 0, 0.6, 0);
+      part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.1, 0.2, 0.13);
     } else if (ty === 'greenhouse') {
-      part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0); part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0); part(g, 'box', 0xdff5ee, 0.72, 0.05, 0.3, 0, 0.36, 0); part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0); part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
+      part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0);
+      part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0);
+      part(g, 'box', 0xdff5ee, 0.72, 0.05, 0.3, 0, 0.36, 0);
+      part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0);
+      part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
     } else if (ty === 'tidal') {
-      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, -0.22, 0.2, 0); part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, 0.22, 0.2, 0); part(g, 'box', 0x8a7350, 0.6, 0.06, 0.3, 0, 0.44, 0);
-      part(g, 'cyl', 0xd9c9a3, 0.2, 0.08, 0.2, 0, 0.22, 0.17); part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, 0, 0.5, 0.15);
+      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, -0.22, 0.2, 0);
+      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, 0.22, 0.2, 0);
+      part(g, 'box', 0x8a7350, 0.6, 0.06, 0.3, 0, 0.44, 0);
+      part(g, 'cyl', 0xd9c9a3, 0.2, 0.08, 0.2, 0, 0.22, 0.17);
+      part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, 0, 0.5, 0.15);
     } else if (ty === 'dam') {
-      turn = 0; part(g, 'box', 0xb9b3a6, 0.86, 0.5, 0.22, 0, 0.25, 0); part(g, 'box', 0x9a948a, 0.9, 0.06, 0.28, 0, 0.52, 0);
+      turn = 0;
+      part(g, 'box', 0xb9b3a6, 0.86, 0.5, 0.22, 0, 0.25, 0);
+      part(g, 'box', 0x9a948a, 0.9, 0.06, 0.28, 0, 0.52, 0);
       for (const x of [-0.26, 0, 0.26]) part(g, 'box', 0x4f8fa6, 0.1, 0.3, 0.03, x, 0.2, 0.12);
       part(g, 'box', glow(0x9fd8ff), 0.12, 0.08, 0.02, 0.34, 0.6, 0);
     } else if (ty === 'oilplant') {
-      part(g, 'box', 0x4f4a46, 0.66, 0.4, 0.5, -0.04, 0.2, 0); part(g, 'box', 0x8f8496, 0.68, 0.06, 0.52, -0.04, 0.38, 0);
-      part(g, 'cyl', 0x2f2b28, 0.1, 0.9, 0.1, 0.24, 0.45, -0.1); part(g, 'cyl', 0x2f2b28, 0.08, 0.7, 0.08, 0.06, 0.35, -0.14);
+      part(g, 'box', 0x4f4a46, 0.66, 0.4, 0.5, -0.04, 0.2, 0);
+      part(g, 'box', 0x8f8496, 0.68, 0.06, 0.52, -0.04, 0.38, 0);
+      part(g, 'cyl', 0x2f2b28, 0.1, 0.9, 0.1, 0.24, 0.45, -0.1);
+      part(g, 'cyl', 0x2f2b28, 0.08, 0.7, 0.08, 0.06, 0.35, -0.14);
       addSmoke(v, g, 0.24, 0.98, -0.1);
     } else if (ty === 'reactor') {
-      part(g, 'box', 0x8f979b, 0.82, 0.08, 0.7, 0, 0.04, 0); part(g, 'cyl', 0xe9edee, 0.26, 0.5, 0.26, -0.14, 0.33, 0); part(g, 'dome', 0xe9edee, 0.26, 0.26, 0.26, -0.14, 0.58, 0);
-      part(g, 'cyl', 0xcfd6d8, 0.16, 0.42, 0.16, 0.26, 0.29, 0.1); part(g, 'cyl', glow(0xb6f06a), 0.264, 0.03, 0.264, -0.14, 0.3, 0);
+      part(g, 'box', 0x8f979b, 0.82, 0.08, 0.7, 0, 0.04, 0);
+      part(g, 'cyl', 0xe9edee, 0.26, 0.5, 0.26, -0.14, 0.33, 0);
+      part(g, 'dome', 0xe9edee, 0.26, 0.26, 0.26, -0.14, 0.58, 0);
+      part(g, 'cyl', 0xcfd6d8, 0.16, 0.42, 0.16, 0.26, 0.29, 0.1);
+      part(g, 'cyl', glow(0xb6f06a), 0.264, 0.03, 0.264, -0.14, 0.3, 0);
     } else if (ty === 'umine') {
-      part(g, 'box', 0x6b5a45, 0.4, 0.22, 0.34, 0, 0.11, 0); part(g, 'box', 0x55524c, 0.05, 0.6, 0.05, 0.12, 0.4, 0); part(g, 'box', 0x55524c, 0.3, 0.05, 0.05, 0, 0.68, 0); part(g, 'box', glow(0xb6f06a), 0.1, 0.08, 0.02, -0.08, 0.14, 0.18);
+      part(g, 'box', 0x6b5a45, 0.4, 0.22, 0.34, 0, 0.11, 0);
+      part(g, 'box', 0x55524c, 0.05, 0.6, 0.05, 0.12, 0.4, 0);
+      part(g, 'box', 0x55524c, 0.3, 0.05, 0.05, 0, 0.68, 0);
+      part(g, 'box', glow(0xb6f06a), 0.1, 0.08, 0.02, -0.08, 0.14, 0.18);
     } else if (ty === 'burner') {
-      part(g, 'box', 0x5f5852, 0.56, 0.34, 0.46, -0.05, 0.17, 0); part(g, 'box', 0xc9553a, 0.58, 0.06, 0.48, -0.05, 0.3, 0);
+      part(g, 'box', 0x5f5852, 0.56, 0.34, 0.46, -0.05, 0.17, 0);
+      part(g, 'box', 0xc9553a, 0.58, 0.06, 0.48, -0.05, 0.3, 0);
       part(g, 'cyl', 0x3f3a36, 0.09, 0.72, 0.09, 0.2, 0.36, -0.08);
       addSmoke(v, g, 0.2, 0.8, -0.08);
     } else if (ty === 'refinery') {
-      part(g, 'cyl', 0xaab0b3, 0.2, 0.42, 0.2, -0.3, 0.21, 0.15); part(g, 'cyl', 0x9aa0a3, 0.17, 0.34, 0.17, 0.1, 0.17, 0.32);
-      part(g, 'box', 0x5f5852, 0.4, 0.2, 0.3, 0.1, 0.1, -0.25); part(g, 'cyl', 0x3f3a36, 0.07, 1.05, 0.07, 0.38, 0.52, -0.2);
+      part(g, 'cyl', 0xaab0b3, 0.2, 0.42, 0.2, -0.3, 0.21, 0.15);
+      part(g, 'cyl', 0x9aa0a3, 0.17, 0.34, 0.17, 0.1, 0.17, 0.32);
+      part(g, 'box', 0x5f5852, 0.4, 0.2, 0.3, 0.1, 0.1, -0.25);
+      part(g, 'cyl', 0x3f3a36, 0.07, 1.05, 0.07, 0.38, 0.52, -0.2);
       part(g, 'box', 0xc9553a, 0.5, 0.04, 0.04, -0.05, 0.36, 0.2);
       v.flame = part(g, 'cone', glow(0xffb44a), 0.07, 0.2, 0.07, 0.38, 1.14, -0.2);
       addSmoke(v, g, 0.38, 1.2, -0.2);
     } else if (ty === 'still') {
-      part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0); part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
-      part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0; part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
+      part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0);
+      part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
+      part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0;
+      part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
     } else if (ty === 'turbine') {
       turn = 0;
       part(g, 'cyl', 0xeeeae0, 0.035, 1.15, 0.035, 0, 0.575, 0);
-      v.spin = new THREE.Group(); v.spin.position.set(0, 1.15, 0.07); g.add(v.spin);
-      for (let i = 0; i < 3; i++) { const h = new THREE.Group(); h.rotation.z = i * 2.094; part(h, 'box', 0xf5f2ea, 0.06, 0.5, 0.02, 0, 0.25, 0); v.spin.add(h); }
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 1.15, 0.07);
+      g.add(v.spin);
+      for (let i = 0; i < 3; i++) {
+        const h = new THREE.Group();
+        h.rotation.z = i * 2.094;
+        part(h, 'box', 0xf5f2ea, 0.06, 0.5, 0.02, 0, 0.25, 0);
+        v.spin.add(h);
+      }
     } else if (ty === 'lab') {
-      part(g, 'cyl', 0xb9c2c4, 0.36, 0.1, 0.36, 0, 0.05, 0); part(g, 'dome', 0xe9f0f1, 0.32, 0.32, 0.32, 0, 0.1, 0);
-      part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.2, 0.45, 0.1); part(g, 'box', glow(0x7fe0d8), 0.16, 0.08, 0.02, 0, 0.2, 0.31);
+      part(g, 'cyl', 0xb9c2c4, 0.36, 0.1, 0.36, 0, 0.05, 0);
+      part(g, 'dome', 0xe9f0f1, 0.32, 0.32, 0.32, 0, 0.1, 0);
+      part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.2, 0.45, 0.1);
+      part(g, 'box', glow(0x7fe0d8), 0.16, 0.08, 0.02, 0, 0.2, 0.31);
     } else if (ty === 'boat') {
       v.afloat = true;
-      part(g, 'box', 0x8a5a34, 0.62, 0.13, 0.24, 0, 0.05, 0); part(g, 'box', 0x6b4a2e, 0.2, 0.1, 0.18, -0.36, 0.08, 0); part(g, 'box', 0x6b4a2e, 0.16, 0.08, 0.14, 0.36, 0.07, 0);
-      part(g, 'box', 0xe8e2d2, 0.2, 0.14, 0.18, -0.16, 0.19, 0); part(g, 'cyl', 0x55402a, 0.018, 0.7, 0.018, 0.08, 0.45, 0);
-      const sail = part(g, 'box', 0xf2ede2, 0.3, 0.42, 0.02, 0.24, 0.5, 0); sail.rotation.y = 0.25; part(g, 'box', 0xd9a441, 0.07, 0.05, 0.02, 0.08, 0.83, 0);
+      part(g, 'box', 0x8a5a34, 0.62, 0.13, 0.24, 0, 0.05, 0);
+      part(g, 'box', 0x6b4a2e, 0.2, 0.1, 0.18, -0.36, 0.08, 0);
+      part(g, 'box', 0x6b4a2e, 0.16, 0.08, 0.14, 0.36, 0.07, 0);
+      part(g, 'box', 0xe8e2d2, 0.2, 0.14, 0.18, -0.16, 0.19, 0);
+      part(g, 'cyl', 0x55402a, 0.018, 0.7, 0.018, 0.08, 0.45, 0);
+      const sail = part(g, 'box', 0xf2ede2, 0.3, 0.42, 0.02, 0.24, 0.5, 0);
+      sail.rotation.y = 0.25;
+      part(g, 'box', 0xd9a441, 0.07, 0.05, 0.02, 0.08, 0.83, 0);
     } else if (ty === 'rig') {
-      v.afloat = true; turn = 0;
-      for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
-      part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0); part(g, 'box', 0x8f979b, 0.34, 0.2, 0.3, -0.22, 0.56, -0.2);
-      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; const l = part(g, 'box', 0xb23b2e, 0.03, 0.8, 0.03, 0.16 + Math.cos(a) * 0.12, 0.85, 0.12 + Math.sin(a) * 0.12); l.rotation.z = Math.cos(a) * 0.13; l.rotation.x = -Math.sin(a) * 0.13; }
-      const boom = part(g, 'box', 0x6c7378, 0.6, 0.03, 0.03, -0.5, 0.62, 0.3); boom.rotation.z = -0.5;
+      v.afloat = true;
+      turn = 0;
+      for (const [x, z] of [
+        [-0.34, -0.34],
+        [0.34, -0.34],
+        [-0.34, 0.34],
+        [0.34, 0.34],
+      ])
+        part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
+      part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+      part(g, 'box', 0x8f979b, 0.34, 0.2, 0.3, -0.22, 0.56, -0.2);
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.5708 + 0.785;
+        const l = part(g, 'box', 0xb23b2e, 0.03, 0.8, 0.03, 0.16 + Math.cos(a) * 0.12, 0.85, 0.12 + Math.sin(a) * 0.12);
+        l.rotation.z = Math.cos(a) * 0.13;
+        l.rotation.x = -Math.sin(a) * 0.13;
+      }
+      const boom = part(g, 'box', 0x6c7378, 0.6, 0.03, 0.03, -0.5, 0.62, 0.3);
+      boom.rotation.z = -0.5;
       v.flame = part(g, 'cone', new THREE.MeshBasicMaterial({ color: 0xffb44a }), 0.05, 0.2, 0.05, -0.76, 0.86, 0.3);
     } else if (ty === 'well') {
       part(g, 'box', 0x55524c, 0.6, 0.06, 0.4, 0, 0.03, 0);
-      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, 0.1); part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, -0.1);
-      const beam = new THREE.Group(); beam.position.set(0, 0.48, 0); g.add(beam); v.nod = beam;
-      part(beam, 'box', 0xb23b2e, 0.62, 0.05, 0.06, 0, 0, 0); part(beam, 'box', 0x2b2927, 0.1, 0.18, 0.1, 0.3, -0.05, 0);
-      part(g, 'cyl', 0x2b2927, 0.035, 0.3, 0.035, 0.3, 0.2, 0); part(g, 'cyl', 0x3a3632, 0.12, 0.22, 0.12, -0.34, 0.14, 0);
+      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, 0.1);
+      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, -0.1);
+      const beam = new THREE.Group();
+      beam.position.set(0, 0.48, 0);
+      g.add(beam);
+      v.nod = beam;
+      part(beam, 'box', 0xb23b2e, 0.62, 0.05, 0.06, 0, 0, 0);
+      part(beam, 'box', 0x2b2927, 0.1, 0.18, 0.1, 0.3, -0.05, 0);
+      part(g, 'cyl', 0x2b2927, 0.035, 0.3, 0.035, 0.3, 0.2, 0);
+      part(g, 'cyl', 0x3a3632, 0.12, 0.22, 0.12, -0.34, 0.14, 0);
     } else if (ty === 'quarry') {
-      part(g, 'box', 0x9a968c, 0.7, 0.14, 0.6, 0, 0.07, 0); part(g, 'box', 0xb0aca0, 0.46, 0.14, 0.4, 0.1, 0.21, 0.06); part(g, 'box', 0xc4c0b4, 0.22, 0.12, 0.2, 0.18, 0.34, 0.1);
-      part(g, 'box', 0x6b4a2e, 0.04, 0.5, 0.04, -0.4, 0.25, -0.3); part(g, 'box', 0x6b4a2e, 0.5, 0.035, 0.035, -0.2, 0.5, -0.3).rotation.z = 0.25;
+      part(g, 'box', 0x9a968c, 0.7, 0.14, 0.6, 0, 0.07, 0);
+      part(g, 'box', 0xb0aca0, 0.46, 0.14, 0.4, 0.1, 0.21, 0.06);
+      part(g, 'box', 0xc4c0b4, 0.22, 0.12, 0.2, 0.18, 0.34, 0.1);
+      part(g, 'box', 0x6b4a2e, 0.04, 0.5, 0.04, -0.4, 0.25, -0.3);
+      part(g, 'box', 0x6b4a2e, 0.5, 0.035, 0.035, -0.2, 0.5, -0.3).rotation.z = 0.25;
       part(g, 'box', 0xdcd8cc, 0.12, 0.1, 0.12, -0.42, 0.05, 0.36);
     } else if (ty === 'bore') {
-      turn = 0; const y0 = 0.36;
-      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; const l = part(g, 'box', 0xb8862e, 0.035, 0.95, 0.035, Math.cos(a) * 0.17, y0 + 0.45, Math.sin(a) * 0.17); l.rotation.z = Math.cos(a) * 0.16; l.rotation.x = -Math.sin(a) * 0.16; }
-      part(g, 'box', 0x55524c, 0.2, 0.05, 0.2, 0, y0 + 0.92, 0); part(g, 'cyl', 0xd8dde0, 0.025, 0.9, 0.025, 0, y0 + 0.42, 0);
-      part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12); part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
+      turn = 0;
+      const y0 = 0.36;
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.5708 + 0.785;
+        const l = part(g, 'box', 0xb8862e, 0.035, 0.95, 0.035, Math.cos(a) * 0.17, y0 + 0.45, Math.sin(a) * 0.17);
+        l.rotation.z = Math.cos(a) * 0.16;
+        l.rotation.x = -Math.sin(a) * 0.16;
+      }
+      part(g, 'box', 0x55524c, 0.2, 0.05, 0.2, 0, y0 + 0.92, 0);
+      part(g, 'cyl', 0xd8dde0, 0.025, 0.9, 0.025, 0, y0 + 0.42, 0);
+      part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12);
+      part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
     } else if (ty === 'capture') {
-      part(g, 'box', 0x8f979b, 0.78, 0.08, 0.66, 0, 0.04, 0); part(g, 'box', 0xdfe6e4, 0.62, 0.34, 0.46, 0, 0.25, 0);
-      for (const x of [-0.2, 0, 0.2]) { part(g, 'cyl', 0x55524c, 0.085, 0.05, 0.085, x, 0.44, 0); part(g, 'cyl', glow(0x9fe8c8), 0.07, 0.02, 0.07, x, 0.47, 0); }
+      part(g, 'box', 0x8f979b, 0.78, 0.08, 0.66, 0, 0.04, 0);
+      part(g, 'box', 0xdfe6e4, 0.62, 0.34, 0.46, 0, 0.25, 0);
+      for (const x of [-0.2, 0, 0.2]) {
+        part(g, 'cyl', 0x55524c, 0.085, 0.05, 0.085, x, 0.44, 0);
+        part(g, 'cyl', glow(0x9fe8c8), 0.07, 0.02, 0.07, x, 0.47, 0);
+      }
       part(g, 'cyl', 0xf1f4f5, 0.07, 0.5, 0.07, 0.32, 0.33, -0.2);
     } else if (ty === 'pump') {
-      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0); part(g, 'box', 0x3f6f78, 0.3, 0.26, 0.3, 0, 0.19, 0); part(g, 'cyl', 0x55524c, 0.05, 0.4, 0.05, 0.2, 0.26, 0.2); part(g, 'box', glow(0x9fd8ff), 0.1, 0.06, 0.02, 0, 0.24, 0.16);
+      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
+      part(g, 'box', 0x3f6f78, 0.3, 0.26, 0.3, 0, 0.19, 0);
+      part(g, 'cyl', 0x55524c, 0.05, 0.4, 0.05, 0.2, 0.26, 0.2);
+      part(g, 'box', glow(0x9fd8ff), 0.1, 0.06, 0.02, 0, 0.24, 0.16);
     } else if (ty === 'cryo') {
       part(g, 'box', 0x8f979b, 0.74, 0.08, 0.62, 0, 0.04, 0);
-      for (const [x, z, h] of [[-0.24, -0.1, 0.5], [0.06, 0.14, 0.62], [0.3, -0.16, 0.42]]) { part(g, 'cyl', 0xf1f4f5, 0.13, h, 0.13, x, 0.08 + h / 2, z); part(g, 'dome', 0xf1f4f5, 0.13, 0.13, 0.13, x, 0.08 + h, z); part(g, 'cyl', glow(0x9fd8ff), 0.134, 0.03, 0.134, x, 0.2, z); }
+      for (const [x, z, h] of [
+        [-0.24, -0.1, 0.5],
+        [0.06, 0.14, 0.62],
+        [0.3, -0.16, 0.42],
+      ]) {
+        part(g, 'cyl', 0xf1f4f5, 0.13, h, 0.13, x, 0.08 + h / 2, z);
+        part(g, 'dome', 0xf1f4f5, 0.13, 0.13, 0.13, x, 0.08 + h, z);
+        part(g, 'cyl', glow(0x9fd8ff), 0.134, 0.03, 0.134, x, 0.2, z);
+      }
       part(g, 'box', 0x55524c, 0.56, 0.03, 0.03, 0.03, 0.36, 0);
     } else if (ty === 'pad') {
       turn = 0;
       part(g, 'cyl', 0x3b3e45, 0.86, 0.08, 0.86, 0, 0.04, 0);
-      part(g, 'box', 0xb8862e, 0.07, 1.3, 0.07, 0.52, 0.7, 0); part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 1.0, 0); part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 0.55, 0);
-      const r = v.rocket = new THREE.Group(); g.add(r);
+      part(g, 'box', 0xb8862e, 0.07, 1.3, 0.07, 0.52, 0.7, 0);
+      part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 1.0, 0);
+      part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 0.55, 0);
+      const r = (v.rocket = new THREE.Group());
+      g.add(r);
       v.body = part(r, 'cyl', 0xf0ece2, 0.17, 1, 0.17, 0, 0.5, 0);
       v.nose = part(r, 'cone', 0xc9553a, 0.17, 0.32, 0.17, 0, 1, 0);
       v.fins = [0, 1, 2].map(i => part(r, 'box', 0xc9553a, 0.04, 0.26, 0.2, Math.cos(i * 2.09) * 0.2, 0.2, Math.sin(i * 2.09) * 0.2));
-      v.fins.forEach((f, i) => { f.rotation.y = -i * 2.09 + Math.PI / 2; });
+      v.fins.forEach((f, i) => {
+        f.rotation.y = -i * 2.09 + Math.PI / 2;
+      });
       v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
-      v.rflame.scale.set(0.14, 0.7, 0.14); v.rflame.rotation.x = Math.PI; v.rflame.position.y = -0.1; v.rflame.visible = false; r.add(v.rflame);
+      v.rflame.scale.set(0.14, 0.7, 0.14);
+      v.rflame.rotation.x = Math.PI;
+      v.rflame.position.y = -0.1;
+      v.rflame.visible = false;
+      r.add(v.rflame);
     }
-    if (b.tile.platform && b.tile.flooded && ty !== 'rig') { // standing on an offshore platform: lift the model onto a deck
+    if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
+      // standing on an offshore platform: lift the model onto a deck
       for (const c of g.children) c.position.y += 0.455;
-      for (const [x, z] of [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]]) part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z); part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
-      v.afloat = true; v.fixed = true;
+      for (const [x, z] of [
+        [-0.34, -0.34],
+        [0.34, -0.34],
+        [-0.34, 0.34],
+        [0.34, 0.34],
+      ])
+        part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
+      part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+      v.afloat = true;
+      v.fixed = true;
     }
-    { const keep = []; for (const x of Object.values(v)) { if (x && x.isObject3D) keep.push(x); else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y); } bake(g, keep); shadowDirty = true; } // weld the parts of the model that never move
+    {
+      const keep = [];
+      for (const x of Object.values(v)) {
+        if (x && x.isObject3D) keep.push(x);
+        else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
+      }
+      bake(g, keep);
+      shadowDirty = true;
+    } // weld the parts of the model that never move
     g.position.set(b.tile.x, topY(b.tile), b.tile.z);
     g.rotation.y = turn;
     g.scale.setScalar(0.01);
     world.add(g);
-    v.pips = new THREE.Group(); v.pips.position.copy(g.position); world.add(v.pips);
+    v.pips = new THREE.Group();
+    v.pips.position.copy(g.position);
+    world.add(v.pips);
     return v;
   }
   function setPips(v) {
-    const n = v.b.level; v.level = n;
-    const scrap = grp => { for (const c of grp.children) if (c.userData.baked) c.geometry.dispose(); };
-    scrap(v.pips); while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
-    if (v.extras) { scrap(v.extras); v.g.remove(v.extras); }
-    v.extras = new THREE.Group(); v.g.add(v.extras);
+    const n = v.b.level;
+    v.level = n;
+    const scrap = grp => {
+      for (const c of grp.children) if (c.userData.baked) c.geometry.dispose();
+    };
+    scrap(v.pips);
+    while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
+    if (v.extras) {
+      scrap(v.extras);
+      v.g.remove(v.extras);
+    }
+    v.extras = new THREE.Group();
+    v.g.add(v.extras);
     if (v.b.type === 'storehouse') {
       // a warehouse: a long second shed, a loading dock and a crane. A logistics hub: a tower, a dish and a lit ring.
-      if (n >= 2) { part(v.extras, 'box', 0x8f979b, 0.34, 0.3, 0.6, -0.5, 0.15, 0); part(v.extras, 'box', 0x4b443f, 0.38, 0.05, 0.64, -0.5, 0.32, 0); part(v.extras, 'box', 0x6b6257, 0.5, 0.05, 0.22, 0.1, 0.025, 0.42); part(v.extras, 'box', 0x55524c, 0.04, 0.6, 0.04, 0.5, 0.3, 0.36); part(v.extras, 'box', 0x55524c, 0.4, 0.04, 0.04, 0.34, 0.6, 0.36); part(v.extras, 'box', 0xa87440, 0.12, 0.12, 0.12, 0.2, 0.11, 0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.02, -0.5, 0.2, 0.31); }
-      if (n >= 3) { part(v.extras, 'cyl', 0xcfd6d8, 0.14, 0.9, 0.14, 0.1, 0.7, -0.3); part(v.extras, 'cyl', glow(0x9fd8ff), 0.2, 0.04, 0.2, 0.1, 0.95, -0.3); part(v.extras, 'cyl', glow(0x9fd8ff), 0.17, 0.03, 0.17, 0.1, 0.7, -0.3); part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3); part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3); }
+      if (n >= 2) {
+        part(v.extras, 'box', 0x8f979b, 0.34, 0.3, 0.6, -0.5, 0.15, 0);
+        part(v.extras, 'box', 0x4b443f, 0.38, 0.05, 0.64, -0.5, 0.32, 0);
+        part(v.extras, 'box', 0x6b6257, 0.5, 0.05, 0.22, 0.1, 0.025, 0.42);
+        part(v.extras, 'box', 0x55524c, 0.04, 0.6, 0.04, 0.5, 0.3, 0.36);
+        part(v.extras, 'box', 0x55524c, 0.4, 0.04, 0.04, 0.34, 0.6, 0.36);
+        part(v.extras, 'box', 0xa87440, 0.12, 0.12, 0.12, 0.2, 0.11, 0.42);
+        part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.02, -0.5, 0.2, 0.31);
+      }
+      if (n >= 3) {
+        part(v.extras, 'cyl', 0xcfd6d8, 0.14, 0.9, 0.14, 0.1, 0.7, -0.3);
+        part(v.extras, 'cyl', glow(0x9fd8ff), 0.2, 0.04, 0.2, 0.1, 0.95, -0.3);
+        part(v.extras, 'cyl', glow(0x9fd8ff), 0.17, 0.03, 0.17, 0.1, 0.7, -0.3);
+        part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3);
+        part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3);
+      }
+    } else if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) {
+      part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42);
+      part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4;
     }
-    else if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) { part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42); part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4; }
-    if (n >= 3 && v.b.type !== 'storehouse') { part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42); part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42); part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42); }
-    for (let i = 0; i < n; i++) { const a = 2.1 + (i - (n - 1) / 2) * 0.3; const p = new THREE.Mesh(GEO.box, pipMat); p.scale.set(0.11, 0.05, 0.11); p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8); p.rotation.y = -a; v.pips.add(p); }
-    bake(v.extras, []); bake(v.pips, []); shadowDirty = true;
+    if (n >= 3 && v.b.type !== 'storehouse') {
+      part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42);
+      part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42);
+      part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = 2.1 + (i - (n - 1) / 2) * 0.3;
+      const p = new THREE.Mesh(GEO.box, pipMat);
+      p.scale.set(0.11, 0.05, 0.11);
+      p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8);
+      p.rotation.y = -a;
+      v.pips.add(p);
+    }
+    bake(v.extras, []);
+    bake(v.pips, []);
+    shadowDirty = true;
   }
 
   function buildWorld() {
     if (world) scene.remove(world);
-    world = new THREE.Group(); scene.add(world);
-    views.forEach(v => { if (v.badge) v.badge.remove(); }); views = new Map(); tileMeshes = [];
+    world = new THREE.Group();
+    scene.add(world);
+    views.forEach(v => {
+      if (v.badge) v.badge.remove();
+    });
+    views = new Map();
+    tileMeshes = [];
     for (const t of st.list) {
       const top = topY(t);
-      const m = new THREE.Mesh(GEO.hex, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true }));
-      m.scale.y = top - BOT; m.position.set(t.x, (top + BOT) / 2, t.z); m.castShadow = true; m.receiveShadow = true; m.userData.tile = t;
-      const decor = new THREE.Group(); decor.position.set(t.x, top, t.z);
+      const m = new THREE.Mesh(
+        GEO.hex,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true }),
+      );
+      m.scale.y = top - BOT;
+      m.position.set(t.x, (top + BOT) / 2, t.z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.userData.tile = t;
+      const decor = new THREE.Group();
+      decor.position.set(t.x, top, t.z);
       t.v = { mesh: m, decor, wet: t.flooded ? 1 : 0, base: new THREE.Color() };
-      { const k = new THREE.Mesh(GEO.hex, stainMat[0]); k.scale.set(1.03, 0.004, 1.03); k.position.set(t.x, 0, t.z); k.renderOrder = 2; k.visible = false; world.add(k); t.v.foul = k; }
-      if (t.terrain === 'sea' || t.elev <= 2) { // only tiles the sea can reach ever carry oil
-        const k = new THREE.Group(); k.position.set(t.x, 0, t.z); k.visible = false; world.add(k); t.v.slick = k;
-        const s = new THREE.Mesh(GEO.hex, slickMat[0]); s.scale.set(0.98, 0.004, 0.98); s.renderOrder = 3; k.add(s); k.userData.sheet = s;
-        for (let i = 0; i < 3; i++) { const a = i * 2.1 + hash(t, 9) * 6, g = new THREE.Mesh(GEO.cyl, sheenMat[i]); g.scale.set(0.2 + hash(t, i + 11) * 0.12, 0.003, 0.09 + hash(t, i + 14) * 0.06); g.position.set(Math.cos(a) * 0.4, 0.004, Math.sin(a) * 0.4); g.rotation.y = a; g.renderOrder = 4; k.add(g); }
+      {
+        const k = new THREE.Mesh(GEO.hex, stainMat[0]);
+        k.scale.set(1.03, 0.004, 1.03);
+        k.position.set(t.x, 0, t.z);
+        k.renderOrder = 2;
+        k.visible = false;
+        world.add(k);
+        t.v.foul = k;
       }
-      if (t.terrain !== 'sea') { const r = new THREE.Mesh(RING, tideMat[0]); r.position.set(t.x, top + 0.03, t.z); r.renderOrder = 4; r.visible = false; world.add(r); t.v.tide = r; }
-      if (t.terrain !== 'sea') { const c = new THREE.Mesh(GEO.hex, capMat); c.scale.set(1.04, 0.02, 1.04); c.position.set(t.x, 0, t.z); c.renderOrder = 1; c.visible = false; world.add(c); t.v.cap = c; }
-      world.add(m); world.add(decor); tileMeshes.push(m);
+      if (t.terrain === 'sea' || t.elev <= 2) {
+        // only tiles the sea can reach ever carry oil
+        const k = new THREE.Group();
+        k.position.set(t.x, 0, t.z);
+        k.visible = false;
+        world.add(k);
+        t.v.slick = k;
+        const s = new THREE.Mesh(GEO.hex, slickMat[0]);
+        s.scale.set(0.98, 0.004, 0.98);
+        s.renderOrder = 3;
+        k.add(s);
+        k.userData.sheet = s;
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.1 + hash(t, 9) * 6,
+            g = new THREE.Mesh(GEO.cyl, sheenMat[i]);
+          g.scale.set(0.2 + hash(t, i + 11) * 0.12, 0.003, 0.09 + hash(t, i + 14) * 0.06);
+          g.position.set(Math.cos(a) * 0.4, 0.004, Math.sin(a) * 0.4);
+          g.rotation.y = a;
+          g.renderOrder = 4;
+          k.add(g);
+        }
+      }
+      if (t.terrain !== 'sea') {
+        const r = new THREE.Mesh(RING, tideMat[0]);
+        r.position.set(t.x, top + 0.03, t.z);
+        r.renderOrder = 4;
+        r.visible = false;
+        world.add(r);
+        t.v.tide = r;
+      }
+      if (t.terrain !== 'sea') {
+        const c = new THREE.Mesh(GEO.hex, capMat);
+        c.scale.set(1.04, 0.02, 1.04);
+        c.position.set(t.x, 0, t.z);
+        c.renderOrder = 1;
+        c.visible = false;
+        world.add(c);
+        t.v.cap = c;
+      }
+      world.add(m);
+      world.add(decor);
+      tileMeshes.push(m);
     }
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); slab.rotation.y = Math.PI / 6; slab.castShadow = false;
-    water = new THREE.Mesh(GEO.hex, new THREE.MeshPhongMaterial({ color: 0x2f86a6, transparent: true, opacity: 0.72, shininess: 90, specular: 0x9fd8ee, depthWrite: false, flatShading: true }));
-    water.rotation.y = Math.PI / 6; water.renderOrder = 2; world.add(water);
-    seaVis = seaPrev = st.sea; seaSpeed = 0; sel = null; hover = null; launching = null; acc = 0; tool = null; flash = null; sigTools = ''; sigCol = ''; sigCard = ''; clearOverlay(); fxList = []; lastNet = {};
-    $('labels').innerHTML = ''; cluSig = 'x'; cluLabels = [];
+    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0);
+    slab.rotation.y = Math.PI / 6;
+    slab.castShadow = false;
+    water = new THREE.Mesh(
+      GEO.hex,
+      new THREE.MeshPhongMaterial({
+        color: 0x2f86a6,
+        transparent: true,
+        opacity: 0.72,
+        shininess: 90,
+        specular: 0x9fd8ee,
+        depthWrite: false,
+        flatShading: true,
+      }),
+    );
+    water.rotation.y = Math.PI / 6;
+    water.renderOrder = 2;
+    world.add(water);
+    seaVis = seaPrev = st.sea;
+    seaSpeed = 0;
+    sel = null;
+    hover = null;
+    launching = null;
+    acc = 0;
+    tool = null;
+    flash = null;
+    sigTools = '';
+    sigCol = '';
+    sigCard = '';
+    clearOverlay();
+    fxList = [];
+    lastNet = {};
+    $('labels').innerHTML = '';
+    cluSig = 'x';
+    cluLabels = [];
     $('toasts').innerHTML = '';
-    climQ = []; climCur = null; reach = new Map(); $('climAlert').hidden = true;
+    climQ = [];
+    climCur = null;
+    reach = new Map();
+    $('climAlert').hidden = true;
     for (const id of ['endVeil', 'boardVeil', 'techVeil']) $(id).classList.remove('show');
   }
   function newGame(s, map) {
-    seed = s; mapId = map || mapId; if (store) try { store.setItem(MAP_KEY, mapId); } catch (e) { /* fine */ }
-    st = S.create(seed, mapId); buildWorld();
-    $('log').innerHTML = ''; lastLog = ''; firstBorn = true; logLine('An untouched island. Nobody is here yet.'); cat = 'Town';
-    renderInsp(); hud(true); save();
+    seed = s;
+    mapId = map || mapId;
+    if (store)
+      try {
+        store.setItem(MAP_KEY, mapId);
+      } catch (e) {
+        /* fine */
+      }
+    st = S.create(seed, mapId);
+    buildWorld();
+    $('log').innerHTML = '';
+    lastLog = '';
+    firstBorn = true;
+    logLine('An untouched island. Nobody is here yet.');
+    cat = 'Town';
+    renderInsp();
+    hud(true);
+    save();
   }
   function loadGame() {
-    const raw = store && store.getItem(SAVE_KEY), s = raw && S.deserialize(raw);
+    const raw = store && store.getItem(SAVE_KEY),
+      s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
-    st = s; seed = st.seed; buildWorld();
-    $('log').innerHTML = ''; lastLog = ''; firstBorn = st.stats.born === 0; logLine('You return to the island.');
-    renderInsp(); hud(true);
+    st = s;
+    seed = st.seed;
+    buildWorld();
+    $('log').innerHTML = '';
+    lastLog = '';
+    firstBorn = st.stats.born === 0;
+    logLine('You return to the island.');
+    renderInsp();
+    hud(true);
     return true;
   }
 
   // ---------- chronicle, toasts ----------
-  let lastLog = '', lastN = 1, flash = null;
-  $('chronBtn').onclick = () => { const on = $('chron').classList.toggle('open'); $('chronBtn').setAttribute('aria-expanded', on); if (on) $('log').scrollTop = $('log').scrollHeight; };
+  let lastLog = '',
+    lastN = 1,
+    flash = null;
+  $('chronBtn').onclick = () => {
+    const on = $('chron').classList.toggle('open');
+    $('chronBtn').setAttribute('aria-expanded', on);
+    if (on) $('log').scrollTop = $('log').scrollHeight;
+  };
   function logLine(text) {
     const box = $('log');
-    if (text === lastLog && box.lastChild) { lastN++; box.lastChild.textContent = `${text} (×${lastN})`; return; }
-    lastLog = text; lastN = 1;
-    const p = document.createElement('p'); p.innerHTML = `<time>${st && st.landed ? fmtT(st.t) : ''}</time>`; p.appendChild(document.createTextNode(text)); box.appendChild(p);
+    if (text === lastLog && box.lastChild) {
+      lastN++;
+      box.lastChild.textContent = `${text} (×${lastN})`;
+      return;
+    }
+    lastLog = text;
+    lastN = 1;
+    const p = document.createElement('p');
+    p.innerHTML = `<time>${st && st.landed ? fmtT(st.t) : ''}</time>`;
+    p.appendChild(document.createTextNode(text));
+    box.appendChild(p);
     while (box.children.length > 60) box.removeChild(box.firstChild);
     if ($('chron').classList.contains('open')) box.scrollTop = box.scrollHeight;
   }
   // an alert chip takes you to what it is about: a site, the colony drawer, research, or the right group in the tray
   $('alerts').onpointerdown = ev => {
-    const b = ev.target.closest('[data-go]'); if (!b) return; const go = b.dataset.go; snd('tick');
-    if (go[0] === 't') { const t = st.list[+go.slice(1)]; if (t) { cam.target.x = t.x; cam.target.z = t.z; setTool(null); sel = t; renderInsp(); pulse(t, 0xffcf86); } }
-    else if (go === 'c') toggleColony(true);
+    const b = ev.target.closest('[data-go]');
+    if (!b) return;
+    const go = b.dataset.go;
+    snd('tick');
+    if (go[0] === 't') {
+      const t = st.list[+go.slice(1)];
+      if (t) {
+        cam.target.x = t.x;
+        cam.target.z = t.z;
+        setTool(null);
+        sel = t;
+        renderInsp();
+        pulse(t, 0xffcf86);
+      }
+    } else if (go === 'c') toggleColony(true);
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
   function toast(text, kind) {
-    const box = $('toasts'), el = document.createElement('div');
-    el.className = 'toast ' + (kind || ''); el.textContent = text; box.prepend(el);
+    const box = $('toasts'),
+      el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = text;
+    box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
     while (box.children.length > 4) box.lastChild.remove();
-    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5800);
+    setTimeout(() => el.classList.add('out'), 5200);
+    setTimeout(() => el.remove(), 5800);
   }
-  const note = (text, kind) => { logLine(text); toast(text, kind); };
-  function say(text, secs) { flash = { text, until: performance.now() + (secs || 5) * 1000 }; }
+  const note = (text, kind) => {
+    logLine(text);
+    toast(text, kind);
+  };
+  function say(text, secs) {
+    flash = { text, until: performance.now() + (secs || 5) * 1000 };
+  }
 
   // ---------- climate warnings: a card in the middle of the screen, one at a time ----------
-  const CLIM_LIFE = 7, HEAT = '☀', SEA = '≋';
+  const CLIM_LIFE = 7,
+    HEAT = '☀',
+    SEA = '≋';
   const EDGE = { bad: 'rgba(232,112,90,.75)', warn: 'rgba(232,163,61,.6)', sea: 'rgba(111,195,224,.65)' };
   // key: warn once (kept in the save); kind: bad, warn or sea
   function climate(key, kind, title, text, icon) {
-    if (key) { if (st.miles[key]) return; st.miles[key] = 1; }
+    if (key) {
+      if (st.miles[key]) return;
+      st.miles[key] = 1;
+    }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
     climQ.push({ kind, title, text, icon: icon || (kind === 'sea' ? SEA : HEAT) });
@@ -593,48 +1542,110 @@
     if (!climCur) nextClim();
   }
   function nextClim() {
-    const el = $('climAlert'), c = climQ.shift();
+    const el = $('climAlert'),
+      c = climQ.shift();
     climCur = c || null;
-    if (!c) { el.hidden = true; return; }
-    el.className = c.kind; el.hidden = false;
+    if (!c) {
+      el.hidden = true;
+      return;
+    }
+    el.className = c.kind;
+    el.hidden = false;
     el.querySelector('.ico').textContent = c.icon;
     el.querySelector('.caps').textContent = c.title;
     el.querySelector('p').textContent = c.text;
     el.style.setProperty('--life', CLIM_LIFE + 's');
-    for (const n of [el, el.querySelector('i')]) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
-    const e = $('edge'); e.style.setProperty('--edge', EDGE[c.kind]); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+    for (const n of [el, el.querySelector('i')]) {
+      n.style.animation = 'none';
+      void n.offsetWidth;
+      n.style.animation = '';
+    }
+    const e = $('edge');
+    e.style.setProperty('--edge', EDGE[c.kind]);
+    e.classList.remove('go');
+    void e.offsetWidth;
+    e.classList.add('go');
     climT = performance.now() + CLIM_LIFE * 1000;
   }
   function dropClim() {
     const el = $('climAlert');
     if (!climCur || el.classList.contains('out')) return;
-    el.classList.add('out'); setTimeout(nextClim, 450);
+    el.classList.add('out');
+    setTimeout(nextClim, 450);
   }
   $('climAlert').onclick = dropClim;
   // which buildings are doing the warming, in a few words
   // The gauge: what is heating the world, as shares of everything that warms it.
   const NOTCHES = 40;
-  let litWas = -1, hiTypes = null, hiUntil = 0;
-  const notchCol = k => { const f = k / (NOTCHES - 1); return f < 0.3 ? '#e9c15a' : f < 0.6 ? '#f09a4a' : f < 0.8 ? '#ee7448' : '#e5503f'; };
+  let litWas = -1,
+    hiTypes = null,
+    hiUntil = 0;
+  const notchCol = k => {
+    const f = k / (NOTCHES - 1);
+    return f < 0.3 ? '#e9c15a' : f < 0.6 ? '#f09a4a' : f < 0.8 ? '#ee7448' : '#e5503f';
+  };
   function heatParts(w) {
     const by = {};
-    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1); }
-    const list = Object.entries(by).filter(e => e[1] > 0).map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
+    for (const b of st.bld) {
+      const d = DEFS[b.type];
+      if (!d.warm) continue;
+      by[b.type] = (by[b.type] || 0) + d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1);
+    }
+    const list = Object.entries(by)
+      .filter(e => e[1] > 0)
+      .map(([ty, v]) => ({ v, label: plural(DEFS[ty].name), types: [ty], icon: ICON[ty] }));
     if (w.people > 0) list.push({ v: w.people, label: 'People', types: ['habitat'], icon: ICON.habitat });
-    if (w.feedback > 0) list.push({ v: w.feedback, label: 'The planet itself', types: [], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' });
+    if (w.feedback > 0)
+      list.push({
+        v: w.feedback,
+        label: 'The planet itself',
+        types: [],
+        icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+      });
     const total = list.reduce((a, x) => a + x.v, 0);
-    return total > 0 ? list.sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, share: Math.round(x.v / total * 100) })).filter(x => x.share >= 5) : [];
+    return total > 0
+      ? list
+          .sort((a, b) => b.v - a.v)
+          .slice(0, 3)
+          .map(x => ({ ...x, share: Math.round((x.v / total) * 100) }))
+          .filter(x => x.share >= 5)
+      : [];
   }
   const plural = name => (/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's');
-  $('seedBtn').onclick = () => { if (S.seedClouds(st)) { drainEvents(); hud(true); } };
-  $('heatChips').onclick = ev => { const b = ev.target.closest('[data-h]'); if (!b) return; hiTypes = new Set(b.dataset.h.split(',').filter(Boolean)); hiUntil = performance.now() + 4500; snd('tick'); for (const s of st.bld) if (hiTypes.has(s.type)) pulse(s.tile, 0xff8a5c); };
+  $('seedBtn').onclick = () => {
+    if (S.seedClouds(st)) {
+      drainEvents();
+      hud(true);
+    }
+  };
+  $('heatChips').onclick = ev => {
+    const b = ev.target.closest('[data-h]');
+    if (!b) return;
+    hiTypes = new Set(b.dataset.h.split(',').filter(Boolean));
+    hiUntil = performance.now() + 4500;
+    snd('tick');
+    for (const s of st.bld) if (hiTypes.has(s.type)) pulse(s.tile, 0xff8a5c);
+  };
   function heatCauses(w) {
     const by = {};
-    for (const b of st.bld) { const d = DEFS[b.type]; if (!d.warm) continue; const x = by[b.type] || (by[b.type] = { n: 0, v: 0 }); x.n++; x.v += d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1); }
-    const plural = (n, name) => { name = name.toLowerCase(); return n === 1 ? `your ${name}` : `${n} ${/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's'}`; };
-    const top = Object.entries(by).filter(e => e[1].v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 2);
+    for (const b of st.bld) {
+      const d = DEFS[b.type];
+      if (!d.warm) continue;
+      const x = by[b.type] || (by[b.type] = { n: 0, v: 0 });
+      x.n++;
+      x.v += d.warm * b.level * b.out * (S.FIRE[b.type] ? Math.max(0.1, b.load || 0) : 1);
+    }
+    const plural = (n, name) => {
+      name = name.toLowerCase();
+      return n === 1 ? `your ${name}` : `${n} ${/s$/.test(name) ? name : /[^aeiou]y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's'}`;
+    };
+    const top = Object.entries(by)
+      .filter(e => e[1].v > 0)
+      .sort((a, b) => b[1].v - a[1].v)
+      .slice(0, 2);
     const parts = top.map(([ty, x]) => ({ v: x.v, text: plural(x.n, DEFS[ty].name) }));
-    if (w && w.people > (parts[1] ? parts[1].v : 0)) parts.splice(parts.length > 1 ? 1 : parts.length, 1, { v: w.people, text: 'your people' });
+    if (w && w.people > (parts[1] ? parts[1].v : 0))
+      parts.splice(parts.length > 1 ? 1 : parts.length, 1, { v: w.people, text: 'your people' });
     const names = parts.sort((a, b) => b.v - a.v).map(p => p.text);
     return names.length ? names.join(' and ') : '';
   }
@@ -642,17 +1653,22 @@
   function tideReach(horizon) {
     const out = new Map();
     if (seaSpeed <= 0.0005) return out;
-    const lim = st.sea + seaSpeed * horizon, need = new Map();
+    const lim = st.sea + seaSpeed * horizon,
+      need = new Map();
     for (let grow = true; grow;) {
       grow = false;
       for (const t of st.list) {
         if (t.flooded) continue;
-        const f = S.floodLevel(t); if (f > lim) continue;
+        const f = S.floodLevel(t);
+        if (f > lim) continue;
         let best = Infinity;
         for (const n of S.nbrs(st, t)) best = Math.min(best, S.isWater(n) ? st.sea : need.has(n) ? need.get(n) : Infinity);
         if (best === Infinity) continue;
         const v = Math.max(f, best);
-        if (!(need.get(t) <= v)) { need.set(t, v); grow = true; }
+        if (!(need.get(t) <= v)) {
+          need.set(t, v);
+          grow = true;
+        }
       }
     }
     need.forEach((v, t) => out.set(t, Math.max(0, (v - st.sea) / seaSpeed)));
@@ -667,146 +1683,376 @@
       const k = 'cw-near' + n;
       if (W >= T.at) return;
       if (st.miles[k] && W < T.at - 10) delete st.miles[k];
-      const eta = rate > 0.15 ? (T.at - W) / rate * 60 : Infinity;
+      const eta = rate > 0.15 ? ((T.at - W) / rate) * 60 : Infinity;
       if (eta < 120) hot = true;
-      if (eta < 120 || T.at - W < 4) climate(k, n ? 'bad' : 'warn', `${T.name} ahead`, `${eta < Infinity ? `About ${fmtT(eta)} away at this pace. ` : 'Close now. '}${T.desc}`);
+      if (eta < 120 || T.at - W < 4)
+        climate(
+          k,
+          n ? 'bad' : 'warn',
+          `${T.name} ahead`,
+          `${eta < Infinity ? `About ${fmtT(eta)} away at this pace. ` : 'Close now. '}${T.desc}`,
+        );
     });
     // warming fast, and what is doing it
     if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
-    if (rate > 4 && W < S.TIP2) { const c = heatCauses(w); climate('cw-fast', 'warn', 'The world is warming fast', (c ? `Most of it comes from ${c}. ` : '') + 'Forest, marsh and cleaner industry slow it.'); }
+    if (rate > 4 && W < S.TIP2) {
+      const c = heatCauses(w);
+      climate(
+        'cw-fast',
+        'warn',
+        'The world is warming fast',
+        (c ? `Most of it comes from ${c}. ` : '') + 'Forest, marsh and cleaner industry slow it.',
+      );
+    }
     // buildings the sea will reach soon
     const soon = [];
-    reach.forEach((eta, t) => { if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) { st.miles['cw-sea' + t.b.id] = 1; soon.push([t.b, eta]); } });
+    reach.forEach((eta, t) => {
+      if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) {
+        st.miles['cw-sea' + t.b.id] = 1;
+        soon.push([t.b, eta]);
+      }
+    });
     if (soon.length) {
       soon.sort((a, b) => a[1] - b[1]);
-      const [b, eta] = soon[0], home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
+      const [b, eta] = soon[0],
+        home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
       climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
     }
-    let wet = false; reach.forEach((eta, t) => { if (t.b && eta < 75) wet = true; });
+    let wet = false;
+    reach.forEach((eta, t) => {
+      if (t.b && eta < 75) wet = true;
+    });
     return { hot, wet };
   }
   let firstBorn = true;
   function drainEvents() {
-    let floods = 0; const lost = [];
+    let floods = 0;
+    const lost = [];
     for (const e of st.events) {
       if (e.type === 'flood') {
-        decorate(e.tile); for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
+        decorate(e.tile);
+        for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
         snd('flood');
-        if (e.b) { lost.push(e.b); const v = views.get(e.b.id); if (v) v.dying = 0.001; }
-        else if (e.tile.river) logLine('Salt water pushes up the river.');
+        if (e.b) {
+          lost.push(e.b);
+          const v = views.get(e.b.id);
+          if (v) v.dying = 0.001;
+        } else if (e.tile.river) logLine('Salt water pushes up the river.');
         else floods++;
         if (sel === e.tile) renderInsp();
-      } else if (e.type === 'removed') { const v = views.get(e.b.id); if (v) v.dying = 1; decorate(e.b.tile); }
-      else if (e.type === 'death') note(e.cause === 'starved' ? 'A colonist starves.' : e.cause === 'sick' ? (e.n > 1 ? `The fever takes ${e.n} people.` : 'The fever takes someone.') : e.cause === 'buried' ? 'A colonist is lost under the hill.' : 'A colonist dies without shelter.', 'bad');
-      else if (e.type === 'born') { if (firstBorn) { firstBorn = false; logLine('A child is born. More will come while there is room and food.'); } }
-      else if (e.type === 'parched') { decorate(e.tile); logLine('A meadow dries to dust.'); }
-      else if (e.type === 'burned') { decorate(e.tile); logLine('A stand of forest burns to ash.'); }
-      else if (e.type === 'spread') logLine('The fire jumps to the next stand.');
-      else if (e.type === 'grown') { decorate(e.tile); logLine('Saplings have grown into forest.'); }
-      else if (e.type === 'consumed') { reshape(e.tile); pulse(e.tile, 0xffcf86); refreshOverlay(); }
-      else if (e.type === 'planted') { decorate(e.tile); snd('land'); }
-      else if (e.type === 'redraw') { reshape(e.tile); if (e.pulse) pulse(e.tile, 0xffcf86); }
-      else if (e.type === 'landwork') {
-        reshape(e.tile); snd('land'); pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
-        if (e.id !== 'breach') { logLine({ marsh: 'Reeds go in along the shore. They take hold in two minutes.', levee: 'A sea wall goes up.', fill: 'The ground is raised a level.', canal: 'Fresh water runs down the new canal.', level: 'A peak comes down. 120 stone, and room to build.', reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.', rail: 'A tile of track goes down.', reef: 'A reef is sunk. Fish will find it.', platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.', kelp: 'Kelp goes in.', plant: 'Saplings go in.' }[e.id] || `${LW[e.id].name}.`); floater(e.tile, LW[e.id].name, 'good'); }
+      } else if (e.type === 'removed') {
+        const v = views.get(e.b.id);
+        if (v) v.dying = 1;
+        decorate(e.b.tile);
+      } else if (e.type === 'death')
+        note(
+          e.cause === 'starved'
+            ? 'A colonist starves.'
+            : e.cause === 'sick'
+              ? e.n > 1
+                ? `The fever takes ${e.n} people.`
+                : 'The fever takes someone.'
+              : e.cause === 'buried'
+                ? 'A colonist is lost under the hill.'
+                : 'A colonist dies without shelter.',
+          'bad',
+        );
+      else if (e.type === 'born') {
+        if (firstBorn) {
+          firstBorn = false;
+          logLine('A child is born. More will come while there is room and food.');
+        }
+      } else if (e.type === 'parched') {
+        decorate(e.tile);
+        logLine('A meadow dries to dust.');
+      } else if (e.type === 'burned') {
+        decorate(e.tile);
+        logLine('A stand of forest burns to ash.');
+      } else if (e.type === 'spread') logLine('The fire jumps to the next stand.');
+      else if (e.type === 'grown') {
+        decorate(e.tile);
+        logLine('Saplings have grown into forest.');
+      } else if (e.type === 'consumed') {
+        reshape(e.tile);
+        pulse(e.tile, 0xffcf86);
         refreshOverlay();
-      }
-      else if (e.type === 'resolved') { sigCard = ''; }
-      else if (e.type === 'built') decorate(e.b.tile);
-      else if (e.type === 'silted') { reshape(e.tile); pulse(e.tile, 0xa6d382); note('A marsh has silted up into meadow, a level higher than it was.', 'good'); }
-      else if (e.type === 'early') { const E = S.EARLY[e.i]; if (e.up) { note(`${E.name}. ${E.desc}`, 'warn'); } else note(`${E.name} have passed as the world cools.`, 'good'); }
-      else if (e.type === 'reopen') { note('The world has been dragged back from the point of no return.', 'good'); snd('combo'); }
-      else if (e.type === 'seeded') { note('The clouds are seeded. The warming holds still for five minutes.', 'good'); }
-      else if (e.type === 'meltdown') { for (const n of [e.tile].concat(S.nbrs(st, e.tile))) if (n) { reshape(n); pulse(n, 0xb6f06a); } const mv = views.get(e.b.id); if (mv) mv.dying = 1; snd('bad'); note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad'); }
-      else if (e.type === 'hot') { note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad'); }
-      else if (e.type === 'reclaimed') { reshape(e.tile); pulse(e.tile, 0xa6d382); note('The reclaimed marsh has settled. It is open ground now.', 'good'); }
-      else if (e.type === 'landed') { note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good'); }
-      else if (e.type === 'felled') { decorate(e.tile); logLine('A stand is cut to the last tree.'); }
-      else if (e.type === 'dieback') { decorate(e.tile); note('A forest dies in foul air.', 'bad'); }
-      else if (e.type === 'herdGone') { decorate(e.tile); note('The last of a herd is slaughtered.', 'warn'); }
-      else if (e.type === 'fishedOut') { decorate(e.tile); note('A shoal is fished out.', 'warn'); }
-      else if (e.type === 'poisoned') { decorate(e.tile); note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad'); }
-      else if (e.type === 'spill') { pulse(e.tile, 0x2b2420); pulse(e.tile, 0x2b2420, 0.3); }
-      else if (e.type === 'spent') { decorate(e.tile); pulse(e.tile, 0xffcf86); pulse(e.tile, 0xffcf86, 0.4); note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`, 'warn'); }
-      else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
-      else if (e.type === 'upgraded') { /* shown where it happens */ }
-      else if (e.type === 'combo') { snd('combo'); note(`${e.name}: ${e.perk}.`, 'good'); say(`${e.name}!`, 4); cluSig = ''; for (const i of e.tiles) { pulse(st.list[i], 0xffcf86); floater(st.list[i], e.name, 'good'); } }
-      else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
-      else if (e.type === 'decision') { snd('decision'); logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); toast(`A decision is waiting: ${EVENTS[e.id].name}.`); if (e.tile) { pulse(e.tile, 0xffcf86); pulse(e.tile, 0xffcf86, 0.4); } }
-      else if (e.type === 'note') note(e.text, e.kind);
+      } else if (e.type === 'planted') {
+        decorate(e.tile);
+        snd('land');
+      } else if (e.type === 'redraw') {
+        reshape(e.tile);
+        if (e.pulse) pulse(e.tile, 0xffcf86);
+      } else if (e.type === 'landwork') {
+        reshape(e.tile);
+        snd('land');
+        pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
+        if (e.id !== 'breach') {
+          logLine(
+            {
+              marsh: 'Reeds go in along the shore. They take hold in two minutes.',
+              levee: 'A sea wall goes up.',
+              fill: 'The ground is raised a level.',
+              canal: 'Fresh water runs down the new canal.',
+              level: 'A peak comes down. 120 stone, and room to build.',
+              reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
+              rail: 'A tile of track goes down.',
+              reef: 'A reef is sunk. Fish will find it.',
+              platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.',
+              kelp: 'Kelp goes in.',
+              plant: 'Saplings go in.',
+            }[e.id] || `${LW[e.id].name}.`,
+          );
+          floater(e.tile, LW[e.id].name, 'good');
+        }
+        refreshOverlay();
+      } else if (e.type === 'resolved') {
+        sigCard = '';
+      } else if (e.type === 'built') decorate(e.b.tile);
+      else if (e.type === 'silted') {
+        reshape(e.tile);
+        pulse(e.tile, 0xa6d382);
+        note('A marsh has silted up into meadow, a level higher than it was.', 'good');
+      } else if (e.type === 'early') {
+        const E = S.EARLY[e.i];
+        if (e.up) {
+          note(`${E.name}. ${E.desc}`, 'warn');
+        } else note(`${E.name} have passed as the world cools.`, 'good');
+      } else if (e.type === 'reopen') {
+        note('The world has been dragged back from the point of no return.', 'good');
+        snd('combo');
+      } else if (e.type === 'seeded') {
+        note('The clouds are seeded. The warming holds still for five minutes.', 'good');
+      } else if (e.type === 'meltdown') {
+        for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
+          if (n) {
+            reshape(n);
+            pulse(n, 0xb6f06a);
+          }
+        const mv = views.get(e.b.id);
+        if (mv) mv.dying = 1;
+        snd('bad');
+        note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad');
+      } else if (e.type === 'hot') {
+        note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad');
+      } else if (e.type === 'reclaimed') {
+        reshape(e.tile);
+        pulse(e.tile, 0xa6d382);
+        note('The reclaimed marsh has settled. It is open ground now.', 'good');
+      } else if (e.type === 'landed') {
+        note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good');
+      } else if (e.type === 'felled') {
+        decorate(e.tile);
+        logLine('A stand is cut to the last tree.');
+      } else if (e.type === 'dieback') {
+        decorate(e.tile);
+        note('A forest dies in foul air.', 'bad');
+      } else if (e.type === 'herdGone') {
+        decorate(e.tile);
+        note('The last of a herd is slaughtered.', 'warn');
+      } else if (e.type === 'fishedOut') {
+        decorate(e.tile);
+        note('A shoal is fished out.', 'warn');
+      } else if (e.type === 'poisoned') {
+        decorate(e.tile);
+        note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad');
+      } else if (e.type === 'spill') {
+        pulse(e.tile, 0x2b2420);
+        pulse(e.tile, 0x2b2420, 0.3);
+      } else if (e.type === 'spent') {
+        decorate(e.tile);
+        pulse(e.tile, 0xffcf86);
+        pulse(e.tile, 0xffcf86, 0.4);
+        note(
+          `The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`,
+          'warn',
+        );
+      } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
+      else if (e.type === 'upgraded') {
+        /* shown where it happens */
+      } else if (e.type === 'combo') {
+        snd('combo');
+        note(`${e.name}: ${e.perk}.`, 'good');
+        say(`${e.name}!`, 4);
+        cluSig = '';
+        for (const i of e.tiles) {
+          pulse(st.list[i], 0xffcf86);
+          floater(st.list[i], e.name, 'good');
+        }
+      } else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
+      else if (e.type === 'decision') {
+        snd('decision');
+        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
+        toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
+        if (e.tile) {
+          pulse(e.tile, 0xffcf86);
+          pulse(e.tile, 0xffcf86, 0.4);
+        }
+      } else if (e.type === 'note') note(e.text, e.kind);
       else if (e.type === 'researched') {
         const un = e.unlocks;
-        snd('research'); note(`Research complete: ${TECH[e.id].name}.`, 'good');
-        const found = st.list.filter(t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded));
-        found.forEach((t, i) => { decorate(t); pulse(t, 0x9fe8f2, i * 0.15); floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15); });
-        if (found.length) logLine(e.id === 'mining' ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.` : e.id === 'drilling' ? `Oil: ${found.length} seeps on land. What lies under the sea needs Deep survey and Oil power.` : S.SEA_OIL.includes(e.id) && found.some(S.seaOil) ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}` : `Helium under ${found.length} of the peaks.`);
+        snd('research');
+        note(`Research complete: ${TECH[e.id].name}.`, 'good');
+        const found = st.list.filter(
+          t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
+        );
+        found.forEach((t, i) => {
+          decorate(t);
+          pulse(t, 0x9fe8f2, i * 0.15);
+          floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15);
+        });
+        if (found.length)
+          logLine(
+            e.id === 'mining'
+              ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
+              : e.id === 'drilling'
+                ? `Oil: ${found.length} seeps on land. What lies under the sea needs Deep survey and Oil power.`
+                : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
+                  ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
+                  : `Helium under ${found.length} of the peaks.`,
+          );
         say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
-        fresh = e.id; sigTools = '';
+        fresh = e.id;
+        sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
         climate(null, 'bad', `${T.name} passed`, T.desc);
-        say(e.n === 1 ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.' : e.n === 2 ? 'Point of no return. The sea will not stop now. Only the ship remains.' : 'Collapse. The land is failing.', 10);
+        say(
+          e.n === 1
+            ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.'
+            : e.n === 2
+              ? 'Point of no return. The sea will not stop now. Only the ship remains.'
+              : 'Collapse. The land is failing.',
+          10,
+        );
       } else if (e.type === 'log') logLine(e.text);
       else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
     }
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad');
-      climate(null, 'bad', 'The sea takes ground', pad ? 'The launch pad drowns, and the ship with it.' : lost.length > 1 ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.` : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`, SEA);
+      climate(
+        null,
+        'bad',
+        'The sea takes ground',
+        pad
+          ? 'The launch pad drowns, and the ship with it.'
+          : lost.length > 1
+            ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.`
+            : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`,
+        SEA,
+      );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
     st.events.length = 0;
   }
 
   // ---------- HUD ----------
-  const fmtT = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const fmtT = s => {
+    s = Math.max(0, Math.round(s));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
   const net = r => st.rates[r].made - st.rates[r].used;
-  const trend = r => r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '';
-  let sigStores = '', sigTools = '', sigCol = '', sigCard = '', fresh = null;
-  let cableSig = '', cableObj = null;
+  const trend = r => (r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '');
+  let sigStores = '',
+    sigTools = '',
+    sigCol = '',
+    sigCard = '',
+    fresh = null;
+  let cableSig = '',
+    cableObj = null;
   function syncCables() {
-    const subs = st.bld.filter(b => b.type === 'substation'), pairs = []; for (const a of subs) for (const b of subs) if (a.id < b.id && S.hexDist(a.tile, b.tile) <= S.CABLE.reach) pairs.push([a, b]);
+    const subs = st.bld.filter(b => b.type === 'substation'),
+      pairs = [];
+    for (const a of subs) for (const b of subs) if (a.id < b.id && S.hexDist(a.tile, b.tile) <= S.CABLE.reach) pairs.push([a, b]);
     const sig = pairs.map(p => p[0].id + '-' + p[1].id).join() + '|' + (world ? world.uuid : '');
-    if (sig === cableSig) return; cableSig = sig;
-    if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj); cableObj = null;
+    if (sig === cableSig) return;
+    cableSig = sig;
+    if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj);
+    cableObj = null;
     if (!pairs.length || !world) return;
     const pos = [];
-    for (const [a, b] of pairs) { const ya = topY(a.tile) + 0.62, yb = topY(b.tile) + 0.62, N = 10; for (let k = 0; k < N; k++) { const f0 = k / N, f1 = (k + 1) / N, sag = f => -0.22 * Math.sin(Math.PI * f); pos.push(a.tile.x + (b.tile.x - a.tile.x) * f0, ya + (yb - ya) * f0 + sag(f0), a.tile.z + (b.tile.z - a.tile.z) * f0, a.tile.x + (b.tile.x - a.tile.x) * f1, ya + (yb - ya) * f1 + sag(f1), a.tile.z + (b.tile.z - a.tile.z) * f1); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 })); world.add(cableObj);
+    for (const [a, b] of pairs) {
+      const ya = topY(a.tile) + 0.62,
+        yb = topY(b.tile) + 0.62,
+        N = 10;
+      for (let k = 0; k < N; k++) {
+        const f0 = k / N,
+          f1 = (k + 1) / N,
+          sag = f => -0.22 * Math.sin(Math.PI * f);
+        pos.push(
+          a.tile.x + (b.tile.x - a.tile.x) * f0,
+          ya + (yb - ya) * f0 + sag(f0),
+          a.tile.z + (b.tile.z - a.tile.z) * f0,
+          a.tile.x + (b.tile.x - a.tile.x) * f1,
+          ya + (yb - ya) * f1 + sag(f1),
+          a.tile.z + (b.tile.z - a.tile.z) * f1,
+        );
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 }));
+    world.add(cableObj);
   }
   function hud(force) {
     scoreWindow();
     syncCables();
-    const p = st.power, w = st.warmInfo || S.warming(st), W = st.warm, pop = Math.floor(st.pop);
+    const p = st.power,
+      w = st.warmInfo || S.warming(st),
+      W = st.warm,
+      pop = Math.floor(st.pop);
     // stores: a stock appears once you can make it
     const known = S.RKEYS.filter(r => r !== 'know' && S.resKnown(st, r));
     const sig = known.join();
     if (force || sig !== sigStores) {
       sigStores = sig;
-      $('stores').innerHTML = `<div class="store" id="stPop" style="--c:#f1e4c8"><span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>`
-        + known.map(r => `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`).join('')
-        + `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>`
-        + `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
+      $('stores').innerHTML =
+        `<div class="store" id="stPop" style="--c:#f1e4c8"><span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
+        known
+          .map(
+            r =>
+              `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
+          )
+          .join('') +
+        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>` +
+        `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
-    $('sPop').innerHTML = `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
-    $('stPop').title = `${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` + st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') + `\n${st.idle} without work` + (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
+    $('sPop').innerHTML =
+      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
+    $('stPop').title =
+      `${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
+      st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') +
+      `\n${st.idle} without work` +
+      (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
     for (const r of known) {
-      const el = $('s_' + r), cap = S.capOf(st, r), full = st.res[r] >= cap - 0.01;
+      const el = $('s_' + r),
+        cap = S.capOf(st, r),
+        full = st.res[r] >= cap - 0.01;
       el.innerHTML = `<span class="${r === 'food' && st.res.food < 1 ? 'bad' : ''}">${Math.floor(st.res[r])}</span> ${trend(net(r))}`;
       el.classList.toggle('fullv', full);
-      const nn = net(r), ln = lastNet[r];
-      if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) { const chip = $('st_' + r); chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+      const nn = net(r),
+        ln = lastNet[r];
+      if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) {
+        const chip = $('st_' + r);
+        chip.classList.remove('bump');
+        void chip.offsetWidth;
+        chip.classList.add('bump');
+      }
       lastNet[r] = nn;
       $('st_' + r).title = `${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
     }
-    const unplug = st.bld.filter(b => b.status === 'unplugged').length, starved = st.bld.filter(b => b.status === 'nopower').length;
-    $('sPow').innerHTML = `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small> of ${Math.round(p.supply)} used</small>`;
-    $('stPow').title = p.grid ? 'The grid carries power to every site.' : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.';
-    const rs = st.research, canTech = S.canResearchAny(st);
+    const unplug = st.bld.filter(b => b.status === 'unplugged').length,
+      starved = st.bld.filter(b => b.status === 'nopower').length;
+    $('sPow').innerHTML =
+      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small> of ${Math.round(p.supply)} used</small>`;
+    $('stPow').title = p.grid
+      ? 'The grid carries power to every site.'
+      : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.';
+    const rs = st.research,
+      canTech = S.canResearchAny(st);
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
     $('sKnow').innerHTML = `${Math.floor(st.res.know)} ${trend(net('know'))}`;
     $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
@@ -814,69 +2060,173 @@
     $('clock').textContent = fmtT(st.t);
     // the world
     const rate = st.warmRate || 0;
-    $('tideName').textContent = W >= S.TIP2 ? 'Runaway' : rate > 4 ? 'Warming fast' : rate > 0.15 ? 'Warming' : rate < -0.15 && W > 0.5 ? 'Cooling' : 'Steady';
-    const stage = W >= S.TIP2 ? 3 : W >= S.TIP1 ? 2 : rate > 0.15 ? 1 : 0, gauge = $('tide');
+    $('tideName').textContent =
+      W >= S.TIP2 ? 'Runaway' : rate > 4 ? 'Warming fast' : rate > 0.15 ? 'Warming' : rate < -0.15 && W > 0.5 ? 'Cooling' : 'Steady';
+    const stage = W >= S.TIP2 ? 3 : W >= S.TIP1 ? 2 : rate > 0.15 ? 1 : 0,
+      gauge = $('tide');
     for (let k = 1; k <= 3; k++) gauge.classList.toggle('s' + k, stage === k);
-    const tr = $('tideRate'); tr.className = rate > 0.15 ? 'up' : rate < -0.15 && W > 0.5 ? 'dn' : '';
+    const tr = $('tideRate');
+    tr.className = rate > 0.15 ? 'up' : rate < -0.15 && W > 0.5 ? 'dn' : '';
     tr.textContent = rate > 0.15 ? `▲ ${rate.toFixed(1)} a minute` : rate < -0.15 && W > 0.5 ? `▼ ${(-rate).toFixed(1)} a minute` : '';
     // one notch for every two and a half points of warming; a notch that lights says so
-    const lit = Math.min(NOTCHES, Math.floor(W / (100 / NOTCHES) + 1e-6)), wn = $('warmN').children;
-    if (lit !== litWas) { for (let k = 0; k < NOTCHES; k++) { wn[k].style.background = k < lit ? notchCol(k) : ''; wn[k].classList.toggle('new', k === lit - 1 && lit > litWas && litWas >= 0); } if (lit > litWas && litWas >= 0 && started) snd('tick'); litWas = lit; }
+    const lit = Math.min(NOTCHES, Math.floor(W / (100 / NOTCHES) + 1e-6)),
+      wn = $('warmN').children;
+    if (lit !== litWas) {
+      for (let k = 0; k < NOTCHES; k++) {
+        wn[k].style.background = k < lit ? notchCol(k) : '';
+        wn[k].classList.toggle('new', k === lit - 1 && lit > litWas && litWas >= 0);
+      }
+      if (lit > litWas && litWas >= 0 && started) snd('tick');
+      litWas = lit;
+    }
     const nextT = S.EARLY.concat(S.THRESHOLDS).find(t => W < t.at);
     let words;
-    if (rate > 0.15 && nextT) words = `${nextT.name} in about ${fmtT((nextT.at - W) / rate * 60)} at this pace.`;
+    if (rate > 0.15 && nextT) words = `${nextT.name} in about ${fmtT(((nextT.at - W) / rate) * 60)} at this pace.`;
     else if (W >= S.TIP2) words = 'The planet is heating itself faster than anything can cool it.';
     else if (W >= S.TIP1) words = rate < -0.15 ? 'Past the tipping point, but cooling.' : 'Past the tipping point, and holding.';
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
-    $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT((nextT.at - W) / rate * 60)}</b> at this rate` : words;
-    $('tideWords').textContent = `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.` + (S.has(st, 'climate') && Math.abs(rate) > 0.15 ? ` Forecast: ${Math.round(Math.max(0, Math.min(100, W + rate * 10)))} of 100 in ten minutes.` : '');
-    const parts = rate > 0.15 || W >= S.TIP1 ? heatParts(w) : [], chips = parts.map(x => `<button data-h="${x.types.join(',')}" title="Show ${x.label.toLowerCase()} on the island"><svg viewBox="0 0 24 24"><path d="${x.icon}"/></svg>${x.label} <b>${x.share}%</b></button>`).join('');
-    if ($('heatChips').dataset.sig !== chips) { $('heatChips').dataset.sig = chips; $('heatChips').innerHTML = chips; }
-    const cool = [['Forest', w.green, 'plant'], ['Marsh', w.wet, 'marsh'], ['Capture', w.capture, 'capture']].filter(x => x[1] > 0), ct = w.absorb || 1;
-    const cchips = (rate > 0.15 || W >= 5 || w.capture > 0 ? cool : []).map(x => `<span><svg viewBox="0 0 24 24"><path d="${ICON[x[2]]}"/></svg>${x[0]} <b>${Math.round(x[1] / ct * 100)}%</b></span>`).join('');
-    if ($('coolChips').dataset.sig !== cchips) { $('coolChips').dataset.sig = cchips; $('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : ''; }
-    const sb = $('seedBtn'), cs = S.canSeed(st), seeding = st.t < (st.seedUntil || 0);
-    sb.hidden = !S.has(st, 'seeding'); sb.disabled = !cs.ok; sb.classList.toggle('live', seeding);
-    const sl = seeding ? `Clouds seeded: warming held for ${fmtT(st.seedUntil - st.t)}` : cs.ok ? `Seed the clouds · ${S.SEED.cost} propellant` : cs.why; if (sb._t !== sl) { sb._t = sl; sb.lastChild.textContent = sl; }
+    $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT(((nextT.at - W) / rate) * 60)}</b> at this rate` : words;
+    $('tideWords').textContent =
+      `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.` +
+      (S.has(st, 'climate') && Math.abs(rate) > 0.15
+        ? ` Forecast: ${Math.round(Math.max(0, Math.min(100, W + rate * 10)))} of 100 in ten minutes.`
+        : '');
+    const parts = rate > 0.15 || W >= S.TIP1 ? heatParts(w) : [],
+      chips = parts
+        .map(
+          x =>
+            `<button data-h="${x.types.join(',')}" title="Show ${x.label.toLowerCase()} on the island"><svg viewBox="0 0 24 24"><path d="${x.icon}"/></svg>${x.label} <b>${x.share}%</b></button>`,
+        )
+        .join('');
+    if ($('heatChips').dataset.sig !== chips) {
+      $('heatChips').dataset.sig = chips;
+      $('heatChips').innerHTML = chips;
+    }
+    const cool = [
+        ['Forest', w.green, 'plant'],
+        ['Marsh', w.wet, 'marsh'],
+        ['Capture', w.capture, 'capture'],
+      ].filter(x => x[1] > 0),
+      ct = w.absorb || 1;
+    const cchips = (rate > 0.15 || W >= 5 || w.capture > 0 ? cool : [])
+      .map(x => `<span><svg viewBox="0 0 24 24"><path d="${ICON[x[2]]}"/></svg>${x[0]} <b>${Math.round((x[1] / ct) * 100)}%</b></span>`)
+      .join('');
+    if ($('coolChips').dataset.sig !== cchips) {
+      $('coolChips').dataset.sig = cchips;
+      $('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : '';
+    }
+    const sb = $('seedBtn'),
+      cs = S.canSeed(st),
+      seeding = st.t < (st.seedUntil || 0);
+    sb.hidden = !S.has(st, 'seeding');
+    sb.disabled = !cs.ok;
+    sb.classList.toggle('live', seeding);
+    const sl = seeding
+      ? `Clouds seeded: warming held for ${fmtT(st.seedUntil - st.t)}`
+      : cs.ok
+        ? `Seed the clouds · ${S.SEED.cost} propellant`
+        : cs.why;
+    if (sb._t !== sl) {
+      sb._t = sl;
+      sb.lastChild.textContent = sl;
+    }
     const cw = climateWatch(W, rate, w);
-    $('tide').classList.toggle('hot', cw.hot); $('tide').classList.toggle('wet', cw.wet);
-    $('tideWords').title = `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
+    $('tide').classList.toggle('hot', cw.hot);
+    $('tide').classList.toggle('wet', cw.wet);
+    $('tideWords').title =
+      `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
     // the sea
-    const cells = $('ladder').children, half = Math.floor(st.sea * 4 + 1e-6);
-    for (let i = 0; i < 16; i++) { cells[i].classList.toggle('on', half >= (i + 1) * 2); cells[i].classList.toggle('half', half === i * 2 + 1); }
+    const cells = $('ladder').children,
+      half = Math.floor(st.sea * 4 + 1e-6);
+    for (let i = 0; i < 16; i++) {
+      cells[i].classList.toggle('on', half >= (i + 1) * 2);
+      cells[i].classList.toggle('half', half === i * 2 + 1);
+    }
     let low = null;
     for (const b of st.bld) if (!b.tile.flooded && (!low || S.floodLevel(b.tile) < S.floodLevel(low.tile))) low = b;
     const homes = st.bld.filter(b => b.type === 'habitat').sort((a, b) => a.tile.elev - b.tile.elev)[0];
-    const mk = (b, what) => `<span style="left:${Math.min(97, Math.max(3, S.floodLevel(b.tile) / 8 * 100))}%" title="${what}: the sea takes it at level ${S.floodLevel(b.tile).toFixed(1)}"><svg viewBox="0 0 24 24"><path d="${ICON[b.type] || ICON.habitat}"/></svg></span>`;
-    const marks = (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') + (homes && homes !== low ? mk(homes, 'Your lowest home') : '') + (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
-    if ($('marks').dataset.sig !== marks) { $('marks').dataset.sig = marks; $('marks').innerHTML = marks; }
+    const mk = (b, what) =>
+      `<span style="left:${Math.min(97, Math.max(3, (S.floodLevel(b.tile) / 8) * 100))}%" title="${what}: the sea takes it at level ${S.floodLevel(b.tile).toFixed(1)}"><svg viewBox="0 0 24 24"><path d="${ICON[b.type] || ICON.habitat}"/></svg></span>`;
+    const marks =
+      (low ? mk(low, `Your lowest site, the ${DEFS[low.type].name.toLowerCase()}`) : '') +
+      (homes && homes !== low ? mk(homes, 'Your lowest home') : '') +
+      (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
+    if ($('marks').dataset.sig !== marks) {
+      $('marks').dataset.sig = marks;
+      $('marks').innerHTML = marks;
+    }
     const rising = seaSpeed > 0.0005;
-    const fh = S.fishHealth(st), foul = S.seaFoul(st), fishWords = fh > 0.97 && foul < 0.03 ? '' : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
+    const fh = S.fishHealth(st),
+      foul = S.seaFoul(st),
+      fishWords =
+        fh > 0.97 && foul < 0.03
+          ? ''
+          : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
     $('seaState').textContent = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}`;
-    $('seaLead').innerHTML = rising && low ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>` : low ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}` : 'Holding';
+    $('seaLead').innerHTML =
+      rising && low
+        ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>`
+        : low
+          ? `Holding. Your lowest site stands at level ${S.floodLevel(low.tile).toFixed(1)}`
+          : 'Holding';
     $('seaWords').textContent = fishWords.trim();
     // the ship
     const showShip = !!st.pad || S.has(st, 'rocketry');
     $('ship').classList.toggle('bare', !st.pad);
     $('ship').hidden = !showShip;
     if (showShip) {
-      $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`; $('shipPct').textContent = `${Math.round(S.readiness(st) * 100)}%`;
+      $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`;
+      $('shipPct').textContent = `${Math.round(S.readiness(st) * 100)}%`;
       const allDone = COMP_ORDER.every(c => st.ship.comp[c].done);
-      const rows = COMP_ORDER.map(c => { const cs = st.ship.comp[c], can = !cs.done && !!st.pad && S.has(st, COMPONENTS[c].req), state = S.compState(st, c);
-        return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${can && !cs.on ? ` · ${S.costText(Object.fromEntries(Object.entries(COMPONENTS[c].cost).map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))]).filter(x => x[1] > 0)))}` : ''}</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`; }).join('')
-        + (allDone && st.ship.seats < S.SHIP.maxSeats ? `<button class="comp${st.ship.seatsOn ? ' on' : ' hold'}" data-c="seats" title="Each cabin ring is ${S.SHIP.seatStep} more seats for ${S.SHIP.seatCost} steel."><span>More seats</span><b>${st.ship.seats} of ${S.SHIP.maxSeats}${st.ship.seatsOn ? ', adding' : ''}</b><i>${st.ship.seatsOn ? 'Pause' : 'Start'}</i></button>` : '');
-      if ($('shipList').dataset.sig !== rows) { $('shipList').dataset.sig = rows; $('shipList').innerHTML = rows; }
-      $('shipWords').textContent = !st.pad ? 'Raise a launch pad on high ground.' : S.shipReady(st) ? `Ready, with ${st.ship.seats} seats.` : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) && !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done) ? 'Nothing is being built. Start a part when you can spare what it costs.' : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st) ? 'The pad has no crew.' : st.queue.length ? `The crew leaves alone what ${TECH[(S.queueBlock(st) || { id: st.queue[0] }).id].name} will cost.` : '';
+      const rows =
+        COMP_ORDER.map(c => {
+          const cs = st.ship.comp[c],
+            can = !cs.done && !!st.pad && S.has(st, COMPONENTS[c].req),
+            state = S.compState(st, c);
+          return `<button class="comp${cs.done ? ' ok' : cs.on ? ' on' : can ? ' hold' : ' shut'}" data-c="${c}"${can ? '' : ' disabled'} title="${cs.done ? 'Complete' : !can ? esc(state) : cs.on ? 'Click to pause. Nothing more is taken for it until you start it again.' : 'Click to start the pad crew on it. They take what it needs from your stores as it comes in.'}"><span>${COMPONENTS[c].name}</span><b>${esc(state)}${
+            can && !cs.on
+              ? ` · ${S.costText(
+                  Object.fromEntries(
+                    Object.entries(COMPONENTS[c].cost)
+                      .map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))])
+                      .filter(x => x[1] > 0),
+                  ),
+                )}`
+              : ''
+          }</b><i>${cs.done ? '✓' : !can ? '' : cs.on ? 'Pause' : 'Start'}</i></button>`;
+        }).join('') +
+        (allDone && st.ship.seats < S.SHIP.maxSeats
+          ? `<button class="comp${st.ship.seatsOn ? ' on' : ' hold'}" data-c="seats" title="Each cabin ring is ${S.SHIP.seatStep} more seats for ${S.SHIP.seatCost} steel."><span>More seats</span><b>${st.ship.seats} of ${S.SHIP.maxSeats}${st.ship.seatsOn ? ', adding' : ''}</b><i>${st.ship.seatsOn ? 'Pause' : 'Start'}</i></button>`
+          : '');
+      if ($('shipList').dataset.sig !== rows) {
+        $('shipList').dataset.sig = rows;
+        $('shipList').innerHTML = rows;
+      }
+      $('shipWords').textContent = !st.pad
+        ? 'Raise a launch pad on high ground.'
+        : S.shipReady(st)
+          ? `Ready, with ${st.ship.seats} seats.`
+          : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) &&
+              !COMP_ORDER.some(c => st.ship.comp[c].on && !st.ship.comp[c].done)
+            ? 'Nothing is being built. Start a part when you can spare what it costs.'
+            : st.pad.workers === 0 && !st.pad.machines && S.padBusy(st)
+              ? 'The pad has no crew.'
+              : st.queue.length
+                ? `The crew leaves alone what ${TECH[(S.queueBlock(st) || { id: st.queue[0] }).id].name} will cost.`
+                : '';
       $('boardBtn').hidden = !S.shipReady(st);
     }
     // weather banner
-    const ev = st.ev, cur = ev.active || ev.pending;
+    const ev = st.ev,
+      cur = ev.active || ev.pending;
     $('event').hidden = !cur;
     if (cur) {
       const E = EVENTS[cur.id];
       $('event').className = 'panel' + (E.good ? ' good' : '');
-      $('evName').textContent = E.name; $('evText').textContent = ev.active ? E.now : E.warn; $('evTime').textContent = (ev.active ? '' : 'in ') + fmtT(cur.t);
+      $('evName').textContent = E.name;
+      $('evText').textContent = ev.active ? E.now : E.warn;
+      $('evTime').textContent = (ev.active ? '' : 'in ') + fmtT(cur.t);
     }
     renderCard();
     // trees thin and thicken with the stand
@@ -884,40 +2234,95 @@
     milestones();
     if (tool) refreshOverlay();
     // what needs attention
-    const al = [], site = status => { const b = st.bld.find(b => b.status === status); return b ? 't' + b.tile.i : ''; };
+    const al = [],
+      site = status => {
+        const b = st.bld.find(b => b.status === status);
+        return b ? 't' + b.tile.i : '';
+      };
     if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kT']);
-    if (st.mood < 0.3) al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
+    if (st.mood < 0.3)
+      al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
     if (st.hunger > 0) al.push(['', st.res.food < 1 ? 'No food. People are going hungry.' : 'Hunger is easing.', 'kF']);
-    if (unplug) al.push(['', `${unplug} site${unplug > 1 ? 's have' : ' has'} no power source beside ${unplug > 1 ? 'them' : 'it'}.`, site('unplugged')]);
-    if (starved) al.push(['warn', `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`, site('nopower')]);
+    if (unplug)
+      al.push([
+        '',
+        `${unplug} site${unplug > 1 ? 's have' : ' has'} no power source beside ${unplug > 1 ? 'them' : 'it'}.`,
+        site('unplugged'),
+      ]);
+    if (starved)
+      al.push([
+        'warn',
+        `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`,
+        site('nopower'),
+      ]);
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
-    { const spent = st.bld.filter(b => b.status === 'spent'); if (spent.length) al.push(['warn', spent.length > 1 ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.` : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`, 't' + spent[0].tile.i]); }
+    {
+      const spent = st.bld.filter(b => b.status === 'spent');
+      if (spent.length)
+        al.push([
+          'warn',
+          spent.length > 1
+            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.`
+            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`,
+          't' + spent[0].tile.i,
+        ]);
+    }
     if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
-    const alh = started ? al.slice(0, 4).map(a => a[2] ? `<button class="${a[0]}" data-go="${a[2]}">${esc(a[1])}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="${a[0]}">${esc(a[1])}</div>`).join('') : '';
+    const alh = started
+      ? al
+          .slice(0, 4)
+          .map(a =>
+            a[2]
+              ? `<button class="${a[0]}" data-go="${a[2]}">${esc(a[1])}<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`
+              : `<div class="${a[0]}">${esc(a[1])}</div>`,
+          )
+          .join('')
+      : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
     const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + cat;
-    if (tsig !== sigTools) { sigTools = tsig; buildTools(); }
+    if (tsig !== sigTools) {
+      sigTools = tsig;
+      buildTools();
+    }
     for (const b of $('tools').querySelectorAll('.tool')) {
-      const ty = b.dataset.t, cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
+      const ty = b.dataset.t,
+        cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
-      const c = b.querySelector('.c'), h = costHtml(cost); if (c._h !== h) { c.innerHTML = h; c._h = h; }
+      const c = b.querySelector('.c'),
+        h = costHtml(cost);
+      if (c._h !== h) {
+        c.innerHTML = h;
+        c._h = h;
+      }
     }
     // one plain sentence of guidance
     {
-      let h = '', bad = false;
+      let h = '',
+        bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
-      else if (!st.landed) h = st.res.timber < DEFS.habitat.cost.timber ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.' : 'Now raise a habitat (T). Four colonists move in, and the clock starts.';
+      else if (!st.landed)
+        h =
+          st.res.timber < DEFS.habitat.cost.timber
+            ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.'
+            : 'Now raise a habitat (T). Four colonists move in, and the clock starts.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
-      else if (st.hunger > 0.3) { h = 'Your people are going hungry. Build for food, or use up a herd or shoal.'; bad = true; }
-      else if (st.pop > st.house * S.CROWD) { h = 'Far more people than rooms. Some will die of exposure. Build habitats.'; bad = true; }
-      else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
-      else if (!cnt('farm') && !cnt('pasture') && !cnt('dock')) h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
-      else if (!cnt('camp')) h = "A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a stand by hand.";
-      else if (!cnt('lab')) h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
+      else if (st.hunger > 0.3) {
+        h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
+        bad = true;
+      } else if (st.pop > st.house * S.CROWD) {
+        h = 'Far more people than rooms. Some will die of exposure. Build habitats.';
+        bad = true;
+      } else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
+      else if (!cnt('farm') && !cnt('pasture') && !cnt('dock'))
+        h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
+      else if (!cnt('camp'))
+        h = 'A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a stand by hand.';
+      else if (!cnt('lab'))
+        h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
       else if (starved) h = 'A power source is overloaded. Add a level to it, or put another beside the hungry site.';
@@ -936,78 +2341,160 @@
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
     water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
-    document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${22 + 78 * k | 0},${32 + 10 * k | 0},${46 - 30 * k | 0}) 0%,rgb(${10 + 36 * k | 0},${14 + 4 * k | 0},${22 - 10 * k | 0}) 55%,#07090e 100%)`;
+    document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  const CATS = { Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'], Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'], Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'], Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'], Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'], Industry: ['smelter', 'arc', 'factory', 'capture'], Ship: ['pad', 'cryo'], Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'] };
+  const CATS = {
+    Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
+    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'],
+    Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'],
+    Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'],
+    Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
+    Industry: ['smelter', 'arc', 'factory', 'capture'],
+    Ship: ['pad', 'cryo'],
+    Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'],
+  };
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 's', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
-  let cat = 'Food', cardFor = null, sigTCard = '';
+  let cat = 'Food',
+    cardFor = null,
+    sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
   function buildTools() {
-    if (fresh) { const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh)); if (c) cat = c; }
+    if (fresh) {
+      const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
+      if (c) cat = c;
+    }
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
-    $('tools').innerHTML = `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` + CATS[cat].filter(open).map(ty => {
-      const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
-      const isNew = fresh && techOf(ty) === fresh;
-      return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
-    }).join('') + '</div>';
-    for (const b of $('tools').querySelectorAll('.catb')) b.onclick = () => { cat = b.dataset.cat; fresh = null; buildTools(); hud(); };
+    $('tools').innerHTML =
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` +
+      CATS[cat]
+        .filter(open)
+        .map(ty => {
+          const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
+          const isNew = fresh && techOf(ty) === fresh;
+          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
+        })
+        .join('') +
+      '</div>';
+    for (const b of $('tools').querySelectorAll('.catb'))
+      b.onclick = () => {
+        cat = b.dataset.cat;
+        fresh = null;
+        buildTools();
+        hud();
+      };
     for (const b of $('tools').querySelectorAll('.tool')) {
       const ty = b.dataset.t;
       b.onclick = () => setTool(tool === ty ? null : ty);
-      b.onpointerenter = () => { cardFor = ty; syncToolCard(); };
-      b.onpointerleave = () => { if (cardFor === ty) cardFor = null; syncToolCard(); };
+      b.onpointerenter = () => {
+        cardFor = ty;
+        syncToolCard();
+      };
+      b.onpointerleave = () => {
+        if (cardFor === ty) cardFor = null;
+        syncToolCard();
+      };
     }
   }
   // A group's letter opens it; the same letter again steps through what is in it.
   function catKey(k) {
-    const c = openCats().find(x => CATKEY[x] === k); if (!c || !started) return false;
+    const c = openCats().find(x => CATKEY[x] === k);
+    if (!c || !started) return false;
     const list = CATS[c].filter(open);
-    if (cat !== c) { cat = c; fresh = null; buildTools(); setTool(list[0]); }
-    else setTool(list[(list.indexOf(tool) + 1) % list.length]);
-    hud(); return true;
+    if (cat !== c) {
+      cat = c;
+      fresh = null;
+      buildTools();
+      setTool(list[0]);
+    } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
+    hud();
+    return true;
   }
   // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
   const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
   function syncToolCard() {
-    const ty = cardFor || tool, el = $('toolCard');
-    if (!ty || !started) { if (sigTCard) { sigTCard = ''; el.hidden = true; } return; }
-    const lw = LW[ty], d = DEFS[ty], cost = lw ? lw.cost : S.placeCost(st, ty), held = tool === ty && !cardFor || tool === ty;
+    const ty = cardFor || tool,
+      el = $('toolCard');
+    if (!ty || !started) {
+      if (sigTCard) {
+        sigTCard = '';
+        el.hidden = true;
+      }
+      return;
+    }
+    const lw = LW[ty],
+      d = DEFS[ty],
+      cost = lw ? lw.cost : S.placeCost(st, ty),
+      held = (tool === ty && !cardFor) || tool === ty;
     let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
     if (d) {
       const facts = [];
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
-      if (d.need) facts.push(`<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`);
+      if (d.need)
+        facts.push(
+          `<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`,
+        );
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
-      if (likes.length) h += `<div class="tcl"><i>beside</i>${likes.slice(0, 5).map(x => `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`).join('')}</div>`;
+      if (likes.length)
+        h += `<div class="tcl"><i>beside</i>${likes
+          .slice(0, 5)
+          .map(
+            x =>
+              `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
+          )
+          .join('')}</div>`;
       const F = S.FAMILIES[S.FAM_OF[ty]];
-      for (const { c, i } of S.chainsOf(ty)) h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
-      if (F) h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
+      for (const { c, i } of S.chainsOf(ty))
+        h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
+      if (F)
+        h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
     }
-    if (held) h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
-    if (h !== sigTCard) { sigTCard = h; el.innerHTML = h; el.hidden = false; }
+    if (held)
+      h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
+    if (h !== sigTCard) {
+      sigTCard = h;
+      el.innerHTML = h;
+      el.hidden = false;
+    }
   }
   function setTool(t) {
     if (t !== tool) snd('tick');
-    tool = t; $('tip').style.display = 'none';
-    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) { const c = Object.keys(CATS).find(k => CATS[k].includes(t)); if (c && c !== cat) { cat = c; buildTools(); } }
+    tool = t;
+    $('tip').style.display = 'none';
+    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) {
+      const c = Object.keys(CATS).find(k => CATS[k].includes(t));
+      if (c && c !== cat) {
+        cat = c;
+        buildTools();
+      }
+    }
     for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t);
     syncToolCard();
-    if (t) { sel = null; renderInsp(); refreshOverlay(); } else clearOverlay();
+    if (t) {
+      sel = null;
+      renderInsp();
+      refreshOverlay();
+    } else clearOverlay();
   }
 
   // ---------- placement overlay: what every spot would give, and why ----------
-  const MOODS = [[0.75, 'Thriving'], [0.55, 'Content'], [0.4, 'Uneasy'], [0.25, 'Unhappy'], [-1, 'Miserable']];
+  const MOODS = [
+    [0.75, 'Thriving'],
+    [0.55, 'Content'],
+    [0.4, 'Uneasy'],
+    [0.25, 'Unhappy'],
+    [-1, 'Miserable'],
+  ];
   const moodWord = m => MOODS.find(x => m > x[0])[1];
   function yieldText(type, val) {
     const d = DEFS[type];
@@ -1020,45 +2507,148 @@
     if (d.out) return `${Math.round(val * 60)}`;
     return '';
   }
-  const yieldUnit = type => (type === 'habitat' ? 'rooms' : S.SOURCES.includes(type) ? 'power' : type === 'pad' ? 'build speed' : DEFS[type].out ? `${RES[DEFS[type].out].name.toLowerCase()} a minute` : '');
-  let overlay = [], chips = [], linkGood = new Set(), linkBad = new Set(), linkLines = null, lastHoverKey = '';
-  function clearOverlay() { for (const o of overlay) o.el.remove(); overlay = []; clearLinks(); }
-  function clearLinks() { for (const c of chips) c.el.remove(); chips = []; linkGood = new Set(); linkBad = new Set(); if (linkLines) { world.remove(linkLines); linkLines = null; } lastHoverKey = ''; }
+  const yieldUnit = type =>
+    type === 'habitat'
+      ? 'rooms'
+      : S.SOURCES.includes(type)
+        ? 'power'
+        : type === 'pad'
+          ? 'build speed'
+          : DEFS[type].out
+            ? `${RES[DEFS[type].out].name.toLowerCase()} a minute`
+            : '';
+  let overlay = [],
+    chips = [],
+    linkGood = new Set(),
+    linkBad = new Set(),
+    linkLines = null,
+    lastHoverKey = '';
+  function clearOverlay() {
+    for (const o of overlay) o.el.remove();
+    overlay = [];
+    clearLinks();
+  }
+  function clearLinks() {
+    for (const c of chips) c.el.remove();
+    chips = [];
+    linkGood = new Set();
+    linkBad = new Set();
+    if (linkLines) {
+      world.remove(linkLines);
+      linkLines = null;
+    }
+    lastHoverKey = '';
+  }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
   // ×n for a storehouse, ◆ for a cluster, a chain mark with its length, and ▲ / ▼ for neighbours it would lift or hurt.
   // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
-  let ovSig = '', ovAt = 0, ovCache = [];
+  let ovSig = '',
+    ovAt = 0,
+    ovCache = [];
   function overlayData() {
-    const sig = tool + '|' + st.bld.length + '|' + st.bld.reduce((a, b) => a + b.level * 7 + (b.eff || 0), 0) + '|' + Object.keys(st.tech).length + '|' + Math.floor(st.sea * 4), now = performance.now();
-    if (sig === ovSig && now - ovAt < 2000) { for (const d of ovCache) { const same = d.t.b && d.t.b.type === tool; d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok; } return ovCache; }
-    ovSig = sig; ovAt = now; const out = [], isSrc = S.SOURCES.includes(tool);
+    const sig =
+        tool +
+        '|' +
+        st.bld.length +
+        '|' +
+        st.bld.reduce((a, b) => a + b.level * 7 + (b.eff || 0), 0) +
+        '|' +
+        Object.keys(st.tech).length +
+        '|' +
+        Math.floor(st.sea * 4),
+      now = performance.now();
+    if (sig === ovSig && now - ovAt < 2000) {
+      for (const d of ovCache) {
+        const same = d.t.b && d.t.b.type === tool;
+        d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
+      }
+      return ovCache;
+    }
+    ovSig = sig;
+    ovAt = now;
+    const out = [],
+      isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
       if (wrongSide(tool, t) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
       const same = !!(t.b && t.b.type === tool);
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
-      const lvl = same ? t.b.level + 1 : 1, ef = S.effect(st, tool, t, lvl);
+      const lvl = same ? t.b.level + 1 : 1,
+        ef = S.effect(st, tool, t, lvl);
       const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
       const rip = busy ? S.ripple(st, tool, t, lvl) : [];
-      const up = rip.filter(r => r.pct > 0), down = rip.filter(r => r.pct < 0), lift = rip.reduce((a, r) => a + r.pct, 0);
-      const chain = Math.max(0, ...ef.pips.map(q => { const m = /a chain of (\d)/.exec(q.text || ''); return m ? +m[1] : 0; })), whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
+      const up = rip.filter(r => r.pct > 0),
+        down = rip.filter(r => r.pct < 0),
+        lift = rip.reduce((a, r) => a + r.pct, 0);
+      const chain = Math.max(
+          0,
+          ...ef.pips.map(q => {
+            const m = /a chain of (\d)/.exec(q.text || '');
+            return m ? +m[1] : 0;
+          }),
+        ),
+        whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
       const x = ef.x || { neighbours: 1, hub: 1, cluster: 1 };
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
-      out.push({ t, same, ok: ok.ok, own, ef, x, up: up.length, down: down.length, lift, chain, whole, text: same ? '▲' : own === -1 ? 'ϟ' : isSrc ? `${Math.round(ef.val)}` : tool === 'storehouse' ? (own ? `+${own}` : '·') : yieldText(tool, own) || '·' });
+      out.push({
+        t,
+        same,
+        ok: ok.ok,
+        own,
+        ef,
+        x,
+        up: up.length,
+        down: down.length,
+        lift,
+        chain,
+        whole,
+        text: same
+          ? '▲'
+          : own === -1
+            ? 'ϟ'
+            : isSrc
+              ? `${Math.round(ef.val)}`
+              : tool === 'storehouse'
+                ? own
+                  ? `+${own}`
+                  : '·'
+                : yieldText(tool, own) || '·',
+      });
     }
     // rank: what the site makes, as a share of the best, plus what it does for the others
     const top = Math.max(0.0001, ...out.filter(d => !d.same).map(d => Math.max(0, d.own)));
-    for (const d of out) d.score = (d.own <= 0 ? 0 : d.own / top) + d.lift / 100 * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
+    for (const d of out)
+      d.score = (d.own <= 0 ? 0 : d.own / top) + (d.lift / 100) * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
     const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
-    for (const d of out) d.rank = d.same ? 'up' : best > 0 && d.score >= best * 0.97 ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
+    for (const d of out)
+      d.rank = d.same
+        ? 'up'
+        : best > 0 && d.score >= best * 0.97
+          ? 'best'
+          : best > 0 && d.score >= best * 0.72
+            ? 'good'
+            : d.score <= 0
+              ? 'nil'
+              : '';
     return (ovCache = out);
   }
   function refreshOverlay() {
-    if (!tool || LW[tool] || !started) { for (const o of overlay) o.el.remove(); overlay = []; ovSig = ''; return; }
-    const have = new Map(overlay.map(o => [o.t.i, o])), next = [];
+    if (!tool || LW[tool] || !started) {
+      for (const o of overlay) o.el.remove();
+      overlay = [];
+      ovSig = '';
+      return;
+    }
+    const have = new Map(overlay.map(o => [o.t.i, o])),
+      next = [];
     for (const d of overlayData()) {
-      const t = d.t; let o = have.get(t.i);
-      if (!o) { const el = document.createElement('div'); $('labels').appendChild(el); o = { t, el }; } else have.delete(t.i);
+      const t = d.t;
+      let o = have.get(t.i);
+      if (!o) {
+        const el = document.createElement('div');
+        $('labels').appendChild(el);
+        o = { t, el };
+      } else have.delete(t.i);
       const marks = [];
       if (!d.same && d.own > 0) {
         if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
@@ -1069,7 +2659,10 @@
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
       const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
       const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '');
-      if (o.html !== html) { o.el.innerHTML = html; o.html = html; }
+      if (o.html !== html) {
+        o.el.innerHTML = html;
+        o.html = html;
+      }
       if (o.el.className !== cls) o.el.className = cls;
       next.push(o);
     }
@@ -1079,60 +2672,116 @@
   function showLinks(t) {
     const key = tool + '|' + (t ? t.i : -1) + '|' + (t && t.b ? t.b.level : 0);
     if (key === lastHoverKey) return;
-    clearLinks(); lastHoverKey = key;
+    clearLinks();
+    lastHoverKey = key;
     if (!t || !tool || LW[tool]) return;
     const same = t.b && t.b.type === tool;
     if (!same && !S.canPlace(st, tool, t).ok && !/^Need \d/.test(S.canPlace(st, tool, t).why || '')) return;
-    const lvl = same ? t.b.level + 1 : 1, e = S.effect(st, tool, t, lvl);
-    const pos = [], col = [];
+    const lvl = same ? t.b.level + 1 : 1,
+      e = S.effect(st, tool, t, lvl);
+    const pos = [],
+      col = [];
     for (const l of e.links) {
       (l.good ? linkGood : linkBad).add(l.i);
-      const n = st.list[l.i], c = l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35];
-      if (l.via !== undefined) { const h = st.list[l.via]; (l.good ? linkGood : linkBad).add(h.i); pos.push(t.x, topY(t) + 0.25, t.z, h.x, topY(h) + 0.25, h.z, h.x, topY(h) + 0.25, h.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c, ...c, ...c); }
-      else { pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c); }
+      const n = st.list[l.i],
+        c = l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35];
+      if (l.via !== undefined) {
+        const h = st.list[l.via];
+        (l.good ? linkGood : linkBad).add(h.i);
+        pos.push(t.x, topY(t) + 0.25, t.z, h.x, topY(h) + 0.25, h.z, h.x, topY(h) + 0.25, h.z, n.x, topY(n) + 0.25, n.z);
+        col.push(...c, ...c, ...c, ...c);
+      } else {
+        pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z);
+        col.push(...c, ...c);
+      }
     }
     for (const r of S.ripple(st, tool, t, lvl)) {
       const n = st.list[r.i];
-      const el = document.createElement('div'); el.className = 'chipf ' + (r.pct > 0 ? 'good' : 'bad'); el.textContent = `${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%`;
-      $('labels').appendChild(el); chips.push({ el, t: n });
+      const el = document.createElement('div');
+      el.className = 'chipf ' + (r.pct > 0 ? 'good' : 'bad');
+      el.textContent = `${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%`;
+      $('labels').appendChild(el);
+      chips.push({ el, t: n });
       (r.pct > 0 ? linkGood : linkBad).add(r.i);
-      if (!e.links.some(l => l.i === r.i)) { const c = r.pct > 0 ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35]; pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z); col.push(...c, ...c); }
+      if (!e.links.some(l => l.i === r.i)) {
+        const c = r.pct > 0 ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35];
+        pos.push(t.x, topY(t) + 0.25, t.z, n.x, topY(n) + 0.25, n.z);
+        col.push(...c, ...c);
+      }
     }
     if (pos.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      linkLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false }));
-      linkLines.renderOrder = 5; world.add(linkLines);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      linkLines = new THREE.LineSegments(
+        g,
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false }),
+      );
+      linkLines.renderOrder = 5;
+      world.add(linkLines);
     }
   }
   // ---------- feedback: pulses, floating numbers, milestones ----------
-  let fxList = [], lastNet = {};
+  let fxList = [],
+    lastNet = {};
   const ringGeo = new THREE.RingGeometry(0.82, 0.98, 6);
   function pulse(t, color, delay) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: color || 0xe8a33d, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 6; m.position.set(t.x, topY(t) + 0.06, t.z); m.renderOrder = 4; world.add(m);
+    const m = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: color || 0xe8a33d, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = Math.PI / 6;
+    m.position.set(t.x, topY(t) + 0.06, t.z);
+    m.renderOrder = 4;
+    world.add(m);
     fxList.push({ kind: 'ring', m, t: -(delay || 0), life: 0.8 });
   }
   function floater(t, text, cls, delay) {
-    const el = document.createElement('div'); el.className = 'floatf ' + (cls || ''); el.textContent = text; el.style.opacity = 0; $('labels').appendChild(el);
+    const el = document.createElement('div');
+    el.className = 'floatf ' + (cls || '');
+    el.textContent = text;
+    el.style.opacity = 0;
+    $('labels').appendChild(el);
     fxList.push({ kind: 'float', el, tile: t, t: -(delay || 0), life: 1.6 });
   }
-  const snapshot = t => S.nbrs(st, t).filter(n => n && n.b && !n.flooded).map(n => [n, S.effect(st, n.b.type, n, n.b.level).val]);
+  const snapshot = t =>
+    S.nbrs(st, t)
+      .filter(n => n && n.b && !n.flooded)
+      .map(n => [n, S.effect(st, n.b.type, n, n.b.level).val]);
   function celebrate(t, before, big) {
-    pulse(t, big ? 0xffcf86 : 0xe8a33d); if (big) pulse(t, 0xffcf86, 0.18);
+    pulse(t, big ? 0xffcf86 : 0xe8a33d);
+    if (big) pulse(t, 0xffcf86, 0.18);
     let k = 0;
     for (const [n, was] of before) {
       if (!n.b) continue;
       const now = S.effect(st, n.b.type, n, n.b.level).val;
-      if (was > 0 && Math.abs(now - was) / was > 0.005) { const pct = Math.round((now / was - 1) * 100); k++; pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05); floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05); const v = views.get(n.b.id); if (v && pct > 0) v.born = 0.72; }
+      if (was > 0 && Math.abs(now - was) / was > 0.005) {
+        const pct = Math.round((now / was - 1) * 100);
+        k++;
+        pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05);
+        floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05);
+        const v = views.get(n.b.id);
+        if (v && pct > 0) v.born = 0.72;
+      }
     }
   }
   function act(t, fn, big) {
-    const before = snapshot(t), was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
+    const before = snapshot(t),
+      was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
     if (ok) {
-      snd(big ? 'up' : 'place'); drainEvents(); celebrate(t, before, big);
-      if (big && t.b) { const now = yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential); if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good'); pulse(t, 0xfff0c2, 0.36); pulse(t, 0xffcf86, 0.54); const v = views.get(t.b.id); if (v) v.born = 0.55; }
+      snd(big ? 'up' : 'place');
+      drainEvents();
+      celebrate(t, before, big);
+      if (big && t.b) {
+        const now = yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential);
+        if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good');
+        pulse(t, 0xfff0c2, 0.36);
+        pulse(t, 0xffcf86, 0.54);
+        const v = views.get(t.b.id);
+        if (v) v.born = 0.55;
+      }
     }
     return ok;
   }
@@ -1140,31 +2789,58 @@
     ['steel', s => s.res.steel >= 1, 'First steel. Upgrades, industry and the hull are now within reach.'],
     ['elec', s => s.res.elec >= 1, 'First electronics.'],
     ['fuel', s => s.res.fuel >= 1, 'First fuel.'],
-    ['pop10', s => s.pop >= 10, 'Ten of you now.'], ['pop20', s => s.pop >= 20, 'Twenty. The island is a village.'], ['pop40', s => s.pop >= 40, 'Forty. A town.'],
+    ['pop10', s => s.pop >= 10, 'Ten of you now.'],
+    ['pop20', s => s.pop >= 20, 'Twenty. The island is a village.'],
+    ['pop40', s => s.pop >= 40, 'Forty. A town.'],
     ['lvl3', s => s.bld.some(b => b.level >= 3), 'A site reaches level 3.'],
     ['comp', s => S.COMP_ORDER.some(c => s.ship.comp[c].done), 'The first part of the ship is finished.'],
   ];
-  function milestones() { if (!started) return; for (const [k, test, text] of MILES) if (!st.miles[k] && test(st)) { st.miles[k] = 1; toast(text, 'mile'); logLine(text); } }
+  function milestones() {
+    if (!started) return;
+    for (const [k, test, text] of MILES)
+      if (!st.miles[k] && test(st)) {
+        st.miles[k] = 1;
+        toast(text, 'mile');
+        logLine(text);
+      }
+  }
 
   // ---------- decision card ----------
   function renderCard() {
-    const el = $('card'), d = st.dilemma;
+    const el = $('card'),
+      d = st.dilemma;
     el.hidden = !d || !started || !!st.over;
-    if (el.hidden) { sigCard = ''; return; }
-    const E = EVENTS[d.id], lock = o => (o.need ? o.need(st) : '');
+    if (el.hidden) {
+      sigCard = '';
+      return;
+    }
+    const E = EVENTS[d.id],
+      lock = o => (o.need ? o.need(st) : '');
     const sig = d.id + '|' + E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('');
     if (sig !== sigCard) {
       sigCard = sig;
-      el.innerHTML = `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>`
-        + E.options.map((o, i) => {
-          const why = S.whyNotDilemma(st, i), lk = lock(o), last = i === E.options.length - 1;
-          return `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b>${esc(o.label)}</b> ${Object.keys(S.optCost(st, o)).length ? costHtml(S.optCost(st, o)) : ''}<small>${esc(S.optNote(st, o))}${lk ? ` <span class="bad">${esc(lk)}.</span>` : ''}${last ? ' <span class="faint">This is what happens if you wait.</span>' : ''}</small></button>`;
-        }).join('')
-        + '<div id="cardBar"><i></i></div>';
+      el.innerHTML =
+        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        E.options
+          .map((o, i) => {
+            const why = S.whyNotDilemma(st, i),
+              lk = lock(o),
+              last = i === E.options.length - 1;
+            return `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b>${esc(o.label)}</b> ${Object.keys(S.optCost(st, o)).length ? costHtml(S.optCost(st, o)) : ''}<small>${esc(S.optNote(st, o))}${lk ? ` <span class="bad">${esc(lk)}.</span>` : ''}${last ? ' <span class="faint">This is what happens if you wait.</span>' : ''}</small></button>`;
+          })
+          .join('') +
+        '<div id="cardBar"><i></i></div>';
     }
     el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / S.DECISION_SECS) * 100}%`;
   }
-  $('card').onclick = ev => { const b = ev.target.closest('[data-o]'); if (!b || b.classList.contains('no')) return; if (S.resolveDilemma(st, +b.dataset.o)) { drainEvents(); hud(true); } };
+  $('card').onclick = ev => {
+    const b = ev.target.closest('[data-o]');
+    if (!b || b.classList.contains('no')) return;
+    if (S.resolveDilemma(st, +b.dataset.o)) {
+      drainEvents();
+      hud(true);
+    }
+  };
 
   // ---------- colony drawer: priorities, keep-back, ledger ----------
   // The colony drawer: who works where, and what is in the stores. Bars and pips first; exact figures on hover.
@@ -1183,133 +2859,320 @@
     }
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
-      const bs = st.bld.filter(b => b.type === ty), slots = bs.reduce((n, b) => n + S.crewOf(st, b), 0), w = bs.reduce((n, b) => n + b.workers, 0), m = bs.reduce((n, b) => n + b.machines, 0);
-      const out = DEFS[ty].out, full = out && st.full[out], jobs = slots - m * S.MACHINE.slotsOf(ty);
+      const bs = st.bld.filter(b => b.type === ty),
+        slots = bs.reduce((n, b) => n + S.crewOf(st, b), 0),
+        w = bs.reduce((n, b) => n + b.workers, 0),
+        m = bs.reduce((n, b) => n + b.machines, 0);
+      const out = DEFS[ty].out,
+        full = out && st.full[out],
+        jobs = slots - m * S.MACHINE.slotsOf(ty);
       const pips = jobs <= 14 ? '<i class="on"></i>'.repeat(w) + '<i></i>'.repeat(Math.max(0, jobs - w)) : `<em>${w} of ${jobs}</em>`;
-      const pe = $('pp_' + ty); if (pe._h !== pips) { pe.innerHTML = pips; pe._h = pips; }
+      const pe = $('pp_' + ty);
+      if (pe._h !== pips) {
+        pe.innerHTML = pips;
+        pe._h = pips;
+      }
       pe.title = `${w} of ${jobs} jobs filled at ${bs.length} site${bs.length > 1 ? 's' : ''}`;
-      const note = [jobs > 14 || !jobs ? '' : w < jobs ? `${jobs - w} short` : '', m ? `${m} machine${m > 1 ? 's' : ''}` : '', full ? 'store full, stood down' : ''].filter(Boolean).join(' · ');
-      const sm = $('pw_' + ty); sm.textContent = note; sm.className = full || w < jobs ? 'warnc' : '';
+      const note = [
+        jobs > 14 || !jobs ? '' : w < jobs ? `${jobs - w} short` : '',
+        m ? `${m} machine${m > 1 ? 's' : ''}` : '',
+        full ? 'store full, stood down' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const sm = $('pw_' + ty);
+      sm.textContent = note;
+      sm.className = full || w < jobs ? 'warnc' : '';
     }
     for (const r of known) {
-      const n = net(r) * 60, cap = r === 'know' ? 0 : S.capOf(st, r);
+      const n = net(r) * 60,
+        cap = r === 'know' ? 0 : S.capOf(st, r);
       $('ls_' + r).textContent = Math.floor(st.res[r]);
-      const c = $('ln_' + r); c.textContent = Math.abs(n) < 0.3 ? '·' : `${n > 0 ? '▲' : '▼'} ${Math.abs(n) >= 10 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`; c.className = 'sd num ' + (n < -0.3 ? 'bad' : n > 0.3 ? 'good' : 'faint');
-      $('sr_' + r).title = `${RES[r].name}: ${Math.floor(st.res[r])}${cap ? ' of ' + cap : ''}. Made ${(st.rates[r].made * 60).toFixed(1)} and used ${(st.rates[r].used * 60).toFixed(1)} a minute.`;
-      if (cap) { $('lb_' + r).style.transform = `scaleX(${Math.min(1, st.res[r] / cap)})`; const k = $('lk_' + r); k.style.left = Math.min(100, (st.keep[r] || 0) / cap * 100) + '%'; k.hidden = !(st.keep[r] > 0); $('sr_' + r).classList.toggle('fullr', !!st.full[r]); }
+      const c = $('ln_' + r);
+      c.textContent =
+        Math.abs(n) < 0.3 ? '·' : `${n > 0 ? '▲' : '▼'} ${Math.abs(n) >= 10 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
+      c.className = 'sd num ' + (n < -0.3 ? 'bad' : n > 0.3 ? 'good' : 'faint');
+      $('sr_' + r).title =
+        `${RES[r].name}: ${Math.floor(st.res[r])}${cap ? ' of ' + cap : ''}. Made ${(st.rates[r].made * 60).toFixed(1)} and used ${(st.rates[r].used * 60).toFixed(1)} a minute.`;
+      if (cap) {
+        $('lb_' + r).style.transform = `scaleX(${Math.min(1, st.res[r] / cap)})`;
+        const k = $('lk_' + r);
+        k.style.left = Math.min(100, ((st.keep[r] || 0) / cap) * 100) + '%';
+        k.hidden = !(st.keep[r] > 0);
+        $('sr_' + r).classList.toggle('fullr', !!st.full[r]);
+      }
     }
   }
   $('colony').onclick = ev => {
     const p = ev.target.closest('[data-p]');
-    if (p) { S.setPriority(st, p.parentNode.dataset.ty, +p.dataset.p); hud(true); return; }
+    if (p) {
+      S.setPriority(st, p.parentNode.dataset.ty, +p.dataset.p);
+      hud(true);
+      return;
+    }
     if (ev.target.closest('[data-close]')) toggleColony(false);
   };
-  $('colony').addEventListener('change', ev => { const r = ev.target.dataset.keep; if (r) { S.setKeep(st, r, ev.target.value); ev.target.value = st.keep[r]; } });
-  function toggleColony(on) { drawer = on === undefined ? !drawer : on; $('colony').hidden = !drawer; $('hud').classList.toggle('drawer', drawer); $('colonyBtn').classList.toggle('on', drawer); sigCol = ''; if (drawer) renderColony(); }
+  $('colony').addEventListener('change', ev => {
+    const r = ev.target.dataset.keep;
+    if (r) {
+      S.setKeep(st, r, ev.target.value);
+      ev.target.value = st.keep[r];
+    }
+  });
+  function toggleColony(on) {
+    drawer = on === undefined ? !drawer : on;
+    $('colony').hidden = !drawer;
+    $('hud').classList.toggle('drawer', drawer);
+    $('colonyBtn').classList.toggle('on', drawer);
+    sigCol = '';
+    if (drawer) renderColony();
+  }
   $('colonyBtn').onclick = () => toggleColony();
 
   // ---------- inspector ----------
   function describe(b) {
-    const d = DEFS[b.type], e = S.effect(st, b.type, b.tile, b.level);
+    const d = DEFS[b.type],
+      e = S.effect(st, b.type, b.tile, b.level);
     const pct = b.out < 0.99 && b.out > 0 ? ` (at ${Math.round(b.out * 100)}%)` : '';
     const vb = d.jobs ? S.vetBonus(st, b) * S.outMult(st, b.type) : 1;
     switch (b.status) {
-      case 'storm': return 'Out of action. Repairs take a little while.';
-      case 'awash': return 'Awash in the king tide. It will work again when the water falls back.';
-      case 'off': return 'Switched off in Colony. No one is sent here.';
-      case 'unplugged': return 'No power source beside it. Put a water wheel, steam engine or turbine on a tile next to it.';
-      case 'spent': return 'The deposit is worked out. Take it down and dig elsewhere.';
-      case 'waiting': return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
-      case 'full': return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
-      case 'idle': return 'Standing empty. There is no one to work it.';
-      case 'nofuel': return b.type === 'reactor' ? 'Out of uranium.' : b.type === 'fusion' ? 'Out of helium.' : 'Out of fuel to burn.';
-      case 'noinput': return `Short of ${Object.keys(d.inp).map(r => RES[r].name.toLowerCase()).join(' or ')}.`;
-      case 'nothing': return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
-      case 'still': return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
+      case 'storm':
+        return 'Out of action. Repairs take a little while.';
+      case 'awash':
+        return 'Awash in the king tide. It will work again when the water falls back.';
+      case 'off':
+        return 'Switched off in Colony. No one is sent here.';
+      case 'unplugged':
+        return 'No power source beside it. Put a water wheel, steam engine or turbine on a tile next to it.';
+      case 'spent':
+        return 'The deposit is worked out. Take it down and dig elsewhere.';
+      case 'waiting':
+        return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
+      case 'full':
+        return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
+      case 'idle':
+        return 'Standing empty. There is no one to work it.';
+      case 'nofuel':
+        return b.type === 'reactor' ? 'Out of uranium.' : b.type === 'fusion' ? 'Out of helium.' : 'Out of fuel to burn.';
+      case 'noinput':
+        return `Short of ${Object.keys(d.inp)
+          .map(r => RES[r].name.toLowerCase())
+          .join(' or ')}.`;
+      case 'nothing':
+        return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
+      case 'still':
+        return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
     }
     const short = b.status === 'nopower' ? ' Short of power.' : '';
     switch (b.type) {
-      case 'habitat': return `Shelters ${e.val}.`;
-      case 'farm': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
-      case 'pasture': case 'dock': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
-      case 'camp': return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
-      case 'mine': return `Cutting ore${pct}. ${Math.round(b.tile.ore)} left.${short}`;
-      case 'smelter': return `Burning fuel to smelt ore into steel${pct}.`;
-      case 'factory': return `Making electronics from steel and vein ore${pct}.${short}`;
-      case 'reactor': return b.status === 'nowater' ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.` : (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
-      case 'pub': { const P = S.pubT(b.level), where = P.reach > 1 ? 'within two tiles' : 'beside it'; return b.out > 0 ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.` : st.res.food <= 1 ? 'Nothing to serve. It does no good until there is food.' : P.fuel && st.res.fuel <= 0.5 ? 'No fuel to light the hall. It does no good until there is some.' : `Shut.${short}`; }
-      case 'sawmill': return b.out > 0 ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.` : `Not sawing. It lifts nothing without a crew.${short}`;
-      case 'substation': { const cap = S.SUB_CAP[b.level - 1], used = cap - (b.thru === undefined ? cap : b.thru); return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${S.stationLinks(st, b).length ? `, cabled to ${S.stationLinks(st, b).length} other${S.stationLinks(st, b).length > 1 ? 's' : ''}` : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`; }
-      case 'fusion': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`;
-      case 'umine': return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
-      case 'burner': case 'wheel': case 'turbine': case 'tidal': case 'dam': case 'oilplant': return (st.power.grid ? `Gives ${Math.round(b.pcap || 0)} power to the grid.` : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) + (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '');
-      case 'kiln': return `Burning timber down to fuel${pct}.`;
-      case 'boat': return `Feeds about ${Math.round(e.val * b.out * vb / S.eatRate(st))} colonists${pct}.${short}`;
-      case 'well': case 'rig': return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
-      case 'pit': return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
-      case 'arc': return `Smelting steel with power alone${pct}.${short}`;
-      case 'storehouse': return `Room for ${e.val} more of every stock.` + (b.level >= 2 && (b.eff || 1) < b.level ? ` It has no power, so it works as a plain storehouse.` : b.level >= 3 ? ` It is swallowing ${Math.round(b.sink || 0)} spare power.` : b.level === 2 ? ' It takes 1 power.' : '');
-      case 'lab': return `Studying${pct}.${short}`;
-      case 'refinery': return `Cracking crude into fuel${pct}.${short}`;
-      case 'capture': return `Pulling warmth out of the sky${pct}.${short}`;
-      case 'pump': return b.out > 0.5 ? 'Pumping. This tile and the ones beside it stay dry against a sea one level higher.' : `Not pumping. The sea is free to come in.${short}`;
-      case 'still': return `Fermenting fuel from food${pct}.${short}`;
-      case 'pad': return S.shipReady(st) ? 'The ship is built.' : `Hauling and assembling the ship${pct}.${short}`;
+      case 'habitat':
+        return `Shelters ${e.val}.`;
+      case 'farm':
+        return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
+      case 'pasture':
+      case 'dock':
+        return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
+      case 'camp':
+        return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
+      case 'mine':
+        return `Cutting ore${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'smelter':
+        return `Burning fuel to smelt ore into steel${pct}.`;
+      case 'factory':
+        return `Making electronics from steel and vein ore${pct}.${short}`;
+      case 'reactor':
+        return b.status === 'nowater'
+          ? `No fresh water beside it. The core is running hot: it melts down in ${Math.max(0, Math.ceil(S.REACTOR.grace - (b.heat || 0)))} seconds.`
+          : (st.power.grid
+              ? `Gives ${Math.round(b.pcap || 0)} power to the grid`
+              : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) +
+              `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
+      case 'pub': {
+        const P = S.pubT(b.level),
+          where = P.reach > 1 ? 'within two tiles' : 'beside it';
+        return b.out > 0
+          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.`
+          : st.res.food <= 1
+            ? 'Nothing to serve. It does no good until there is food.'
+            : P.fuel && st.res.fuel <= 0.5
+              ? 'No fuel to light the hall. It does no good until there is some.'
+              : `Shut.${short}`;
+      }
+      case 'sawmill':
+        return b.out > 0
+          ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
+          : `Not sawing. It lifts nothing without a crew.${short}`;
+      case 'substation': {
+        const cap = S.SUB_CAP[b.level - 1],
+          used = cap - (b.thru === undefined ? cap : b.thru);
+        return `Joins everything within ${b.level} tile${b.level > 1 ? 's' : ''} into one sub-grid${S.stationLinks(st, b).length ? `, cabled to ${S.stationLinks(st, b).length} other${S.stationLinks(st, b).length > 1 ? 's' : ''}` : ''}. Carrying ${Math.round(used)} of ${cap} power.${used >= cap - 0.01 ? ' It is at its limit: add a level.' : ''}`;
+      }
+      case 'fusion':
+        return (
+          (st.power.grid
+            ? `Gives ${Math.round(b.pcap || 0)} power to the grid`
+            : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) + `, on ${Math.round(st.res.helium)} helium.`
+        );
+      case 'umine':
+        return `Digging uranium${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'burner':
+      case 'wheel':
+      case 'turbine':
+      case 'tidal':
+      case 'dam':
+      case 'oilplant':
+        return (
+          (st.power.grid
+            ? `Gives ${Math.round(b.pcap || 0)} power to the grid.`
+            : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it. ${Math.round((b.pcap || 0) - (b.pleft || 0))} in use.`) +
+          (b.type === 'burner' ? ' Burns fuel as it is drawn on.' : '')
+        );
+      case 'kiln':
+        return `Burning timber down to fuel${pct}.`;
+      case 'boat':
+        return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
+      case 'well':
+      case 'rig':
+        return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'pit':
+        return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'arc':
+        return `Smelting steel with power alone${pct}.${short}`;
+      case 'storehouse':
+        return (
+          `Room for ${e.val} more of every stock.` +
+          (b.level >= 2 && (b.eff || 1) < b.level
+            ? ` It has no power, so it works as a plain storehouse.`
+            : b.level >= 3
+              ? ` It is swallowing ${Math.round(b.sink || 0)} spare power.`
+              : b.level === 2
+                ? ' It takes 1 power.'
+                : '')
+        );
+      case 'lab':
+        return `Studying${pct}.${short}`;
+      case 'refinery':
+        return `Cracking crude into fuel${pct}.${short}`;
+      case 'capture':
+        return `Pulling warmth out of the sky${pct}.${short}`;
+      case 'pump':
+        return b.out > 0.5
+          ? 'Pumping. This tile and the ones beside it stay dry against a sea one level higher.'
+          : `Not pumping. The sea is free to come in.${short}`;
+      case 'still':
+        return `Fermenting fuel from food${pct}.${short}`;
+      case 'pad':
+        return S.shipReady(st) ? 'The ship is built.' : `Hauling and assembling the ship${pct}.${short}`;
     }
     return d.blurb;
   }
   function consumeRow(t) {
-    if (t.terrain === 'forest' && !t.flooded) return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
+    if (t.terrain === 'forest' && !t.flooded)
+      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
     if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal pit digs it straight into fuel.</p>`;
-    if (kf === 'herd' || kf === 'shoal') return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
-    if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded))) return `<p class="dim">${Math.round(t.ore)} ore in the ground${kf === 'vein' ? ', and the only kind electronics can use' : ''}.</p>`;
+    if (kf === 'herd' || kf === 'shoal')
+      return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
+    if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
+      return `<p class="dim">${Math.round(t.ore)} ore in the ground${kf === 'vein' ? ', and the only kind electronics can use' : ''}.</p>`;
     return '';
   }
   function takeRow(t) {
     const c = S.consumable(st, t);
     if (!c) return '';
     if (!c.ok) return `<p class="faint">${c.verb}: ${c.why.toLowerCase()}.</p>`;
-    const note = { forest: 'By hand, roots and all. The stand is gone for good and the world warms a little.', herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`, shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.', vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.', field: 'One last harvest. The farm is gone and the ground is left parched.' }[c.kind];
+    const note = {
+      forest: 'By hand, roots and all. The stand is gone for good and the world warms a little.',
+      herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`,
+      shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.',
+      vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
+      field: 'One last harvest. The farm is gone and the ground is left parched.',
+    }[c.kind];
     return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
   }
   function landRow(t) {
     let h = '';
     if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
-    if (t.poll > 0.08) h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? 'It spreads across the sea and thins the shoals.' : 'It spreads to the ground around it, most of all downhill and down the river.'}</p>`;
-    if (t.terrain === 'marsh' && !t.flooded) h += t.settle > 0 ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>` : S.grownMarsh(t) ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>' : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
-    if (t.platform && t.flooded && !t.b) h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
-    if (t.rail && !t.flooded && !t.b) h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
-    if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${(S.floodLevel(t)).toFixed(1)} to take it.</p>`;
-    else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t)) h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
+    if (t.poll > 0.08)
+      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? 'It spreads across the sea and thins the shoals.' : 'It spreads to the ground around it, most of all downhill and down the river.'}</p>`;
+    if (t.terrain === 'marsh' && !t.flooded)
+      h +=
+        t.settle > 0
+          ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>`
+          : S.grownMarsh(t)
+            ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>'
+            : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
+    if (t.platform && t.flooded && !t.b)
+      h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
+    if (t.rail && !t.flooded && !t.b)
+      h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
+    if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
+    else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t))
+      h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
     if (t.b && t.b.type === 'farm') h += `<p class="${t.soil < 0.5 ? 'bad' : 'dim'}">Soil at ${Math.round(t.soil * 100)}%.</p>`;
     return h;
   }
   function renderInsp(soft) {
     const el = $('insp');
-    if (!sel) { el.hidden = true; el.dataset.h = ''; return; }
+    if (!sel) {
+      el.hidden = true;
+      el.dataset.h = '';
+      return;
+    }
     el.hidden = false;
-    const t = sel, b = t.b, kf = S.knownFeat(st, t);
+    const t = sel,
+      b = t.b,
+      kf = S.knownFeat(st, t);
     const lvl = S.floodLevel(t);
-    const when = t.terrain === 'sea' ? '' : t.flooded ? 'Under water.' : S.awash(st, t) ? 'Awash in the king tide.' : `Ground level ${t.elev}${t.river ? ', in the river bed' : ''}.` + (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
-    const tag = [t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain], t.river && !t.flooded ? (t.canal ? 'canal' : 'river') : '', t.levee && !t.flooded ? 'sea wall' : '', t.sapling ? 'saplings' : '', t.burn > 0 ? 'burning' : ''].filter(Boolean).join(' · ');
+    const when =
+      t.terrain === 'sea'
+        ? ''
+        : t.flooded
+          ? 'Under water.'
+          : S.awash(st, t)
+            ? 'Awash in the king tide.'
+            : `Ground level ${t.elev}${t.river ? ', in the river bed' : ''}.` +
+              (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
+    const tag = [
+      t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain],
+      t.river && !t.flooded ? (t.canal ? 'canal' : 'river') : '',
+      t.levee && !t.flooded ? 'sea wall' : '',
+      t.sapling ? 'saplings' : '',
+      t.burn > 0 ? 'burning' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     let h = `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
-      const d = DEFS[b.type], e = S.effect(st, b.type, t, b.level);
+      const d = DEFS[b.type],
+        e = S.effect(st, b.type, t, b.level);
       h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
-      if (d.jobs && b.workers > 0) h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
+      if (d.jobs && b.workers > 0)
+        h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
       const pips = e.pips.filter(p => !/clears/.test(p.text));
-      if (pips.length) h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
+      if (pips.length)
+        h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
       {
         const u = S.canUpgrade(st, t);
-        h += b.level >= S.topLevel(st, b) ? '' : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => { const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential), z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential); return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : ''; })()}</button>`;
+        h +=
+          b.level >= S.topLevel(st, b)
+            ? ''
+            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+                const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
+                  z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
+                return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
+              })()}</button>`;
       }
       h += landRow(t);
-      if (d.jobs) h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
-      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) { const why = S.whyNotMachine(st, b); h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`; }
+      if (d.jobs)
+        h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
+      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
+        const why = S.whyNotMachine(st, b);
+        h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
+      }
       if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
       if (kf && b.type !== 'mine') h += consumeRow(t);
       h += takeRow(t);
@@ -1317,22 +3180,71 @@
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
-      const noteT = kf === 'herd' ? 'A pasture here keeps them for milk and wool.' : kf === 'vein' ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.' : kf === 'helium' ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.' : kf === 'coal' ? 'A coal pit here digs fuel straight out of the ground.' : kf === 'oil' ? (t.flooded ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.' : 'An oil well here pumps crude for the refinery.') : kf === 'shoal' ? 'A fishing dock on the shore beside it fishes it for good.'
-        : t.flooded ? '' : t.river ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-        : { meadow: 'Good open ground.', forest: 'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.', hill: 'High ground. Mines and the launch pad go here.', peak: 'Too steep to build on.', barren: 'Dried out. Farms yield half here.', lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.', marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.' }[t.terrain];
+      const noteT =
+        kf === 'herd'
+          ? 'A pasture here keeps them for milk and wool.'
+          : kf === 'vein'
+            ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.'
+            : kf === 'helium'
+              ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
+              : kf === 'coal'
+                ? 'A coal pit here digs fuel straight out of the ground.'
+                : kf === 'oil'
+                  ? t.flooded
+                    ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
+                    : 'An oil well here pumps crude for the refinery.'
+                  : kf === 'shoal'
+                    ? 'A fishing dock on the shore beside it fishes it for good.'
+                    : t.flooded
+                      ? ''
+                      : t.river
+                        ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
+                        : {
+                            meadow: 'Good open ground.',
+                            forest:
+                              'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
+                            hill: 'High ground. Mines and the launch pad go here.',
+                            peak: 'Too steep to build on.',
+                            barren: 'Dried out. Farms yield half here.',
+                            lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
+                            marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
+                          }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
     if (soft && (el.dataset.h === h || inspHover)) return;
-    el.dataset.h = h; el.innerHTML = h;
+    el.dataset.h = h;
+    el.innerHTML = h;
   }
   let inspHover = false;
-  $('insp').onpointerenter = () => { inspHover = true; }; $('insp').onpointerleave = () => { inspHover = false; };
+  $('insp').onpointerenter = () => {
+    inspHover = true;
+  };
+  $('insp').onpointerleave = () => {
+    inspHover = false;
+  };
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
-    const a = ev.target.closest('[data-a]'); if (!a || !sel) return;
-    const b = sel.b, act = a.dataset.a;
-    if (act === 'take') { const c = S.consumable(st, sel); if (c && S.consume(st, sel)) { snd('land'); floater(sel, `+${S.costText(c.res)}`, 'good'); logLine({ forest: 'You fell a stand by hand.', herd: 'The herd is taken for meat.', shoal: 'The shoal is fished out.', vein: 'The vein is blasted out.', field: 'The stubble is burned for one last harvest.' }[c.kind]); } }
+    const a = ev.target.closest('[data-a]');
+    if (!a || !sel) return;
+    const b = sel.b,
+      act = a.dataset.a;
+    if (act === 'take') {
+      const c = S.consumable(st, sel);
+      if (c && S.consume(st, sel)) {
+        snd('land');
+        floater(sel, `+${S.costText(c.res)}`, 'good');
+        logLine(
+          {
+            forest: 'You fell a stand by hand.',
+            herd: 'The herd is taken for meat.',
+            shoal: 'The shoal is fished out.',
+            vein: 'The vein is blasted out.',
+            field: 'The stubble is burned for one last harvest.',
+          }[c.kind],
+        );
+      }
+    }
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
@@ -1340,9 +3252,15 @@
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'pin') b.pin = !b.pin;
-      if (act === 'raze') { S.demolish(st, b); logLine(`You take down the ${d.name.toLowerCase()}.`); }
+      if (act === 'raze') {
+        S.demolish(st, b);
+        logLine(`You take down the ${d.name.toLowerCase()}.`);
+      }
     }
-    S.recompute(st); drainEvents(); renderInsp(); hud();
+    S.recompute(st);
+    drainEvents();
+    renderInsp();
+    hud();
   };
 
   // ---------- research ----------
@@ -1350,18 +3268,44 @@
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
   const TT = { w: 236, h: 58, gapX: 64, pitch: 66, laneGap: 16, left: 24, top: 34 };
-  const LANE_ICON = { society: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5', ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5', industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15', space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z' };
-  let techSig = '', techHover = null, techPos = null;
+  const LANE_ICON = {
+    society:
+      'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5',
+    industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15',
+    space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z',
+  };
+  let techSig = '',
+    techHover = null,
+    techPos = null;
   // Laid out after Civilization: each era is as many columns as it needs to fit the height, projects in lane order, short columns centred so the rows stagger. Only ever scrolls sideways.
   // the height the tree may take: the window, less what sits above it and the detail panel under it
-  const techRoom = () => { const top = $('techScroll').getBoundingClientRect().top / UI; return Math.max(300, Math.round((innerHeight / UI - (top > 0 ? top : 150) - ($('techDetail').offsetHeight || 130) - 44) / 10) * 10); };
+  const techRoom = () => {
+    const top = $('techScroll').getBoundingClientRect().top / UI;
+    return Math.max(300, Math.round((innerHeight / UI - (top > 0 ? top : 150) - ($('techDetail').offsetHeight || 130) - 44) / 10) * 10);
+  };
   function techLayout() {
-    const avail = techRoom(), fit = Math.max(4, Math.floor((avail - TT.top - 8) / TT.pitch));
-    const pos = {}, eraX = [], eraW = []; let x = TT.left;
+    const avail = techRoom(),
+      fit = Math.max(4, Math.floor((avail - TT.top - 8) / TT.pitch));
+    const pos = {},
+      eraX = [],
+      eraW = [];
+    let x = TT.left;
     for (let e = 0; e < S.ERAS.length; e++) {
-      const ids = Object.keys(TECH).filter(k => TECH[k].era === e).sort((a, b) => S.LANES.indexOf(TECH[a].side) - S.LANES.indexOf(TECH[b].side) || TECH[a].row - TECH[b].row);
-      const cols = Math.max(1, Math.ceil(ids.length / fit)), per = Math.ceil(ids.length / cols); eraX[e] = x;
-      for (let c = 0; c < cols; c++) { const part = ids.slice(c * per, (c + 1) * per), off = TT.top + (fit - part.length) * TT.pitch / 2; part.forEach((k, r) => { pos[k] = { x, y: Math.round(off + r * TT.pitch) }; }); x += TT.w + TT.gapX; }
+      const ids = Object.keys(TECH)
+        .filter(k => TECH[k].era === e)
+        .sort((a, b) => S.LANES.indexOf(TECH[a].side) - S.LANES.indexOf(TECH[b].side) || TECH[a].row - TECH[b].row);
+      const cols = Math.max(1, Math.ceil(ids.length / fit)),
+        per = Math.ceil(ids.length / cols);
+      eraX[e] = x;
+      for (let c = 0; c < cols; c++) {
+        const part = ids.slice(c * per, (c + 1) * per),
+          off = TT.top + ((fit - part.length) * TT.pitch) / 2;
+        part.forEach((k, r) => {
+          pos[k] = { x, y: Math.round(off + r * TT.pitch) };
+        });
+        x += TT.w + TT.gapX;
+      }
       eraW[e] = x - eraX[e] - TT.gapX;
     }
     return { pos, eraX, eraW, h0: avail, width: x - TT.gapX + 24, height: TT.top + fit * TT.pitch + 4 };
@@ -1375,39 +3319,81 @@
     if (s === 'locked') return 'locked';
     return S.missing(st, TECH[k].cost) ? 'short' : 'can';
   }
-  const techUnlocks = k => Object.keys(DEFS).filter(d => DEFS[d].tech === k).concat(Object.keys(LW).filter(d => LW[d].tech === k));
-  const techChips = k => Object.entries(TECH[k].cost).map(([r, q]) => `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`).join('');
+  const techUnlocks = k =>
+    Object.keys(DEFS)
+      .filter(d => DEFS[d].tech === k)
+      .concat(Object.keys(LW).filter(d => LW[d].tech === k));
+  const techChips = k =>
+    Object.entries(TECH[k].cost)
+      .map(
+        ([r, q]) =>
+          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`,
+      )
+      .join('');
   function renderTech() {
-    if (techPos && techPos.h0 !== techRoom()) { techPos = null; techSig = ''; } // the panel has a different height now: lay it out again
-    const L = techPos || (techPos = techLayout()), rs = st.research;
-    const kinds = Object.keys(TECH).map(k => techKind(k) + Object.entries(TECH[k].cost).map(([r, q]) => (st.res[r] < q ? 0 : 1)).join(''));
+    if (techPos && techPos.h0 !== techRoom()) {
+      techPos = null;
+      techSig = '';
+    } // the panel has a different height now: lay it out again
+    const L = techPos || (techPos = techLayout()),
+      rs = st.research;
+    const kinds = Object.keys(TECH).map(
+      k =>
+        techKind(k) +
+        Object.entries(TECH[k].cost)
+          .map(([r, q]) => (st.res[r] < q ? 0 : 1))
+          .join(''),
+    );
     const sig = kinds.join() + '|' + st.queue.join();
     if (sig !== techSig) {
       techSig = sig;
-      const canvas = $('techCanvas'); canvas.style.width = L.width + 'px'; canvas.style.height = L.height + 'px';
+      const canvas = $('techCanvas');
+      canvas.style.width = L.width + 'px';
+      canvas.style.height = L.height + 'px';
       let h = S.ERAS.map((e, i) => `<div class="tera caps" style="left:${L.eraX[i]}px;width:${L.eraW[i]}px">${e}</div>`).join('');
       for (const [k, t] of Object.entries(TECH)) {
-        const kind = techKind(k), p = L.pos[k], qi = st.queue.indexOf(k);
+        const kind = techKind(k),
+          p = L.pos[k],
+          qi = st.queue.indexOf(k);
         const mark = kind === 'known' ? '✓' : kind === 'active' ? '' : kind === 'queued' ? String(qi + 1) : kind === 'locked' ? '' : '';
-        const icons = techUnlocks(k).slice(0, 5).map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`).join('');
+        const icons = techUnlocks(k)
+          .slice(0, 5)
+          .map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`)
+          .join('');
         const first = techUnlocks(k)[0];
-        h += `<button class="tnode ${kind}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">`
-          + `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${first ? ICON[first] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">`
-          + `<span class="tn"><b>${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm">${mark}</i></span>`
-          + `<span class="tr"><span class="ti">${icons}</span><span class="tcs">${kind === 'known' ? '' : techChips(k)}</span></span>`
-          + '</span>' + (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') + '</button>';
+        h +=
+          `<button class="tnode ${kind}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">` +
+          `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${first ? ICON[first] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">` +
+          `<span class="tn"><b>${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm">${mark}</i></span>` +
+          `<span class="tr"><span class="ti">${icons}</span><span class="tcs">${kind === 'known' ? '' : techChips(k)}</span></span>` +
+          '</span>' +
+          (kind === 'active' ? '<span class="tb"><i id="techProg"></i></span>' : '') +
+          '</button>';
       }
       $('techNodes').innerHTML = h;
       drawTechLines(L);
       techHighlight();
     }
     if (rs && $('techProg')) $('techProg').style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
-    const blk = !st.research ? S.queueBlock(st) : null, wait = blk ? blk.why : '';
+    const blk = !st.research ? S.queueBlock(st) : null,
+      wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
-    $('techStatus').innerHTML = `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round((st.rates.know.made) * 60)} a minute)</span> · `
-      + (rs ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left` : wait ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>` : 'The lab is free')
-      + (st.queue.filter(k => !blk || k !== blk.id).length ? ` · then ${st.queue.filter(k => !blk || k !== blk.id).map(k => TECH[k].name).join(', ')}` : '')
-      + (st.research && S.queueBlock(st) ? ` · <span class="bad">${TECH[S.queueBlock(st).id].name} is waiting: ${esc(S.queueBlock(st).why).toLowerCase()}.${dry(S.queueBlock(st))}</span>` : '');
+    $('techStatus').innerHTML =
+      `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round(st.rates.know.made * 60)} a minute)</span> · ` +
+      (rs
+        ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left`
+        : wait
+          ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>`
+          : 'The lab is free') +
+      (st.queue.filter(k => !blk || k !== blk.id).length
+        ? ` · then ${st.queue
+            .filter(k => !blk || k !== blk.id)
+            .map(k => TECH[k].name)
+            .join(', ')}`
+        : '') +
+      (st.research && S.queueBlock(st)
+        ? ` · <span class="bad">${TECH[S.queueBlock(st).id].name} is waiting: ${esc(S.queueBlock(st).why).toLowerCase()}.${dry(S.queueBlock(st))}</span>`
+        : '');
     techDetail();
   }
   // Right-angled connectors: out of the parent's right edge, down a trunk in the gap, into the child's left edge.
@@ -1416,100 +3402,258 @@
     for (const [k, t] of Object.entries(TECH)) for (const p of t.pre) (parents[p] = parents[p] || []).push(k);
     const trunk = {};
     for (let c = 0; c < S.ERAS.length; c++) {
-      const ps = Object.keys(parents).filter(p => TECH[p].era === c).sort((a, b) => L.pos[a].y - L.pos[b].y);
-      ps.forEach((p, i) => { trunk[p] = L.pos[p].x + TT.w + 14 + i * Math.min(10, (TT.gapX - 28) / Math.max(1, ps.length - 1)); });
+      const ps = Object.keys(parents)
+        .filter(p => TECH[p].era === c)
+        .sort((a, b) => L.pos[a].y - L.pos[b].y);
+      ps.forEach((p, i) => {
+        trunk[p] = L.pos[p].x + TT.w + 14 + i * Math.min(10, (TT.gapX - 28) / Math.max(1, ps.length - 1));
+      });
     }
     let h = '';
     for (const [k, t] of Object.entries(TECH)) {
       const pre = t.pre.slice().sort((a, b) => L.pos[a].y - L.pos[b].y);
       pre.forEach((p, i) => {
-        const x1 = L.pos[p].x + TT.w, y1 = L.pos[p].y + TT.h / 2, x2 = L.pos[k].x, y2 = L.pos[k].y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 14 : 0), tx = trunk[p];
-        const cls = st.tech[k] ? 'known' : st.tech[p] ? 'open' : 'shut', r = Math.min(6, Math.abs(y2 - y1) / 2), dir = y2 > y1 ? 1 : -1;
-        const d = Math.abs(y2 - y1) < 1 ? `M${x1} ${y1}H${x2}` : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
+        const x1 = L.pos[p].x + TT.w,
+          y1 = L.pos[p].y + TT.h / 2,
+          x2 = L.pos[k].x,
+          y2 = L.pos[k].y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 14 : 0),
+          tx = trunk[p];
+        const cls = st.tech[k] ? 'known' : st.tech[p] ? 'open' : 'shut',
+          r = Math.min(6, Math.abs(y2 - y1) / 2),
+          dir = y2 > y1 ? 1 : -1;
+        const d =
+          Math.abs(y2 - y1) < 1
+            ? `M${x1} ${y1}H${x2}`
+            : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
         h += `<path class="${cls}" data-a="${p}" data-b="${k}" d="${d}"/>`;
       });
     }
-    const svg = $('techLines'); svg.setAttribute('width', L.width); svg.setAttribute('height', L.height); svg.innerHTML = h;
+    const svg = $('techLines');
+    svg.setAttribute('width', L.width);
+    svg.setAttribute('height', L.height);
+    svg.innerHTML = h;
   }
   // Light the chain a project stands on, and dim the rest.
   function techHighlight() {
     const on = new Set();
-    const visit = k => { if (on.has(k)) return; on.add(k); TECH[k].pre.forEach(visit); };
+    const visit = k => {
+      if (on.has(k)) return;
+      on.add(k);
+      TECH[k].pre.forEach(visit);
+    };
     if (techHover) visit(techHover);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const n of $('techNodes').querySelectorAll('.tnode')) n.classList.toggle('hl', on.has(n.dataset.k));
     for (const p of $('techLines').children) p.classList.toggle('hl', on.has(p.dataset.b) && on.has(p.dataset.a));
   }
   function techDetail() {
-    const k = techHover || (st.research && st.research.id) || st.queue[0] || Object.keys(TECH).find(id => techKind(id) === 'can') || Object.keys(TECH).find(id => techKind(id) === 'short');
+    const k =
+      techHover ||
+      (st.research && st.research.id) ||
+      st.queue[0] ||
+      Object.keys(TECH).find(id => techKind(id) === 'can') ||
+      Object.keys(TECH).find(id => techKind(id) === 'short');
     const el = $('techDetail');
-    if (!k) { el.innerHTML = '<p class="dim">Everything is known.</p>'; return; }
-    const t = TECH[k], kind = techKind(k), un = techUnlocks(k), path = S.techPath(st, k).filter(x => x !== k);
-    const costs = Object.entries(t.cost).map(([r, q]) => `<span class="tc${kind !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}">${q} ${RES[r].name.toLowerCase()}</span>${kind === 'known' ? '' : ` <small class="${st.res[r] < q ? 'bad' : 'faint'}">(you have ${Math.floor(st.res[r])})</small>`}`).join(' &nbsp; ');
-    const what = kind === 'known' ? '<span class="good">Known.</span>'
-      : kind === 'active' ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
-      : kind === 'queued' ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
-      : kind === 'can' ? (st.research ? 'Click to queue it next.' : '<span class="good">Ready.</span> Click to begin.')
-      : kind === 'short' ? `<span class="bad">Ready, but you cannot pay for it yet.${Object.entries(t.cost).filter(([r, q]) => st.res[r] < q && !(st.rates[r] && st.rates[r].made > 0)).map(([r]) => ` You make no ${RES[r].name.toLowerCase()} yet.`).join('')}</span> Click to queue it; it starts when you can, and does not hold up the rest of the queue.`
-      : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path.map(x => TECH[x].name).join(', then ')}, then this.`;
+    if (!k) {
+      el.innerHTML = '<p class="dim">Everything is known.</p>';
+      return;
+    }
+    const t = TECH[k],
+      kind = techKind(k),
+      un = techUnlocks(k),
+      path = S.techPath(st, k).filter(x => x !== k);
+    const costs = Object.entries(t.cost)
+      .map(
+        ([r, q]) =>
+          `<span class="tc${kind !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}">${q} ${RES[r].name.toLowerCase()}</span>${kind === 'known' ? '' : ` <small class="${st.res[r] < q ? 'bad' : 'faint'}">(you have ${Math.floor(st.res[r])})</small>`}`,
+      )
+      .join(' &nbsp; ');
+    const what =
+      kind === 'known'
+        ? '<span class="good">Known.</span>'
+        : kind === 'active'
+          ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
+          : kind === 'queued'
+            ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
+            : kind === 'can'
+              ? st.research
+                ? 'Click to queue it next.'
+                : '<span class="good">Ready.</span> Click to begin.'
+              : kind === 'short'
+                ? `<span class="bad">Ready, but you cannot pay for it yet.${Object.entries(t.cost)
+                    .filter(([r, q]) => st.res[r] < q && !(st.rates[r] && st.rates[r].made > 0))
+                    .map(([r]) => ` You make no ${RES[r].name.toLowerCase()} yet.`)
+                    .join('')}</span> Click to queue it; it starts when you can, and does not hold up the rest of the queue.`
+                : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path.map(x => TECH[x].name).join(', then ')}, then this.`;
     const sig = k + kind + costs + what;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
-    el.innerHTML = `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>`
-      + `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
+    el.innerHTML =
+      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>` +
+      `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
   }
   {
     const sc = $('techScroll');
-    sc.addEventListener('pointerover', ev => { const b = ev.target.closest('.tnode'), k = b ? b.dataset.k : null; if (k !== techHover) { techHover = k; techHighlight(); techDetail(); } });
-    sc.addEventListener('pointerleave', () => { if (techHover) { techHover = null; techHighlight(); techDetail(); } });
-    sc.addEventListener('click', ev => { const b = ev.target.closest('.tnode'); if (!b || dragged) return; if (S.queueResearch(st, b.dataset.k)) { snd('tick'); drainEvents(); renderTech(); hud(true); } });
+    sc.addEventListener('pointerover', ev => {
+      const b = ev.target.closest('.tnode'),
+        k = b ? b.dataset.k : null;
+      if (k !== techHover) {
+        techHover = k;
+        techHighlight();
+        techDetail();
+      }
+    });
+    sc.addEventListener('pointerleave', () => {
+      if (techHover) {
+        techHover = null;
+        techHighlight();
+        techDetail();
+      }
+    });
+    sc.addEventListener('click', ev => {
+      const b = ev.target.closest('.tnode');
+      if (!b || dragged) return;
+      if (S.queueResearch(st, b.dataset.k)) {
+        snd('tick');
+        drainEvents();
+        renderTech();
+        hud(true);
+      }
+    });
     // drag the canvas, or turn the wheel, to move along it
-    let grab = null, dragged = false;
-    sc.addEventListener('pointerdown', ev => { grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop }; dragged = false; });
-    addEventListener('pointermove', ev => { if (!grab) return; const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y; if (Math.abs(dx) + Math.abs(dy) > 6) { dragged = true; sc.classList.add('grab'); } if (dragged) { sc.scrollLeft = grab.l - dx; sc.scrollTop = grab.t - dy; } });
-    addEventListener('pointerup', () => { grab = null; sc.classList.remove('grab'); setTimeout(() => { dragged = false; }, 0); });
-    sc.addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && sc.scrollHeight <= sc.clientHeight + 1) { sc.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
+    let grab = null,
+      dragged = false;
+    sc.addEventListener('pointerdown', ev => {
+      grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop };
+      dragged = false;
+    });
+    addEventListener('pointermove', ev => {
+      if (!grab) return;
+      const dx = ev.clientX - grab.x,
+        dy = ev.clientY - grab.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) {
+        dragged = true;
+        sc.classList.add('grab');
+      }
+      if (dragged) {
+        sc.scrollLeft = grab.l - dx;
+        sc.scrollTop = grab.t - dy;
+      }
+    });
+    addEventListener('pointerup', () => {
+      grab = null;
+      sc.classList.remove('grab');
+      setTimeout(() => {
+        dragged = false;
+      }, 0);
+    });
+    sc.addEventListener(
+      'wheel',
+      ev => {
+        if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && sc.scrollHeight <= sc.clientHeight + 1) {
+          sc.scrollLeft += ev.deltaY;
+          ev.preventDefault();
+        }
+      },
+      { passive: false },
+    );
   }
-  addEventListener('resize', () => { techPos = null; techSig = ''; });
+  addEventListener('resize', () => {
+    techPos = null;
+    techSig = '';
+  });
   function openTech() {
-    techPos = null; techSig = '';
-    if (!$('techLegend').querySelector('.lgl')) $('techLegend').insertAdjacentHTML('beforeend', S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''));
-    techSig = ''; techHover = null; veil('techVeil', true); renderTech();
+    techPos = null;
+    techSig = '';
+    if (!$('techLegend').querySelector('.lgl'))
+      $('techLegend').insertAdjacentHTML(
+        'beforeend',
+        S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''),
+      );
+    techSig = '';
+    techHover = null;
+    veil('techVeil', true);
+    renderTech();
     // open on the frontier: the leftmost project you could be working towards
-    const live = Object.keys(TECH).filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k))).map(k => techPos.pos[k].x);
+    const live = Object.keys(TECH)
+      .filter(k => ['can', 'short', 'active', 'queued'].includes(techKind(k)))
+      .map(k => techPos.pos[k].x);
     $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
   // ---------- the guide: families, their clusters, and who likes whom ----------
   function renderGuide() {
-    const ico = ty => `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
+    const ico = ty =>
+      `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
     const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
-    let h = '<div class="caps">Clusters</div><p class="dim">Three or more touching sites of one family make a cluster. Touching through a storehouse counts. Inside a cluster every member counts every other as a neighbour, at half strength if they do not touch. At five the cluster grows and gains a second gift.</p><table class="guide"><tbody>';
+    let h =
+      '<div class="caps">Clusters</div><p class="dim">Three or more touching sites of one family make a cluster. Touching through a storehouse counts. Inside a cluster every member counts every other as a neighbour, at half strength if they do not touch. At five the cluster grows and gains a second gift.</p><table class="guide"><tbody>';
     for (const [k, F] of Object.entries(S.FAMILIES)) {
-      const have = st.clusters.filter(c => c.fam === k), best = Math.max(0, ...have.map(c => c.tier));
-      h += `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>`
-        + F.tiers.map((t, i) => `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`).join('') + '</tr>';
+      const have = st.clusters.filter(c => c.fam === k),
+        best = Math.max(0, ...have.map(c => c.tier));
+      h +=
+        `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>` +
+        F.tiers
+          .map(
+            (t, i) =>
+              `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`,
+          )
+          .join('') +
+        '</tr>';
     }
-    h += '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' + S.CHAIN_PCT + '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' + S.CHAINS.map(c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`).join('') + '</tbody></table>';
-    h += '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
+    h +=
+      '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' +
+      S.CHAIN_PCT +
+      '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' +
+      S.CHAINS.map(
+        c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`,
+      ).join('') +
+      '</tbody></table>';
+    h +=
+      '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
     const seen = new Set();
     for (const [a, b, pct, ta, tb] of S.PAIRS) {
       if (!open(a) || !open(b)) continue;
-      const key = a + '|' + ta; if (seen.has(key) && !tb) { continue; } seen.add(key);
+      const key = a + '|' + ta;
+      if (seen.has(key) && !tb) {
+        continue;
+      }
+      seen.add(key);
       h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
     }
     h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     $('guideBody').innerHTML = h;
   }
-  $('guideBtn').onclick = () => { renderGuide(); veil('guideVeil', true); };
+  $('guideBtn').onclick = () => {
+    renderGuide();
+    veil('guideVeil', true);
+  };
   $('guideClose').onclick = () => veil('guideVeil', false);
-  $('helpBtn').onclick = () => { $('beginBtn').textContent = started ? 'Back to the island' : 'Begin'; veil('intro', true); };
-  $('beginBtn').onclick = () => { if (started) veil('intro', false); else openMaps(true); snd('tick'); };
+  $('helpBtn').onclick = () => {
+    $('beginBtn').textContent = started ? 'Back to the island' : 'Begin';
+    veil('intro', true);
+  };
+  $('beginBtn').onclick = () => {
+    if (started) veil('intro', false);
+    else openMaps(true);
+    snd('tick');
+  };
   $('newBtn').onclick = () => openMaps();
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
-  const SIZES = [['small', 0.85], ['normal', 1], ['large', 1.2], ['larger', 1.45]];
-  let sizeAt = 1, UI = 1;
-  try { const k = +localStorage.getItem('tidefall-size'); if (k >= 0 && k < SIZES.length && localStorage.getItem('tidefall-size') !== null) sizeAt = k; } catch (e) { /* no storage */ }
+  const SIZES = [
+    ['small', 0.85],
+    ['normal', 1],
+    ['large', 1.2],
+    ['larger', 1.45],
+  ];
+  let sizeAt = 1,
+    UI = 1;
+  try {
+    const k = +localStorage.getItem('tidefall-size');
+    if (k >= 0 && k < SIZES.length && localStorage.getItem('tidefall-size') !== null) sizeAt = k;
+  } catch (e) {
+    /* no storage */
+  }
   function syncSize() {
     const fit = Math.min(innerWidth / 1440, innerHeight / 860);
     UI = Math.max(0.8, Math.min(3, fit > 1 ? Math.pow(fit, 0.8) : fit)) * SIZES[sizeAt][1]; // large screens get larger panels and a little more island
@@ -1517,316 +3661,844 @@
     document.documentElement.style.setProperty('--ui', UI);
     $('sizeBtn').textContent = `Interface size: ${SIZES[sizeAt][0]}`;
   }
-  function syncGfx() { const g = GFX[gfxAt]; sun.castShadow = g[2]; shadowDirty = true; document.body.classList.toggle('soft', g[3]); $('gfxBtn').textContent = `Graphics: ${g[0]}`; }
-  $('gfxBtn').onclick = ev => { ev.stopPropagation(); gfxAt = (gfxAt + 1) % GFX.length; try { localStorage.setItem('tidefall-gfx', gfxAt); } catch (e) { /* fine */ } syncGfx(); };
+  function syncGfx() {
+    const g = GFX[gfxAt];
+    sun.castShadow = g[2];
+    shadowDirty = true;
+    document.body.classList.toggle('soft', g[3]);
+    $('gfxBtn').textContent = `Graphics: ${g[0]}`;
+  }
+  $('gfxBtn').onclick = ev => {
+    ev.stopPropagation();
+    gfxAt = (gfxAt + 1) % GFX.length;
+    try {
+      localStorage.setItem('tidefall-gfx', gfxAt);
+    } catch (e) {
+      /* fine */
+    }
+    syncGfx();
+  };
   syncGfx();
-  $('sizeBtn').onclick = ev => { ev.stopPropagation(); sizeAt = (sizeAt + 1) % SIZES.length; try { localStorage.setItem('tidefall-size', sizeAt); } catch (e) { /* fine */ } syncSize(); };
-  addEventListener('resize', syncSize); syncSize();
-  const menuShow = on => { $('menu').hidden = !on; $('menuBtn').classList.toggle('on', on); $('menuBtn').setAttribute('aria-expanded', on); };
-  $('menuBtn').onclick = ev => { ev.stopPropagation(); menuShow($('menu').hidden); };
-  $('menu').addEventListener('click', ev => { if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false); });
-  addEventListener('pointerdown', ev => { if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false); });
+  $('sizeBtn').onclick = ev => {
+    ev.stopPropagation();
+    sizeAt = (sizeAt + 1) % SIZES.length;
+    try {
+      localStorage.setItem('tidefall-size', sizeAt);
+    } catch (e) {
+      /* fine */
+    }
+    syncSize();
+  };
+  addEventListener('resize', syncSize);
+  syncSize();
+  const menuShow = on => {
+    $('menu').hidden = !on;
+    $('menuBtn').classList.toggle('on', on);
+    $('menuBtn').setAttribute('aria-expanded', on);
+  };
+  $('menuBtn').onclick = ev => {
+    ev.stopPropagation();
+    menuShow($('menu').hidden);
+  };
+  $('menu').addEventListener('click', ev => {
+    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false);
+  });
+  addEventListener('pointerdown', ev => {
+    if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false);
+  });
   function syncCtl() {
-    $('pauseBtn').innerHTML = paused ? '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; $('pauseBtn').classList.toggle('on', paused); $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+    $('pauseBtn').innerHTML = paused
+      ? '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
+    $('pauseBtn').classList.toggle('on', paused);
+    $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
     document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', +b.dataset.s === speed));
   }
-  $('pauseBtn').onclick = () => { paused = !paused; syncCtl(); };
-  document.querySelectorAll('.spd').forEach(b => { b.onclick = () => { speed = +b.dataset.s; paused = false; syncCtl(); }; });
+  $('pauseBtn').onclick = () => {
+    paused = !paused;
+    syncCtl();
+  };
+  document.querySelectorAll('.spd').forEach(b => {
+    b.onclick = () => {
+      speed = +b.dataset.s;
+      paused = false;
+      syncCtl();
+    };
+  });
   // arrow keys slide the view across the map for as long as they are held: up is away from you on screen
-  const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], held = new Set();
+  const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
+    held = new Set();
   addEventListener('keyup', e => held.delete(e.key));
   addEventListener('blur', () => held.clear());
   addEventListener('keydown', e => {
-    if (e.target.matches && e.target.matches('input')) { if (e.key === 'Enter') e.target.blur(); return; }
+    if (e.target.matches && e.target.matches('input')) {
+      if (e.key === 'Enter') e.target.blur();
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (ARROWS.includes(e.key) && !document.querySelector('.veil.show')) { e.preventDefault(); held.add(e.key); return; }
-    if (e.key === ' ') { e.preventDefault(); if (started) { paused = !paused; syncCtl(); } }
-    else if (e.key === 'Escape') { setTool(null); sel = null; renderInsp(); for (const id of ['techVeil', 'boardVeil']) veil(id, false); }
-    else if (e.key === '1' || e.key === '2' || e.key === '3') { speed = [1, 2, 4][+e.key - 1]; syncCtl(); }
-    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) { $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' }); }
-    else if (e.key === 'r' || e.key === 'R') { if ($('techVeil').classList.contains('show')) veil('techVeil', false); else $('techBtn').click(); }
-    else if (e.key === 'c' || e.key === 'C') toggleColony();
-    else if (e.key === '`') { $('scoreDebug').classList.toggle('show'); scoreWindow(true); }
-    else if (!e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.veil.show') && catKey(e.key.toLowerCase())) e.preventDefault();
+    if (ARROWS.includes(e.key) && !document.querySelector('.veil.show')) {
+      e.preventDefault();
+      held.add(e.key);
+      return;
+    }
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (started) {
+        paused = !paused;
+        syncCtl();
+      }
+    } else if (e.key === 'Escape') {
+      setTool(null);
+      sel = null;
+      renderInsp();
+      for (const id of ['techVeil', 'boardVeil']) veil(id, false);
+    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+      speed = [1, 2, 4][+e.key - 1];
+      syncCtl();
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && $('techVeil').classList.contains('show')) {
+      $('techScroll').scrollBy({ left: e.key === 'ArrowRight' ? 274 : -274, behavior: 'smooth' });
+    } else if (e.key === 'r' || e.key === 'R') {
+      if ($('techVeil').classList.contains('show')) veil('techVeil', false);
+      else $('techBtn').click();
+    } else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if (e.key === '`') {
+      $('scoreDebug').classList.toggle('show');
+      scoreWindow(true);
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.veil.show') && catKey(e.key.toLowerCase()))
+      e.preventDefault();
   });
 
   // ---------- boarding and endings ----------
   let manifest = {};
   const used = () => Object.values(manifest).reduce((a, b) => a + b, 0);
   function fillSeats() {
-    const have = S.roles(st); let left = Math.min(st.ship.seats, Math.floor(st.pop));
-    manifest = {}; for (const r of S.ROLES) manifest[r.id] = 0;
-    while (left > 0) { let any = false; for (const r of S.ROLES) if (left > 0 && manifest[r.id] < have[r.id].n) { manifest[r.id]++; left--; any = true; } if (!any) break; }
+    const have = S.roles(st);
+    let left = Math.min(st.ship.seats, Math.floor(st.pop));
+    manifest = {};
+    for (const r of S.ROLES) manifest[r.id] = 0;
+    while (left > 0) {
+      let any = false;
+      for (const r of S.ROLES)
+        if (left > 0 && manifest[r.id] < have[r.id].n) {
+          manifest[r.id]++;
+          left--;
+          any = true;
+        }
+      if (!any) break;
+    }
   }
   function renderBoard() {
-    const have = S.roles(st), pop = Math.floor(st.pop);
+    const have = S.roles(st),
+      pop = Math.floor(st.pop);
     for (const r of S.ROLES) manifest[r.id] = Math.min(manifest[r.id], have[r.id].n);
     const u = used();
     $('boardTitle').textContent = pop > st.ship.seats ? 'Not everyone can go' : 'Everyone can go';
-    $('boardLead').innerHTML = `<b>${st.ship.seats} seats</b> and <b>${pop} colonists</b>. ${u} seat${u === 1 ? '' : 's'} taken. Whoever you bring is who you start the next world with, and veterans board first.`;
-    $('boardRows').innerHTML = S.ROLES.filter(r => have[r.id].n > 0).map(r => `<span>${r.name}${have[r.id].vets ? ` <small class="good">${have[r.id].vets} veteran${have[r.id].vets > 1 ? 's' : ''}</small>` : ''}</span><span class="ctl"><button class="step" data-r="${r.id}" data-d="-1" aria-label="Fewer ${r.name}">−</button><span class="num">${manifest[r.id]} of ${have[r.id].n}</span><button class="step" data-r="${r.id}" data-d="1" aria-label="More ${r.name}">+</button></span>`).join('');
+    $('boardLead').innerHTML =
+      `<b>${st.ship.seats} seats</b> and <b>${pop} colonists</b>. ${u} seat${u === 1 ? '' : 's'} taken. Whoever you bring is who you start the next world with, and veterans board first.`;
+    $('boardRows').innerHTML = S.ROLES.filter(r => have[r.id].n > 0)
+      .map(
+        r =>
+          `<span>${r.name}${have[r.id].vets ? ` <small class="good">${have[r.id].vets} veteran${have[r.id].vets > 1 ? 's' : ''}</small>` : ''}</span><span class="ctl"><button class="step" data-r="${r.id}" data-d="-1" aria-label="Fewer ${r.name}">−</button><span class="num">${manifest[r.id]} of ${have[r.id].n}</span><button class="step" data-r="${r.id}" data-d="1" aria-label="More ${r.name}">+</button></span>`,
+      )
+      .join('');
     $('launchBtn').textContent = `Launch with ${u}`;
   }
-  $('shipList').onclick = ev => { const b = ev.target.closest('[data-c]'); if (b && S.commission(st, b.dataset.c)) { snd('tick'); drainEvents(); hud(true); } };
-  $('boardBtn').onclick = () => { paused = true; syncCtl(); fillSeats(); renderBoard(); veil('boardVeil', true); };
-  $('boardFill').onclick = () => { fillSeats(); renderBoard(); };
-  $('boardClose').onclick = () => { veil('boardVeil', false); paused = false; syncCtl(); };
+  $('shipList').onclick = ev => {
+    const b = ev.target.closest('[data-c]');
+    if (b && S.commission(st, b.dataset.c)) {
+      snd('tick');
+      drainEvents();
+      hud(true);
+    }
+  };
+  $('boardBtn').onclick = () => {
+    paused = true;
+    syncCtl();
+    fillSeats();
+    renderBoard();
+    veil('boardVeil', true);
+  };
+  $('boardFill').onclick = () => {
+    fillSeats();
+    renderBoard();
+  };
+  $('boardClose').onclick = () => {
+    veil('boardVeil', false);
+    paused = false;
+    syncCtl();
+  };
   $('boardRows').onclick = ev => {
-    const b = ev.target.closest('[data-r]'); if (!b) return;
-    const have = S.roles(st), id = b.dataset.r, d = +b.dataset.d;
+    const b = ev.target.closest('[data-r]');
+    if (!b) return;
+    const have = S.roles(st),
+      id = b.dataset.r,
+      d = +b.dataset.d;
     if (d > 0 && (used() >= st.ship.seats || manifest[id] >= have[id].n)) return;
-    manifest[id] = Math.max(0, manifest[id] + d); renderBoard();
+    manifest[id] = Math.max(0, manifest[id] + d);
+    renderBoard();
   };
   $('launchBtn').onclick = () => {
     const pad = st.pad;
     if (!S.launch(st, manifest)) return;
     st.events.length = 0;
-    veil('boardVeil', false); setTool(null); sel = null; renderInsp(); toggleColony(false);
-    launching = { t: 0, v: pad && views.get(pad.id) }; snd('launch');
-    logLine('Ignition.'); save();
+    veil('boardVeil', false);
+    setTool(null);
+    sel = null;
+    renderInsp();
+    toggleColony(false);
+    launching = { t: 0, v: pad && views.get(pad.id) };
+    snd('launch');
+    logLine('Ignition.');
+    save();
   };
   function showEnd() {
-    const o = st.over, s = st.stats, forests = st.list.filter(S.liveForest).length;
-    const facts = [], known = `${Object.keys(st.tech).length} of ${Object.keys(TECH).length} projects`;
+    const o = st.over,
+      s = st.stats,
+      forests = st.list.filter(S.liveForest).length;
+    const facts = [],
+      known = `${Object.keys(st.tech).length} of ${Object.keys(TECH).length} projects`;
     if (o.win) {
-      $('endCaps').textContent = 'Off-world'; $('endTitle').textContent = `${o.saved} ${o.saved === 1 ? 'soul reaches' : 'souls reach'} orbit`;
-      $('endLead').innerHTML = o.left > 0 ? `<b>${o.left} stayed behind</b> on the island, watching the ship go.` : 'No one was left on the island.';
-      const crew = S.ROLES.filter(r => o.manifest[r.id]).map(r => `${o.manifest[r.id]} ${r.name.toLowerCase()}`).join(', ');
+      $('endCaps').textContent = 'Off-world';
+      $('endTitle').textContent = `${o.saved} ${o.saved === 1 ? 'soul reaches' : 'souls reach'} orbit`;
+      $('endLead').innerHTML =
+        o.left > 0 ? `<b>${o.left} stayed behind</b> on the island, watching the ship go.` : 'No one was left on the island.';
+      const crew = S.ROLES.filter(r => o.manifest[r.id])
+        .map(r => `${o.manifest[r.id]} ${r.name.toLowerCase()}`)
+        .join(', ');
       facts.push(['Next world starts with', crew || 'an empty ship'], ['Veterans aboard', o.vets], ['Knowledge carried', known]);
     } else {
-      $('endCaps').textContent = 'The island is silent'; $('endTitle').textContent = 'No one is left';
+      $('endCaps').textContent = 'The island is silent';
+      $('endTitle').textContent = 'No one is left';
       $('endLead').innerHTML = st.pad ? 'The ship stands unfinished on the pad.' : 'The ship was never begun.';
     }
     S.noteScore(st, true);
     const rt = S.score(st);
     $('endScore').innerHTML = scoreGraph(st.hist, 620, 170) + scoreTable(rt);
     let best = [];
-    try { best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]'); } catch (e) { best = []; }
-    if (!st.scored) { st.scored = true; best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name }); best.sort((a, b) => b.s - a.s); best = best.slice(0, 5); try { if (store) store.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) { /* scores are a convenience */ } }
-    if (best.length) facts.push(['Best runs here', best.map(x => `${num(x.s)} · ${x.w ? 'launched' : 'lost'}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>')]);
-    facts.push(['Map', S.MAPS[st.map].name], ['Most people at once', s.peakPop || Math.floor(st.pop)], ['Warming', `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`], ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`], ['Forest standing', `${forests} of ${s.startForests} tiles`], ['Used up for good', `${s.consumed} stands, herds and shoals`], ['Lives lost', `${rt.deaths}` + (rt.deaths ? ` (${[['starved', s.starved], ['of exposure', s.exposed], ['of fever', s.sick], ['underground', s.buried], ['at sea', s.drowned]].filter(x => x[1]).map(x => `${x[1]} ${x[0]}`).join(', ')})` : '')], ['Spills at sea', s.spills || 0]);
+    try {
+      best = JSON.parse((store && store.getItem(BEST_KEY)) || '[]');
+    } catch (e) {
+      best = [];
+    }
+    if (!st.scored) {
+      st.scored = true;
+      best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
+      best.sort((a, b) => b.s - a.s);
+      best = best.slice(0, 5);
+      try {
+        if (store) store.setItem(BEST_KEY, JSON.stringify(best));
+      } catch (e) {
+        /* scores are a convenience */
+      }
+    }
+    if (best.length)
+      facts.push([
+        'Best runs here',
+        best.map(x => `${num(x.s)} · ${x.w ? 'launched' : 'lost'}, ${x.p} people, ${x.m}, ${x.map}`).join('<br>'),
+      ]);
+    facts.push(
+      ['Map', S.MAPS[st.map].name],
+      ['Most people at once', s.peakPop || Math.floor(st.pop)],
+      [
+        'Warming',
+        `${Math.round(st.warm)}${st.closed ? ', past the point of no return' : st.tipped ? ', past the tipping point' : ', below every threshold'}`,
+      ],
+      ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`],
+      ['Forest standing', `${forests} of ${s.startForests} tiles`],
+      ['Used up for good', `${s.consumed} stands, herds and shoals`],
+      [
+        'Lives lost',
+        `${rt.deaths}` +
+          (rt.deaths
+            ? ` (${[
+                ['starved', s.starved],
+                ['of exposure', s.exposed],
+                ['of fever', s.sick],
+                ['underground', s.buried],
+                ['at sea', s.drowned],
+              ]
+                .filter(x => x[1])
+                .map(x => `${x[1]} ${x[0]}`)
+                .join(', ')})`
+            : ''),
+      ],
+      ['Spills at sea', s.spills || 0],
+    );
     $('endFacts').innerHTML = facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
-    save(); veil('endVeil', true);
+    save();
+    veil('endVeil', true);
   }
   // ---------- the score: a table, a graph over time, and a hidden window for checking it in play ----------
   const num = n => (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US');
   function scoreTable(rt) {
-    const row = p => `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.pts > 0 ? '+' : ''}${num(p.pts)}</td></tr>`;
-    const made = rt.parts.filter(p => p.group === 'made').sort((a, b) => b.pts - a.pts), rest = rt.parts.filter(p => p.group !== 'made');
+    const row = p =>
+      `<tr><td>${p.label}</td><td class="dim">${p.detail}</td><td class="num ${p.pts < 0 ? 'bad' : p.pts > 0 ? 'good' : 'dim'}">${p.pts > 0 ? '+' : ''}${num(p.pts)}</td></tr>`;
+    const made = rt.parts.filter(p => p.group === 'made').sort((a, b) => b.pts - a.pts),
+      rest = rt.parts.filter(p => p.group !== 'made');
     return `<table class="score"><tbody>${made.length ? `<tr class="head"><td colspan="2">Made and stored</td><td class="num good">+${num(rt.made)}</td></tr>` : ''}${made.map(row).join('')}<tr class="head"><td colspan="3">The colony and the world</td></tr>${rest.map(row).join('')}<tr class="total"><td>Score</td><td></td><td class="num">${num(rt.score)}</td></tr></tbody></table>`;
   }
   // the score over the whole game: where it ramped, where it spiked, where it fell
   function scoreGraph(hist, W, H) {
     if (!hist || hist.length < 2) return '';
-    const L = 8, R = 8, T = 16, B = 20, t1 = hist[hist.length - 1][0] || 1, lo = Math.min(0, ...hist.map(h => h[1])), hi = Math.max(1, ...hist.map(h => h[1]));
-    const x = t => L + (W - L - R) * t / t1, y = s => T + (H - T - B) * (1 - (s - lo) / (hi - lo)), pts = hist.map(h => `${x(h[0]).toFixed(1)},${y(h[1]).toFixed(1)}`);
-    const peak = hist.reduce((a, h) => (h[1] > a[1] ? h : a), hist[0]), end = hist[hist.length - 1], ticks = [0.25, 0.5, 0.75, 1].map(f => f * t1);
-    return `<svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score over time"><path class="area" d="M${x(0)},${y(lo < 0 ? 0 : lo)} L${pts.join(' L')} L${x(t1)},${y(lo < 0 ? 0 : lo)} Z"/>`
-      + (lo < 0 ? `<line class="zero" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` : '')
-      + ticks.map(t => `<line class="tick" x1="${x(t)}" x2="${x(t)}" y1="${H - B}" y2="${H - B + 4}"/><text class="lbl" x="${x(t)}" y="${H - 5}" text-anchor="${t === t1 ? 'end' : 'middle'}">${fmtT(t)}</text>`).join('')
-      + `<polyline class="line" points="${pts.join(' ')}"/><circle class="peak" cx="${x(peak[0])}" cy="${y(peak[1])}" r="3.5"/><text class="lbl hi" x="${Math.min(W - R - 4, Math.max(L + 4, x(peak[0])))}" y="${Math.max(11, y(peak[1]) - 7)}" text-anchor="${x(peak[0]) > W * 0.8 ? 'end' : x(peak[0]) < W * 0.2 ? 'start' : 'middle'}">peak ${num(peak[1])} at ${fmtT(peak[0])}</text>`
-      + (end !== peak ? `<circle class="end" cx="${x(end[0])}" cy="${y(end[1])}" r="3"/>` : '') + `</svg>`;
+    const L = 8,
+      R = 8,
+      T = 16,
+      B = 20,
+      t1 = hist[hist.length - 1][0] || 1,
+      lo = Math.min(0, ...hist.map(h => h[1])),
+      hi = Math.max(1, ...hist.map(h => h[1]));
+    const x = t => L + ((W - L - R) * t) / t1,
+      y = s => T + (H - T - B) * (1 - (s - lo) / (hi - lo)),
+      pts = hist.map(h => `${x(h[0]).toFixed(1)},${y(h[1]).toFixed(1)}`);
+    const peak = hist.reduce((a, h) => (h[1] > a[1] ? h : a), hist[0]),
+      end = hist[hist.length - 1],
+      ticks = [0.25, 0.5, 0.75, 1].map(f => f * t1);
+    return (
+      `<svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score over time"><path class="area" d="M${x(0)},${y(lo < 0 ? 0 : lo)} L${pts.join(' L')} L${x(t1)},${y(lo < 0 ? 0 : lo)} Z"/>` +
+      (lo < 0 ? `<line class="zero" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` : '') +
+      ticks
+        .map(
+          t =>
+            `<line class="tick" x1="${x(t)}" x2="${x(t)}" y1="${H - B}" y2="${H - B + 4}"/><text class="lbl" x="${x(t)}" y="${H - 5}" text-anchor="${t === t1 ? 'end' : 'middle'}">${fmtT(t)}</text>`,
+        )
+        .join('') +
+      `<polyline class="line" points="${pts.join(' ')}"/><circle class="peak" cx="${x(peak[0])}" cy="${y(peak[1])}" r="3.5"/><text class="lbl hi" x="${Math.min(W - R - 4, Math.max(L + 4, x(peak[0])))}" y="${Math.max(11, y(peak[1]) - 7)}" text-anchor="${x(peak[0]) > W * 0.8 ? 'end' : x(peak[0]) < W * 0.2 ? 'start' : 'middle'}">peak ${num(peak[1])} at ${fmtT(peak[0])}</text>` +
+      (end !== peak ? `<circle class="end" cx="${x(end[0])}" cy="${y(end[1])}" r="3"/>` : '') +
+      `</svg>`
+    );
   }
   // Hidden: the backquote key (`) opens a small window with the live score, for checking it without ending the game.
   let scoreAt = 0;
   function scoreWindow(force) {
-    const el = $('scoreDebug'); if (!el.classList.contains('show')) return;
-    if (!force && performance.now() - scoreAt < 1000) return; scoreAt = performance.now();
+    const el = $('scoreDebug');
+    if (!el.classList.contains('show')) return;
+    if (!force && performance.now() - scoreAt < 1000) return;
+    scoreAt = performance.now();
     const hist = (st.hist || []).concat([[Math.round(st.t), S.score(st).score]]);
     el.innerHTML = `<div class="caps">Score, live <span class="faint">\u0060 closes</span></div>${scoreGraph(hist, 380, 120)}${scoreTable(S.score(st))}`;
   }
   $('againNew').onclick = () => openMaps();
-  $('againSame').onclick = () => { newGame(seed); paused = false; syncCtl(); };
+  $('againSame').onclick = () => {
+    newGame(seed);
+    paused = false;
+    syncCtl();
+  };
 
   // ---------- pointer ----------
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ray = new THREE.Raycaster(),
+    ndc = new THREE.Vector2();
   let down = null;
   function pick(ev) {
     const r = canvas.getBoundingClientRect();
-    ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, (-(ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(tileMeshes, false);
     return hits.length ? hits[0].object.userData.tile : null;
   }
-  const pipsList = (type, t) => { const e = S.effect(st, type, t, 1); return e.pips.length ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>` : ''; };
+  const pipsList = (type, t) => {
+    const e = S.effect(st, type, t, 1);
+    return e.pips.length
+      ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
+      : '';
+  };
   function showTip(ev) {
     const tip = $('tip');
     const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
-    if (!hover || (!tool && !trouble)) { tip.style.display = 'none'; return; }
+    if (!hover || (!tool && !trouble)) {
+      tip.style.display = 'none';
+      return;
+    }
     let h;
     if (trouble) h = `<b>${DEFS[hover.b.type].name}: ${BADGE[hover.b.status][1].toLowerCase()}</b><br><small>${describe(hover.b)}</small>`;
-    else if (LW[tool]) { const ok = S.canWork(st, tool, hover); h = `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` + (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`); }
-    else if (hover.b && hover.b.type === tool) { const ok = S.canUpgrade(st, hover); h = ok.ok ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}` : `<span class="bad">${ok.why}</span>`; }
-    else { const ok = S.canPlace(st, tool, hover), e = S.effect(st, tool, hover, 1), y = yieldText(tool, e.val); h = ok.ok || /^Need \d/.test(ok.why || '') ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}` : `<span class="bad">${ok.why}</span>`; }
-    tip.innerHTML = h; tip.style.display = 'block';
-    const box = tip.getBoundingClientRect(), x = Math.min(innerWidth - box.width - 8, ev.clientX + 18);
-    tip.style.left = x / UI + 'px'; tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
+    else if (LW[tool]) {
+      const ok = S.canWork(st, tool, hover);
+      h =
+        `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` +
+        (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
+    } else if (hover.b && hover.b.type === tool) {
+      const ok = S.canUpgrade(st, hover);
+      h = ok.ok
+        ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
+        : `<span class="bad">${ok.why}</span>`;
+    } else {
+      const ok = S.canPlace(st, tool, hover),
+        e = S.effect(st, tool, hover, 1),
+        y = yieldText(tool, e.val);
+      h =
+        ok.ok || /^Need \d/.test(ok.why || '')
+          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
+          : `<span class="bad">${ok.why}</span>`;
+    }
+    tip.innerHTML = h;
+    tip.style.display = 'block';
+    const box = tip.getBoundingClientRect(),
+      x = Math.min(innerWidth - box.width - 8, ev.clientX + 18);
+    tip.style.left = x / UI + 'px';
+    tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
-  canvas.addEventListener('pointerdown', ev => { down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button }; try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ } });
+  canvas.addEventListener('pointerdown', ev => {
+    down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button };
+    try {
+      canvas.setPointerCapture(ev.pointerId);
+    } catch (e) {
+      /* not capturable */
+    }
+  });
   canvas.addEventListener('pointermove', ev => {
     if (down) {
-      const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
+      const dx = ev.clientX - down.x,
+        dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
-      if (down.moved) { cam.theta -= (ev.movementX || 0) * 0.006; cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - (ev.movementY || 0) * 0.005)); $('tip').style.display = 'none'; return; }
+      if (down.moved) {
+        cam.theta -= (ev.movementX || 0) * 0.006;
+        cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - (ev.movementY || 0) * 0.005));
+        $('tip').style.display = 'none';
+        return;
+      }
     }
-    hover = pick(ev); showTip(ev); showLinks(tool ? hover : null);
+    hover = pick(ev);
+    showTip(ev);
+    showLinks(tool ? hover : null);
   });
   canvas.addEventListener('pointerup', ev => {
-    const d = down; down = null;
+    const d = down;
+    down = null;
     if (!d || d.moved || launching || st.over) return;
-    if (d.btn === 2) { setTool(null); return; }
+    if (d.btn === 2) {
+      setTool(null);
+      return;
+    }
     const t = pick(ev);
-    if (!t) { sel = null; renderInsp(); return; }
+    if (!t) {
+      sel = null;
+      renderInsp();
+      return;
+    }
     if (tool) {
       const up = t.b && t.b.type === tool;
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
-      if (done) { drainEvents(); lastHoverKey = ''; hud(true); showTip(ev); showLinks(t); if (tool === 'pad') setTool(null); }
-      else if (t.b && t.b.type !== tool) { setTool(null); sel = t; renderInsp(); }
+      if (done) {
+        drainEvents();
+        lastHoverKey = '';
+        hud(true);
+        showTip(ev);
+        showLinks(t);
+        if (tool === 'pad') setTool(null);
+      } else if (t.b && t.b.type !== tool) {
+        setTool(null);
+        sel = t;
+        renderInsp();
+      }
       return;
     }
-    sel = sel === t ? null : t; renderInsp();
+    sel = sel === t ? null : t;
+    renderInsp();
   });
-  canvas.addEventListener('pointerleave', () => { hover = null; $('tip').style.display = 'none'; clearLinks(); });
-  canvas.addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointerleave', () => {
+    hover = null;
+    $('tip').style.display = 'none';
+    clearLinks();
+  });
+  canvas.addEventListener('pointercancel', () => {
+    down = null;
+  });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
+  canvas.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08)));
+    },
+    { passive: false },
+  );
 
   // ---------- frame ----------
-  const BADGE = { unplugged: ['ϟ', 'No power beside it'], nopower: ['½ϟ', 'Short of power'], spent: ['✕', 'Worked out'], idle: ['zz', 'No workers'], storm: ['!', 'Out of action'], awash: ['≈', 'Awash'], nofuel: ['F', 'Out of fuel'], nowater: ['!', 'No water: running hot'], noinput: ['IN', 'Short of inputs'], nothing: ['0', 'Nothing left in reach'], still: ['–', 'Standing still'] };
-  const WET = new THREE.Color(0x2a4652), FOUL = new THREE.Color(0x4a4038), TIRED = new THREE.Color(0xcdbb8c), proj = new THREE.Vector3();
-  const W2 = () => canvas.clientWidth, H2 = () => canvas.clientHeight;
+  const BADGE = {
+    unplugged: ['ϟ', 'No power beside it'],
+    nopower: ['½ϟ', 'Short of power'],
+    spent: ['✕', 'Worked out'],
+    idle: ['zz', 'No workers'],
+    storm: ['!', 'Out of action'],
+    awash: ['≈', 'Awash'],
+    nofuel: ['F', 'Out of fuel'],
+    nowater: ['!', 'No water: running hot'],
+    noinput: ['IN', 'Short of inputs'],
+    nothing: ['0', 'Nothing left in reach'],
+    still: ['–', 'Standing still'],
+  };
+  const WET = new THREE.Color(0x2a4652),
+    FOUL = new THREE.Color(0x4a4038),
+    TIRED = new THREE.Color(0xcdbb8c),
+    proj = new THREE.Vector3();
+  const W2 = () => canvas.clientWidth,
+    H2 = () => canvas.clientHeight;
   function placeInsp() {
-    const el = $('insp'); if (!sel || el.hidden) return;
+    const el = $('insp');
+    if (!sel || el.hidden) return;
     proj.set(sel.x, topY(sel) + 0.4, sel.z).project(camera);
-    const w = W2() / UI, h = H2() / UI, x = (proj.x + 1) / 2 * w, y = (1 - proj.y) / 2 * h, bw = el.offsetWidth, bh = el.offsetHeight, gap = 46;
+    const w = W2() / UI,
+      h = H2() / UI,
+      x = ((proj.x + 1) / 2) * w,
+      y = ((1 - proj.y) / 2) * h,
+      bw = el.offsetWidth,
+      bh = el.offsetHeight,
+      gap = 46;
     const room = w - (drawer ? 396 : 12);
-    let left = x + gap + bw <= room ? x + gap : x - gap - bw; left = Math.max(12, Math.min(room - bw, left));
+    let left = x + gap + bw <= room ? x + gap : x - gap - bw;
+    left = Math.max(12, Math.min(room - bw, left));
     const top = Math.max(100, Math.min(h - bh - 12, y - bh / 2));
-    el.style.left = Math.round(left) + 'px'; el.style.top = Math.round(top) + 'px';
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
     el.classList.toggle('lft', left < x);
   }
-  function place2d(el, x, y, z) { proj.set(x, y, z).project(camera); el.style.transform = `translate(${(proj.x + 1) / 2 * W2() / UI}px,${(1 - proj.y) / 2 * H2() / UI}px) translate(-50%,-50%)`; }
-  let last = performance.now(), hudT = 0, time = 0, droughtOn = null;
-  const markEl = document.createElement('div'); markEl.className = 'mark'; markEl.textContent = '◆';
+  function place2d(el, x, y, z) {
+    proj.set(x, y, z).project(camera);
+    el.style.transform = `translate(${(((proj.x + 1) / 2) * W2()) / UI}px,${(((1 - proj.y) / 2) * H2()) / UI}px) translate(-50%,-50%)`;
+  }
+  let last = performance.now(),
+    hudT = 0,
+    time = 0,
+    droughtOn = null;
+  const markEl = document.createElement('div');
+  markEl.className = 'mark';
+  markEl.textContent = '◆';
   function resize() {
-    const want = pixelRatio(); if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
-    const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
-    if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 46 : 30; camera.updateProjectionMatrix(); }
+    const want = pixelRatio();
+    if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      pr = renderer.getPixelRatio();
+    if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.fov = w < h ? 46 : 30;
+      camera.updateProjectionMatrix();
+    }
   }
   // Nothing that goes wrong in one frame may stop the next. An error is shown once, so it can be reported, and the game carries on.
   const seenErrors = new Set();
   function reportError(e) {
     const msg = String((e && e.message) || e).slice(0, 140);
-    try { console.error(e); } catch (x) { /* no console */ }
-    if (seenErrors.has(msg) || seenErrors.size > 4) return; seenErrors.add(msg);
-    try { toast(`Something went wrong: ${msg}. The game carries on. Please pass this message on.`, 'bad'); } catch (x) { /* nothing to show it with */ }
+    try {
+      console.error(e);
+    } catch (x) {
+      /* no console */
+    }
+    if (seenErrors.has(msg) || seenErrors.size > 4) return;
+    seenErrors.add(msg);
+    try {
+      toast(`Something went wrong: ${msg}. The game carries on. Please pass this message on.`, 'bad');
+    } catch (x) {
+      /* nothing to show it with */
+    }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowTick = 0, fitsFor = null, fitsAt = -1; const fits = new Set();
+  let shadowTick = 0,
+    fitsFor = null,
+    fitsAt = -1;
+  const fits = new Set();
   const PERF = { tick: 0, ticks: 0, hud: 0, huds: 0, render: 0, frame: 0, frames: 0, calls: 0, tris: 0 };
-  function frame(now) { try { frameBody(now); } catch (e) { reportError(e); } requestAnimationFrame(frame); }
+  function frame(now) {
+    try {
+      frameBody(now);
+    } catch (e) {
+      reportError(e);
+    }
+    requestAnimationFrame(frame);
+  }
   function frameBody(now) {
     const pf0 = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    time += dt;
     resize();
     const blocked = paused || launching || st.over || document.querySelector('.veil.show');
     if (!blocked) {
-      acc += dt * speed; let n = 0;
+      acc += dt * speed;
+      let n = 0;
       while (acc >= 0.25 && n++ < 8) {
-        acc -= 0.25; { const p0 = performance.now(); S.tick(st, 0.25); PERF.tick += performance.now() - p0; PERF.ticks++; }
-        seaSpeed += ((st.sea - seaPrev) / 0.25 - seaSpeed) * 0.05; seaPrev = st.sea;
+        acc -= 0.25;
+        {
+          const p0 = performance.now();
+          S.tick(st, 0.25);
+          PERF.tick += performance.now() - p0;
+          PERF.ticks++;
+        }
+        seaSpeed += ((st.sea - seaPrev) / 0.25 - seaSpeed) * 0.05;
+        seaPrev = st.sea;
       }
       if (acc > 1) acc = 0;
       drainEvents();
-      saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; save(); }
+      saveAcc += dt;
+      if (saveAcc > 15) {
+        saveAcc = 0;
+        save();
+      }
     }
-    hudT += dt; if (hudT > 0.25) { hudT = 0; const p0 = performance.now(); hud(); PERF.hud += performance.now() - p0; PERF.huds++; }
-    if (climCur) { const held = !!document.querySelector('.veil.show'); $('climAlert').querySelector('i').style.animationPlayState = held ? 'paused' : 'running'; if (held) climT += dt * 1000; else if (performance.now() > climT) dropClim(); }
-    if (droughtOn !== !!st.fx.drought) { droughtOn = !!st.fx.drought; riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0); fallMat.opacity = droughtOn ? 0 : 0.8; }
+    hudT += dt;
+    if (hudT > 0.25) {
+      hudT = 0;
+      const p0 = performance.now();
+      hud();
+      PERF.hud += performance.now() - p0;
+      PERF.huds++;
+    }
+    if (climCur) {
+      const held = !!document.querySelector('.veil.show');
+      $('climAlert').querySelector('i').style.animationPlayState = held ? 'paused' : 'running';
+      if (held) climT += dt * 1000;
+      else if (performance.now() > climT) dropClim();
+    }
+    if (droughtOn !== !!st.fx.drought) {
+      droughtOn = !!st.fx.drought;
+      riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0);
+      fallMat.opacity = droughtOn ? 0 : 0.8;
+    }
 
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
-    water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE); water.position.y = (wy + BOT) / 2;
+    water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
+    water.position.y = (wy + BOT) / 2;
 
     // tiles
-    const pulse = 0.5 + 0.5 * Math.sin(time * 4), rising = seaSpeed > 0.0005;
-    const dry = Math.max(0, Math.min(1, (st.warm - 8) / 55)), breathe = 0.7 + 0.3 * Math.sin(time * 2.2);
-    tideMat.forEach((tm, i) => { tm.opacity = [0.28, 0.5, 0.8][i] * breathe; });
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4),
+      rising = seaSpeed > 0.0005;
+    const dry = Math.max(0, Math.min(1, (st.warm - 8) / 55)),
+      breathe = 0.7 + 0.3 * Math.sin(time * 2.2);
+    tideMat.forEach((tm, i) => {
+      tm.opacity = [0.28, 0.5, 0.8][i] * breathe;
+    });
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
     placeInsp();
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
-    for (const el of cluLabels) { let x = 0, z = 0, y = 0; for (const i of el.c.tiles) { const t = st.list[i]; x += t.x; z += t.z; y = Math.max(y, topY(t)); } const n = el.c.tiles.length; place2d(el, x / n, Math.max(y, wy) + 1.25, z / n); }
-    if (tool !== fitsFor || time - fitsAt > 0.25) { fitsFor = tool; fitsAt = time; fits.clear(); if (tool) for (const t of st.list) if ((LW[tool] || !wrongSide(tool, t)) && (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)) fits.add(t); }
+    for (const el of cluLabels) {
+      let x = 0,
+        z = 0,
+        y = 0;
+      for (const i of el.c.tiles) {
+        const t = st.list[i];
+        x += t.x;
+        z += t.z;
+        y = Math.max(y, topY(t));
+      }
+      const n = el.c.tiles.length;
+      place2d(el, x / n, Math.max(y, wy) + 1.25, z / n);
+    }
+    if (tool !== fitsFor || time - fitsAt > 0.25) {
+      fitsFor = tool;
+      fitsAt = time;
+      fits.clear();
+      if (tool)
+        for (const t of st.list)
+          if (
+            (LW[tool] || !wrongSide(tool, t)) &&
+            (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)
+          )
+            fits.add(t);
+    }
     for (const t of st.list) {
-      const v = t.v, m = v.mesh.material;
+      const v = t.v,
+        m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
       m.color.copy(v.base).lerp(WET, v.wet * 0.75);
-      if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
-      if (v.tide) { const eta = reach.get(t); v.tide.visible = eta !== undefined && !t.flooded; if (v.tide.visible) { v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0]; v.tide.position.y = topY(t) + 0.03; } }
+      if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
+        m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
+      if (v.tide) {
+        const eta = reach.get(t);
+        v.tide.visible = eta !== undefined && !t.flooded;
+        if (v.tide.visible) {
+          v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
+          v.tide.position.y = topY(t) + 0.03;
+        }
+      }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.85, t.poll * 1.5));
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
-      { const wet = t.flooded || t.terrain === 'sea', lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0, f = v.foul; f.visible = t.poll > 0.08; if (f.visible) { f.material = (wet ? murkMat : stainMat)[lvl]; f.position.y = wet ? wy + 0.008 : topY(t) + 0.012; } }
-      if (v.slick) { v.slick.visible = (t.slick || 0) > 0.06 && (t.flooded || t.terrain === 'sea'); if (v.slick.visible) { v.slick.userData.sheet.material = slickMat[t.slick > 0.4 ? 1 : 0]; v.slick.position.y = wy + 0.016; v.slick.rotation.y = time * 0.12 + t.q; } }
-      if (v.seep) { v.seep.position.y = wy - topY(t) + 0.02; v.seep.userData.rings.forEach((r, i) => { const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1; r.scale.setScalar(0.22 + p * 0.55); r.visible = p < 0.92; }); }
-      if (v.cap) { v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t); if (v.cap.visible) v.cap.position.y = wy + 0.02; }
-      if (v.flow) v.flow.m.forEach((s, i) => { const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1, off = (i - 1) * 0.26, a = (k - 0.5) * 1.5; s.visible = !droughtOn; s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off); s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k); });
-      if (v.shoal) { v.shoal.position.y = wy - topY(t) + 0.03; v.shoal.rotation.y = time * 0.5 + t.q; }
-      let e = 0, flick = 1;
-      const wash = S.awash(st, t), near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
-      if (near || wash) { e = 0x0d3f5c; flick = 0.45 + 0.55 * pulse; }
-      if (t.burn > 0) { e = 0xc2440c; flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3); }
-      if (tool && fits.has(t)) { e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03; flick = 1; }
-      if (t.b && t.b.status === 'spent') { e = 0x8a5a0c; flick = 0.35 + 0.65 * pulse; } // worked out: it glows until it is taken down
-      if (t === dm) { e = 0x7a5210; flick = 0.5 + 0.5 * pulse; }
-      if (hiTypes && t.b && hiTypes.has(t.b.type)) { if (performance.now() > hiUntil) hiTypes = null; else { e = 0x8a3210; flick = 0.5 + 0.5 * pulse; } }
-      if (linkGood.has(t.i)) { e = 0x23401c; flick = 1; }
-      if (linkBad.has(t.i)) { e = 0x4a1c14; flick = 1; }
-      if (t === hover && !down) { e = tool ? 0x6a4a10 : 0x33291a; flick = 1; }
-      if (t === sel) { e = 0x33240a; flick = 1; }
-      m.emissive.setHex(e); if (flick !== 1) m.emissive.multiplyScalar(flick);
+      {
+        const wet = t.flooded || t.terrain === 'sea',
+          lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0,
+          f = v.foul;
+        f.visible = t.poll > 0.08;
+        if (f.visible) {
+          f.material = (wet ? murkMat : stainMat)[lvl];
+          f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
+        }
+      }
+      if (v.slick) {
+        v.slick.visible = (t.slick || 0) > 0.06 && (t.flooded || t.terrain === 'sea');
+        if (v.slick.visible) {
+          v.slick.userData.sheet.material = slickMat[t.slick > 0.4 ? 1 : 0];
+          v.slick.position.y = wy + 0.016;
+          v.slick.rotation.y = time * 0.12 + t.q;
+        }
+      }
+      if (v.seep) {
+        v.seep.position.y = wy - topY(t) + 0.02;
+        v.seep.userData.rings.forEach((r, i) => {
+          const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
+          r.scale.setScalar(0.22 + p * 0.55);
+          r.visible = p < 0.92;
+        });
+      }
+      if (v.cap) {
+        v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t);
+        if (v.cap.visible) v.cap.position.y = wy + 0.02;
+      }
+      if (v.flow)
+        v.flow.m.forEach((s, i) => {
+          const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1,
+            off = (i - 1) * 0.26,
+            a = (k - 0.5) * 1.5;
+          s.visible = !droughtOn;
+          s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off);
+          s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k);
+        });
+      if (v.shoal) {
+        v.shoal.position.y = wy - topY(t) + 0.03;
+        v.shoal.rotation.y = time * 0.5 + t.q;
+      }
+      let e = 0,
+        flick = 1;
+      const wash = S.awash(st, t),
+        near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
+      if (near || wash) {
+        e = 0x0d3f5c;
+        flick = 0.45 + 0.55 * pulse;
+      }
+      if (t.burn > 0) {
+        e = 0xc2440c;
+        flick = 0.6 + 0.4 * Math.sin(time * 17 + t.q * 3);
+      }
+      if (tool && fits.has(t)) {
+        e = LW[tool] ? 0x3d2c08 : onWater(tool) ? 0x1f4a3a : 0x120d03;
+        flick = 1;
+      }
+      if (t.b && t.b.status === 'spent') {
+        e = 0x8a5a0c;
+        flick = 0.35 + 0.65 * pulse;
+      } // worked out: it glows until it is taken down
+      if (t === dm) {
+        e = 0x7a5210;
+        flick = 0.5 + 0.5 * pulse;
+      }
+      if (hiTypes && t.b && hiTypes.has(t.b.type)) {
+        if (performance.now() > hiUntil) hiTypes = null;
+        else {
+          e = 0x8a3210;
+          flick = 0.5 + 0.5 * pulse;
+        }
+      }
+      if (linkGood.has(t.i)) {
+        e = 0x23401c;
+        flick = 1;
+      }
+      if (linkBad.has(t.i)) {
+        e = 0x4a1c14;
+        flick = 1;
+      }
+      if (t === hover && !down) {
+        e = tool ? 0x6a4a10 : 0x33291a;
+        flick = 1;
+      }
+      if (t === sel) {
+        e = 0x33240a;
+        flick = 1;
+      }
+      m.emissive.setHex(e);
+      if (flick !== 1) m.emissive.multiplyScalar(flick);
     }
 
     // buildings
     for (const b of st.bld) if (!views.has(b.id)) views.set(b.id, model(b));
     views.forEach((v, id) => {
-      const b = v.b, g = v.g;
+      const b = v.b,
+        g = v.g;
       if (v.dying) {
         v.dying += dt;
-        if (b.tile.flooded) { g.position.y -= dt * 0.25; g.rotation.z += dt * 0.12; } else g.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
-        if (v.badge) { v.badge.remove(); v.badge = null; }
+        if (b.tile.flooded) {
+          g.position.y -= dt * 0.25;
+          g.rotation.z += dt * 0.12;
+        } else g.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
+        if (v.badge) {
+          v.badge.remove();
+          v.badge = null;
+        }
         if (v.pips.parent) world.remove(v.pips);
-        if (v.dying > 2.2) { world.remove(g); views.delete(id); }
+        if (v.dying > 2.2) {
+          world.remove(g);
+          views.delete(id);
+        }
         return;
       }
-      if (b.gone) { v.dying = 0.001; return; }
-      if (v.level !== b.level) { if (v.level) v.born = 0.6; setPips(v); }
+      if (b.gone) {
+        v.dying = 0.001;
+        return;
+      }
+      if (v.level !== b.level) {
+        if (v.level) v.born = 0.6;
+        setPips(v);
+      }
       const size = 1 + 0.15 * (b.level - 1);
-      if (v.born < 1) { v.born = Math.min(1, v.born + dt * 3.5); const s = 1 + Math.sin(v.born * Math.PI) * 0.18; g.scale.setScalar(v.born * s * size); } else if (g.scale.x !== size) g.scale.setScalar(size);
-      if (v.afloat) { const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025; g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob); if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05; v.pips.position.y = wy; }
+      if (v.born < 1) {
+        v.born = Math.min(1, v.born + dt * 3.5);
+        const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
+        g.scale.setScalar(v.born * s * size);
+      } else if (g.scale.x !== size) g.scale.setScalar(size);
+      if (v.afloat) {
+        const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
+        g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
+        if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05;
+        v.pips.position.y = wy;
+      }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
-      if (v.flame) { v.flame.visible = b.out > 0; v.flame.scale.y = 0.16 + Math.random() * 0.1; }
-      if (v.smoke) v.smoke.forEach((p, i) => {
-        const k = (time * 0.35 + i / 4) % 1, a = v.smokeAt;
-        p.position.y = a[1] + k * 1.1; p.position.x = a[0] + k * 0.25; p.scale.setScalar(0.06 + k * 0.14); p.material.opacity = b.out > 0 ? 0.55 * (1 - k) : 0;
-      });
+      if (v.flame) {
+        v.flame.visible = b.out > 0;
+        v.flame.scale.y = 0.16 + Math.random() * 0.1;
+      }
+      if (v.smoke)
+        v.smoke.forEach((p, i) => {
+          const k = (time * 0.35 + i / 4) % 1,
+            a = v.smokeAt;
+          p.position.y = a[1] + k * 1.1;
+          p.position.x = a[0] + k * 0.25;
+          p.scale.setScalar(0.06 + k * 0.14);
+          p.material.opacity = b.out > 0 ? 0.55 * (1 - k) : 0;
+        });
       if (v.rocket && !launching) {
-        const p = S.readiness(st), hb = 0.12 + 0.72 * p + (st.ship.seats - S.SHIP.baseSeats) / 40 * 0.4;
-        v.rocket.visible = p > 0.01; v.body.scale.y = hb; v.body.position.y = 0.3 + hb / 2;
-        v.nose.visible = p >= 0.66; v.nose.position.y = 0.3 + hb + 0.16; v.fins.forEach(f => { f.visible = p >= 0.33; f.position.y = 0.32; });
+        const p = S.readiness(st),
+          hb = 0.12 + 0.72 * p + ((st.ship.seats - S.SHIP.baseSeats) / 40) * 0.4;
+        v.rocket.visible = p > 0.01;
+        v.body.scale.y = hb;
+        v.body.position.y = 0.3 + hb / 2;
+        v.nose.visible = p >= 0.66;
+        v.nose.position.y = 0.3 + hb + 0.16;
+        v.fins.forEach(f => {
+          f.visible = p >= 0.33;
+          f.position.y = 0.32;
+        });
       }
       const bd = BADGE[b.status];
       if (bd && started) {
-        if (!v.badge) { v.badge = document.createElement('div'); v.badge.className = 'badge'; $('badges').appendChild(v.badge); }
-        if (v.badge.textContent !== bd[0]) { v.badge.textContent = bd[0]; v.badge.title = bd[1]; }
+        if (!v.badge) {
+          v.badge = document.createElement('div');
+          v.badge.className = 'badge';
+          $('badges').appendChild(v.badge);
+        }
+        if (v.badge.textContent !== bd[0]) {
+          v.badge.textContent = bd[0];
+          v.badge.title = bd[1];
+        }
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
-        v.badge.style.transform = `translate(${(proj.x + 1) / 2 * canvas.clientWidth / UI}px,${(1 - proj.y) / 2 * canvas.clientHeight / UI}px)`;
-      } else if (v.badge) { v.badge.remove(); v.badge = null; }
+        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px)`;
+      } else if (v.badge) {
+        v.badge.remove();
+        v.badge = null;
+      }
     });
 
     // overlay numbers, neighbour chips, pulses and floating numbers
@@ -1836,39 +4508,167 @@
       f.t += dt;
       if (f.t < 0) return true;
       const k = f.t / f.life;
-      if (k >= 1) { if (f.m) world.remove(f.m); if (f.el) f.el.remove(); return false; }
-      if (f.kind === 'ring') { const s = 1 + k * 1.5; f.m.scale.set(s, s, s); f.m.material.opacity = 0.9 * (1 - k); }
-      else { f.el.style.opacity = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.6) / 0.4); place2d(f.el, f.tile.x, topY(f.tile) + 1.1 + k * 0.9, f.tile.z); }
+      if (k >= 1) {
+        if (f.m) world.remove(f.m);
+        if (f.el) f.el.remove();
+        return false;
+      }
+      if (f.kind === 'ring') {
+        const s = 1 + k * 1.5;
+        f.m.scale.set(s, s, s);
+        f.m.material.opacity = 0.9 * (1 - k);
+      } else {
+        f.el.style.opacity = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.6) / 0.4);
+        place2d(f.el, f.tile.x, topY(f.tile) + 1.1 + k * 0.9, f.tile.z);
+      }
       return true;
     });
 
     if (launching) {
       launching.t += dt;
       const v = launching.v;
-      if (v) { v.rflame.visible = true; v.rflame.scale.y = 0.6 + Math.random() * 0.3; v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6); v.rocket.position.x = (Math.random() - 0.5) * 0.02; }
-      if (launching.t > 3.6 && !launching.done) { launching.done = true; showEnd(); }
+      if (v) {
+        v.rflame.visible = true;
+        v.rflame.scale.y = 0.6 + Math.random() * 0.3;
+        v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6);
+        v.rocket.position.x = (Math.random() - 0.5) * 0.02;
+      }
+      if (launching.t > 3.6 && !launching.done) {
+        launching.done = true;
+        showEnd();
+      }
     } else if (!started) cam.theta += dt * 0.04;
     if (held.size && !document.querySelector('.veil.show')) {
-      const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0), side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
-      const step = dt * cam.dist * 0.16, sn = Math.sin(cam.theta), cs = Math.cos(cam.theta);
-      let x = cam.target.x + (-sn * fwd + cs * side) * step, z = cam.target.z + (-cs * fwd - sn * side) * step;
-      const lim = 12 * WIDE, r = Math.hypot(x, z);
-      if (r > lim) { x *= lim / r; z *= lim / r; }
-      cam.target.x = x; cam.target.z = z;
+      const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0),
+        side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
+      const step = dt * cam.dist * 0.16,
+        sn = Math.sin(cam.theta),
+        cs = Math.cos(cam.theta);
+      let x = cam.target.x + (-sn * fwd + cs * side) * step,
+        z = cam.target.z + (-cs * fwd - sn * side) * step;
+      const lim = 12 * WIDE,
+        r = Math.hypot(x, z);
+      if (r > lim) {
+        x *= lim / r;
+        z *= lim / r;
+      }
+      cam.target.x = x;
+      cam.target.z = z;
     }
 
     placeCam();
-    if (shadowDirty || ++shadowTick >= 6) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowTick = 0; }
-    { const p0 = performance.now(); renderer.render(scene, camera); PERF.render += performance.now() - p0; PERF.frames++; PERF.calls = renderer.info.render.calls; PERF.lo = Math.min(PERF.lo || 1e9, PERF.calls); PERF.hi = Math.max(PERF.hi || 0, PERF.calls); PERF.tris = renderer.info.render.triangles; PERF.frame += performance.now() - pf0; }
+    if (shadowDirty || ++shadowTick >= 6) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+      shadowTick = 0;
+    }
+    {
+      const p0 = performance.now();
+      renderer.render(scene, camera);
+      PERF.render += performance.now() - p0;
+      PERF.frames++;
+      PERF.calls = renderer.info.render.calls;
+      PERF.lo = Math.min(PERF.lo || 1e9, PERF.calls);
+      PERF.hi = Math.max(PERF.hi || 0, PERF.calls);
+      PERF.tris = renderer.info.render.triangles;
+      PERF.frame += performance.now() - pf0;
+    }
   }
 
   $('ladder').innerHTML = '<i></i>'.repeat(16);
-  $('warmN').innerHTML = Array.from({ length: NOTCHES }, (_, k) => `<i${k === 12 || k === 24 || k === 32 ? ' class="gap"' : ''}></i>`).join('');
-  if (loadGame()) { mapId = st.map; started = true; paused = true; veil('intro', false); say('Welcome back. Space resumes.', 8); }
-  else newGame(seed);
+  $('warmN').innerHTML = Array.from({ length: NOTCHES }, (_, k) => `<i${k === 12 || k === 24 || k === 32 ? ' class="gap"' : ''}></i>`).join(
+    '',
+  );
+  if (loadGame()) {
+    mapId = st.map;
+    started = true;
+    paused = true;
+    veil('intro', false);
+    say('Welcome back. Space resumes.', 8);
+  } else newGame(seed);
   syncCtl();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) save();
+  });
   addEventListener('pagehide', save);
-  window.__tidefall = { get st() { return st; }, S, get frames() { return PERF.frames; }, census() { const o = {}; const viewRoots = new Map(); for (const x of views.values()) { viewRoots.set(x.g, 'site'); if (x.pips) viewRoots.set(x.pips, 'pips'); } scene.traverse(x => { if (!x.isMesh) return; for (let y = x; y; y = y.parent) if (!y.visible) return; let kind = 'other'; if (tileMeshes.includes(x)) kind = 'tile'; else for (let y = x; y; y = y.parent) { if (viewRoots.has(y)) { kind = viewRoots.get(y) + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested'); break; } if (st.list.some(t => t.v.decor === y)) { kind = 'decor' + (x.userData.baked ? ' welded' : x.castShadow ? ' loose' : ' flat'); break; } } o[kind] = (o[kind] || 0) + 1; }); return o; }, perf(reset) { const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries }; o.seen = 0; o.tiles = tileMeshes.length; o.casters = 0; scene.traverse(x => { if (x.isMesh) { o.meshes++; let vis = true; for (let y = x; y; y = y.parent) if (!y.visible) { vis = false; break; } if (vis) { o.seen++; if (x.castShadow) o.casters++; } } }); if (reset) for (const k of Object.keys(PERF)) PERF[k] = 0; return o; }, settle() { S.settle(st); drainEvents(); hud(true); }, setTool, newGame, cam, select(t) { sel = t; renderInsp(); }, toggleColony, save, showEnd, screen(t) { proj.set(t.x, topY(t) + 0.05, t.z).project(camera); const r = canvas.getBoundingClientRect(); return [r.left + (proj.x + 1) / 2 * r.width, r.top + (1 - proj.y) / 2 * r.height]; } };
+  window.__tidefall = {
+    get st() {
+      return st;
+    },
+    S,
+    get frames() {
+      return PERF.frames;
+    },
+    census() {
+      const o = {};
+      const viewRoots = new Map();
+      for (const x of views.values()) {
+        viewRoots.set(x.g, 'site');
+        if (x.pips) viewRoots.set(x.pips, 'pips');
+      }
+      scene.traverse(x => {
+        if (!x.isMesh) return;
+        for (let y = x; y; y = y.parent) if (!y.visible) return;
+        let kind = 'other';
+        if (tileMeshes.includes(x)) kind = 'tile';
+        else
+          for (let y = x; y; y = y.parent) {
+            if (viewRoots.has(y)) {
+              kind = viewRoots.get(y) + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested');
+              break;
+            }
+            if (st.list.some(t => t.v.decor === y)) {
+              kind = 'decor' + (x.userData.baked ? ' welded' : x.castShadow ? ' loose' : ' flat');
+              break;
+            }
+          }
+        o[kind] = (o[kind] || 0) + 1;
+      });
+      return o;
+    },
+    perf(reset) {
+      const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
+      o.seen = 0;
+      o.tiles = tileMeshes.length;
+      o.casters = 0;
+      scene.traverse(x => {
+        if (x.isMesh) {
+          o.meshes++;
+          let vis = true;
+          for (let y = x; y; y = y.parent)
+            if (!y.visible) {
+              vis = false;
+              break;
+            }
+          if (vis) {
+            o.seen++;
+            if (x.castShadow) o.casters++;
+          }
+        }
+      });
+      if (reset) for (const k of Object.keys(PERF)) PERF[k] = 0;
+      return o;
+    },
+    settle() {
+      S.settle(st);
+      drainEvents();
+      hud(true);
+    },
+    setTool,
+    newGame,
+    cam,
+    select(t) {
+      sel = t;
+      renderInsp();
+    },
+    toggleColony,
+    save,
+    showEnd,
+    screen(t) {
+      proj.set(t.x, topY(t) + 0.05, t.z).project(camera);
+      const r = canvas.getBoundingClientRect();
+      return [r.left + ((proj.x + 1) / 2) * r.width, r.top + ((1 - proj.y) / 2) * r.height];
+    },
+  };
   requestAnimationFrame(frame);
 })();
