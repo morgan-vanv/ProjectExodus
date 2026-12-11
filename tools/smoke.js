@@ -237,7 +237,6 @@ for (const id of Object.keys(S.EVENTS)) {
 // buildings sustain, the hand takes: no site has a hard setting, and taking by hand pays a lot, once
 {
   const st = S.create(7); S.settle(st);
-  check(!Object.values(S.DEFS).some(d => d.modes), 'modes: no site has a careful or hard setting');
   const wood = st.list.find(t => (S.consumable(st, t) || {}).kind === 'forest' && t.stand === 1); st.res.timber = 0; const t0 = 0; S.consume(st, wood);
   check(st.res.timber - t0 === Math.round(S.WOOD * S.HAND) && S.HAND <= 1 && S.CLEAR < S.HAND && wood.terrain === 'meadow', `hand: felling a full stand by hand pays ${Math.round(S.WOOD * S.HAND)} timber, and more than clearing it to build (${st.res.timber - t0})`);
   st.res.timber = 290; st.res.food = 0;

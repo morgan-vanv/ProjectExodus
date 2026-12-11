@@ -111,7 +111,6 @@
   const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'pub', 'sawmill', 'well', 'rig', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
   const INDUSTRY = ['well', 'burner', 'kiln', 'pit', 'mine', 'quarry', 'smelter', 'factory', 'refinery', 'cryo'];
   const MACHINE = { types: ['well', 'rig', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'bore', 'cryo'], slots: 2, slotsOf: ty => Math.max(2, Math.round((DEFS[ty].jobs || 0) / 4)), power: 1, cost: { elec: 15, steel: 10 }, growth: 1.15 };
-  const HARD = { farm: 1.6, pasture: 2.2, dock: 2, camp: 0, mine: 1.8 };
   const ARRIVE = 4, RATIONS = 50; // who moves into the first habitat, and the food they bring
   const WOOD = 120, FELL = 0.75, GROW = 0.001, WALL = 1.2;
   const EMIT = { well: 0.035, rig: 0.02, mine: 0.015, pit: 0.04, kiln: 0.012, smelter: 0.03, factory: 0.015, refinery: 0.045, burner: 0.03, quarry: 0.006, bore: 0.01, cryo: 0.02 };
@@ -353,7 +352,7 @@
         { label: 'Food for their charts', cost: st => ({ food: sc(st, 40) }), note: st => `+${sc(st, 35)} knowledge. They chart your waters while they are here, and may fish them on the way out.`, run(st) { give(st, 'know', sc(st, 35)); later(st, 60, 'poach', -1); } },
         { label: 'Fuel for electronics', cost: st => ({ fuel: sc(st, 40) }), need: st => (has(st, 'electronics') ? '' : 'Needs Electronics'), note: st => `+${sc(st, 14)} electronics. Cheap parts: your own works turns out a sixth less for two minutes while it sorts them.`, run(st) { give(st, 'elec', sc(st, 14)); addBuff(st, 'Cheap parts', 120, { factory: 0.85 }); } },
         { label: 'Send them off', note: 'Nothing changes hands.', run() {} }] },
-    strike: { name: 'Exhaustion', tone: 'blow', decision: true, text: 'The crews are worn thin and asking for rest days.', w: st => (st.pop >= 12 ? 0.5 + hardShare(st) * 4 + (st.mood < 0.45 ? 2 : 0) : 0),
+    strike: { name: 'Exhaustion', tone: 'blow', decision: true, text: 'The crews are worn thin and asking for rest days.', w: st => (st.pop >= 12 ? 0.5 + (st.mood < 0.45 ? 2 : 0) : 0),
       options: [
         { label: 'Double rations for a while', cost: st => ({ food: sc(st, 50) }), note: 'Work goes on, and spirits lift for two minutes.', run(st) { addBuff(st, 'Full plates', 120, {}, 0.12); } },
         { label: 'Refuse, and push harder', note: st => `All work runs a tenth faster for a minute. ${1 + Math.floor(st.pop / 20)} people leave, and the rest resent it for three minutes.`, run(st) { const n = Math.min(1 + Math.floor(st.pop / 20), Math.max(0, Math.floor(st.pop) - 1)); st.pop -= n; st.stats.left += n; addBuff(st, 'Driven', 60, { all: 1.1 }); addBuff(st, 'Resentment', 180, {}, -0.12); } },
@@ -602,7 +601,7 @@
   const awash = (st, t) => !t.flooded && st.surge > 0 && st.sea + st.surge >= floodLevel(t);
 
   function addBuilding(st, type, tile) {
-    const b = { id: st.nextId++, type, tile, hard: false, combo: null, level: 1, cap: DEFS[type].jobs || 0, workers: 0, machines: 0, pin: false, storm: 0, xp: 0, out: 0, status: 'ok' };
+    const b = { id: st.nextId++, type, tile, combo: null, level: 1, cap: DEFS[type].jobs || 0, workers: 0, machines: 0, pin: false, storm: 0, xp: 0, out: 0, status: 'ok' };
     tile.b = b; st.bld.push(b);
     if (type === 'pad') st.pad = b;
     return b;
@@ -1033,7 +1032,6 @@
     canal: { name: 'Dig a canal', tech: 'earthworks', kind: 'engineering', cost: { stone: 30, fuel: 10 }, blurb: 'Leads fresh water from the river or a pond onto a tile beside it. Fields and homes along it gain, wheels can stand on it, and the sea can follow it in.' },
     level: { name: 'Level a peak', tech: 'earthworks', kind: 'engineering', cost: { fuel: 30, steel: 20 }, blurb: 'Cuts a peak down to high hill you can build on, and yields 120 stone. The world warms a little.' },
   };
-  const LAND_ORDER = Object.keys(LANDWORK);
   function canWork(st, id, t) {
     const L = LANDWORK[id], no = why => ({ ok: false, why });
     if (!L) return no('Unknown');
@@ -1175,7 +1173,6 @@
     return true;
   }
 
-  function setMode(st, b, hard) { if (b && DEFS[b.type].modes) { b.hard = !!hard; recompute(st); } }
 
   // ---------- priorities ----------
   function setPriority(st, type, p) { if (FILL_ORDER.includes(type) && p >= 0 && p < 4) { st.prio[type] = p; recompute(st); } }
@@ -1382,7 +1379,7 @@
       b.out = d.hand ? b.staff * (1 + (b.level - 1) * pf) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
-      else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0 && !b.hard) || (b.type === 'camp' && b.hard && !nbrs(st, b.tile).some(liveForest)) || (b.type === 'pasture' && b.tile.feat !== 'herd')) b.status = 'nothing';
+      else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd')) b.status = 'nothing';
       else if ((b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'umine' || b.type === 'well' || b.type === 'rig') && b.tile.ore <= 0) b.status = 'spent';
       else if (b.issue) b.status = b.issue;
     }
@@ -1469,7 +1466,6 @@
 
   // ---------- weather and decisions ----------
   const goodW = st => Math.max(1, 5 - st.warm / 15);
-  const hardShare = st => { const ext = st.bld.filter(b => DEFS[b.type].modes && b.workers > 0); return ext.length ? ext.filter(b => b.hard).length / ext.length : 0; };
   const wallAtSea = st => t => t.levee > 0 && !t.flooded && nbrs(st, t).some(isWater);
   // A reactor that loses its water for too long, or is reached by the sea, poisons its own tile and every tile beside it for good.
   function meltdown(st, b) {
@@ -1682,28 +1678,14 @@
       if (frac <= 1e-6) { if (d.inp) b.issue = 'noinput'; continue; }
       if (d.inp && frac < frac0 * 0.6) b.issue = 'noinput';
       for (const [r, q] of Object.entries(d.inp || {})) { const x = Math.min(st.res[r], q * b.level * frac * (tierOf(b, 'metal') >= 1 ? 0.75 : 1) * (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) * dt); st.res[r] -= x; used[r] += x; }
-      const hard = d.modes && b.hard, t = b.tile;
-      let e = effect(st, b.type, t, b.level).val * frac * vetBonus(st, b) * outMult(st, b.type) * (hard ? HARD[b.type] : 1) * dt;
+      const t = b.tile;
+      let e = effect(st, b.type, t, b.level).val * frac * vetBonus(st, b) * outMult(st, b.type) * dt;
       if (b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'umine' || b.type === 'well' || b.type === 'rig') { const had = t.ore > 0.001; e = Math.min(e, t.ore); t.ore -= e; if (had && t.ore <= 0.001) { t.ore = 0; if (t.feat === 'vein' || t.feat === 'uranium' || t.feat === 'coal' || t.feat === 'helium' || t.feat === 'oil') t.feat = null; st.events.push({ type: 'spent', tile: t, b }); } }
-      else if (b.type === 'camp' && hard) {
-        // fell one stand at a time, and take all its wood
-        const n = nbrs(st, t).filter(liveForest).sort((x, y) => y.stand - x.stand)[0];
-        if (n) {
-          n.worked = true;
-          const wood = Math.min(n.stand * WOOD, FELL * LEVELUP[b.level - 1] * frac * vetBonus(st, b) * outMult(st, 'camp') * dt);
-          n.stand -= wood / WOOD; e += wood;
-          if (n.stand <= 0.001) { n.stand = 0; n.terrain = 'meadow'; st.warm = Math.min(100, st.warm + 0.25); st.stats.cleared++; st.stats.consumed++; st.events.push({ type: 'felled', tile: n }); }
-        }
-      } else if (b.type === 'dock' && hard) {
-        for (const n of nbrs(st, t).filter(n => n && n.feat === 'shoal').sort((x, y) => y.stock - x.stock)) { n.worked = true; const cut = Math.min(n.stock, 0.0025 * LEVELUP[b.level - 1] * frac * dt); n.stock -= cut; e += cut * 90; if (n.stock <= 0.001) { n.stock = 0; n.feat = null; st.warm = Math.min(100, st.warm + 0.6); st.stats.consumed++; st.events.push({ type: 'fishedOut', tile: n }); } }
-      } else if (b.type === 'pasture' && hard && t.feat === 'herd') {
-        t.worked = true; const cut = Math.min(t.stock, 0.0025 * LEVELUP[b.level - 1] * frac * dt); t.stock -= cut; e += cut * 80;
-        if (t.stock <= 0.001) { t.stock = 0; t.feat = null; st.warm = Math.min(100, st.warm + 0.4); st.stats.consumed++; st.events.push({ type: 'herdGone', tile: t }); }
-      } else if (b.type === 'farm') {
+      else if (b.type === 'farm') {
         const rest = (freshTiles(st, t).length ? 0.0008 : 0) + (nbrs(st, t).some(n => n && n.b && n.b.type === 'pasture') ? 0.0008 : 0);
-        t.soil = Math.max(0, Math.min(1, t.soil + (rest - (t.terrain === 'hill' || tierOf(b, 'fields') >= 1 ? 0 : hard ? 0.004 : 0.0012) * (has(st, 'rotation') ? 0.5 : 1) * frac) * dt)); t.worked = true;
+        t.soil = Math.max(0, Math.min(1, t.soil + (rest - (t.terrain === 'hill' || tierOf(b, 'fields') >= 1 ? 0 : 0.0012) * (has(st, 'rotation') ? 0.5 : 1) * frac) * dt)); t.worked = true;
       }
-      if (EMIT[b.type]) t.poll = Math.min(1, t.poll + EMIT[b.type] * b.level * frac * (hard ? 1.5 : 1) * (tierOf(b, 'metal') >= 2 ? 0.5 : 1) * dt);
+      if (EMIT[b.type]) t.poll = Math.min(1, t.poll + EMIT[b.type] * b.level * frac * (tierOf(b, 'metal') >= 2 ? 0.5 : 1) * dt);
       made[d.out] += e;
     }
     for (const r of RKEYS) {
@@ -1841,7 +1823,7 @@
   G.Sim = {
     LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
     PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, nearStation, stationLinks, gridOf, gridRoutes, cableCost, SETTLE,
-    HARD, EMIT, CROWD, ERAS, SOURCES, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, setMode, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
+    EMIT, CROWD, ERAS, SOURCES, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,

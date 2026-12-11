@@ -10,7 +10,7 @@ function run(seed,style,verbose){
    let bt=null,bs=null,bv=0;for(const src of srcs)for(const t of st.list){if(!S.canPlace(st,src,t).ok)continue;let v=0;for(const n of S.nbrs(st,t)){if(!n)continue;if(!n.b&&geo(type,n))v+=1+(type==='mine'&&n.feat==='vein'?3:0);if(n.b&&n.b.status==='unplugged')v+=2}
      if(src==='wheel')v+=0.5;if(src==='turbine')v+=0.3;if(v>bv){bv=v;bt=t;bs=src}}
    return bt&&S.place(st,bs,bt)};
- const build=t=>{let x=best(t);if(!x&&D[t].need&&!st.tech.grid){if(st.bld.some(b=>false))return null;powerFor(t);x=best(t)}const b=x&&S.place(st,t,x);if(b&&D[t].modes&&t!=='farm'&&t!=='pasture'&&t!=='dock')S.setMode(st,b,rush&&t==='mine');return b};
+ const build=t=>{let x=best(t);if(!x&&D[t].need&&!st.tech.grid){if(st.bld.some(b=>false))return null;powerFor(t);x=best(t)}const b=x&&S.place(st,t,x);return b};
  const up=t=>{const b=st.bld.filter(b=>b.type===t&&S.canUpgrade(st,b.tile).ok&&!((t==='mine'||t==='pit')&&b.tile.ore<60)).sort((a,b)=>a.level-b.level)[0];return b&&S.upgrade(st,b.tile)};
  const grow=t=>up(t)||build(t);
  const order=['charcoal','steam','mining','smelting','electronics','rocketry','survey','propulsion','cryo','substations','automation','lifesupport','carpentry','boats','rotation','construction','wind','replant','rationing','biofuel','masonry','arc','training','rewild','grid'];
@@ -25,7 +25,7 @@ function run(seed,style,verbose){
   const wantPop=+process.env.POP||110;const forests=st.list.filter(S.liveForest).length;
   for(const b of st.bld)if(((b.type==='mine'||b.type==='pit')&&b.tile.ore<=0)||(b.type==='camp'&&b.status==='nothing')){S.demolish(st,b);break}
   // forestry policy: the careful colony fells only while most of the forest still stands
-  for(const b of st.bld)if(b.type==='camp')S.setMode(st,b,rush&&forests>f0*0.55&&st.res.timber<120);
+
   if(cnt('kiln'))S.setPriority(st,'kiln',st.res.fuel>140||st.res.timber<50?0:2);
   if(st.res.timber<120&&net('timber')<=0.3){if(st.res.timber>=40&&!cnt('camp'))build('camp');else{const w=st.list.find(t=>S.consumable(st,t)&&S.consumable(st,t).kind==='forest');if(w)S.consume(st,w)}} // empty hands: fell by hand, as a player would
   const unplugged=st.bld.find(b=>b.status==='unplugged');
