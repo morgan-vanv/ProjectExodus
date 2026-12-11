@@ -2831,6 +2831,58 @@ for (const id of Object.keys(S.EVENTS)) {
   check(!S.TECH.rationing && Math.abs(S.eatRate(st2) - 0.1) < 1e-9, 'rationing is gone, and people eat as before it');
   console.log('clean-up checked');
 }
+// rivers: industry that uses water does better beside it, a wheel is stronger further down, and clean water by home lifts the mood
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'drilling', 'electronics']) st.tech[id] = true;
+  st.pop = 40;
+  st.noCommute = true;
+  for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  const by = st.list.find(x => S.canPlace(st, 'smelter', x).ok && S.freshTiles(st, x).length),
+    dry = st.list.find(x => S.canPlace(st, 'smelter', x).ok && !S.nbrs(st, x).some(n => n && (n.river || n.terrain === 'lake')));
+  const e1 = S.effect(st, 'smelter', by, 1),
+    e0 = S.effect(st, 'smelter', dry, 1);
+  check(
+    e1.pips.some(p => /\+25% fresh water beside it/.test(p.text)) && e0.pips.some(p => p.hint && /beside clean fresh water/.test(p.text)),
+    'rivers: a smelter beside fresh water makes a quarter more, and one away from it is told so',
+  );
+  check(
+    S.RIVER.likes.join() === 'smelter,arc,factory,refinery' &&
+      !S.effect(st, 'farm', by, 1).pips.some(p => /\+25% fresh water beside it/.test(p.text)),
+    'rivers: the bonus is for works that use water',
+  );
+  const fw = S.nbrs(st, by).filter(n => n && (n.river || n.terrain === 'lake'));
+  for (const n of fw) n.poll = 0.5;
+  check(!S.effect(st, 'smelter', by, 1).pips.some(p => /\+25% fresh water beside it/.test(p.text)), 'rivers: fouled water gives nothing');
+  for (const n of fw) n.poll = 0;
+  const riv = st.list.filter(x => x.river && !x.flooded && x.terrain !== 'lake'),
+    head = riv.filter(x => S.riverAbove(st, x) === 0)[0],
+    low = riv.sort((a, b) => S.riverAbove(st, b) - S.riverAbove(st, a))[0];
+  check(
+    S.wheelPower(st, head) === 2 && S.wheelPower(st, low) > 2 && S.wheelPower(st, low) <= 4,
+    `rivers: a wheel makes 2 at the head and more further down (${S.wheelPower(st, low)} with ${S.riverAbove(st, low)} tiles of river above)`,
+  );
+  if (S.canPlace(st, 'wheel', low).ok)
+    check(
+      S.effect(st, 'wheel', low, 1).val === S.wheelPower(st, low) &&
+        S.effect(st, 'wheel', low, 1).pips.some(p => /from the river above it/.test(p.text)),
+      'rivers: and its card says why',
+    );
+  const hb = st.bld.find(b => b.type === 'habitat');
+  S.tick(st, 0.25);
+  const had = st.moodWhy.some(w => /clean water by home/.test(JSON.stringify(w))),
+    wet = S.freshTiles(st, hb.tile).length > 0;
+  check(
+    had === wet,
+    `rivers: clean water by home lifts the mood (${wet ? 'the first habitat is by water' : 'the first habitat is not by water'})`,
+  );
+  check(
+    /two near the head/.test(S.DEFS.wheel.blurb) && /up to four/.test(S.DEFS.wheel.blurb) && S.RIVER.wheel === 2 && S.RIVER.flowMax === 2,
+    'words: the water wheel states its power',
+  );
+  console.log('rivers checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS,
