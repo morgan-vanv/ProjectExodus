@@ -2300,6 +2300,99 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('stations checked');
 }
+// clusters: sites that stand on the water belong to them, and the newer sites belong to a family
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  delete st.tech.drones;
+  st.pop = 80;
+  st.noCommute = true;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 9000;
+  };
+  fill();
+  // five wind turbines on platforms, all touching
+  const sea = x => x && x.terrain === 'sea' && !x.feat && !x.b && !x.platform,
+    start = st.list.find(x => sea(x) && S.nbrs(st, x).filter(sea).length === 6),
+    group = [start].concat(S.nbrs(st, start).filter(sea).slice(0, 4));
+  const made = group.map(x => {
+    fill();
+    S.work(st, 'platform', x);
+    fill();
+    return S.place(st, 'turbine', x);
+  });
+  S.tick(st, 0.25);
+  check(
+    made.every(Boolean) && made.every(b => b.fam === 'power' && b.tier === 2),
+    `clusters: five turbines on platforms make a Grand station (${made.map(b => b && b.tier)})`,
+  );
+  check(
+    st.clusters.some(c => c.fam === 'power' && c.tiles.length === 5),
+    'clusters: and it is listed with all five',
+  );
+  // boats on the water count with the dock beside them (reefs are sunk first, so there are shoals to fish)
+  {
+    const open = n => n && n.terrain === 'sea' && !n.feat && !n.b && !n.platform && !n.kelp,
+      dockAt = st.list.find(x => S.canPlace(st, 'dock', x).ok && S.nbrs(st, x).filter(open).length >= 2),
+      spots = S.nbrs(st, dockAt).filter(open).slice(0, 2);
+    for (const n of spots) {
+      fill();
+      S.work(st, 'reef', n);
+    }
+    fill();
+    const dk = S.place(st, 'dock', dockAt),
+      bs = spots.map(n => {
+        fill();
+        return S.place(st, 'boat', n);
+      });
+    S.tick(st, 0.25);
+    check(
+      dk && bs.every(Boolean) && dk.fam === 'sea' && dk.tier >= 1 && bs.every(b => b.fam === 'sea' && b.cid === dk.cid),
+      `clusters: a dock and two boats beside it make a Harbour (${dk && dk.combo})`,
+    );
+  }
+  // a greenhouse counts toward a Breadbasket
+  const f0 = st.list.find(
+    x =>
+      S.canPlace(st, 'farm', x).ok &&
+      S.nbrs(st, x).filter(n => n && S.canPlace(st, 'farm', n).ok && S.canPlace(st, 'greenhouse', n).ok && !n.river).length >= 2 &&
+      !S.nbrs(st, x).some(n => n && n.b),
+  );
+  const [n1, n2] = S.nbrs(st, f0).filter(n => n && S.canPlace(st, 'farm', n).ok && S.canPlace(st, 'greenhouse', n).ok && !n.river);
+  const fa = S.place(st, 'farm', f0);
+  fill();
+  const fb = S.place(st, 'farm', n1);
+  fill();
+  S.tick(st, 0.25);
+  check(fa.tier === 0, 'clusters: two farms are not yet a Breadbasket');
+  const gh = S.place(st, 'greenhouse', n2);
+  fill();
+  S.tick(st, 0.25);
+  check(
+    gh.fam === 'fields' && fa.tier === 1 && fa.combo === 'Breadbasket',
+    `clusters: a greenhouse beside them makes it one (${fa.combo})`,
+  );
+  check(S.FAM_OF.rig === 'fuel' && S.FAM_OF.greenhouse === 'fields', 'clusters: the oil rig is with fuel and the greenhouse with fields');
+  // a habitat within a station's reach has one more room a level
+  const hb = st.bld.find(b => b.type === 'habitat'),
+    r0 = S.effect(st, 'habitat', hb.tile, 1).val,
+    spot = st.list.find(x => S.canPlace(st, 'station', x).ok && S.hexDist(x, hb.tile) === 2 && !S.nbrs(st, hb.tile).includes(x));
+  const rip = S.ripple(st, 'station', spot, 1);
+  check(
+    rip.some(r => r.i === hb.tile.i && r.pct > 0),
+    `station: trying one within reach of a habitat shows the lift (${JSON.stringify(rip.filter(r => r.i === hb.tile.i))})`,
+  );
+  S.place(st, 'station', spot);
+  fill();
+  const r1 = S.effect(st, 'habitat', hb.tile, 1);
+  check(
+    r1.val === r0 + S.STATION_ROOM && r1.pips.some(p => /station within \d tiles/.test(p.text)),
+    `station: a habitat within two tiles has one more room a level (${r0} to ${r1.val})`,
+  );
+  check(/one more room a level/.test(S.DEFS.station.blurb) && S.STATION_ROOM === 1, 'words: the station card says what it does for homes');
+  console.log('cluster audit checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS,
