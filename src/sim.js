@@ -271,7 +271,6 @@
     },
     storehouse: {
       name: 'Storehouse',
-      short: 'Store',
       cost: { timber: 70 },
       need: 1,
       needBy: [0, 1, 1],
@@ -339,10 +338,10 @@
     },
     factory: {
       name: 'Electronics works',
+      short: 'Electronics',
       foul: [0.5, 2],
       warm: 0.001,
       machines: true,
-      short: 'Works',
       cost: { steel: 150, stone: 60 },
       jobs: 20,
       need: 2,
@@ -387,11 +386,11 @@
     },
     burner: {
       name: 'Steam engine',
+      short: 'Steam engine',
       foul: [0.25, 1],
       warm: 0.01,
       fire: { p: 8, f: 0.05 },
       source: true,
-      short: 'Engine',
       cost: { timber: 40, ore: 50 },
       jobs: 2,
       on: LAND,
@@ -2903,9 +2902,15 @@
   function nearRiver(st, t) {
     return nbrs(st, t).some(n => fresh(n) && !n.flooded);
   }
+  const WATER_REACH = 3, // how far from real water ground can be irrigated
+    CUT_PEAK = 'automation', // the project that lets a peak be cut down, not only a hill
+    CUT = { peak: 120, hill: 80 }; // the stone each gives
+  const waterWithin = (st, t, r) =>
+    st.list.some(n => n !== t && (n.river || n.terrain === 'lake') && !n.flooded && n.terrain !== 'sea' && hexDist(n, t) <= r);
   // ---------- what a river is worth ----------
   const RIVER = {
     likes: ['smelter', 'arc', 'factory', 'refinery'],
+    wood: ['camp', 'plantation', 'grove'],
     pct: 25,
     wheel: 2,
     flowEvery: 2,
@@ -2914,13 +2919,14 @@
     moodMax: 0.08,
   };
   // how much river lies above a tile: the longest run of river that drains through it
-  const riverAbove = (st, tile) => {
+  const riverAbove = (st, tile, guard = new Set()) => {
     let best = 0;
     const walk = (t, n, seen) => {
       best = Math.max(best, n);
       for (const u of st.list) if (u.river && u.down === t.i && !u.flooded && !seen.has(u)) walk(u, n + 1, new Set(seen).add(u));
     };
     walk(tile, 0, new Set([tile]));
+    if (tile.canal && tile.from >= 0 && !guard.has(tile)) best += 1 + riverAbove(st, st.list[tile.from], new Set(guard).add(tile)); // a canal carries the river it was led from
     return best;
   };
   const wheelPower = (st, tile) => RIVER.wheel + Math.min(RIVER.flowMax, Math.floor(riverAbove(st, tile) / RIVER.flowEvery)); // the river is stronger the more of it there is above
@@ -3470,6 +3476,18 @@
       pips.push({ good: true, text: `level ${tile.elev} ground` });
     }
     sick();
+    if (RIVER.wood.includes(type)) {
+      const mills = ns.filter(
+        n => n && n.b && n.b.type === 'sawmill' && !n.flooded && (n.b.out > 0 || n.b.id === -1) && freshTiles(st, n).length,
+      );
+      if (mills.length) add(RIVER.pct, 'a sawmill on the water beside it', mills);
+    }
+    if (type === 'sawmill')
+      pips.push(
+        freshTiles(st, tile).length
+          ? { good: true, text: `on the water: the camps it touches make ${RIVER.pct}% more again` }
+          : { good: true, hint: true, text: `beside clean fresh water, the camps it touches make ${RIVER.pct}% more again` },
+      );
     if (RIVER.likes.includes(type)) {
       // works that use water do better beside it, and foul it for everything downstream
       const fw = freshTiles(st, tile);
@@ -3957,8 +3975,8 @@
         'On an open shore tile, or in the shallows beside land to push the shoreline out. Once it takes hold, docks and boats beside it land half as much again, it holds the sea back half a level, and it cools the world like half a forest. Nothing can be built on it.',
     },
     reclaim: {
-      name: 'Reclaim land',
-      short: 'Reclaim',
+      name: 'Fill a marsh',
+      short: 'Fill marsh',
       tech: 'earthworks',
       kind: 'engineering',
       cost: { stone: 80, timber: 40 },
@@ -4032,15 +4050,33 @@
       kind: 'engineering',
       cost: { stone: 30, fuel: 10 },
       blurb:
-        'Leads fresh water from the river or a pond onto a tile beside it. Fields and homes along it gain, wheels can stand on it, and the sea can follow it in.',
+        'Leads the river on: fresh water from the river, a canal or a pond onto a tile beside it, no higher. It flows, so it carries on downhill what falls in it, and a water wheel on it turns as strongly as the river it came from. Fields and homes along it gain, and the sea can follow it in.',
+    },
+    irrigate: {
+      name: 'Irrigate',
+      short: 'Irrigate',
+      tech: 'landcare',
+      kind: 'living',
+      cost: { timber: 30, stone: 30 },
+      blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river, a canal or a pond within three tiles.',
+    },
+    pond: {
+      name: 'Dig a pond',
+      short: 'Pond',
+      tech: 'earthworks',
+      kind: 'engineering',
+      cost: { stone: 100, fuel: 60 },
+      blurb:
+        'Turns an empty tile of open ground into still fresh water: for the farms, homes and reactors beside it, and for irrigating within three tiles. Nothing can be built on it.',
     },
     level: {
-      name: 'Level a peak',
-      short: 'Level peak',
+      name: 'Cut down',
+      short: 'Cut down',
       tech: 'earthworks',
       kind: 'engineering',
       cost: { fuel: 30, steel: 20 },
-      blurb: 'Cuts a peak down to high hill you can build on, and yields 120 stone. The world warms a little.',
+      blurb:
+        'Cuts high ground down a step, for its stone. A hill becomes bare, dry ground (80 stone), and loses whatever ore was in it; irrigate it to grow on it. With Automation, a peak becomes a hill you can build on (120 stone). The world warms a little.',
     },
   };
   function canWork(st, id, t) {
@@ -4123,9 +4159,16 @@
       if (t.b || t.river || kf || t.levee || !(open || t.terrain === 'forest')) return no('Needs open ground');
       if (!nbrs(st, t).some(n => fresh(n) && !n.flooded && n.elev >= t.elev))
         return no('Needs river or pond beside it, no lower than this ground');
+    } else if (id === 'irrigate') {
+      if (t.terrain !== 'barren' || t.b || t.river) return no('Only bare, dry ground can be irrigated');
+      if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river, a canal or a pond within ${WATER_REACH} tiles`);
+    } else if (id === 'pond') {
+      if (t.b || t.river || kf || t.levee || t.rail || !open) return no('Needs empty open ground');
     } else if (id === 'level') {
-      if (t.terrain !== 'peak') return no('Only a peak can be levelled');
-      if (t.b) return no('Remove the bore first');
+      if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
+      if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);
+      if (t.b) return no(t.terrain === 'peak' ? 'Remove the bore first' : 'Take the site down first');
+      if (t.river || t.rail) return no('Something runs across it');
       if (t.feat === 'helium') return no('This peak is hollow and hisses when struck. It cannot be levelled');
       if (t.feat === 'uranium') return no('There is something under this peak worth more than the stone');
     }
@@ -4176,12 +4219,37 @@
       }
       t.river = true;
       t.canal = true;
+      // a canal flows: it is fed by the water it was led from, and runs on to the lowest water beside it
+      const src = nbrs(st, t)
+          .filter(n => fresh(n) && !n.flooded && n.elev >= t.elev)
+          .sort((a, b) => riverAbove(st, b) - riverAbove(st, a))[0],
+        out = nbrs(st, t)
+          .filter(n => n && n !== src && (isWet(n) || (fresh(n) && n.elev <= t.elev)))
+          .sort((a, b) => a.elev - b.elev)[0];
+      t.from = src ? src.i : -1;
+      t.down = out ? out.i : -1;
+    } else if (id === 'irrigate') {
+      t.terrain = 'meadow';
+      t.soil = 1;
+    } else if (id === 'pond') {
+      makePond(st, t);
     } else if (id === 'level') {
-      t.terrain = 'hill';
-      t.elev = 6;
-      t.ore = 400;
-      gain(st, 'stone', 120);
-      st.warm = Math.min(100, st.warm + 0.5);
+      if (t.terrain === 'peak') {
+        t.terrain = 'hill';
+        t.elev = 6;
+        t.ore = 400;
+        gain(st, 'stone', CUT.peak);
+        st.warm = Math.min(100, st.warm + 0.5);
+      } else {
+        // a hill comes down to bare, dry ground: its ore goes with it, and it wants water before anything will grow
+        t.terrain = 'barren';
+        t.elev = Math.max(1, t.elev - 1);
+        t.ore = 0;
+        t.feat = null;
+        t.soil = 0.5;
+        gain(st, 'stone', CUT.hill);
+        st.warm = Math.min(100, st.warm + 0.3);
+      }
     }
     st.stats.works = (st.stats.works || 0) + 1;
     st.events.push({ type: id === 'plant' ? 'planted' : 'landwork', id, tile: t });
@@ -5917,6 +5985,7 @@
       down: t.down,
       levee: t.levee,
       canal: t.canal,
+      from: t.from,
       ring: t.ring,
     }));
     o.bld = st.bld.map(b => {
@@ -6026,6 +6095,10 @@
     FOULS,
     POLLUTE,
     RIVER,
+    WATER_REACH,
+    CUT_PEAK,
+    CUT,
+    waterWithin,
     riverAbove,
     wheelPower,
     TREAT,

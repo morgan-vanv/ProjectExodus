@@ -2883,6 +2883,162 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('rivers checked');
 }
+// shaping the land: cut down, irrigate, pond, and canals that flow
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of ['mining', 'smelting', 'masonry', 'charcoal', 'steam', 'earthworks', 'landcare', 'sawmills']) st.tech[id] = true;
+  st.pop = 40;
+  st.noCommute = true;
+  const fill = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    },
+    d = S.hexDist;
+  fill();
+  // cut down: a hill becomes bare ground and gives stone; a peak needs Automation
+  const hill = st.list.find(x => x.terrain === 'hill' && !x.b && !x.river && !x.flooded),
+    peak = st.list.find(x => x.terrain === 'peak' && !x.feat);
+  check(
+    S.canWork(st, 'level', hill).ok && !S.canWork(st, 'level', peak).ok && /Automation/.test(S.canWork(st, 'level', peak).why),
+    `cut down: hills from Earthworks, peaks only with Automation (${S.canWork(st, 'level', peak).why})`,
+  );
+  hill.ore = 300;
+  st.res.stone = 0;
+  const e0 = hill.elev;
+  S.work(st, 'level', hill);
+  check(
+    hill.terrain === 'barren' && hill.ore === 0 && st.res.stone === S.CUT.hill && hill.elev === e0 - 1,
+    `cut down: a hill becomes bare, dry ground, a step lower, and its ore is gone (${st.res.stone} stone)`,
+  );
+  check(
+    !S.canPlace(st, 'farm', hill).ok ||
+      S.effect(st, 'farm', hill, 1).val <
+        S.effect(
+          st,
+          'farm',
+          st.list.find(x => S.canPlace(st, 'farm', x).ok && x.terrain === 'meadow'),
+          1,
+        ).val +
+          1,
+    'cut down: it is not meadow yet',
+  );
+  st.tech.automation = true;
+  fill();
+  st.res.stone = 0;
+  S.work(st, 'level', peak);
+  check(peak.terrain === 'hill' && st.res.stone === S.CUT.peak, 'cut down: with Automation a peak becomes a hill');
+  fill();
+  // irrigate: bare ground within three tiles of real water becomes meadow
+  const dryFar = st.list.find(
+    x => !x.b && !x.flooded && x.terrain !== 'sea' && !x.river && x.terrain !== 'lake' && !S.waterWithin(st, x, 4),
+  );
+  if (dryFar) {
+    const was = dryFar.terrain;
+    dryFar.terrain = 'barren';
+    check(
+      !S.canWork(st, 'irrigate', dryFar).ok && /within 3 tiles/.test(S.canWork(st, 'irrigate', dryFar).why),
+      `irrigate: not without water within three tiles (${S.canWork(st, 'irrigate', dryFar).why})`,
+    );
+    // a pond dug two tiles away makes it possible
+    const pt = st.list.find(x => d(x, dryFar) === 2 && S.canWork(st, 'pond', x).ok);
+    if (pt) {
+      S.work(st, 'pond', pt);
+      fill();
+      check(
+        pt.terrain === 'lake' && S.canWork(st, 'irrigate', dryFar).ok,
+        'pond: a dug pond is real water, and ground near it can be irrigated',
+      );
+      S.work(st, 'irrigate', dryFar);
+      check(dryFar.terrain === 'meadow' && dryFar.soil === 1, 'irrigate: bare ground becomes meadow');
+    } else dryFar.terrain = was;
+  } else console.log('nowhere four tiles from water on this map');
+  const meadow = st.list.find(x => x.terrain === 'meadow' && !x.b && !x.flooded && !x.river);
+  check(!S.canWork(st, 'irrigate', meadow).ok, 'irrigate: only bare, dry ground');
+  // a canal flows: it carries the river it was led from, and hands on what falls in it
+  const cn = st.list.find(
+    x =>
+      S.canWork(st, 'canal', x).ok && S.nbrs(st, x).some(n => n && n.river && !n.flooded && n.elev >= x.elev && S.riverAbove(st, n) >= 2),
+  );
+  if (cn) {
+    const src = S.nbrs(st, cn)
+      .filter(n => n && n.river && !n.flooded && n.elev >= cn.elev)
+      .sort((a, b) => S.riverAbove(st, b) - S.riverAbove(st, a))[0];
+    fill();
+    S.work(st, 'canal', cn);
+    check(
+      cn.river &&
+        cn.canal &&
+        cn.from === src.i &&
+        S.riverAbove(st, cn) === S.riverAbove(st, src) + 1 &&
+        S.wheelPower(st, cn) >= S.wheelPower(st, src),
+      `canal: it carries the river it was led from, so a wheel on it turns as strongly (${S.wheelPower(st, cn)} against ${S.wheelPower(st, src)})`,
+    );
+    const back = S.deserialize(S.serialize(st));
+    check(back.list[cn.i].from === cn.from && back.list[cn.i].down === cn.down, 'canal: its flow survives a save');
+  } else console.log('no place for a canal off a long river on this map');
+  // a sawmill on the water passes a quarter more to its camps
+  const camps = st.list.filter(x => S.canPlace(st, 'camp', x).ok),
+    pair = (() => {
+      for (const c of camps)
+        for (const m of S.nbrs(st, c)) if (m && S.canPlace(st, 'sawmill', m).ok && S.freshTiles(st, m).length) return [c, m];
+      return null;
+    })();
+  if (pair) {
+    const [c, m] = pair;
+    const sm = S.place(st, 'sawmill', m);
+    sm.out = 1;
+    check(
+      S.effect(st, 'camp', c, 1).pips.some(p => /\+25% a sawmill on the water beside it/.test(p.text)) &&
+        S.effect(st, 'sawmill', m, 1).pips.some(p => /on the water/.test(p.text) && !p.hint),
+      'rivers: a sawmill on the water passes a quarter more to its camps',
+    );
+  } else console.log('no camp beside a riverside sawmill spot on this map');
+  check(
+    /three tiles/.test(S.LANDWORK.irrigate.blurb) &&
+      S.WATER_REACH === 3 &&
+      /80 stone/.test(S.LANDWORK.level.blurb) &&
+      S.CUT.hill === 80 &&
+      /120 stone/.test(S.LANDWORK.level.blurb) &&
+      S.CUT.peak === 120 &&
+      /Automation/.test(S.LANDWORK.level.blurb) &&
+      S.CUT_PEAK === 'automation',
+    'words: the land works state their reach, their stone and their research',
+  );
+  console.log('land works checked');
+}
+// the tray: nine tabs, by what you are trying to do
+{
+  const fs = require('fs'),
+    view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
+    groups = eval('(' + /const CATS = (\{[\s\S]*?\n  \});/.exec(view)[1] + ')');
+  check(
+    Object.keys(groups).join() === 'Food,Town,Materials,Power,Fuel,Industry,Land,Ecology,Ship',
+    `tray: the tabs in order (${Object.keys(groups).join()})`,
+  );
+  check(
+    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 8 && groups.Ecology.length === 6,
+    `tray: no tab holds more than nine (${Object.entries(groups)
+      .map(([k, g]) => k + ' ' + g.length)
+      .join(', ')})`,
+  );
+  check(
+    groups.Ship.join() === 'bore,cryo,pad' &&
+      groups.Land.includes('pump') &&
+      groups.Food.includes('reef') &&
+      groups.Ecology.includes('capture') &&
+      groups.Ecology.includes('kelp'),
+    'tray: the bore is with the ship, the sea pump with the land, the reef with food, capture and kelp with ecology',
+  );
+  const lab = k => (S.DEFS[k] || S.LANDWORK[k]).short || (S.DEFS[k] || S.LANDWORK[k]).name;
+  check(
+    lab('factory') === 'Electronics' &&
+      lab('burner') === 'Steam engine' &&
+      lab('storehouse') === 'Storehouse' &&
+      lab('reclaim') === 'Fill marsh' &&
+      lab('level') === 'Cut down',
+    'tray: the renames',
+  );
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS,
