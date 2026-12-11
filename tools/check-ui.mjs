@@ -45,6 +45,8 @@ export default async function (p, expect) {
   const barH = await p.evaluate(() => document.getElementById('tools').offsetHeight);
   console.log('build bar height:', barH);
   expect(barH < 80, `the build bar is slim (${barH}px)`);
+  const topH = await p.evaluate(() => document.getElementById('stores').offsetHeight);
+  expect(topH < 70, `the top bar is slim: one row, or two once there are many stocks (${topH}px)`);
   await shot('1-island');
 
   // point at the lab's !
@@ -74,13 +76,15 @@ export default async function (p, expect) {
   await p.waitForTimeout(300);
   const glance = await p.evaluate(() => ({
     text: document.getElementById('insp').innerText,
-    cells: [...document.querySelectorAll('#insp .glance .caps')].map(x => x.textContent),
+    dots: (document.querySelector('#insp h2 .lvl') || {}).textContent || '',
+    crew: !!document.querySelector('#insp .glance .crew'),
     raze: !!document.querySelector('#insp button.raze'),
     det: !!document.querySelector('#insp .idet'),
     h: document.getElementById('insp').offsetHeight,
   }));
   console.log('glance:', glance.text.replace(/\n+/g, ' / '), glance.h + 'px');
-  expect(glance.cells.join() === 'Level,Crew,Output', `level, crew and output at a glance (${glance.cells.join()})`);
+  expect(/^[◆◇]+$/.test(glance.dots) && glance.crew && /\/min/.test(glance.text), `level as dots, crew and output at a glance (${glance.dots})`);
+  expect(glance.h < 215, `the inspector is compact, even with a problem line (${glance.h}px)`);
   expect(glance.raze && !glance.det, 'take it down is a button, and the details start hidden');
   expect(/left/.test(glance.text) && /empty in/.test(glance.text), 'a mine says how much is left and when it empties');
   await shot('3-glance');

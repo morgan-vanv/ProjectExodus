@@ -2285,9 +2285,9 @@
     }
     const mw = moodWord(st.mood);
     $('sPop').innerHTML =
-      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
+      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
     $('stPop').title =
-      `${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
+      `${pop} colonists, rooms for ${st.house}.\n${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
       st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') +
       `\n${st.idle} without work` +
       (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
@@ -2311,10 +2311,12 @@
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
     $('sPow').innerHTML =
-      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small> of ${Math.round(p.supply)} used</small>`;
-    $('stPow').title = p.grid
+      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small>/${Math.round(p.supply)}</small>`;
+    $('stPow').title =
+      `${Math.round(p.used)} power in use of ${Math.round(p.supply)} made. ` +
+      (p.grid
       ? 'The grid carries power to every site.'
-      : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.';
+      : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
       canTech = S.canResearchAny(st);
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
@@ -2722,6 +2724,24 @@
   }
   // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
   const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
+  // what a building or land work gives, in a few words
+  function givesText(ty) {
+    const d = DEFS[ty];
+    if (d) {
+      if (ty === 'habitat') return 'Rooms for colonists';
+      if (S.SOURCES.includes(ty)) return 'Power';
+      if (ty === 'substation') return 'Carries power further';
+      if (ty === 'storehouse') return 'Room in the stores';
+      if (ty === 'capture') return 'Cools the world';
+      if (ty === 'pad') return 'Builds the ship';
+      if (d.out) {
+        const ins = Object.keys(d.inp || {}).map(r => RES[r].name.toLowerCase());
+        return RES[d.out].name + (ins.length ? ` from ${ins.join(' and ')}` : '');
+      }
+    }
+    const b = (LW[ty] || d).blurb || '';
+    return b.split(/(?<=\.)\s/)[0].replace(/\.$/, '');
+  }
   function syncToolCard() {
     const ty = cardFor || tool,
       el = $('toolCard');
@@ -2732,37 +2752,17 @@
       }
       return;
     }
+    // three lines only: what it costs, what it gives, what it likes beside it
     const lw = LW[ty],
       d = DEFS[ty],
-      cost = lw ? lw.cost : S.placeCost(st, ty),
-      held = (tool === ty && !cardFor) || tool === ty;
-    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
-    if (d) {
-      const facts = [];
-      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
-      if (d.need)
-        facts.push(
-          `<span class="pwf"><i>ϟ power</i> ${d.needBy ? (d.needBy.filter(x => x).length < d.needBy.length ? d.needBy.map(x => x || 'none').join(', ') + ' by level' : d.needBy.join(', ') + ' by level') : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}, from a source or substation in reach</span>`,
-        );
-      if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
-      if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
-      const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
-      if (likes.length)
-        h += `<div class="tcl"><i>beside</i>${likes
-          .slice(0, 5)
-          .map(
-            x =>
-              `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
-          )
-          .join('')}</div>`;
-      const F = S.FAMILIES[S.FAM_OF[ty]];
-      for (const { c, i } of S.chainsOf(ty))
-        h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
-      if (F)
-        h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
-    }
-    if (held)
-      h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
+      cost = lw ? lw.cost : S.placeCost(st, ty);
+    let h = `<div class="tcr"><b>${lw ? lw.name : d.name}</b>${costHtml(cost)}</div><div class="tcr"><i>gives</i>${esc(givesText(ty))}</div>`;
+    const likes = d ? (S.LIKES[ty] || []).filter(x => open(x.of) && x.pct > 0).sort((a, b) => b.pct - a.pct) : [];
+    if (likes.length)
+      h += `<div class="tcr"><i>beside</i>${likes
+        .slice(0, 3)
+        .map(x => `<span class="good">${x.of === ty ? 'another' : lname(x.of)} +${Math.round(x.pct * S.ADJ)}%</span>`)
+        .join(' ')}</div>`;
     if (h !== sigTCard) {
       sigTCard = h;
       el.innerHTML = h;
@@ -3572,7 +3572,7 @@
     if (S.SOURCES.includes(b.type)) return { v: Math.round(b.pcap || 0), u: 'power' };
     if (!d.out || b.type === 'pad' || b.type === 'capture') return null;
     const m = e.val * (b.out || 0) * S.vetBonus(st, b) * S.outMult(st, b.type) * 60;
-    return { v: m < 10 ? +m.toFixed(1) : Math.round(m), u: `${RES[d.out].name.toLowerCase()} a minute` };
+    return { v: m < 10 ? +m.toFixed(1) : Math.round(m), u: `${RES[d.out].name.toLowerCase()}/min` };
   }
   const problemTip = (b, P) =>
     `<b>${esc(DEFS[b.type].name)}</b><p class="ptitle ${P.kind}"><i>!</i>${esc(P.title)}</p><p class="pfix"><span class="caps">Fix</span>${esc(P.fix)}</p>`;
@@ -3671,34 +3671,31 @@
         top = S.topLevel(st, b),
         P = problem(b),
         o = outputOf(b);
-      // at a glance: level, crew, output, and what is wrong in one line. Everything else waits behind Details.
-      h += `<h2>${S.nameOf(b)}</h2>`;
+      // at a glance: level as dots, then crew and output on one line, and what is wrong in one line. The rest waits behind Details.
+      h += `<h2>${S.nameOf(b)} <span class="lvl" title="Level ${b.level} of ${top}">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, top - b.level))}</span></h2>`;
       if (P) h += `<p class="pline ${P.kind}"><i>!</i>${esc(P.title)}</p>`;
-      h +=
-        `<div class="glance"><div><span class="caps">Level</span><b class="num">${b.level}<small>/${top}</small></b></div>` +
-        (d.jobs
-          ? `<div><span class="caps">Crew</span><span class="crew"><button class="step" data-a="less" aria-label="Fewer workers">−</button><b class="num">${b.workers}<small>/${b.cap}</small></b><button class="step" data-a="more" aria-label="More workers">+</button></span></div>`
-          : '') +
-        (o ? `<div><span class="caps">Output</span><b class="num">${o.v}</b><small>${o.u}</small></div>` : '') +
-        '</div>';
+      const bits = [];
+      if (d.jobs)
+        bits.push(
+          `<span class="crew"><span class="caps">Crew</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><b class="num">${b.workers}/${b.cap}</b><button class="step" data-a="more" aria-label="More workers">+</button></span>`,
+        );
+      if (o) bits.push(`<span><b class="num">${o.v}</b> ${o.u}</span>`);
+      if (bits.length) h += `<div class="glance">${bits.join('')}</div>`;
       if (!o && !P) h += `<p class="dim gl">${describe(b)}</p>`;
       if (S.DRAINS.includes(b.type)) {
         const left = drainLeft(b);
-        h += `<p class="oreline${left < LOW_SECS ? ' warnc' : ''}">${Math.round(t.ore)} ${RES[d.out].name.toLowerCase()} left${left < 1e8 ? ` · empty in about ${fmtT(left)}` : ''}</p>`;
+        h += `<p class="oreline${left < LOW_SECS ? ' warnc' : ''}">${Math.round(t.ore)} ${RES[d.out].name.toLowerCase()} left${left < 1e8 ? ` · empty in ${fmtT(left)}` : ''}</p>`;
       }
-      {
-        const u = S.canUpgrade(st, t);
-        h +=
-          b.level >= top
-            ? ''
-            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
-                const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
-                  z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
-                return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
-              })()}</button>`;
+      if (b.level < top) {
+        const u = S.canUpgrade(st, t),
+          a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
+          z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential),
+          unit = DEFS[b.type].out && !S.SOURCES.includes(b.type) && b.type !== 'habitat' ? '/min' : ' ' + yieldUnit(b.type);
+        h += `<button class="build up1${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}"><span>${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`}</span>${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${a && z && a !== z ? `<small class="good">→ ${z}${unit}</small>` : ''}</button>`;
       }
-      const refund = S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])));
-      h += `<div class="ifoot"><button class="dtog${showDetails ? ' on' : ''}" data-a="det" aria-expanded="${showDetails}">${showDetails ? '▾ Hide details' : '▸ Details hidden'}<kbd>Tab</kbd></button><button class="raze" data-a="raze" title="${b.type === 'pad' ? 'The ship goes with the pad.' : 'Gives back part of what it cost.'}">Take it down${refund ? `<span class="num">+${refund}</span>` : ''}</button></div>`;
+      const back = Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)]).filter(x => x[1] > 0)),
+        refund = Object.keys(back).length ? costHtml(back) : '';
+      h += `<div class="ifoot"><button class="dtog${showDetails ? ' on' : ''}" data-a="det" aria-expanded="${showDetails}" title="Tab">${showDetails ? '▾ Hide details' : '▸ Details hidden'}</button><button class="raze" data-a="raze" title="${b.type === 'pad' ? 'The ship goes with the pad.' : 'Gives back part of what it cost.'}">Take it down${refund ? ` <span class="back">+${refund}</span>` : ''}</button></div>`;
       if (!showDetails) {
         if (soft && (el.dataset.h === h || inspHover)) return;
         el.dataset.h = h;
