@@ -78,6 +78,22 @@
     pad: { name: 'Launch pad', cost: { stone: 150, steel: 120 }, jobs: 24, need: 3, on: ['hill'], tech: 'rocketry', unique: true, blurb: 'High ground only. Its crew hauls stock into the ship and assembles it.' },
   };
   const BUILD_ORDER = ['boat', 'well', 'rig', 'habitat', 'farm', 'pasture', 'dock', 'camp', 'wheel', 'lab', 'storehouse', 'pub', 'sawmill', 'greenhouse', 'substation', 'tidal', 'dam', 'kiln', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'turbine', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
+  // Chains: a line of production, each step beside the one before it. Every site in a chain makes half as much again for each other step it is joined to, so the full row is worth far more than its parts. Order matters; only sites that touch count.
+  const CHAINS = [
+    { name: 'ore to electronics', steps: [['mine'], ['smelter', 'arc'], ['factory']] },
+    { name: 'timber to charcoal', steps: [['camp', 'plantation', 'grove'], ['sawmill'], ['kiln']] },
+    { name: 'crude to power', steps: [['well', 'rig'], ['refinery'], ['oilplant']] },
+    { name: 'helium to the pad', steps: [['bore'], ['cryo'], ['pad']] },
+    { name: 'uranium to the reactor', steps: [['umine'], ['reactor']] },
+  ];
+  const CHAIN_PCT = 50;
+  const chainsOf = type => CHAINS.map(c => ({ c, i: c.steps.findIndex(g => g.includes(type)) })).filter(x => x.i >= 0);
+  // the steps of a chain joined to this tile, walking a step at a time through sites that touch
+  function chainAt(st, tile, type, c, i) {
+    const walk = dir => { const found = []; let layer = [tile]; for (let k = i + dir; k >= 0 && k < c.steps.length; k += dir) { const next = []; for (const t of layer) for (const n of nbrs(st, t)) if (n && n.b && !n.flooded && c.steps[k].includes(n.b.type) && !(DEFS[n.b.type].service && !(n.b.out > 0)) && !next.includes(n)) next.push(n); if (!next.length) break; found.push(...next); layer = next; } return found; };
+    const up = walk(-1), down = walk(1), steps = new Set([i]); for (const n of up.concat(down)) steps.add(c.steps.findIndex(g => g.includes(n.b.type)));
+    return { len: steps.size, tiles: up.concat(down) };
+  }
   const DIGS = ['quarry', 'mine', 'pit', 'bore', 'umine']; // sites that work rock: one beside another takes the rock the other would have had
   const SOURCES = ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion'];
   const FIRE = { burner: { p: 8, f: 0.05 }, oilplant: { p: 20, f: 0.12 } }; // engines that burn fuel: power a level, fuel a second a level
@@ -101,15 +117,10 @@
     ['boat', 'dock', 33, 'lands its catch at the dock', 'boats landing their catch'],
     ['boat', 'boat', 25, 'boats working together'],
     ['camp', 'kiln', 33, 'a kiln to take the offcuts', 'timber from the camp next door'],
-    ['camp', 'sawmill', 100, 'a working sawmill'], ['plantation', 'sawmill', 100, 'a working sawmill'], ['grove', 'sawmill', 100, 'a working sawmill'], ['plantation', 'camp', 25, 'cutters next door'], ['plantation', 'plantation', 25, 'rows together'], ['grove', 'grove', 25, 'groves together'], ['kiln', 'sawmill', 25, 'offcuts from a working sawmill'],
-    ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'],
-    ['mine', 'arc', 33, 'a furnace at the pithead', 'ore straight from the mine'],
+    ['camp', 'sawmill', 100, 'a working sawmill'], ['plantation', 'sawmill', 100, 'a working sawmill'], ['grove', 'sawmill', 100, 'a working sawmill'], ['plantation', 'camp', 25, 'cutters next door'], ['plantation', 'plantation', 25, 'rows together'], ['grove', 'grove', 25, 'groves together'],
     ['smelter', 'kiln', 25, 'fuel made next door', 'a smelter to feed'],
     ['smelter', 'pit', 25, 'fuel dug next door', 'a smelter to feed'],
-    ['factory', 'smelter', 33, 'steel from next door', 'a works to take the steel'],
     ['factory', 'lab', 33, 'a lab next door', 'instruments from the works'],
-    ['well', 'refinery', 33, 'piped straight to the refinery', 'crude piped straight in'],
-    ['bore', 'cryo', 33, 'piped straight to the plant', 'helium piped straight in'],
     ['cryo', 'refinery', 25, 'fuel made next door'], ['cryo', 'pit', 25, 'fuel made next door'], ['cryo', 'kiln', 25, 'fuel made next door'], ['cryo', 'still', 25, 'fuel made next door'],
     ['lab', 'lab', 50, 'labs together'],
     ['lab', 'habitat', 25, 'minds nearby'],
@@ -788,6 +799,7 @@
       pips.push({ good: true, text: `level ${tile.elev} ground` });
     }
     // what this kind of site likes beside it; likes with the same wording are counted together
+    for (const { c, i } of chainsOf(type)) { const ch = chainAt(st, tile, type, c, i); if (ch.len > 1) { add(CHAIN_PCT * (ch.len - 1), `a chain of ${ch.len}, ${c.name}${ch.len < c.steps.length ? ` (${c.steps.length - ch.len} more step${c.steps.length - ch.len > 1 ? 's' : ''} to finish it)` : ''}`, ch.tiles); } else if (DEFS[type].out || type === 'pad') pips.push({ good: true, hint: true, text: `starts a chain, ${c.name}: put ${i > 0 ? DEFS[c.steps[i - 1][0]].name.toLowerCase() : DEFS[c.steps[i + 1][0]].name.toLowerCase()} beside it` }); }
     if (type !== 'habitat') { const byText = new Map(); for (const l of LIKES[type] || []) byText.set(l.text, { pct: l.pct, list: (byText.get(l.text) || { list: [] }).list.concat(of(l.of).filter(n => !DEFS[n.b.type].service || n.b.out > 0)) }); for (const [text, g] of byText) per(g.list, g.pct, text); }
     if (producer && type !== 'lab' && has(st, 'schooling')) per(of('lab'), 25, 'a lab beside it, teaching');
     if (DEFS[type].jobs && type !== 'pub') per(of('pub').filter(n => n.b.out > 0 || !n.b.tile), PUB.lift, 'a pub beside it');
@@ -832,6 +844,7 @@
   // What placing a site here would do to the sites already beside it: [{ i, pct }]
   function ripple(st, type, tile, level) {
     const around = nbrs(st, tile).filter(n => n && n.b && !n.flooded);
+    for (const { c } of chainsOf(type)) for (const n of nbrs(st, tile)) if (n && n.b && !n.flooded && c.steps.some(g => g.includes(n.b.type))) for (const m of nbrs(st, n)) if (m && m !== tile && m.b && !m.flooded && !around.includes(m) && c.steps.some(g => g.includes(m.b.type))) around.push(m);
     for (const h of hubsNear(st, tile)) for (const f of linkedBy(st, h)) if (f && f !== tile && f.b && !f.flooded && !around.includes(f)) around.push(f);
     const reach = clusterAt(st, tile, type); if (reach) for (const f of reach.tiles) if (f !== tile && f.b && !around.includes(f)) around.push(f);
     const before = around.map(n => effect(st, n.b.type, n, n.b.level).val);
@@ -1759,6 +1772,6 @@
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
     warming, seaTarget, activeBuffs, outMult, vetBonus, recompute, optCost, optNote, big, dilemmaCost, whyNotDilemma, resolveDilemma,
-    LEVELUP, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
+    LEVELUP, CHAINS, CHAIN_PCT, chainsOf, chainAt, ADJ, HUB, CLUSTER_X, BASE, CLEAR, eatRate, powerNeed, PAIRS, LIKES, FAMILIES, FAM_OF, CLUSTER_AT, clusterAt, commission, padBusy, compFunded, compState, shipReady, readiness, roles, launch, serialize, deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

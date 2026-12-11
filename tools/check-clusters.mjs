@@ -6,9 +6,9 @@ export default async function (p) {
   const pt = await p.evaluate(() => {
     const T = window.__tidefall, { st, S } = T;
     for (const k of Object.keys(st.res)) st.res[k] = 280; for (const id of Object.keys(S.TECH)) st.tech[id] = true; st.pop = 40;
-    const grow = (ty, n) => { const start = st.list.find(t => S.canPlace(st, ty, t).ok && S.nbrs(st, t).filter(m => m && S.canPlace(st, ty, m).ok).length >= 3); const got = [start]; S.place(st, ty, start); while (got.length < n) { const nx = got.flatMap(g => S.nbrs(st, g)).find(m => m && S.canPlace(st, ty, m).ok); if (!nx) break; S.place(st, ty, nx); got.push(nx); } return got; };
+    const fill = () => { for (const k of Object.keys(st.res)) st.res[k] = 3000; }; const grow = (ty, n) => { fill(); const start = st.list.find(t => S.canPlace(st, ty, t).ok && S.nbrs(st, t).filter(m => m && S.canPlace(st, ty, m).ok).length >= 3); const got = [start]; S.place(st, ty, start); while (got.length < n) { const nx = got.flatMap(g => S.nbrs(st, g)).find(m => m && S.canPlace(st, ty, m).ok); if (!nx) break; S.place(st, ty, nx); got.push(nx); fill(); } return got; };
     grow('farm', 5); const labs = grow('lab', 2); grow('habitat', 3);
-    T.setTool('lab'); const spot = labs.flatMap(g => S.nbrs(st, g)).find(m => m && S.canPlace(st, 'lab', m).ok); return T.screen(spot);
+    fill(); T.setTool('lab'); const spot = labs.flatMap(g => S.nbrs(st, g)).find(m => m && S.canPlace(st, 'lab', m).ok); return T.screen(spot);
   });
   await p.waitForTimeout(600); await p.mouse.move(pt[0], pt[1]); await p.mouse.move(pt[0] + 1, pt[1] + 1); await p.waitForTimeout(500); await shot('place');
   console.log('placing the third lab:', (await p.evaluate(() => document.getElementById('tip').innerText)).replace(/\n+/g, ' / ').slice(0, 330));

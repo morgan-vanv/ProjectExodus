@@ -968,6 +968,7 @@
       const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
       if (likes.length) h += `<div class="tcl"><i>beside</i>${likes.slice(0, 5).map(x => `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`).join('')}</div>`;
       const F = S.FAMILIES[S.FAM_OF[ty]];
+      for (const { c, i } of S.chainsOf(ty)) h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
       if (F) h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
     }
     if (held) h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
@@ -1444,7 +1445,8 @@
       h += `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>`
         + F.tiers.map((t, i) => `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`).join('') + '</tr>';
     }
-    h += '</tbody></table><div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour, and half as much again on top. Bonuses stack without limit.</p><div class="pairs">';
+    h += '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' + S.CHAIN_PCT + '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' + S.CHAINS.map(c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`).join('') + '</tbody></table>';
+    h += '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour, and half as much again on top. Bonuses stack without limit.</p><div class="pairs">';
     const seen = new Set();
     for (const [a, b, pct, ta, tb] of S.PAIRS) {
       if (!open(a) || !open(b)) continue;
