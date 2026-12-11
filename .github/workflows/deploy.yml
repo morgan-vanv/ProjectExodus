@@ -1,5 +1,12 @@
 name: Deploy to GitHub Pages
 
+# The live game is built from main. The two test branches are built beside it:
+#   /            main
+#   /morgan/     morgan-cooking
+#   /charles/    charles-cooking
+# A push to main deploys everything. A push to a test branch asks this workflow to run again (see preview.yml),
+# so the deploy itself always runs from main, which is the only branch the Pages environment accepts.
+
 on:
   push:
     branches: [main]
@@ -19,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -33,6 +42,25 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # A test branch that is missing, or does not build, gets a page saying so. It never stops the live game deploying.
+      - name: Build the test branches
+        run: |
+          for pair in morgan:morgan-cooking charles:charles-cooking; do
+            name=${pair%%:*}; branch=${pair##*:}; out="$PWD/dist/$name"; mkdir -p "$out"
+            note() { printf '<!doctype html><meta charset="utf-8"><title>Tidefall: %s</title><body style="font:16px/1.5 system-ui;margin:3em;max-width:40em"><h1>%s</h1><p>%s</p><p><a href="../">The live game</a></p>' "$branch" "$branch" "$1" > "$out/index.html"; }
+            if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then note "This branch does not exist yet."; continue; fi
+            rm -rf "/tmp/$name" && git clone --quiet --depth 1 --branch "$branch" "https://github.com/${{ github.repository }}.git" "/tmp/$name"
+            sha=$(git -C "/tmp/$name" rev-parse --short HEAD)
+            if (cd "/tmp/$name" && { if [ -f package-lock.json ]; then npm ci --silent; else npm install --silent; fi; } && npm run build --silent) > "/tmp/$name.log" 2>&1 && [ -f "/tmp/$name/dist/index.html" ]; then
+              cp -r "/tmp/$name/dist/." "$out/"; echo "$branch at $sha built into /$name/"
+              # the three builds share one site, so a test build keeps its saves under its own name and says what it is in the tab
+              sed -i "s/'tidefall-/'tidefall-$name-/g; s|<title>|<title>[$branch $sha] |" "$out"/*.html
+              (cd "/tmp/$name" && npm test > /dev/null 2>&1) && echo "$branch: rules test passes" || echo "::warning::$branch at $sha: the rules test fails (the preview is deployed anyway)"
+            else
+              note "The build of $sha failed. See the workflow log."; echo "::warning::$branch at $sha did not build"; tail -20 "/tmp/$name.log" || true
+            fi
+          done
 
       - uses: actions/upload-pages-artifact@v3
         with:
