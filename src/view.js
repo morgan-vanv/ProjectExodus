@@ -25,6 +25,7 @@
     burner: 'M13 2 5 14h6l-1 8 8-12h-6Z',
     turbine: 'M12 12v9M12 12V3M12 12l8 4M12 12l-8 4',
     storehouse: 'M3 10 12 4l9 6v10H3Z M8 20v-6h8v6M8 17h8',
+    station: 'M2 20h20M5 20v-9h14v9M3 11l9-6 9 6M9 20v-5h6v5M12 8v0M5 23h2M10 23h4M17 23h2',
     lab: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3',
     refinery: 'M4 20V9h5v11M11 20V5h4v15M17 20V12h3v8M3 20h18M13 2v3',
     still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6',
@@ -1033,6 +1034,15 @@
       v.spin.position.set(-0.36, 0.2, 0.1);
       g.add(v.spin);
       part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+    } else if (ty === 'station') {
+      part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
+      part(g, 'box', 0xd9c9a3, 0.5, 0.26, 0.3, -0.16, 0.2, 0.06);
+      part(g, 'roof', 0x8c3b2e, 0.44, 0.18, 0.3, -0.16, 0.42, 0.06);
+      for (const x of [0.2, 0.44]) part(g, 'box', 0x4a3524, 0.03, 0.3, 0.03, x, 0.22, 0.26);
+      part(g, 'box', 0x8c3b2e, 0.4, 0.03, 0.3, 0.32, 0.38, 0.14); // the canopy
+      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.16, 0.22, 0.215);
+      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.2);
+      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.34);
     } else if (ty === 'substation') {
       part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
       part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0);
@@ -1995,9 +2005,123 @@
     cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 }));
     world.add(cableObj);
   }
+  // ---------- track that is working: lit rails with a light running along them, and a small celebration when a line first opens ----------
+  let railSig = null,
+    railGlow = [],
+    railWorld = null;
+  const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
+  function syncRail() {
+    if (!world) return;
+    const lines = S.liveTrack(st),
+      ids = lines.map(
+        l =>
+          l.tiles
+            .map(t => t.i)
+            .sort((a, b) => a - b)
+            .join('.') +
+          (l.people ? 'p' : '') +
+          (l.goods ? 'g' : '') +
+          l.stations.length +
+          l.wares.length,
+      ),
+      sig = ids.join('|');
+    const first = railWorld !== world; // a game just loaded or begun: draw what is there, and celebrate nothing
+    if (sig === railSig && !first) return;
+    const before = new Set(first || railSig === null ? ids : railSig.split('|'));
+    railSig = sig;
+    railWorld = world;
+    for (const o of railGlow) if (o.m.parent) o.m.parent.remove(o.m);
+    railGlow = [];
+    lines.forEach((l, k) => {
+      const len = Math.max(1, ...l.tiles.map(t => t.d));
+      for (const { i, d } of l.tiles) {
+        const t = st.list[i],
+          grp = new THREE.Group();
+        grp.position.set(t.x, topY(t) + 0.075, t.z);
+        const mat = railMat();
+        for (const x of [-0.14, 0.14]) {
+          const m = new THREE.Mesh(GEO.box, mat);
+          m.scale.set(0.05, 0.02, 1.2);
+          m.position.x = x;
+          m.castShadow = false;
+          m.renderOrder = 4;
+          grp.add(m);
+        }
+        world.add(grp);
+        railGlow.push({ m: grp, mat, d, len });
+      }
+      if (!before.has(ids[k])) {
+        // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
+        const far = len * 0.07;
+        for (const { i, d } of l.tiles) pulse(st.list[i], 0xffd58a, d * 0.07);
+        snd('research');
+        l.stations.forEach((b, n) => {
+          pulse(b.tile, 0xffcf86, far + 0.1);
+          pulse(b.tile, 0xffcf86, far + 0.3);
+          floater(b.tile, n ? 'Joined' : `Line open: ${l.stations.length} stations`, 'good', far + 0.1 + n * 0.12);
+        });
+        l.wares.forEach((w, n) => {
+          pulse(w, 0xffcf86, far + 0.1);
+          floater(w, n ? 'Joined' : `Warehouses joined ×${+S.network(st, w).link.toFixed(2)}`, 'good', far + 0.1 + n * 0.12);
+        });
+        if (l.people) {
+          let k2 = 0;
+          for (const b of st.bld) {
+            if (k2 >= 10 || !S.commutes(b.type)) continue;
+            const c = S.commute(st, b.type, b.tile, b.level);
+            if (c.homes.some(o => o.by === 'rail')) floater(b.tile, `⌂ by rail ${Math.round(c.x * 100)}%`, 'good', far + 0.5 + k2++ * 0.1);
+          }
+        }
+      }
+    });
+  }
+  // the light that runs along working track: each tile brightens in turn
+  function animRail(time) {
+    for (const o of railGlow) {
+      const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
+      o.mat.opacity = 0.22 + 0.78 * w * w * w;
+    }
+  }
+  // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
+  const powerBadges = new Map();
+  const POWER_TOOLS = () => !!tool && !LW[tool] && (S.SOURCES.includes(tool) || tool === 'substation' || !!DEFS[tool].need);
+  function syncPower() {
+    const all = POWER_TOOLS() || (sel && sel.b && (S.SOURCES.includes(sel.b.type) || sel.b.type === 'substation')),
+      keep = new Set();
+    if (started)
+      for (const b of st.bld) {
+        const need = b.pneed || 0,
+          short = b.status === 'unplugged' || b.status === 'nopower';
+        if (!(short || (all && need > 0))) continue;
+        keep.add(b.id);
+        let el = powerBadges.get(b.id);
+        if (!el) {
+          el = document.createElement('div');
+          $('labels').appendChild(el);
+          powerBadges.set(b.id, el);
+          el._b = b;
+        }
+        const cls = 'pbadge ' + (b.status === 'unplugged' ? 'off' : b.status === 'nopower' ? 'low' : 'ok'),
+          want = S.powerNeed(b.type, b.level),
+          text =
+            b.status === 'unplugged' ? `ϟ needs ${want}` : b.status === 'nopower' ? `ϟ ${Math.floor(b.pgot || 0)} of ${want}` : `ϟ ${want}`;
+        if (el.className !== cls) el.className = cls;
+        if (el.textContent !== text) el.textContent = text;
+      }
+    for (const [id, el] of powerBadges)
+      if (!keep.has(id)) {
+        el.remove();
+        powerBadges.delete(id);
+      }
+  }
+  function placePower() {
+    for (const el of powerBadges.values()) place2d(el, el._b.tile.x, topY(el._b.tile) + 1.05, el._b.tile.z);
+  }
   function hud(force) {
     scoreWindow();
     syncCables();
+    syncRail();
+    syncPower();
     const p = st.power,
       w = st.warmInfo || S.warming(st),
       W = st.warm,
@@ -2349,7 +2473,7 @@
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   const CATS = {
     Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail'],
+    Town: ['habitat', 'lab', 'pub', 'storehouse', 'rail', 'station'],
     Materials: ['camp', 'sawmill', 'plantation', 'grove', 'quarry', 'mine', 'bore', 'umine'],
     Power: ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation'],
     Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
@@ -2380,7 +2504,7 @@
         .map(ty => {
           const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
           const isNew = fresh && techOf(ty) === fresh;
-          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span></button>`;
+          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
         })
         .join('') +
       '</div>';
@@ -2440,7 +2564,7 @@
       if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
       if (d.need)
         facts.push(
-          `<span><i>power</i> ${d.needBy ? d.needBy.join(', ') + ' by level' : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}</span>`,
+          `<span class="pwf"><i>ϟ power</i> ${d.needBy ? (d.needBy.filter(x => x).length < d.needBy.length ? d.needBy.map(x => x || 'none').join(', ') + ' by level' : d.needBy.join(', ') + ' by level') : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}, from a source or substation in reach</span>`,
         );
       if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
       if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
@@ -2588,7 +2712,7 @@
           }),
         ),
         whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
-      const x = ef.x || { neighbours: 1, hub: 1, cluster: 1 };
+      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
         t,
@@ -2653,12 +2777,20 @@
       if (!d.same && d.own > 0) {
         if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
-        if (d.chain > 1) marks.push(`<i class="mk${d.whole ? ' whole' : ''}" title="chain">${'●'.repeat(d.chain)}</i>`);
+        if (d.x.commute < 0.999 && d.x.commute > S.WALK.floor + 0.001)
+          marks.push(
+            `<i class="mw" title="share of the work done: only part of the crew can live within reach">⌂${Math.round(d.x.commute * 100)}%</i>`,
+          ); // a tile with no homes in reach at all is dimmed instead, so the map is not covered in the same warning
       }
       if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
       const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '');
+      const cls =
+        'lab ' +
+        d.rank +
+        (d.ok ? '' : ' poor') +
+        (marks.length ? ' rich' : '') +
+        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -3002,6 +3134,12 @@
         return b.out > 0
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
           : `Not sawing. It lifts nothing without a crew.${short}`;
+      case 'station': {
+        const n = S.lineOf(st, b).length;
+        return n > 1
+          ? `On a line of ${n} stations. Homes within ${S.stationReach(st)} tiles of any of them count as beside the sites within ${S.stationReach(st)} tiles of any other.`
+          : `No other station on its track yet. Lay track from here to another station, and the homes around one count as beside the sites around the other.`;
+      }
       case 'substation': {
         const cap = S.SUB_CAP[b.level - 1],
           used = cap - (b.thru === undefined ? cap : b.thru);
@@ -3149,6 +3287,16 @@
       const d = DEFS[b.type],
         e = S.effect(st, b.type, t, b.level);
       h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
+      if (S.powerNeed(b.type, b.level) > 0) {
+        const want = S.powerNeed(b.type, b.level),
+          from = [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))];
+        h +=
+          b.status === 'unplugged'
+            ? '' // its description already says so, and what to do
+            : b.status === 'nopower'
+              ? `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`
+              : `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`;
+      }
       if (d.jobs && b.workers > 0)
         h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
       h += `<p class="dim">${when}</p>`;
@@ -4305,6 +4453,8 @@
     placeInsp();
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
+    animRail(time);
+    placePower();
     for (const el of cluLabels) {
       let x = 0,
         z = 0,

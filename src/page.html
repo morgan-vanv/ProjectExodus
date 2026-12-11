@@ -234,7 +234,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .lab{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}.lab b{font-weight:inherit}
 .lab span{display:flex;gap:3px;font-size:9.500px;font-weight:600;margin-top:1px;white-space:nowrap}.lab i{font-style:normal}
 .lab.rich{opacity:1;background:rgba(16,13,11,.82);padding:2px 6px 3px;border-color:rgba(241,228,200,.28)}
-.lab .mh{color:#ffd58a}.lab .mc{color:#d9c3ff}.lab .mk{color:#9fd8ff;letter-spacing:-1px}.lab .mk.whole{color:#ffe07a}.lab .mu{color:#9be08a}.lab .md{color:#ff9a8a}
+.lab .mh{color:#ffd58a}.lab .mc{color:#d9c3ff}.lab .mk{color:#9fd8ff;letter-spacing:-1px}.lab .mk.whole{color:#ffe07a}.lab.far{opacity:.42}.lab.far.best,.lab.far.good{opacity:.75}.lab .mw{color:#ff9a8a}.lab.best .mw{color:#a01f10}.lab .mu{color:#9be08a}.lab .md{color:#ff9a8a}
 .lab.best.rich{background:var(--amber-hi)}.lab.best .mh,.lab.best .mc,.lab.best .mk,.lab.best .mu{color:#3a2408}.lab.best .md{color:#a01f10}
 .lab.best b{font-size:15px}.lab.good b{font-size:13px}
 #mapCards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}@media(max-width:760px){#mapCards{grid-template-columns:repeat(2,1fr)}}
@@ -295,6 +295,12 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px;font-size:14.5px}@media(max-width:760px){.pairs{grid-template-columns:1fr}}
 .mark{position:absolute;left:0;top:0;color:#ffcf86;font-size:24px;line-height:1;text-shadow:0 0 10px #e8a33d,0 2px 3px #000;pointer-events:none}
 .chipf{font:700 12px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(16,13,11,.9)}.chipf.good{color:var(--good);border:1px solid var(--good)}.chipf.bad{color:var(--bad);border:1px solid var(--bad)}
+.pbadge{font:700 11.5px var(--mono);padding:1px 6px;border-radius:9px;border:1px solid;white-space:nowrap;background:rgba(16,13,11,.86);pointer-events:none}
+.pbadge.ok{color:#ffe07a;border-color:rgba(255,224,122,.55)}.pbadge.low{color:#ffb35c;border-color:#ffb35c;animation:pb 1.2s ease-in-out infinite}.pbadge.off{color:#fff;background:#b3261e;border-color:#ff8a78;animation:pb .8s ease-in-out infinite}
+@keyframes pb{50%{box-shadow:0 0 0 4px rgba(255,138,120,.28)}}
+.tool{position:relative}.tool .pw{position:absolute;top:4px;right:6px;font:700 10.5px var(--mono);font-style:normal;color:#ffe07a}
+.tcf .pwf{color:#ffe07a}.tcf .pwf i{color:#ffe07a}
+.pwline{font-size:14.500px;margin:4px 0}.pwline.ok{color:#ffe07a}.pwline.low{color:#ffb35c}.pwline.off{color:#ff8a78;font-weight:500}
 .floatf{font:700 15px var(--mono);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8);color:var(--amber-hi)}.floatf.good{color:var(--good)}.floatf.bad{color:var(--bad)}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 #tools{flex-direction:column;align-items:center;gap:4px}
@@ -403,6 +409,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
   <p><b>Pick a building, then read the island.</b> Every spot shows what the site would make there, and under the number, why: ×n for a storehouse, ◆ for a cluster, dots for a chain, ▲ and ▼ for neighbours it would lift or hurt. The best spots for the whole colony glow. Hover for the detail. Click a site you already have with the same tool to add a level.</p>
   <p><b>Buildings take only what grows back.</b> A foresters camp, pasture, dock or farm lasts for ever and gives a steady trickle. For a lot at once, click the tile and take it by hand: fell the stand, take the herd, fish out the shoal, strip the vein. It is gone for good. Ore is finite either way, and industry fouls the ground and water below it.</p>
   <p><b>Power reaches only the sites right beside its source.</b> A substation carries it further. <b>Three things multiply each other:</b> good neighbours, a storehouse touching the site, and a cluster of three or five of one family. <b>A chain</b> is a row of production, each step touching the one before, and every step in it makes more. A site on its own is weak; the Clusters button lists what goes with what.</p>
+  <p><b>Crews have to live near their work.</b> A site makes its full amount only if there are rooms for its whole crew within reach: one tile at first, further with Commons and Guilds. The rest travel, and work at half. Homes do badly in fouled air, so put them close but upwind and upstream. Later, a station at each end of a line of track joins the homes around one to the sites around the other.</p>
   <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
   <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
   <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>

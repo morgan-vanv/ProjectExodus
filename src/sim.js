@@ -464,6 +464,15 @@
       blurb:
         'Food under glass, on any open ground. It does not care about soil, dry spells or a warming world, only about power and hands.',
     },
+    station: {
+      name: 'Station',
+      cost: { timber: 60, steel: 30 },
+      on: LAND,
+      tech: 'rail',
+      top: 1,
+      blurb:
+        'Carries people to work. Every home within two tiles of a station counts as living beside every site within two tiles of any station on the same line of track. A line reaches ten tiles of track; High-speed rail takes the limit away and widens a station to three tiles.',
+    },
     substation: {
       name: 'Substation',
       deck: true,
@@ -533,6 +542,7 @@
     'wheel',
     'lab',
     'storehouse',
+    'station',
     'pub',
     'sawmill',
     'greenhouse',
@@ -1240,7 +1250,7 @@
       cost: { know: 100, steel: 80 },
       time: 16,
       blurb:
-        'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes.',
+        'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station, which carries people to work along the same track.',
     },
     substations: {
       name: 'Substations',
@@ -1252,6 +1262,26 @@
       time: 20,
       blurb:
         'Unlocks the substation, which joins the power sources and sites within its reach into one sub-grid, and is cabled to every other within six tiles.',
+    },
+    hsr: {
+      name: 'High-speed rail',
+      era: 4,
+      side: 'society',
+      row: 2,
+      pre: ['rail', 'guilds'],
+      cost: { know: 300, steel: 150 },
+      time: 26,
+      blurb: 'A line of track carries people any distance, and a station gathers homes and sites from three tiles, not two.',
+    },
+    drones: {
+      name: 'Commuter drones',
+      era: 5,
+      side: 'society',
+      row: 2,
+      pre: ['hsr', 'automation'],
+      cost: { know: 450, elec: 150, steel: 60 },
+      time: 32,
+      blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
     },
     grid: {
       name: 'Wireless power grid',
@@ -1282,7 +1312,7 @@
       cost: { know: 100, timber: 60 },
       time: 16,
       blurb:
-        'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub, which lifts the crews and the homes beside it.',
+        'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub, which lifts the crews and the homes beside it. People will walk two tiles to work, not one.',
     },
     sanitation: {
       name: 'Sanitation',
@@ -1302,7 +1332,7 @@
       pre: ['commons'],
       cost: { know: 180, food: 80 },
       time: 20,
-      blurb: 'A seasoned crew is worth twice as much: the bonus for keeping a site staffed doubles.',
+      blurb: 'A seasoned crew is worth twice as much: the bonus for keeping a site staffed doubles. People will walk three tiles to work.',
     },
     arcology: {
       name: 'Arcologies',
@@ -3126,6 +3156,38 @@
         });
       if (idle) pips.push({ good: false, text: 'no crew: it lifts nothing until it has one' });
       for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
+    } else if (type === 'station') {
+      val = 0;
+      const sr = stationReach(st),
+        ghost = { type, level: 1, tile, id: -1 },
+        was = st.trial;
+      if (!tile.b) st.trial = ghost;
+      const line = lineOf(st, tile.b && tile.b.type === 'station' ? tile.b : ghost);
+      st.trial = was;
+      const inReach = f => st.bld.filter(b => b.tile && !b.tile.flooded && f(b) && line.some(e => hexDist(e.tile, b.tile) <= sr));
+      const homes = inReach(b => b.type === 'habitat'),
+        works = inReach(b => commutes(b.type));
+      pips.push({ good: true, text: `gathers homes and sites within ${sr} tiles` });
+      pips.push(
+        line.length > 1
+          ? { good: true, text: `on a line of ${line.length} stations` }
+          : { good: false, hint: true, text: 'no other station on its track yet: lay track from here to another' },
+      );
+      pips.push(
+        homes.length
+          ? { good: true, text: `${homes.length} home${homes.length > 1 ? 's' : ''} on the line` }
+          : { good: false, hint: true, text: 'no homes on the line yet' },
+      );
+      pips.push(
+        works.length
+          ? { good: true, text: `${works.length} site${works.length > 1 ? 's' : ''} with a crew on the line` }
+          : { good: false, hint: true, text: 'no sites with a crew on the line yet' },
+      );
+      for (const b of homes.concat(
+        works,
+        line.filter(e => e.tile && e.tile !== tile),
+      ))
+        links.push({ i: b.tile.i, good: true });
     } else if (type === 'substation') {
       val = SUB_CAP[level - 1];
       const others = st.bld.filter(b => b.type === 'substation' && b.tile !== tile && hexDist(b.tile, tile) <= CABLE.reach),
@@ -3294,12 +3356,50 @@
           text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}`,
         });
     }
-    const total = val * mult * hubX * clubX * (producer ? BASE : 1);
-    return { val: unplugged ? 0 : total, pips, links, unplugged, potential: total, x: { neighbours: mult, hub: hubX, cluster: clubX } };
+    // and a fourth thing scales the lot: how much of the crew lives within reach
+    const cm = commute(st, type, tile, level);
+    if (cm.crew) {
+      const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
+        how = has(st, 'drones') ? 'on the island' : `within reach`;
+      if (cm.x < 0.999)
+        pips.push({
+          good: false,
+          commute: true,
+          text: `−${Math.round((1 - cm.x) * 100)}% ${housed ? `only ${housed} of its crew of ${cm.crew} can live ${how}` : `no homes ${how} for its crew of ${cm.crew}`}: the rest travel, and work at half`,
+        });
+      else
+        pips.push({
+          good: true,
+          commute: true,
+          text: `its crew of ${cm.crew} lives ${how}${cm.homes.some(o => o.by === 'rail') ? ', by rail' : ''}`,
+        });
+      for (const o of cm.homes) if (o.h.tile && !links.some(l => l.i === o.h.tile.i)) links.push({ i: o.h.tile.i, good: true });
+    }
+    const total = val * mult * hubX * clubX * (producer ? BASE : 1) * cm.x;
+    return {
+      val: unplugged ? 0 : total,
+      pips,
+      links,
+      unplugged,
+      potential: total,
+      x: { neighbours: mult, hub: hubX, cluster: clubX, commute: cm.x },
+    };
   }
   // What placing a site here would do to the sites already beside it: [{ i, pct }]
   function ripple(st, type, tile, level) {
     const around = nbrs(st, tile).filter(n => n && n.b && !n.flooded);
+    if (type === 'habitat' || type === 'station') {
+      // a home lifts the sites its people can reach; a station lifts the sites around every station on its line
+      const near = (c, r) => {
+        for (const n of st.list)
+          if (n !== tile && n.b && !n.flooded && commutes(n.b.type) && !around.includes(n) && hexDist(n, c) <= r) around.push(n);
+      };
+      const ghost = { type, level: level || 1, tile, id: -1 },
+        sr = stationReach(st);
+      if (type === 'habitat') near(tile, walkReach(st));
+      const ends = type === 'station' ? [ghost] : st.bld.filter(b => b.type === 'station' && liveSite(b) && hexDist(b.tile, tile) <= sr);
+      for (const e of ends) for (const x of lineOf(st, e)) near(x.tile, sr);
+    }
     if (type === 'pub' && pubT(level || 1).reach > 1)
       for (const n of st.list)
         if (n !== tile && n.b && !n.flooded && !around.includes(n) && hexDist(n, tile) <= pubT(level).reach) around.push(n);
@@ -3330,6 +3430,7 @@
         cid: -1,
       }; // a stand-in: it must look enough like a site for everything that reads one
     tile.b = fake;
+    st.trial = fake;
     const out = [];
     around.forEach((n, k) => {
       const a = effect(st, n.b.type, n, n.b.level).val,
@@ -3338,6 +3439,7 @@
       else if (b === 0 && a > 0) out.push({ i: n.i, pct: 100 });
     });
     tile.b = keep;
+    st.trial = null;
     return out;
   }
 
@@ -3685,8 +3787,8 @@
       if (t.rail) return no('Track runs here already');
       if (t.river || t.sapling || !(t.terrain === 'meadow' || t.terrain === 'barren' || t.terrain === 'hill'))
         return no('Needs meadow, bare ground or hill');
-      if (!nbrs(st, t).some(n => n && !n.flooded && (n.rail || (n.b && n.b.type === 'storehouse'))))
-        return no('Track starts at a storehouse, or carries on from track');
+      if (!nbrs(st, t).some(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'storehouse' || n.b.type === 'station')))))
+        return no('Track starts at a storehouse or a station, or carries on from track');
       const short = missing(st, L.cost);
       return short ? no(short) : { ok: true };
     }
@@ -3978,6 +4080,118 @@
   const isHub = h => h && h.b && !h.flooded && h.b.type === 'storehouse' && !h.b.down;
   const isWare = h => isHub(h) && tierOfStore(h.b) >= 2; // only a working warehouse or hub takes track
   // Warehouses joined by track are one hub. The line itself is worth something: the more track in it, the more.
+  // ---------- the commute ----------
+  // A site that makes something needs its crew to live within reach. The share that does works in full; the rest travel, and work at half.
+  // Reach is on foot at first (one tile, more with Commons and Guilds), then by station and track, and at last by drone from anywhere.
+  const WALK = { base: 1, more: ['commons', 'guilds'], station: 2, fast: 3, line: 10, floor: 0.5 };
+  const walkReach = st => WALK.base + WALK.more.filter(id => has(st, id)).length;
+  const stationReach = st => (has(st, 'hsr') ? WALK.fast : WALK.station);
+  const liveSite = b => b && !b.down && b.tile && !b.tile.flooded;
+  const roomsOf = (st, b) => (b.id === -1 ? 5 * b.level : b.rooms != null ? b.rooms : effect(st, 'habitat', b.tile, b.level).val);
+  const commutes = type => !!DEFS[type].out && !!DEFS[type].jobs && DEFS[type].on[0] !== 'water'; // crews at sea live aboard
+  // every station on the same line as this one: along track, no further than a line reaches
+  function lineOf(st, s) {
+    const far = has(st, 'hsr') ? Infinity : WALK.line,
+      dist = new Map([[s.tile, 0]]),
+      todo = [s.tile],
+      out = [s];
+    while (todo.length) {
+      const t = todo.shift(),
+        d = dist.get(t);
+      for (const n of nbrs(st, t)) {
+        if (!n || dist.has(n) || n.flooded) continue;
+        const stop = n.b && n.b.type === 'station' && (liveSite(n.b) || n.b.id === -1);
+        if (!(n.rail || stop) || !(t.rail || n.rail)) continue; // two stations side by side are not a line: there has to be track
+        const nd = d + (n.rail ? 1 : 0);
+        if (nd > far) continue;
+        dist.set(n, nd);
+        if (stop) out.push(n.b);
+        todo.push(n);
+      }
+    }
+    return out;
+  }
+  // the homes a site on this tile can draw its crew from, and how each is reached
+  function homesFor(st, tile) {
+    const key = st.bld.length + '|' + st.nextId;
+    if (!st.comMemo || st.comMemo.key !== key)
+      st.comMemo = { key, homes: st.bld.filter(b => b.type === 'habitat'), stations: st.bld.filter(b => b.type === 'station') }; // who lives and stops where changes only when a site comes or goes
+    const homes = st.comMemo.homes.filter(b => liveSite(b) && b.tile !== tile),
+      trial = st.trial; // a site being tried out in a preview, which is not in the list of sites
+    if (trial && trial.type === 'habitat' && trial.tile !== tile) homes.push(trial);
+    if (has(st, 'drones')) return homes.map(h => ({ h, by: 'drone' }));
+    const walk = walkReach(st),
+      sr = stationReach(st),
+      out = new Map();
+    for (const h of homes) if (hexDist(h.tile, tile) <= walk) out.set(h, 'foot');
+    const stations = st.comMemo.stations.filter(liveSite);
+    if (trial && trial.type === 'station') stations.push(trial);
+    for (const s of stations) {
+      if (hexDist(s.tile, tile) > sr) continue;
+      for (const e of lineOf(st, s)) for (const h of homes) if (!out.has(h) && hexDist(h.tile, e.tile) <= sr) out.set(h, 'rail');
+    }
+    return [...out].map(([h, by]) => ({ h, by }));
+  }
+  // how much of its work a site here gets done: { x, rooms, crew, homes }
+  function commute(st, type, tile, level) {
+    if (st.noCommute || !commutes(type)) return { x: 1, rooms: 0, crew: 0, homes: [] }; // noCommute is for tests that measure another rule on its own
+    const crew = jobsAt(type, level),
+      homes = homesFor(st, tile),
+      rooms = homes.reduce((a, o) => a + roomsOf(st, o.h), 0),
+      share = Math.min(1, rooms / crew);
+    return { x: WALK.floor + (1 - WALK.floor) * share, rooms, crew, homes, share };
+  }
+  // Every run of track that is doing a job: it joins two stations that are one line, or two working warehouses.
+  // Returns [{ tiles: [{ i, d }], stations: [site], wares: [tile] }], with d the number of tiles from the run's first end, for drawing a light that travels along it.
+  function liveTrack(st) {
+    const seen = new Set(),
+      out = [];
+    for (const t0 of st.list) {
+      if (!t0.rail || t0.flooded || seen.has(t0)) continue;
+      const run = [],
+        stations = [],
+        wares = [],
+        todo = [t0];
+      seen.add(t0);
+      while (todo.length) {
+        const t = todo.shift();
+        run.push(t);
+        for (const n of nbrs(st, t)) {
+          if (!n || n.flooded) continue;
+          if (n.rail && !seen.has(n)) {
+            seen.add(n);
+            todo.push(n);
+          }
+          if (n.b && n.b.type === 'station' && liveSite(n.b) && !stations.includes(n.b)) stations.push(n.b);
+          if (isWare(n) && !wares.includes(n)) wares.push(n);
+        }
+      }
+      const people = stations.length > 1 && stations.some(x => lineOf(st, x).length > 1),
+        goods = wares.length > 1;
+      if (!people && !goods) continue;
+      // number the tiles outward from one end, so that a light can run along them
+      const start = people ? stations[0].tile : wares[0],
+        dist = new Map(),
+        q = nbrs(st, start).filter(n => n && run.includes(n));
+      q.forEach(n => dist.set(n, 0));
+      while (q.length) {
+        const t = q.shift();
+        for (const n of nbrs(st, t))
+          if (n && run.includes(n) && !dist.has(n)) {
+            dist.set(n, dist.get(t) + 1);
+            q.push(n);
+          }
+      }
+      out.push({
+        tiles: run.map(t => ({ i: t.i, d: dist.has(t) ? dist.get(t) : 0 })),
+        stations: people ? stations : [],
+        wares: goods ? wares : [],
+        people,
+        goods,
+      });
+    }
+    return out;
+  }
   function network(st, h) {
     if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
@@ -4176,7 +4390,7 @@
     findCombos(st);
     let house = 0;
     for (const b of st.bld) {
-      if (b.type === 'habitat') house += effect(st, 'habitat', b.tile, b.level).val;
+      if (b.type === 'habitat') house += b.rooms = effect(st, 'habitat', b.tile, b.level).val;
     }
     st.house = house;
     let free = Math.floor(st.pop);
@@ -4317,6 +4531,8 @@
       }
       used += got;
       const pf = need > 0 ? got / need : 1;
+      b.pneed = need; // what it asked for and what it got, for the card and the badge over it
+      b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
@@ -5264,7 +5480,8 @@
   // ---------- saving ----------
   function serialize(st) {
     const o = {};
-    for (const k of Object.keys(st)) if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo'].includes(k)) o[k] = st[k];
+    for (const k of Object.keys(st))
+      if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo', 'trial', 'comMemo'].includes(k)) o[k] = st[k];
     o.list = st.list.map(t => ({
       i: t.i,
       q: t.q,
@@ -5506,6 +5723,14 @@
     eatRate,
     powerNeed,
     jobsAt,
+    WALK,
+    walkReach,
+    stationReach,
+    lineOf,
+    liveTrack,
+    homesFor,
+    commute,
+    commutes,
     DECK,
     decked,
     atSea,
