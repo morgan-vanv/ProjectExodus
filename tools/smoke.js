@@ -420,10 +420,9 @@ for (const id of Object.keys(S.EVENTS)) {
   const pub = S.place(st, 'pub', pt); S.setPriority(st, 'pub', 3); fill(); S.tick(st, 0.25);
   check(pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 0.5) < 1e-9, `pub: a crew beside it works half as well again (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`);
   check(!mood0 && st.moodWhy.some(w => /pub near home/.test(JSON.stringify(w))), 'pub: the habitat beside it is happier');
-  const f0 = st.res.food; st.pop = 0.0001; for (let i = 0; i < 240; i++) S.tick(st, 0.25); st.pop = 30;
   st.res.food = 0; S.tick(st, 0.25); check(pub.out === 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0) < 1e-9, 'pub: with nothing to serve it does no good');
   // tiers: tavern behind Urbanism, festival hall behind Arcologies
-  st.over = null; // the food measurement above emptied the colony st.pop = 30; fill(); st.res.fuel = 200; S.tick(st, 0.25);
+ st.pop = 30; fill(); st.res.fuel = 200; S.tick(st, 0.25);
   check(!st.over, 'pub: the test colony is still running');
   check(!S.canUpgrade(st, pt).ok && /tavern needs research: Urbanism/.test(S.canUpgrade(st, pt).why), `pub: a tavern needs Urbanism (${S.canUpgrade(st, pt).why})`);
   st.tech.apartments = true; fill(); S.upgrade(st, pt); S.tick(st, 0.25);

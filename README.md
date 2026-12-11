@@ -10,6 +10,7 @@ Play it at the GitHub Pages URL for this repository. `Tidefall.html` at the same
 npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html
 npm test          # rules smoke test
+npm run check     # every browser check in headless Chrome (needs Playwright and Chrome; see tools/shot.mjs)
 npm run bots      # two scripted play styles on seven islands, for balance (MAP=archipelago etc. picks the map)
 ```
 

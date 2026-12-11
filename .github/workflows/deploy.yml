@@ -28,6 +28,9 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
+      - name: Rules test
+        run: npm test
+
       - name: Build
         run: npm run build
 
