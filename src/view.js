@@ -184,7 +184,6 @@
   };
   const PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true }); // one material for every plain-coloured part, with the colour carried by the mesh
   const glow = c => new THREE.MeshBasicMaterial({ color: c });
-  const riverMat = new THREE.MeshStandardMaterial({ color: 0x58b4e0, roughness: 0.4, metalness: 0, flatShading: true });
   const lakeMat = new THREE.MeshStandardMaterial({ color: 0x4fa6d8, roughness: 0.3, metalness: 0, flatShading: true });
   const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf7, transparent: true, opacity: 0.8 });
   const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
@@ -224,6 +223,51 @@
     }
     return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
   };
+  const FRESH = { river: 0x58b4e0, lake: 0x4fa6d8, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) };
+  // The sea carries a faint pattern of wave crests that drifts across it.
+  let waveTex = null;
+  function waves() {
+    if (waveTex) return waveTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d6d6d6';
+    g.fillRect(0, 0, 256, 256);
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
+    g.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * 256,
+        y = rnd() * 256,
+        w = 26 + rnd() * 40,
+        lift = 3 + rnd() * 4;
+      for (const [ox, oy] of [
+        [0, 0],
+        [256, 0],
+        [-256, 0],
+        [0, 256],
+        [0, -256],
+      ]) {
+        // each crest is drawn again past every edge, so that the pattern tiles without a seam
+        g.strokeStyle = 'rgba(255,255,255,.95)';
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.moveTo(x + ox - w / 2, y + oy);
+        g.quadraticCurveTo(x + ox, y + oy - lift, x + ox + w / 2, y + oy);
+        g.stroke();
+        g.strokeStyle = 'rgba(120,120,120,.5)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x + ox - w / 2, y + oy + 4);
+        g.quadraticCurveTo(x + ox, y + oy + 4 - lift, x + ox + w / 2, y + oy + 4);
+        g.stroke();
+      }
+    }
+    waveTex = new THREE.CanvasTexture(c);
+    waveTex.wrapS = waveTex.wrapT = THREE.RepeatWrapping;
+    waveTex.repeat.set(9, 9);
+    return waveTex;
+  }
   const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
     murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
     slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
@@ -524,6 +568,7 @@
     }
     t.v.shoal = null;
     t.v.flow = null;
+    t.v.fresh = null;
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
@@ -589,7 +634,23 @@
     if (wetT) {
       // a bed cut below the banks, water filling it edge to edge, and a little movement on top
       const lake = t.terrain === 'lake';
-      part(d, 'hex', lake ? lakeMat : riverMat, 0.95, 0.07, 0.95, 0, 0.035, 0).castShadow = false;
+      // Depth: a dark bed, a deeper channel down the middle of it, and clear water over both. Each tile's water has its own
+      // colour, so that it can run brown in a dry spell and murky when something upstream fouls it.
+      part(d, 'hex', 0x2c5f78, 0.95, 0.03, 0.95, 0, 0.015, 0).castShadow = false;
+      part(d, 'cyl', 0x1f4a61, lake ? 0.55 : 0.42, 0.012, lake ? 0.55 : 0.42, 0, 0.034, 0).castShadow = false;
+      const wm = new THREE.MeshPhongMaterial({
+        color: lake ? FRESH.lake : FRESH.river,
+        transparent: true,
+        opacity: lake ? 0.74 : 0.7,
+        shininess: 80,
+        specular: 0xbfe6f5,
+        flatShading: true,
+        depthWrite: false,
+      });
+      const wmesh = part(d, 'hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
+      wmesh.castShadow = false;
+      wmesh.renderOrder = 1;
+      t.v.fresh = { m: wm, lake, mesh: wmesh };
       for (const n of S.nbrs(st, t)) {
         if (!n || n.flooded || n.river || n.terrain === 'lake') continue;
         const dx = n.x - t.x,
@@ -622,9 +683,9 @@
           f.castShadow = false;
         }
         const fl = (t.v.flow = { ux, uz, m: [] });
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 6; i++) {
           const s = new THREE.Mesh(GEO.box, streakMat);
-          s.scale.set(0.2, 0.008, 0.03);
+          s.scale.set(0.2, 0.008, i < 3 ? 0.03 : 0.018);
           s.rotation.y = Math.atan2(-uz, ux);
           d.add(s);
           fl.m.push(s);
@@ -1493,6 +1554,7 @@
       GEO.hex,
       new THREE.MeshPhongMaterial({
         color: 0x2f86a6,
+        map: waves(),
         transparent: true,
         opacity: 0.72,
         shininess: 90,
@@ -2748,7 +2810,10 @@
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
-    water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
+    water.material.color
+      .copy(SEA0)
+      .lerp(SEA1, k * 0.85)
+      .multiplyScalar(1.16); // the wave pattern darkens it a little; this gives that back
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -4956,13 +5021,13 @@
     }
     if (droughtOn !== !!st.fx.drought) {
       droughtOn = !!st.fx.drought;
-      riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0);
       fallMat.opacity = droughtOn ? 0 : 0.8;
     }
 
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
+    if (waveTex) waveTex.offset.set(time * 0.006, Math.sin(time * 0.25) * 0.012 + time * 0.002); // the swell drifts, and breathes
     water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
     water.position.y = (wy + BOT) / 2;
 
@@ -5045,7 +5110,14 @@
         const wet = t.flooded || t.terrain === 'sea',
           lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0,
           f = v.foul;
-        f.visible = t.poll > 0.08;
+        f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
+        if (v.fresh) {
+          const c = v.fresh.m.color;
+          c.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
+          if (t.poll > 0.02) c.lerp(FRESH.murk, Math.min(0.9, t.poll * 2.2));
+          v.fresh.m.opacity = (v.fresh.lake ? 0.74 : 0.7) + Math.min(0.22, t.poll * 0.6); // fouled water is cloudy: the bed goes out of sight
+          v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
+        }
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
@@ -5073,11 +5145,11 @@
       }
       if (v.flow)
         v.flow.m.forEach((s, i) => {
-          const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1,
-            off = (i - 1) * 0.26,
+          const k = (time * (i < 3 ? 0.3 : 0.47) + i / 3 + hash(t, i) * 0.3) % 1, // the thin ones run faster: the middle of a river does
+            off = i < 3 ? (i - 1) * 0.26 : (i - 4) * 0.12 + Math.sin(time * 1.1 + i) * 0.03,
             a = (k - 0.5) * 1.5;
           s.visible = !droughtOn;
-          s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off);
+          s.position.set(v.flow.ux * a - v.flow.uz * off, 0.078, v.flow.uz * a + v.flow.ux * off);
           s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k);
         });
       if (v.shoal) {
