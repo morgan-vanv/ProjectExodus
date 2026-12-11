@@ -56,7 +56,7 @@
     umine: { name: 'Uranium mine', cost: { steel: 180, elec: 60 }, jobs: 10, need: 2, out: 'uranium', on: ['peak', 'hill'], tech: 'fission', warm: 0.001, blurb: 'Digs uranium from the seam under a peak, until it is gone.' },
     plantation: { name: 'Tree plantation', cost: { timber: 60 }, jobs: 2, out: 'timber', cool: 0.0005, on: ['meadow', 'barren'], tech: 'forestry', blurb: 'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest, and it cools the world like half a stand of forest for each level.' },
     grove: { name: 'Engineered grove', cost: { timber: 80, elec: 40 }, jobs: 2, out: 'timber', cool: 0.0018, on: ['meadow', 'barren'], tech: 'biotech', blurb: 'Trees bred to grow fast and drink carbon. Three times a plantation\'s timber, and each level cools the world nearly twice as much as a stand of old forest.' },
-    pub: { name: 'Pub', cost: { timber: 80 }, jobs: 4, on: LAND, tech: 'commons', blurb: 'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes +50% for each level of the pub, and the habitats beside it are much happier. It eats 30 food a minute a level, as much as five people.' },
+    pub: { name: 'Pub', cost: { timber: 80 }, jobs: 4, need: 1, needBy: [0, 1, 1], on: LAND, tech: 'commons', blurb: 'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes +50%, and the habitats beside it are happier. It eats 30 food a minute, as much as five people. With Urbanism it becomes a tavern (+100%, 60 food, 1 power); with Arcologies, a festival hall that reaches two tiles (120 food and 6 fuel). A site takes only its best one.' },
     sawmill: { name: 'Sawmill', cost: { timber: 80 }, jobs: 3, service: true, on: LAND, tech: 'sawmills', blurb: 'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +100% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A storehouse carries this to the sites around the storehouse too.' },
     wheel: { name: 'Water wheel', cost: { timber: 60 }, top: 1, on: LAND, blurb: 'Clean power for the sites beside it, on the river only. Stops when the river runs dry. One wheel to a tile: it cannot be raised a level.' },
     lab: { name: 'Lab', cost: { timber: 80 }, jobs: 4, jobsBy: [4, 8, 16], need: 1, needBy: [1, 4, 9], out: 'know', on: LAND, blurb: 'Produces knowledge for research, the same amount for every person working in it. A crew of 4, then 8, then 16. Needs a power source beside it, and a great deal more power with each level: 1, then 4, then 9.' },
@@ -100,7 +100,13 @@
   const DIGS = ['quarry', 'mine', 'pit', 'bore', 'umine']; // sites that work rock: one beside another takes the rock the other would have had
   const SOURCES = ['wheel', 'tidal', 'dam', 'burner', 'oilplant', 'turbine', 'reactor', 'fusion'];
   const FIRE = { burner: { p: 8, f: 0.05 }, oilplant: { p: 20, f: 0.12 } }; // engines that burn fuel: power a level, fuel a second a level
-  const PUB = { food: 30 / 60, lift: 50, mood: 0.05, moodMax: 0.25 }; // food a second a level; percent for crews beside it; mood for each habitat beside one
+  const PUB = { food: 30 / 60, lift: 50, mood: 0.05, moodMax: 0.25 };
+  // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
+  const PUB_TIERS = [
+    { name: 'Pub', lift: 50, reach: 1, food: 30 / 60, fuel: 0, tech: null },
+    { name: 'Tavern', lift: 100, reach: 1, food: 60 / 60, fuel: 0, tech: 'apartments' },
+    { name: 'Festival hall', lift: 100, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'arcology' }];
+  const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 }, FUSION = { p: 150, u: 0.012 };
   const FILL_ORDER = ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'pub', 'sawmill', 'well', 'rig', 'burner', 'oilplant', 'reactor', 'fusion', 'plantation', 'grove', 'umine', 'camp', 'kiln', 'lab', 'mine', 'pit', 'quarry', 'smelter', 'arc', 'factory', 'refinery', 'still', 'bore', 'cryo', 'capture', 'pump', 'pad'];
   const INDUSTRY = ['well', 'burner', 'kiln', 'pit', 'mine', 'quarry', 'smelter', 'factory', 'refinery', 'cryo'];
@@ -434,7 +440,10 @@
   const powerNeed = (type, level) => { const d = DEFS[type]; return !d.need ? 0 : d.needBy ? d.needBy[Math.min(d.needBy.length, level) - 1] : d.need * (d.hand ? level - 1 : level); };
   // A storehouse grows into a warehouse and then a logistics hub. Each step is its own research, and from the second it needs power.
   const STORE_NAMES = ['Storehouse', 'Warehouse', 'Logistics hub'], STORE_TECH = [null, 'rail', 'logistics'];
-  const nameOf = b => (b.type === 'storehouse' ? STORE_NAMES[Math.min(3, b.level) - 1] : DEFS[b.type].name);
+  const nameOf = b => (b.type === 'storehouse' ? STORE_NAMES[Math.min(3, b.level) - 1] : b.type === 'pub' ? pubT(b.level).name : DEFS[b.type].name);
+  const tierNames = type => (type === 'storehouse' ? STORE_NAMES : type === 'pub' ? PUB_TIERS.map(x => x.name) : null);
+  // the working pubs that reach a tile: touching it, or two tiles off for a festival hall
+  const pubsFor = (st, tile) => { const out = []; for (const n of nbrs(st, tile)) if (n && n.b && n.b.type === 'pub' && n.b.id === -1) out.push(n.b); for (const b of st.bld) if (b.type === 'pub' && b.out > 0 && b.tile && b.tile !== tile && !b.tile.flooded && hexDist(b.tile, tile) <= pubT(b.level).reach) out.push(b); return out; };
   const tierOfStore = b => (b && b.type === 'storehouse' ? (b.eff || 1) : 0); // the level it is working at: 1 if it has no power
   const TRACK = { each: 0.05, max: 0.5 }, SINK = { per: 60, reach: 2 }; // a line of track adds 5% a tile, to +50%; a logistics hub adds +100% for every 60 power it swallows, and reaches two tiles
   const eatRate = st => (has(st, 'rationing') ? 0.08 : 0.1) * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
@@ -777,10 +786,11 @@
       dirt();
     } else if (type === 'pub') {
       val = 0;
-      const crews = ns.filter(n => n && n.b && !n.flooded && DEFS[n.b.type].jobs && n.b.type !== 'pub'), homes = ns.filter(n => n && n.b && !n.flooded && n.b.type === 'habitat');
-      pips.push(crews.length ? { good: true, text: `${crews.length} crew${crews.length > 1 ? 's' : ''} beside it work ${PUB.lift * level}% better` } : { good: false, hint: true, text: 'no site with a crew beside it yet' });
-      pips.push(homes.length ? { good: true, text: `${homes.length} habitat${homes.length > 1 ? 's' : ''} beside it ${homes.length > 1 ? 'are' : 'is'} happier` } : { good: false, hint: true, text: 'no habitat beside it yet' });
-      pips.push({ good: st.res.food > 30, text: `eats ${Math.round(PUB.food * 60 * level)} food a minute` });
+      const P = pubT(level), near = P.reach > 1 ? st.list.filter(n => n !== tile && hexDist(n, tile) <= P.reach) : ns, where = P.reach > 1 ? 'within two tiles' : 'beside it';
+      const crews = near.filter(n => n && n.b && !n.flooded && DEFS[n.b.type].jobs && n.b.type !== 'pub'), homes = near.filter(n => n && n.b && !n.flooded && n.b.type === 'habitat');
+      pips.push(crews.length ? { good: true, text: `${crews.length} crew${crews.length > 1 ? 's' : ''} ${where} work ${P.lift}% better` } : { good: false, hint: true, text: `no site with a crew ${where} yet` });
+      pips.push(homes.length ? { good: true, text: `${homes.length} habitat${homes.length > 1 ? 's' : ''} ${where} ${homes.length > 1 ? 'are' : 'is'} happier` } : { good: false, hint: true, text: `no habitat ${where} yet` });
+      pips.push({ good: st.res.food > 30, text: `eats ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and burns ${Math.round(P.fuel * 60)} fuel` : ''}` });
       for (const n of crews.concat(homes)) links.push({ i: n.i, good: true });
     } else if (type === 'sawmill') {
       val = 0;
@@ -823,7 +833,7 @@
     for (const { c, i } of chainsOf(type)) { const ch = chainAt(st, tile, type, c, i); if (ch.len > 1) { add(CHAIN_PCT * (ch.len - 1), `a chain of ${ch.len}, ${c.name}${ch.len < c.steps.length ? ` (${c.steps.length - ch.len} more step${c.steps.length - ch.len > 1 ? 's' : ''} to finish it)` : ''}`, ch.tiles); } else if (DEFS[type].out || type === 'pad') pips.push({ good: true, hint: true, text: `no chain yet (${c.name}): ${/^[aeiou]/i.test(DEFS[c.steps[i > 0 ? i - 1 : i + 1][0]].name) ? 'an' : 'a'} ${DEFS[c.steps[i > 0 ? i - 1 : i + 1][0]].name.toLowerCase()} has to touch it` }); }
     if (type !== 'habitat') { const byText = new Map(); for (const l of LIKES[type] || []) byText.set(l.text, { pct: l.pct, list: (byText.get(l.text) || { list: [] }).list.concat(of(l.of).filter(n => !DEFS[n.b.type].service || n.b.out > 0)) }); for (const [text, g] of byText) per(g.list, g.pct, text); }
     if (producer && type !== 'lab' && has(st, 'schooling')) per(of('lab'), 25, 'a lab beside it, teaching');
-    if (DEFS[type].jobs && type !== 'pub') per(of('pub').filter(n => n.b.out > 0 || !n.b.tile), PUB.lift, 'a pub beside it');
+    if (DEFS[type].jobs && type !== 'pub') { const best = pubsFor(st, tile).sort((a, b) => pubT(b.level).lift - pubT(a.level).lift || b.level - a.level)[0]; if (best) add(pubT(best.level).lift, `a ${pubT(best.level).name.toLowerCase()} ${hexDist(best.tile, tile) <= 1 ? 'beside it' : 'in reach'}`, [best.tile]); } // only the best one counts
     if (SOURCES.includes(type)) { if (tier >= 2) { val = Math.round(val * 1.25); } }
     clubPips();
     // power reaches only the sites beside its source, until the grid is built
@@ -865,6 +875,7 @@
   // What placing a site here would do to the sites already beside it: [{ i, pct }]
   function ripple(st, type, tile, level) {
     const around = nbrs(st, tile).filter(n => n && n.b && !n.flooded);
+    if (type === 'pub' && pubT(level || 1).reach > 1) for (const n of st.list) if (n !== tile && n.b && !n.flooded && !around.includes(n) && hexDist(n, tile) <= pubT(level).reach) around.push(n);
     for (const { c } of chainsOf(type)) for (const n of nbrs(st, tile)) if (n && n.b && !n.flooded && c.steps.some(g => g.includes(n.b.type))) for (const m of nbrs(st, n)) if (m && m !== tile && m.b && !m.flooded && !around.includes(m) && c.steps.some(g => g.includes(m.b.type))) around.push(m);
     for (const h of hubsNear(st, tile)) for (const f of linkedBy(st, h)) if (f && f !== tile && f.b && !f.flooded && !around.includes(f)) around.push(f);
     const reach = clusterAt(st, tile, type); if (reach) for (const f of reach.tiles) if (f !== tile && f.b && !around.includes(f)) around.push(f);
@@ -949,6 +960,7 @@
     if (!b) return { ok: false, why: 'Nothing to add to' };
     if (tile.flooded && !atSea(b)) return { ok: false, why: 'Under water' };
     if (b.level >= topLevel(st, b)) return { ok: false, why: DEFS[b.type].top === 1 ? `A ${DEFS[b.type].name.toLowerCase()} cannot be raised a level` : b.type === 'habitat' && !has(st, 'apartments') ? `Level 4 needs research: ${TECH.apartments.name}` : `Level ${topLevel(st, b)} is as far as one site goes` };
+    if (b.type === 'pub' && b.level < MAXLVL) { const nx = PUB_TIERS[b.level]; if (!has(st, nx.tech)) return { ok: false, why: `A ${nx.name.toLowerCase()} needs research: ${TECH[nx.tech].name}` }; }
     if (b.type === 'storehouse' && b.level < MAXLVL) { const need = STORE_TECH[b.level]; if (!has(st, need)) return { ok: false, why: `A ${STORE_NAMES[b.level].toLowerCase()} needs research: ${TECH[need].name}` }; }
     else if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
     const why = missing(st, upgradeCost(st, b));
@@ -1360,7 +1372,7 @@
       used += got;
       const pf = need > 0 ? got / need : 1;
       b.out = d.hand ? b.staff * (1 + (b.level - 1) * pf) / b.level : b.staff * pf; // an unpowered mine still works as its first level
-      if (b.type === 'pub' && st.res.food <= 1) b.out = 0; // nothing to serve
+      if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0 && !b.hard) || (b.type === 'camp' && b.hard && !nbrs(st, b.tile).some(liveForest)) || (b.type === 'pasture' && b.tile.feat !== 'herd')) b.status = 'nothing';
       else if ((b.type === 'mine' || b.type === 'pit' || b.type === 'bore' || b.type === 'umine' || b.type === 'well' || b.type === 'rig') && b.tile.ore <= 0) b.status = 'spent';
@@ -1439,7 +1451,7 @@
     f(-0.6 * st.hunger, 'hunger');
     st.grief = Math.max(0, st.grief - dt / 90);
     f(-0.05 * st.grief, 'grief');
-    { const homes = new Set(); for (const b of st.bld) if (b.type === 'pub' && b.out > 0) for (const n of nbrs(st, b.tile)) if (n && n.b && n.b.type === 'habitat') homes.add(n); if (homes.size) f(Math.min(PUB.moodMax, PUB.mood * homes.size), 'a pub near home'); }
+    { const homes = new Set(); for (const b of st.bld) if (b.type === 'pub' && b.out > 0) for (const n of (pubT(b.level).reach > 1 ? st.list.filter(x => hexDist(x, b.tile) <= pubT(b.level).reach) : nbrs(st, b.tile))) if (n && n.b && n.b.type === 'habitat') homes.add(n); if (homes.size) f(Math.min(PUB.moodMax, PUB.mood * homes.size), 'a pub near home'); }
     if (has(st, 'commons') && st.idle > 0) f(Math.min(0.2, 0.02 * st.idle), 'people with time to spare');
     for (const b of activeBuffs(st)) if (b.mood) f(b.mood, b.name.toLowerCase());
     m = Math.max(0, Math.min(1, m));
@@ -1648,7 +1660,7 @@
       if (b.workers > 0) b.xp = Math.min(1, b.xp + dt / (has(st, 'schooling') ? 60 : 120)); else if (!b.machines) b.xp = 0;
       b.issue = null;
       if (b.out <= 0) continue;
-      if (b.type === 'pub') { const x = Math.min(st.res.food, PUB.food * b.level * b.out * dt); st.res.food -= x; used.food += x; continue; }
+      if (b.type === 'pub') { const P = pubT(b.level), x = Math.min(st.res.food, P.food * b.out * dt); st.res.food -= x; used.food += x; if (P.fuel) { const y = Math.min(st.res.fuel, P.fuel * b.out * dt); st.res.fuel -= y; used.fuel += y; } continue; }
       if (b.type === 'fusion') { const x = Math.min(st.res.helium, FUSION.u * b.level * b.out * dt); st.res.helium -= x; used.helium += x; continue; }
       if (b.type === 'reactor') { const x = Math.min(st.res.uranium, REACTOR.u * b.level * b.out * dt); st.res.uranium -= x; used.uranium += x; continue; }
       if (FIRE[b.type]) { const k = b.out * Math.max(0.1, b.load || 0), thrift = nbrs(st, b.tile).some(n => n && n.b && tierOf(n.b, 'fuel') >= 1) ? 0.67 : 1, x = Math.min(st.res.fuel, 0.05 * b.level * k * thrift * dt); st.res.fuel -= x; used.fuel += x; b.tile.poll = Math.min(1, b.tile.poll + EMIT.burner * b.level * k * dt); continue; }
@@ -1820,7 +1832,7 @@
 
   G.Sim = {
     LINK, HAND, R, SEA, MAPS, deaths, WORTH, fishHealth, seaFoul, DIRS, RES, RKEYS, PRIORITIES, DEFS, BUILD_ORDER, FILL_ORDER, INDUSTRY, MACHINE, MAXLVL, BRANCHES, TECH, COMPONENTS, COMP_ORDER, SHIP, EVENTS, DECISION_SECS, THRESHOLDS, CONSUME, ROLES,
-    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, loneStation, cableCost, SETTLE,
+    PLANT_COST, TIP1, TIP2, COLLAPSE, ARRIVE, RATIONS, settle, MARSH_GROW, grownMarsh, sourcesFor, EARLY, SEED, REOPEN, canSeed, seedClouds, FIRE, REACTOR, FUSION, PUB, PUB_TIERS, pubT, pubsFor, tierNames, meltdown, upstream, topLevel, crewOf, linkedBy, hubsNear, network, feeds, CABLE, hexDist, loneStation, cableCost, SETTLE,
     HARD, EMIT, CROWD, ERAS, SOURCES, SUB_CAP, stationsFor, gridSources, WOOD, WALL, LANDWORK, canWork, work, knownFeat, groundLevel, featTech, create, tick, nbrs, isWater, floodLevel, liveForest, awash, nearRiver, freshTiles, tainted, effect, ripple, setMode, rating, has, resKnown, count, levels, capOf, costText, missing, afford,
     placeCost, upgradeCost, maxLevel, canPlace, place, canUpgrade, upgrade, refund, demolish, consumable, consume, canPlant, plant,
     LANES, SHIP_TECH, techPath, queueResearch, queueWait, queueBlock, techState, whyNotResearch, startResearch, canResearchAny, machineCost, whyNotMachine, buyMachine, setPriority, setKeep,
