@@ -722,8 +722,7 @@ for (const id of Object.keys(S.EVENTS)) {
       S.TECH.grid.name === 'Wireless power grid' &&
       S.TECH.grid.pre.join() === 'fission' &&
       S.TECH.rail.pre.includes('steam') &&
-      S.TECH.rationing.pre.length === 0 &&
-      !Object.values(S.TECH).some(t => t.pre.includes('rationing')),
+      !S.TECH.rationing,
     'tree: the moves asked for are made',
   );
   const half = S.refund(g, st).steel;
@@ -2567,8 +2566,8 @@ for (const id of Object.keys(S.EVENTS)) {
     'families: the pub and station are with Homes, the uranium mine and drill with Metal, and the bore, propellant plant and pad are Launch',
   );
   check(
-    ['storehouse', 'substation', 'capture', 'pump'].every(k => !S.FAM_OF[k]),
-    'families: connectors and climate works have none',
+    ['storehouse', 'substation'].every(k => !S.FAM_OF[k]) && ['treat', 'capture', 'pump'].every(k => S.FAM_OF[k] === 'restore'),
+    'families: connectors have none, and the clean-up works are Restoration',
   );
   // a habitat, a pub and a station together are a Village
   const hb = st.bld.find(b => b.type === 'habitat'),
@@ -2659,6 +2658,179 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('families and drill checked');
 }
+// clean-up: the treatment works prevents, remediation cures at great cost, and neither undoes a scar or a meltdown
+{
+  const st = S.create(3, 'island');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.pop = 200;
+  st.noCommute = true;
+  const fill = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 9000;
+    },
+    d = S.hexDist;
+  fill();
+  const open = x => x && !x.b && !x.flooded && !x.river && (x.terrain === 'meadow' || x.terrain === 'barren');
+  const spot = st.list.find(x => S.canPlace(st, 'smelter', x).ok && S.nbrs(st, x).filter(open).length >= 3),
+    full = S.plumeOf(st, 'smelter', spot, 1).find(o => o.t === spot).c;
+  const tw = S.place(st, 'treat', S.nbrs(st, spot).find(open));
+  tw.out = 1;
+  const cut = S.plumeOf(st, 'smelter', spot, 1).find(o => o.t === spot).c;
+  check(
+    Math.abs(cut / full - (1 - S.TREAT.cut[0])) < 1e-9 && S.caughtAt(st, spot) === S.TREAT.cut[0],
+    `treatment: a site within two tiles of a working one lays 40% less (${full.toFixed(2)} to ${cut.toFixed(2)})`,
+  );
+  tw.out = 0;
+  check(S.caughtAt(st, spot) === 0, 'treatment: an idle one catches nothing');
+  tw.out = 1;
+  tw.level = 3;
+  check(Math.abs(S.caughtAt(st, spot) - S.TREAT.cut[2]) < 1e-9, 'treatment: 70% at level 3');
+  tw.level = 1;
+  const far = st.list.find(x => open(x) && d(x, tw.tile) === 3);
+  check(!far || S.caughtAt(st, far) === 0, 'treatment: and nothing past two tiles');
+  check(
+    S.DEFS.treat.cost.stone > 0 &&
+      S.DEFS.capture.cost.stone > 0 &&
+      S.DEFS.pump.cost.stone > 0 &&
+      S.LANDWORK.remediate.cost.stone > 0 &&
+      S.TECH.treatment.cost.stone > 0 &&
+      S.TECH.remediation.cost.stone > 0,
+    'stone: the clean-up works and their projects all take stone',
+  );
+  check(
+    /40% less, 55% at level 2 and 70% at level 3/.test(S.DEFS.treat.blurb) &&
+      S.TREAT.cut.join() === '0.4,0.55,0.7' &&
+      /within two tiles/.test(S.DEFS.treat.blurb) &&
+      S.TREAT.reach === 2,
+    'words: the treatment works states what it catches',
+  );
+  // remediation
+  const g = st.list.find(x => open(x) && d(x, spot) > 5);
+  check(!S.canWork(st, 'remediate', g).ok, 'remediation: clean ground cannot be cleaned');
+  g.poll = 0.6;
+  check(S.canWork(st, 'remediate', g).ok, 'remediation: fouled ground can');
+  const steel0 = st.res.steel;
+  S.work(st, 'remediate', g);
+  check(
+    g.heal === S.HEAL_TIME &&
+      steel0 - st.res.steel === S.LANDWORK.remediate.cost.steel &&
+      !S.canPlace(st, 'farm', g).ok &&
+      /Being cleaned/.test(S.canPlace(st, 'farm', g).why),
+    `remediation: it costs a great deal and the tile is closed meanwhile (${S.canPlace(st, 'farm', g).why})`,
+  );
+  for (let i = 0; i < (S.HEAL_TIME + 2) * 4; i++) {
+    fill();
+    S.tick(st, 0.25);
+    st.events.length = 0;
+    if (st.dilemma) S.resolveDilemma(st, 0);
+  }
+  check(g.heal === 0 && g.poll === 0 && S.canPlace(st, 'farm', g).ok, `remediation: after five minutes the ground is clean (${g.poll})`);
+  const sc = st.list.find(
+    x => open(x) && d(x, spot) > 5 && x !== g && !S.nbrs(st, x).some(n => n && (n.terrain === 'forest' || n.terrain === 'marsh')),
+  );
+  sc.poll = 0.9;
+  sc.scar = true;
+  fill();
+  S.work(st, 'remediate', sc);
+  for (let i = 0; i < (S.HEAL_TIME + 2) * 4; i++) {
+    fill();
+    S.tick(st, 0.25);
+    st.events.length = 0;
+    if (st.dilemma) S.resolveDilemma(st, 0);
+  }
+  check(
+    Math.abs(sc.poll - S.POLLUTE.scarFloor) < 1e-9 && sc.scar && !S.canWork(st, 'remediate', sc).ok,
+    `remediation: scarred ground comes back only to ${S.POLLUTE.scarFloor}, and cannot be cleaned again (${sc.poll}, ${S.canWork(st, 'remediate', sc).why})`,
+  );
+  const w = st.list.find(x => open(x) && x !== g && x !== sc && d(x, spot) > 5);
+  w.waste = true;
+  w.poll = 1;
+  check(
+    !S.canWork(st, 'remediate', w).ok && /meltdown/i.test(S.canWork(st, 'remediate', w).why),
+    'remediation: a meltdown cannot be cleaned',
+  );
+  w.waste = false;
+  w.poll = 0;
+  check(
+    /five minutes/.test(S.LANDWORK.remediate.blurb) && S.HEAL_TIME === 300 && /40%/.test(S.LANDWORK.remediate.blurb),
+    'words: the remediation card states its time and its limit',
+  );
+  // kelp sickens with the ocean and dies in the end; a reef stands warm seas longer than a wild shoal, not for ever
+  const L = S.POLLUTE.lines;
+  st.warm = 0;
+  st.ocean = 0;
+  check(S.kelpHealth(st) === 1, 'kelp: in a clean sea it works in full');
+  st.ocean = (L[0] + L[2]) / 2;
+  check(Math.abs(S.kelpHealth(st) - 0.5) < 1e-9, 'kelp: half as well halfway to the last line');
+  st.ocean = L[2];
+  check(S.kelpHealth(st) === 0, 'kelp: not at all at the last line');
+  st.ocean = 0;
+  st.warm = S.TIP2;
+  check(S.kelpHealth(st) === 0.5, 'kelp: warm seas halve it');
+  st.warm = 0;
+  const kt = st.list.filter(x => x.terrain === 'sea' && !x.feat && !x.b).slice(0, 12);
+  for (const x of kt) x.kelp = true;
+  st.ocean = L[2] + 0.1;
+  st.oceanPeak = st.ocean;
+  for (const x of st.list) if (x.terrain === 'sea' || x.flooded) x.poll = st.ocean;
+  for (let i = 0; i < 400 * 4; i++) {
+    fill();
+    S.tick(st, 0.25);
+    st.events.length = 0;
+    if (st.dilemma) S.resolveDilemma(st, 0);
+  }
+  check(kt.filter(x => x.kelp).length < 6, `kelp: in a ruined sea it dies (${kt.filter(x => x.kelp).length} of 12 left)`);
+  const st2 = S.create(3, 'island');
+  S.settle(st2);
+  st2.tech.reefs = true;
+  for (const k of Object.keys(st2.res)) st2.res[k] = 9000;
+  const rt = st2.list.find(x => S.canWork(st2, 'reef', x).ok),
+    wild = st2.list.find(x => x.feat === 'shoal' && !x.reef);
+  S.work(st2, 'reef', rt);
+  rt.stock = 1;
+  wild.stock = 1;
+  st2.warm = S.TIP2 + 20;
+  st2.pop = 40;
+  for (let i = 0; i < 200; i++) {
+    st2.res.food = 500;
+    st2.warm = S.TIP2 + 20;
+    S.tick(st2, 0.25);
+    st2.events.length = 0;
+    if (st2.dilemma) S.resolveDilemma(st2, 0);
+  }
+  check(
+    rt.stock < 1 && rt.stock > wild.stock,
+    `reef: warm seas thin it, more slowly than a wild shoal (${rt.stock.toFixed(2)} against ${wild.stock.toFixed(2)})`,
+  );
+  check(
+    !/cannot kill/.test(S.LANDWORK.reef.blurb) && !/cannot kill/.test(S.TECH.reefs.blurb),
+    'words: the reef is no longer said to be safe from warm seas',
+  );
+  // a spring: fresh water where there was none
+  const dry = st2.list.find(
+    x =>
+      !x.b &&
+      !x.flooded &&
+      x.terrain === 'meadow' &&
+      !x.river &&
+      !S.nbrs(st2, x).some(n => n && (n.river || n.terrain === 'lake')) &&
+      S.nbrs(st2, x).some(n => n && S.canPlace(st2, 'farm', n).ok),
+  );
+  const fm = S.nbrs(st2, dry).find(n => n && S.canPlace(st2, 'farm', n).ok),
+    wet0 = S.effect(st2, 'farm', fm, 1).pips.some(p => /water/.test(p.text) && p.good);
+  check(
+    S.makePond(st2, dry) && dry.terrain === 'lake' && !wet0 && S.effect(st2, 'farm', fm, 1).pips.some(p => /water/.test(p.text) && p.good),
+    'spring: a pond gives fresh water to the farm beside it',
+  );
+  check(
+    S.EVENTS.floodmine &&
+      S.EVENTS.floodmine.options.length === 3 &&
+      /find water|finds water/.test(S.EVENTS.prospectors.options[1].note(st2)),
+    'spring: the survey can find water, and a mine can flood',
+  );
+  check(!S.TECH.rationing && Math.abs(S.eatRate(st2) - 0.1) < 1e-9, 'rationing is gone, and people eat as before it');
+  console.log('clean-up checked');
+}
 // the words on the cards must match the rules they describe
 {
   const D = S.DEFS,
@@ -2710,7 +2882,7 @@ for (const id of Object.keys(S.EVENTS)) {
     'words: the track card states what a line is worth',
   );
   check(
-    has(S.TECH.rationing.blurb, /a fifth less/) && Math.abs(0.08 / 0.1 - 0.8) < 1e-9 && has(S.TECH.dams.blurb, /five times a water wheel/),
+    Math.abs(S.eatRate({ tech: {} }) - 0.1) < 1e-9 && has(S.TECH.dams.blurb, /five times a water wheel/),
     'words: research cards state real figures',
   );
 }

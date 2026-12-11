@@ -7,7 +7,7 @@ export default async function (p, expect) {
   await p.waitForTimeout(400);
   await p.evaluate(() => {
     const { st } = window.__tidefall;
-    for (const id of ['carpentry', 'rationing', 'mining', 'masonry', 'charcoal']) st.tech[id] = true;
+    for (const id of ['carpentry', 'mining', 'masonry', 'charcoal']) st.tech[id] = true;
     st.res.know = 60;
   });
   await p.keyboard.press('r');

@@ -32,6 +32,8 @@
     still: 'M7 20V10a5 5 0 0 1 10 0v10ZM12 5V2M17 12h3v6',
     pad: 'M12 2c3 3 4 7 4 11H8c0-4 1-8 4-11Z M8 13l-3 5h4M16 13l3 5h-4M12 17v5',
     plant: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6ZM12 14c0-3 2-5 6-5 0 3-2 5-6 5Z',
+    treat: 'M3 20h18M5 20V11h6v9M13 20v-6h6v6M8 11V6M6 6h4M16 14V9M14 9h4M7 15h2M15 17h2',
+    remediate: 'M3 20h18M6 20l3-7 3 4 2-3 4 6M12 3v5M9.500 5.500 12 8l2.500-2.500',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2',
     pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4',
     seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
@@ -245,6 +247,7 @@
     fuel: 0xf0b040,
     power: 0xfff0a0,
     launch: 0x9fd8ff,
+    restore: 0x9be08a,
     sea: 0x7fd0e8,
   };
   const cluMat = Object.fromEntries(
@@ -1212,6 +1215,18 @@
       part(g, 'cyl', 0xd8dde0, 0.025, 0.9, 0.025, 0, y0 + 0.42, 0);
       part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12);
       part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
+    } else if (ty === 'treat') {
+      part(g, 'box', 0x8f979b, 0.9, 0.08, 0.9, 0, 0.04, 0);
+      for (const [x, z] of [
+        [-0.22, -0.2],
+        [0.24, 0.18],
+      ]) {
+        part(g, 'cyl', 0x6f8a8f, 0.26, 0.16, 0.26, x, 0.16, z);
+        part(g, 'cyl', 0x3f6b78, 0.22, 0.02, 0.22, x, 0.25, z);
+      }
+      part(g, 'box', 0xd9c9a3, 0.3, 0.26, 0.24, 0.26, 0.21, -0.26);
+      part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.3, 0);
+      part(g, 'box', glow(0x9be08a), 0.07, 0.07, 0.02, 0.26, 0.24, -0.135);
     } else if (ty === 'capture') {
       part(g, 'box', 0x8f979b, 0.78, 0.08, 0.66, 0, 0.04, 0);
       part(g, 'box', 0xdfe6e4, 0.62, 0.34, 0.46, 0, 0.25, 0);
@@ -1838,6 +1853,7 @@
               level: 'A peak comes down. 120 stone, and room to build.',
               reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
               rail: 'A tile of track goes down.',
+              remediate: 'Crews begin digging out the fouled ground. Five minutes.',
               reef: 'A reef is sunk. Fish will find it.',
               platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.',
               kelp: 'Kelp goes in.',
@@ -1897,6 +1913,13 @@
       } else if (e.type === 'fishedOut') {
         decorate(e.tile);
         note('A shoal is fished out.', 'warn');
+      } else if (e.type === 'healed') {
+        decorate(e.tile);
+        pulse(e.tile, 0x9be08a);
+        note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
+      } else if (e.type === 'kelpDied') {
+        decorate(e.tile);
+        note('A kelp forest dies in the fouled sea.', 'bad');
       } else if (e.type === 'poisoned') {
         decorate(e.tile);
         note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad');
@@ -2527,7 +2550,7 @@
     Fuel: ['kiln', 'pit', 'well', 'platform', 'rig', 'refinery', 'still'],
     Industry: ['smelter', 'arc', 'factory', 'capture'],
     Ship: ['pad', 'cryo'],
-    Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level'],
+    Land: ['plant', 'marsh', 'kelp', 'reclaim', 'levee', 'pump', 'fill', 'canal', 'level', 'treat', 'remediate'],
   };
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Ship: 'h', Land: 'l' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
@@ -3280,6 +3303,7 @@
   }
   function landRow(t) {
     let h = '';
+    if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
     if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
     if (t.poll > 0.08)
       h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
