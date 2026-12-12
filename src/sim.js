@@ -2487,8 +2487,7 @@
   const SEED = { cost: 60, lasts: 300, wait: 900 },
     REOPEN = TIP2 - 5;
   const LINK = [1, 1, 1],
-    HAND = 0.75,
-    CLEAR = 0.4; // how much of a neighbour bonus a storehouse carries by level; how much of a stand's wood comes away when it is felled by hand, and when it is cleared to build on
+    HAND = 0.75; // how much of a neighbour bonus a storehouse carries by level; how much of a forest's wood comes away when it is felled, by hand or by building on it
   const CONSUME = {
     forest: { verb: 'Fell this forest', res: {}, warm: 1 },
     herd: { verb: 'Take the herd for meat', res: { food: 150 }, warm: 0.4 },
@@ -3959,15 +3958,30 @@
       /* any river tile */
     } else if (!d.on.includes(tile.terrain))
       return { ok: false, why: type === 'pad' || type === 'mine' || type === 'quarry' ? 'Needs high ground (hills)' : 'Needs open ground' };
-    const why = missing(st, placeCost(st, type));
+    // the forest on the tile is felled first, and its timber goes toward the cost
+    const cost = { ...placeCost(st, type) },
+      wood = clearWood(tile);
+    if (wood && cost.timber) cost.timber = Math.max(0, cost.timber - wood);
+    const why = missing(st, cost);
     if (why) return { ok: false, why };
     return { ok: true };
   }
+  // What building on a tile fells from it: the same as felling the forest there by hand.
+  const clearWood = t => (t && t.terrain === 'forest' && !t.flooded ? Math.round(WOOD * t.stand * HAND) : 0);
+  // The timber comes in, the cost goes out, and only then is the store's limit applied: a full store does not waste
+  // the wood that the building itself is about to use.
+  function fellFor(st, tile, cost) {
+    const wood = clearWood(tile),
+      had = st.res.timber;
+    st.res.timber += wood;
+    pay(st, cost);
+    st.res.timber = Math.min(st.res.timber, Math.max(capOf(st, 'timber'), had));
+    return wood;
+  }
   function place(st, type, tile) {
     if (!canPlace(st, type, tile).ok) return null;
-    pay(st, placeCost(st, type));
+    const wood = fellFor(st, tile, placeCost(st, type));
     if (tile.terrain === 'forest') {
-      gain(st, 'timber', Math.round(WOOD * tile.stand * CLEAR));
       tile.terrain = 'meadow';
       tile.stand = 0;
       st.warm += CONSUME.forest.warm;
@@ -3976,7 +3990,7 @@
     const mate = type === 'substation' ? nearStation(st, tile) : null;
     if (mate) pay(st, cableCost(st, tile));
     const b = addBuilding(st, type, tile);
-    st.events.push({ type: 'built', b });
+    st.events.push({ type: 'built', b, wood });
     // a dam drowns the river tile above it into a pond, with whatever stood there
     if (type === 'dam') {
       const up = upstream(st, tile);
@@ -4392,7 +4406,9 @@
     else if (id === 'fill') t.elev++;
     else if (id === 'canal') {
       if (t.terrain === 'forest') {
-        gain(st, 'timber', Math.round(WOOD * t.stand * CLEAR));
+        const wood = clearWood(t);
+        gain(st, 'timber', wood);
+        st.events.push({ type: 'cleared', tile: t, wood });
         t.terrain = 'meadow';
         t.stand = 0;
         st.stats.cleared++;
@@ -6552,7 +6568,7 @@
     HUB,
     CLUSTER_X,
     BASE,
-    CLEAR,
+    clearWood,
     eatRate,
     powerNeed,
     jobsAt,

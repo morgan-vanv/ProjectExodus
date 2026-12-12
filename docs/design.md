@@ -18,7 +18,7 @@ An incremental-inspired colony game on a hex island. You start with nothing, and
 
 ## The start
 
-- Nothing and nobody. Fell a forest by hand: 90 timber from a full stand (48 if it is cleared by building on it).
+- Nothing and nobody. Fell a forest by hand: 90 timber from a full one. Building on a forest fells it for the same 90, and that timber goes toward the building's cost.
 - Anything may be built first. The clock, the warming and the sea start with the first thing built.
 - The first habitat (50 timber) brings four colonists and 50 food. The colony cannot be lost before they arrive.
 - No free power: the first lab needs a water wheel beside it.

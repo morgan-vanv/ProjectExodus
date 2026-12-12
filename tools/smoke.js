@@ -538,9 +538,42 @@ for (const id of Object.keys(S.EVENTS)) {
   const t0 = 0;
   S.consume(st, wood);
   check(
-    st.res.timber - t0 === Math.round(S.WOOD * S.HAND) && S.HAND <= 1 && S.CLEAR < S.HAND && wood.terrain === 'meadow',
-    `hand: felling a full stand by hand pays ${Math.round(S.WOOD * S.HAND)} timber, and more than clearing it to build (${st.res.timber - t0})`,
+    st.res.timber - t0 === Math.round(S.WOOD * S.HAND) && S.HAND <= 1 && wood.terrain === 'meadow',
+    `hand: felling a full forest by hand pays ${Math.round(S.WOOD * S.HAND)} timber (${st.res.timber - t0})`,
   );
+  {
+    // building on a forest fells it: the same timber, counted toward the cost, and not wasted on a full store
+    const f = st.list.find(
+        t =>
+          (t.terrain === 'forest' && t.stand === 1 && !t.b && S.canPlace(st, 'camp', t).ok) ||
+          (t.terrain === 'forest' && t.stand === 1 && !t.b),
+      ),
+      full = Math.round(S.WOOD * S.HAND),
+      cost = S.placeCost(st, 'camp').timber;
+    st.res.timber = Math.max(0, cost - full) + 1;
+    check(S.canPlace(st, 'camp', f).ok, 'clearing: the forest on the tile counts toward what the building costs');
+    const had = st.res.timber,
+      n0 = st.events.length;
+    S.place(st, 'camp', f);
+    check(
+      Math.abs(st.res.timber - (had + full - cost)) < 0.01 &&
+        f.terrain === 'meadow' &&
+        st.events.slice(n0).some(e => e.type === 'built' && e.wood === full),
+      `clearing: building on a full forest brings in ${full} timber, the same as felling it (${had} to ${st.res.timber})`,
+    );
+    const g = st.list.find(t => t.terrain === 'forest' && t.stand === 1 && !t.b);
+    if (g) {
+      const cap = S.capOf(st, 'timber');
+      st.res.timber = cap;
+      const c2 = S.placeCost(st, 'camp').timber;
+      S.place(st, 'camp', g);
+      check(
+        st.res.timber === Math.min(cap, cap + full - c2),
+        `clearing: a full store still gets the wood the building uses (${st.res.timber} of ${cap})`,
+      );
+    }
+    st.events.length = 0;
+  }
   st.res.timber = 290;
   st.res.food = 0;
   const spot = st.list.find(t => S.canPlace(st, 'farm', t).ok && t.terrain === 'meadow');

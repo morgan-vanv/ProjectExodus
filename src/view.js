@@ -2212,7 +2212,10 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
+      } else if (e.type === 'cleared') {
+        if (e.wood) floater(e.tile, `+${e.wood} timber`, 'good');
       } else if (e.type === 'built') {
+        if (e.wood) floater(e.b.tile, `+${e.wood} timber from the forest`, 'good');
         decorate(e.b.tile);
         if (e.b.type === 'station' || e.b.type === 'storehouse') for (const n of S.nbrs(st, e.b.tile)) if (n && n.v && n.rail) decorate(n); // track turns to meet it
       } else if (e.type === 'silted') {
@@ -4106,7 +4109,7 @@
   }
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
+      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
