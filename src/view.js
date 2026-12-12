@@ -4645,7 +4645,7 @@
           (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') +
           (p.dataset.far ? ' far' : '') +
           (p.classList.contains('hl') ? ' hl' : '') +
-          (p.classList.contains('out') ? ' out' : '');
+          (p.classList.contains('wait') ? ' wait' : '');
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
@@ -4713,16 +4713,19 @@
       TECH[k].pre.forEach(visit);
     };
     if (techHover) visit(techHover);
+    // Looking back only: what the project stands on. Gold is what is known or can be started now; blue is what
+    // would have to be queued behind it.
+    const ready = k => TECH[k].pre.every(x => st.tech[x]);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
     for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('hov', k === techHover);
     for (const p of techEls.line) {
       const lit = on.has(p.dataset.b) && on.has(p.dataset.a),
-        out = !!techHover && p.dataset.a === techHover; // what it leads to, one step on
+        wait = lit && !ready(p.dataset.b);
       if (p.classList.contains('hl') !== lit) p.classList.toggle('hl', lit);
-      if (p.classList.contains('out') !== out) p.classList.toggle('out', out);
+      if (p.classList.contains('wait') !== wait) p.classList.toggle('wait', wait);
     }
-    for (const [k, n] of Object.entries(techEls.node)) n.el.classList.toggle('next', !!techHover && TECH[k].pre.includes(techHover));
+    for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('wait', on.has(k) && !ready(k));
     techLit = on;
   }
   function techDetail() {

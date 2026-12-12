@@ -464,8 +464,9 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #techLines path{stroke-width:2}#techLines path.far{opacity:0}
 #techCanvas.focus #techLines path{opacity:.05}#techCanvas.focus #techLines path.far{opacity:0}
 #techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.6;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
-#techCanvas.focus #techLines path.out{opacity:.5;stroke:#9fd8ff;stroke-width:1.5;stroke-dasharray:4 6}
-#techCanvas.focus .tnode.next{opacity:.85;filter:none;box-shadow:0 0 0 1px #9fd8ff}
+#techCanvas.focus #techLines path.hl.wait{stroke:#8fd0ff;filter:drop-shadow(0 0 4px rgba(143,208,255,.6))}
+#techCanvas.focus .tnode.hl.wait{box-shadow:0 0 0 1px rgba(143,208,255,.7);outline:1px dashed #8fd0ff;outline-offset:2px}
+#techCanvas.focus .tnode.hov.wait{box-shadow:0 0 0 2px #8fd0ff,0 0 22px rgba(143,208,255,.45);outline:0}
 .tnode .tr{min-width:0}.tnode .ti{flex:none}.tnode .tcs{min-width:0;display:flex;justify-content:flex-end}.tneed{display:block;font:10.5px var(--caps);letter-spacing:.05em;text-transform:uppercase;color:#a89c84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 #tools{flex-direction:column;align-items:center;gap:4px}
