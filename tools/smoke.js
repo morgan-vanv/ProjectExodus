@@ -350,19 +350,29 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(8);
   check(st.pop === 0 && st.res.timber === 0 && st.res.food === 0 && st.bld.length === 0, 'start: nothing and nobody');
   S.tick(st, 5);
-  check(st.t === 0 && !st.over, 'start: the clock waits for the first habitat');
+  check(st.t === 0 && !st.over, 'start: the clock waits for the first build');
   const farm = st.list.find(t => t.terrain === 'meadow' && !t.flooded && !t.river && !t.feat);
   check(!S.canPlace(st, 'farm', farm).ok && !S.canPlace(st, 'habitat', farm).ok, 'start: nothing can be built with empty hands');
   const wood = st.list.find(t => S.consumable(st, t) && S.consumable(st, t).kind === 'forest');
   S.consume(st, wood);
   check(st.res.timber >= S.DEFS.habitat.cost.timber, 'start: one felled forest pays for a habitat');
-  check(!S.canPlace(st, 'farm', farm).ok, 'start: the habitat comes first');
+  {
+    // anything may be built first; the clock starts with it, and an island with nobody on it is not a lost colony
+    const other = st.list.find(t => t !== farm && t.terrain === 'meadow' && !t.flooded && !t.river && !t.feat);
+    st.res.timber += S.DEFS.farm.cost.timber;
+    check(S.canPlace(st, 'farm', other).ok && !!S.place(st, 'farm', other), 'start: anything may be built before the habitat');
+    S.tick(st, 5);
+    check(st.t > 0 && !st.over && st.pop === 0 && st.arrived === false, 'start: the clock starts with the first build, and waits for no one');
+  }
   check(
     !!S.place(st, 'habitat', farm) && st.landed && st.pop === S.ARRIVE && st.res.food === S.RATIONS,
     'start: the first habitat brings its people and their rations',
   );
-  S.tick(st, 1);
-  check(st.t === 1, 'start: the clock runs once they land');
+  {
+    const was = st.t;
+    S.tick(st, 1);
+    check(st.t === was + 1, 'start: the clock runs on once they land');
+  }
   st.pop = 120;
   st.house = 200;
   for (let i = 0; i < 400 && !st.over; i++) {

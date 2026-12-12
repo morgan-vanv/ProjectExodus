@@ -93,12 +93,12 @@ export default async function (p, expect) {
   });
   await p.waitForTimeout(1200);
   const badge = await p.evaluate(() => ({
-    off: [...document.querySelectorAll('#labels .pbadge.off')].map(e => e.textContent),
+    off: [...document.querySelectorAll('#badges .badge.bad')].map(e => [...e.querySelectorAll('svg')].map(x => x.getAttribute('aria-label')).join('+')),
     card: document.getElementById('insp').innerText,
   }));
   console.log(JSON.stringify(badge.off));
   expect(
-    badge.off.some(x => /needs 1/.test(x)) && /No power source beside it/.test(badge.card || ''),
+    badge.off.some(x => /power/.test(x)) && /No power source beside it/.test(badge.card || ''),
     'an unpowered lab wears a badge and its card says what to do: ' + JSON.stringify(badge.off),
   );
   await p.screenshot({ path: 'commute-3.png' });

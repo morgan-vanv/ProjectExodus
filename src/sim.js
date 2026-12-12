@@ -2521,6 +2521,7 @@
       total: {},
       hist: [],
       landed: false,
+      arrived: false, // nobody lives here until the first habitat stands; a save from before this rule has no such key, and counts as arrived
       map: MAPS[map] ? map : 'island',
       seed: seed >>> 0,
       rng: seed >>> 0 || 1,
@@ -2793,7 +2794,7 @@
   }
   // For tests, bots and checks: do the opening by hand. Fell the forest nearest the start and raise the first habitat.
   function settle(st) {
-    if (st.landed) return true;
+    if (st.landed && st.arrived !== false) return true;
     const home = st.list[st.home],
       far = t => Math.hypot(t.x - home.x, t.z - home.z);
     const wood = st.list.filter(t => consumable(st, t) && consumable(st, t).kind === 'forest').sort((a, b) => far(a) - far(b))[0];
@@ -3752,7 +3753,6 @@
     const d = DEFS[type];
     if (!tile) return { ok: false, why: 'Nowhere' };
     if (tile.b) return { ok: false, why: 'Occupied' };
-    if (!st.landed && type !== 'habitat') return { ok: false, why: 'Raise a habitat first' };
     const kf = knownFeat(st, tile);
     if (d.on[0] === 'water') {
       if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
@@ -3857,9 +3857,11 @@
         st.events.push({ type: 'redraw', tile: up, pulse: true });
       }
     }
-    // the first habitat is the landing: its people move in with what they carried, and the clock starts
-    if (!st.landed && type === 'habitat') {
-      st.landed = true;
+    // The clock starts with the first thing built, whatever it is. The first habitat is the landing: its people move in
+    // with what they carried. Until then anything else built stands empty.
+    st.landed = true;
+    if (st.arrived === false && type === 'habitat') {
+      st.arrived = true;
       st.pop = ARRIVE;
       gain(st, 'food', RATIONS);
       st.events.push({ type: 'landed' });
@@ -5593,7 +5595,7 @@
 
   // ---------- one step of the world ----------
   function tick(st, dt) {
-    if (st.over || !st.landed) return; // nothing moves until the first habitat stands
+    if (st.over || !st.landed) return; // nothing moves until something is built
     st.t += dt;
     noteScore(st);
     const T = st.timers;
@@ -5909,7 +5911,7 @@
     recompute(st);
 
     // the colony runs until its people are gone or they leave on the ship
-    if (st.pop < 1) {
+    if (st.pop < 1 && st.arrived !== false) {
       st.pop = 0;
       st.over = { win: false };
       st.events.push({ type: 'over' });

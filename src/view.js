@@ -2497,14 +2497,14 @@
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
   const POWER_TOOLS = () => !!tool && !LW[tool] && (S.SOURCES.includes(tool) || tool === 'substation' || !!DEFS[tool].need);
+  let powerView = false;
   function syncPower() {
-    const all = POWER_TOOLS() || (sel && sel.b && (S.SOURCES.includes(sel.b.type) || sel.b.type === 'substation')),
+    const all = (powerView = !!(POWER_TOOLS() || (sel && sel.b && (S.SOURCES.includes(sel.b.type) || sel.b.type === 'substation')))),
       keep = new Set();
     if (started)
       for (const b of st.bld) {
-        const need = b.pneed || 0,
-          short = b.status === 'unplugged' || b.status === 'nopower';
-        if (!(short || (all && need > 0))) continue;
+        const need = b.pneed || 0;
+        if (!(all && need > 0)) continue; // a site short of power says so on its one badge; these figures are for planning a grid
         keep.add(b.id);
         let el = powerBadges.get(b.id);
         if (!el) {
@@ -2845,6 +2845,7 @@
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
+      b.classList.toggle('nudge', ty === 'habitat' && st.arrived === false && S.afford(st, cost)); // not a rule, a suggestion
       const c = b.querySelector('.c'),
         h = costHtml(cost);
       if (c._h !== h) {
@@ -2858,11 +2859,13 @@
         bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
-      else if (!st.landed)
+      else if (st.arrived === false)
         h =
-          st.res.timber < DEFS.habitat.cost.timber
+          st.res.timber < DEFS.habitat.cost.timber && !st.landed
             ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.'
-            : 'Now raise a habitat (T). Four colonists move in, and the clock starts.';
+            : st.landed
+              ? 'Nobody lives here yet. Raise a habitat (T) and four colonists move in.'
+              : 'Raise a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) {
         h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
@@ -3921,7 +3924,7 @@
               })()}</span></button>`;
       }
       const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
-      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button><button class="rm" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove <small>+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))}</small></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button></div><div class="row"><button class="rm wide" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove<span class="back">${costHtml(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, '+' + Math.floor(q)])))}</span></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
       if (groundOpen)
         h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
@@ -4903,13 +4906,21 @@
   function showTip(ev) {
     tipEv = ev;
     const tip = $('tip');
-    const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
+    const cz = !tool && hover && hover.b && started ? causesOf(hover.b) : [],
+      trouble = cz.length > 0;
     if (!hover || (!tool && !trouble)) {
       tip.style.display = 'none';
       return;
     }
     let h;
-    if (trouble) h = `<b>${DEFS[hover.b.type].name}: ${BADGE[hover.b.status][1].toLowerCase()}</b><br><small>${describe(hover.b)}</small>`;
+    if (trouble)
+      h =
+        `<b>${S.nameOf(hover.b)}</b>` +
+        cz
+          .map(
+            c => `<div class="cz ${c.stop ? 'bad' : 'warn'}">${c.ico || ''}<span><b>${c.text}</b><br><small>${c.fix}</small></span></div>`,
+          )
+          .join('');
     else if (LW[tool]) {
       const ok = S.canWork(st, tool, hover);
       h =
@@ -5057,17 +5068,66 @@
     full: ['store full', 'The store is full: the crew is stood down', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
-  function badgeHtml(b) {
-    const bd = BADGE[b.status];
-    if (b.status === 'idle') return rico('people', '#fff') + bd[0];
-    if (b.status === 'noinput') {
-      const inp = Object.keys(DEFS[b.type].inp || {}),
-        out = inp.filter(r => st.res[r] < 1);
-      return 'needs ' + (out.length ? out : inp).map(r => rico(r, '#fff')).join('');
+  // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
+  function causesOf(b) {
+    const d = DEFS[b.type],
+      out = [],
+      s0 = b.status,
+      need = S.powerNeed(b.type, b.level);
+    if (s0 === 'storm' || s0 === 'awash')
+      return [
+        {
+          word: BADGE[s0][0],
+          text: BADGE[s0][1],
+          fix: s0 === 'awash' ? 'The sea is over it. Raise the ground, wall it, or move.' : 'It comes back when the weather passes.',
+          stop: true,
+        },
+      ];
+    if (s0 === 'spent' || s0 === 'nothing')
+      out.push({
+        word: BADGE[s0][0],
+        text: BADGE[s0][1],
+        fix: s0 === 'spent' ? 'Remove it and dig elsewhere.' : 'Move it, or replant.',
+        stop: true,
+      });
+    const dark = s0 === 'unplugged' || (need > 0 && !S.has(st, 'grid') && !(d.hand && b.level < 2) && !S.sourcesFor(st, b).length);
+    if (dark || s0 === 'nopower')
+      out.push({
+        k: 'power',
+        ico: rico('power', '#fff'),
+        text: dark ? `No power: it needs ${need}` : `Short of power: ${Math.floor(b.pgot || 0)} of ${need}`,
+        fix: dark ? 'Put a power source or a substation beside it.' : 'The sources in reach are spent: add power.',
+        stop: dark && !d.hand,
+      });
+    if (d.jobs && !(b.workers > 0) && !(b.machines > 0) && s0 !== 'full' && s0 !== 'spent' && s0 !== 'nothing')
+      out.push({
+        ico: rico('people', '#fff'),
+        text: 'No crew',
+        fix:
+          b.cap === 0
+            ? 'Its crew is set to none. Raise it on the card.'
+            : st.pop < 1
+              ? 'Nobody lives here yet. Raise a habitat.'
+              : 'Everyone is busy. Build homes, or raise its priority in Colony.',
+        stop: true,
+      });
+    const short = Object.keys(d.inp || {}).filter(r => st.res[r] < 1);
+    if (short.length)
+      out.push({
+        ico: short.map(r => rico(r, '#fff')).join(''),
+        text: `Out of ${short.map(r => RES[r].name.toLowerCase()).join(' and ')}`,
+        fix: 'It starts again when there is some in the stores.',
+        stop: true,
+      });
+    if (s0 === 'nofuel') {
+      const r = BURNS[b.type] || 'fuel';
+      out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
     }
-    if (b.status === 'nofuel') return 'needs ' + rico(BURNS[b.type] || 'fuel', '#fff');
-    return bd[0];
+    for (const k of ['nowater', 'still', 'full'])
+      if (s0 === k) out.push({ word: BADGE[k][0], text: BADGE[k][1], fix: describe(b), stop: k === 'nowater' });
+    return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));
   }
+  const badgeHtml = cz => cz.map(c => c.ico || '').join('') + (cz.find(c => c.word) ? `<span>${cz.find(c => c.word).word}</span>` : '');
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
     SCORCH = new THREE.Color(0xb8763a),
@@ -5238,8 +5298,13 @@
         z += t.z;
         y = Math.max(y, topY(t));
       }
-      const n = el.c.tiles.length;
-      place2d(el, x / n, Math.max(y, wy) + 1.25, z / n);
+      const n = el.c.tiles.length,
+        on =
+          (hover && el.c.tiles.includes(hover.i)) ||
+          (sel && el.c.tiles.includes(sel.i)) ||
+          (!!tool && !LW[tool] && S.FAM_OF[tool] === el.c.fam); // reference, not news: shown when you are looking at it
+      el.style.display = on ? '' : 'none';
+      if (on) place2d(el, x / n, Math.max(y, wy) + 1.25, z / n);
     }
     if (tool !== fitsFor || time - fitsAt > 0.25) {
       fitsFor = tool;
@@ -5448,18 +5513,21 @@
           f.position.y = 0.32;
         });
       }
-      const bd = b.status === 'unplugged' || b.status === 'nopower' ? null : BADGE[b.status]; // power wears its own badge
-      if (bd && started) {
+      if (!(time - (v.czAt || -9) < 0.5)) {
+        v.czAt = time + (b.id % 10) * 0.01;
+        v.cz = started ? causesOf(b) : [];
+      }
+      const cz = powerView ? v.cz.filter(c => c.k !== 'power') : v.cz; // while power is being planned, every site already wears its power figure
+      if (cz.length) {
         if (!v.badge) {
           v.badge = document.createElement('div');
           $('badges').appendChild(v.badge);
         }
-        const bh = badgeHtml(b);
+        const bh = badgeHtml(cz) + (cz.some(c => c.stop) ? '|bad' : '|warn');
         if (v.badge._h !== bh) {
-          v.badge.innerHTML = bh;
+          v.badge.innerHTML = badgeHtml(cz);
           v.badge._h = bh;
-          v.badge.title = bd[1];
-          v.badge.className = 'badge ' + bd[2];
+          v.badge.className = 'badge ' + (cz.some(c => c.stop) ? 'bad' : 'warn');
         }
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
         v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px) translate(-50%,-50%)`;
