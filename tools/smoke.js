@@ -767,8 +767,8 @@ for (const id of Object.keys(S.EVENTS)) {
   S.work(st, 'kelp', kt);
   check(kt.kelp && S.warming(st).absorb > a0 && !S.canWork(st, 'kelp', kt).ok, 'kelp: planted on open sea, it cools');
   check(
-    Object.values(S.TECH).every(t => t.pre.every(p => S.TECH[p] && S.TECH[p].era < t.era && t.era - S.TECH[p].era <= 2)),
-    'tree: every prerequisite is from one or two eras back',
+    Object.values(S.TECH).every(t => t.pre.every(p => S.TECH[p] && S.TECH[p].era <= t.era && t.era - S.TECH[p].era <= 2)),
+    'tree: no prerequisite is from a later era, and none from more than two back',
   );
   check(
     !S.TECH.training &&
@@ -1422,7 +1422,9 @@ for (const id of Object.keys(S.EVENTS)) {
       S.powerNeed('farm', 3) === 0 &&
       S.powerNeed('mine', 1) === 0 &&
       S.powerNeed('mine', 3) === 2 &&
-      S.powerNeed('greenhouse', 2) === 2 * S.DEFS.greenhouse.need,
+      S.powerNeed('greenhouse', 2) === 2 * S.DEFS.greenhouse.need &&
+      S.powerNeed('greenhouse', 1, { warm: S.TIP1 }) === 2 &&
+      S.powerNeed('greenhouse', 2, { warm: S.TIP2 }) === 6,
     'power: a lab draws 1, 4, then 9 by level; other sites are unchanged',
   );
   {

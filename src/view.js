@@ -2658,7 +2658,7 @@
           el._b = b;
         }
         const cls = 'pbadge ' + (b.status === 'unplugged' ? 'off' : b.status === 'nopower' ? 'low' : 'ok'),
-          want = S.powerNeed(b.type, b.level),
+          want = S.powerNeed(b.type, b.level, st),
           text =
             b.status === 'unplugged' ? `ϟ needs ${want}` : b.status === 'nopower' ? `ϟ ${Math.floor(b.pgot || 0)} of ${want}` : `ϟ ${want}`;
         if (el.className !== cls) el.className = cls;
@@ -3259,7 +3259,8 @@
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
     mill: () =>
       `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew; grows nothing itself.`,
-    greenhouse: () => 'Food under glass on any open ground. No dry spell or warming touches it. Needs power and a large crew.',
+    greenhouse: () =>
+      'A great deal of food under glass. It likes what a farm likes, and no dry spell or warming touches it. Costly, and it draws more power the warmer the world gets.',
     reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
     lab: () => 'Makes knowledge for research. Every person in it counts the same, so bigger labs want more crew and much more power.',
     storehouse: () =>
@@ -4182,7 +4183,7 @@
     };
     for (const l of S.effect(st, b.type, t, b.level).links) seg(st.list[l.i], l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35]);
     if (S.commutes(b.type)) for (const o of S.commute(st, b.type, t, b.level).homes) if (o.by === 'foot') seg(o.h.tile, [0.44, 0.76, 0.88]);
-    if (S.powerNeed(b.type, b.level) > 0) for (const x of S.sourcesFor(st, b)) seg(x.tile, [1, 0.88, 0.48]);
+    if (S.powerNeed(b.type, b.level, st) > 0) for (const x of S.sourcesFor(st, b)) seg(x.tile, [1, 0.88, 0.48]);
     if (!pos.length) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -4263,7 +4264,7 @@
       // The one number on the card is what the site makes right now. How it adds up is behind a hover; the ground is behind a click.
       const now = yieldText(b.type, made ? e.val * (b.out || 0) * vb * S.outMult(st, b.type) : e.val);
       const mx = e.x ? e.x.neighbours * e.x.hub * e.x.cluster : 1,
-        want = S.powerNeed(b.type, b.level),
+        want = S.powerNeed(b.type, b.level, st),
         from = want > 0 ? [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))] : [];
       const chipList = [];
       if (Math.abs(mx - 1) > 0.004) chipList.push([mx > 1 ? 'amb' : 'bad', `×${+mx.toFixed(2)}`]);
@@ -4472,7 +4473,7 @@
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
-  const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330 };
+  const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330, tier: 0.3 };
   const LANE_ICON = {
     society:
       'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
@@ -4488,79 +4489,116 @@
   // An era is as many columns as it needs; each column keeps one row free, so that neighbouring columns sit half a row apart.
   // How many rows there is room for depends only on the window. Everything above and below the tree is a fixed height, so nothing here moves when you point at a project.
   const techRows = () => Math.max(TT.rowsMin, Math.min(TT.rowsMax, Math.floor((innerHeight / UI - TT.chrome - TT.top) / TT.pitch)));
-  // Which column of its era each project sits in. Nearly every project stands on the era before it, and an era is several
-  // columns wide, so a connector is only short when the two ends land in columns side by side. The columns are chosen to
-  // make as many connectors short as can be: start from the projects dealt out in turn, then keep moving or swapping
-  // projects within an era for as long as that makes another connector short.
+  // Which column each project sits in. The tree is one timeline, not a block of columns for each era: a project goes as
+  // close as it can to what it needs, and the eras are only where each tier of cost happens to begin. Start from the
+  // projects in order of era and depth, dealt out a column at a time, then keep moving or swapping them for as long as
+  // that shortens the links. A light pull toward where its tier belongs keeps late projects from drifting early.
   const techColsMemo = {};
   function techCols(per) {
     if (techColsMemo[per]) return techColsMemo[per];
-    const col = {},
-      base = [],
-      wide = [],
-      ks = Object.keys(TECH),
-      lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row;
-    let c0 = 0;
-    for (let e = 0; e < S.ERAS.length; e++) {
-      const ids = ks.filter(k => TECH[k].era === e).sort((a, b) => lane(a) - lane(b));
-      wide[e] = Math.max(1, Math.ceil(ids.length / per));
-      base[e] = c0;
-      ids.forEach((k, i) => (col[k] = c0 + (i % wide[e])));
-      c0 += wide[e];
-    }
-    const edges = ks.flatMap(k => TECH[k].pre.map(p => [p, k])),
-      short = () => edges.reduce((n, [p, k]) => n + (col[k] - col[p] === 1 ? 1 : 0), 0),
-      held = c => ks.filter(k => col[k] === c).length;
-    for (let again = true, turns = 0; again && turns < 40; turns++) {
-      again = false;
-      for (const a of ks) {
-        const e = TECH[a].era;
-        for (let c = base[e]; c < base[e] + wide[e]; c++) {
-          if (c === col[a] || held(c) >= per) continue;
-          const was = col[a],
-            n = short();
-          col[a] = c;
-          if (short() > n) again = true;
-          else col[a] = was;
+    const ks = Object.keys(TECH),
+      lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row,
+      deep = {},
+      depth = k => (deep[k] !== undefined ? deep[k] : (deep[k] = TECH[k].pre.length ? 1 + Math.max(...TECH[k].pre.map(depth)) : 0)),
+      kids = {};
+    for (const k of ks) for (const p of TECH[k].pre) (kids[p] = kids[p] || []).push(k);
+    const order = ks.slice().sort((a, b) => TECH[a].era - TECH[b].era || depth(a) - depth(b) || lane(a) - lane(b)),
+      col = {},
+      held = [],
+      ideal = {},
+      N = Math.ceil(ks.length / per) + 3;
+    order.forEach((k, i) => {
+      ideal[k] = i / per;
+      let c = Math.max(Math.floor(i / per), ...TECH[k].pre.map(p => col[p] + 1));
+      while ((held[c] || 0) >= per) c++;
+      col[k] = c;
+      held[c] = (held[c] || 0) + 1;
+    });
+    const links = ks.flatMap(k => TECH[k].pre.map(p => [p, k])),
+      cost = () =>
+        links.reduce((n, [p, k]) => n + (col[k] - col[p] - 1) ** 2, 0) +
+        TT.tier * ks.reduce((n, k) => n + (col[k] - ideal[k]) ** 2 + (TECH[k].pre.length ? 0 : 50 * col[k]), 0), // and what needs nothing starts the timeline
+      fits = k => TECH[k].pre.every(p => col[p] < col[k]) && (kids[k] || []).every(c => col[c] > col[k]),
+      full = Array(N + 1).fill(0);
+    for (const k of ks) full[col[k]]++;
+    // Annealing, from a fixed seed so the tree is the same for everyone: try a move or a swap, keep it if the links
+    // get shorter, and early on sometimes keep it anyway so the search does not settle for the first tidy answer.
+    let seed = 20261212;
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let now = cost(),
+      best = now,
+      keep = { ...col };
+    const STEPS = 30000;
+    for (let i = 0; i < STEPS; i++) {
+      const heat = 3 * (1 - i / STEPS) ** 2,
+        a = ks[(rnd() * ks.length) | 0],
+        was = col[a];
+      let b = null;
+      if (rnd() < 0.5) {
+        const c = (rnd() * N) | 0;
+        if (c === was || full[c] >= per) continue;
+        col[a] = c;
+        if (!fits(a)) {
+          col[a] = was;
+          continue;
         }
-        for (const b of ks) {
-          if (TECH[b].era !== e || col[a] === col[b]) continue;
-          const n = short();
+        full[was]--;
+        full[c]++;
+      } else {
+        b = ks[(rnd() * ks.length) | 0];
+        if (a === b || col[a] === col[b]) continue;
+        [col[a], col[b]] = [col[b], col[a]];
+        if (!fits(a) || !fits(b)) {
           [col[a], col[b]] = [col[b], col[a]];
-          if (short() > n) again = true;
-          else [col[a], col[b]] = [col[b], col[a]];
+          continue;
         }
       }
+      const v = cost();
+      if (v <= now || rnd() < Math.exp((now - v) / Math.max(1e-6, heat))) {
+        now = v;
+        if (v < best - 1e-9) ((best = v), (keep = { ...col }));
+      } else if (b) [col[a], col[b]] = [col[b], col[a]];
+      else {
+        full[col[a]]--;
+        full[was]++;
+        col[a] = was;
+      }
     }
-    return (techColsMemo[per] = { col, base, wide });
+    Object.assign(col, keep);
+    // close up any column left empty
+    const used = [...new Set(ks.map(k => col[k]))].sort((a, b) => a - b);
+    for (const k of ks) col[k] = used.indexOf(col[k]);
+    // an era's name stands where its tier would begin if the projects were simply packed in order of cost
+    const start = S.ERAS.map((_, e) => Math.floor(ks.filter(k => TECH[k].era < e).length / per));
+    return (techColsMemo[per] = { col, n: used.length, start });
   }
   function techLayout() {
     const rows = techRows(),
       per = rows - 1,
       step = TT.w + TT.gapX,
-      C = techCols(per);
-    const pos = {},
-      eraX = [],
-      eraW = [];
-    let x = TT.left;
-    for (let e = 0; e < S.ERAS.length; e++) {
-      // within a column, order by where each project's prerequisites sit, so the lines cross as little as they can
-      const lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row,
-        pull = k => (TECH[k].pre.length ? TECH[k].pre.reduce((a, p) => a + pos[p].y, 0) / TECH[k].pre.length : -1);
-      eraX[e] = x;
-      for (let c = 0; c < C.wide[e]; c++) {
-        const part = Object.keys(TECH)
-          .filter(k => C.col[k] === C.base[e] + c)
-          .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
-        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((C.base[e] + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the stagger holds
-        part.forEach((k, r) => {
-          pos[k] = { x: x + c * step, y: Math.round(off + r * TT.pitch), r, n: part.length };
-        });
-      }
-      x += C.wide[e] * step;
-      eraW[e] = C.wide[e] * step - TT.gapX;
+      C = techCols(per),
+      ks = Object.keys(TECH),
+      lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row;
+    const pos = {};
+    for (let c = 0; c < C.n; c++) {
+      // within a column, order by where each project's prerequisites sit, so a line of projects reads along a row
+      const pull = k => (TECH[k].pre.length ? TECH[k].pre.reduce((a, p) => a + pos[p].y, 0) / TECH[k].pre.length : -1),
+        part = ks.filter(k => C.col[k] === c).sort((a, b) => (c ? pull(a) - pull(b) : 0) || lane(a) - lane(b)),
+        off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + (c % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the stagger holds
+      part.forEach((k, r) => {
+        pos[k] = { x: TT.left + c * step, y: Math.round(off + r * TT.pitch), r, n: part.length };
+      });
     }
-    return { pos, eraX, eraW, rows, width: x - TT.gapX + TT.left, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
+    const first = C.start.map(c => Math.min(c, C.n - 1));
+    for (let e = 1; e < first.length; e++) first[e] = Math.max(first[e], first[e - 1] + 1);
+    const eraX = first.map(c => TT.left + c * step),
+      eraW = first.map((c, e) => ((e + 1 < first.length ? first[e + 1] : C.n) - c) * step - TT.gapX);
+    return { pos, eraX, eraW, rows, width: TT.left * 2 + C.n * step - TT.gapX, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
   }
   // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
   function techKind(k) {
@@ -4588,11 +4626,7 @@
     canvas.style.width = L.width + 'px';
     canvas.style.height = L.height + 'px';
     $('techScroll').style.height = L.height + 16 + 'px';
-    let h = S.ERAS.map(
-      (e, i) =>
-        `<div class="tera caps" style="left:${L.eraX[i]}px;width:${L.eraW[i]}px">${e}</div>` +
-        (i ? `<div class="tsep" style="left:${L.eraX[i] - TT.gapX / 2}px;height:${L.height}px"></div>` : ''),
-    ).join('');
+    let h = S.ERAS.map((e, i) => `<div class="tera caps" style="left:${L.eraX[i]}px;width:${L.eraW[i]}px">${e}</div>`).join('');
     for (const [k, t] of Object.entries(TECH)) {
       const p = L.pos[k],
         un = techUnlocks(k);
@@ -5651,7 +5685,7 @@
     const d = DEFS[b.type],
       out = [],
       s0 = b.status,
-      need = S.powerNeed(b.type, b.level);
+      need = S.powerNeed(b.type, b.level, st);
     if (s0 === 'storm' || s0 === 'awash')
       return [
         {

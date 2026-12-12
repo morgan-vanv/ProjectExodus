@@ -490,15 +490,17 @@
         'Drills a peak for the helium trapped under it. Only a bore or a uranium mine can stand on a peak, and it needs power beside it.',
     },
     greenhouse: {
-      name: 'Greenhouse',
-      cost: { steel: 80, stone: 60 },
+      name: 'Industrial greenhouse',
+      short: 'Greenhouse',
+      cost: { steel: 120, stone: 60, elec: 20 },
       jobs: 4,
-      need: 2,
+      need: 1,
+      warmNeed: true, // its power need follows the warming: see powerNeed
       out: 'food',
       on: LAND,
       tech: 'greenhouses',
       blurb:
-        'Food under glass, on any open ground. It does not care about soil, dry spells or a warming world, only about power and hands.',
+        'A great deal of food under glass, on any open ground. It likes what a farm likes: fresh water, a pasture, a mill, and farms and greenhouses beside it. Soil, dry spells and warming do not touch its crop, but cooling it takes power: 1 a level, 2 past the tipping point, 3 past the point of no return.',
     },
     station: {
       name: 'Station',
@@ -693,7 +695,13 @@
       none: 'mine, quarry, coal pit or drill',
       side: 'smelter',
     },
-    mill: { lifts: ['farm', 'pasture'], pct: 50, what: 'farm or pasture', none: 'farm or pasture', side: 'still' },
+    mill: {
+      lifts: ['farm', 'pasture', 'greenhouse'],
+      pct: 50,
+      what: 'farm, pasture or greenhouse',
+      none: 'farm, pasture or greenhouse',
+      side: 'still',
+    },
   };
   const PUB = { food: 30 / 60, lift: 75, mood: 0.1, moodMax: 0.4 };
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
@@ -765,6 +773,9 @@
     ['farm', 'pasture', 33, 'manure from the pasture', 'fodder from the farms'],
     ['farm', 'farm', 25, 'fields together'],
     ['greenhouse', 'greenhouse', 25, 'greenhouses together'],
+    ['greenhouse', 'farm', 25, 'fields beside the glass', 'glass beside the fields'],
+    ['greenhouse', 'pasture', 33, 'manure from the pasture', 'fodder from the greenhouse'],
+    ['still', 'greenhouse', 33, 'crops from next door'],
     ['still', 'farm', 33, 'crops from next door'],
     ['dock', 'habitat', 25, 'a market at the door'],
     ['dock', 'dock', 25, 'a working waterfront'],
@@ -789,6 +800,7 @@
     ['drill', 'crane', 100, 'a working crane'],
     ['smelter', 'crane', 25, 'ore hoisted straight in by a working crane'],
     ['farm', 'mill', 50, 'a working mill'],
+    ['greenhouse', 'mill', 50, 'a working mill'],
     ['pasture', 'mill', 50, 'a working mill'],
     ['still', 'mill', 25, 'chaff from a working mill'],
     ['smelter', 'kiln', 25, 'fuel made next door', 'a smelter to feed'],
@@ -1025,7 +1037,7 @@
       era: 2,
       side: 'ecology',
       row: 1,
-      pre: ['replant'],
+      pre: ['drilling'],
       cost: { know: 100, food: 40 },
       time: 16,
       blurb: 'Unlocks the biofuel still, the clean way to fuel.',
@@ -1035,7 +1047,7 @@
       era: 2,
       side: 'industry',
       row: 0,
-      pre: ['steam', 'smelting'],
+      pre: ['construction', 'steam'],
       cost: { know: 100, steel: 30 },
       time: 16,
       blurb: 'Unlocks the electronics works.',
@@ -1045,7 +1057,7 @@
       era: 2,
       side: 'industry',
       row: 1,
-      pre: ['smelting'],
+      pre: ['steam', 'smelting'],
       cost: { know: 100, steel: 20 },
       time: 16,
       blurb: 'Finds the oil under the land, and unlocks the oil well and the refinery.',
@@ -1065,7 +1077,7 @@
       era: 2,
       side: 'ecology',
       row: 4,
-      pre: ['masonry'],
+      pre: ['earthworks'],
       cost: { know: 100, stone: 40 },
       time: 16,
       blurb: 'Move water: canals and ponds, and marsh drained into open ground. A spring can be tapped.',
@@ -1075,7 +1087,7 @@
       era: 3,
       side: 'space',
       row: 0,
-      pre: ['electronics', 'construction'],
+      pre: ['electronics'],
       cost: { know: 180, steel: 60 },
       time: 20,
       blurb: 'Unlocks the launch pad and the hull.',
@@ -1116,7 +1128,7 @@
       era: 3,
       side: 'industry',
       row: 0,
-      pre: ['electronics', 'drilling'],
+      pre: ['oilpower', 'electronics'],
       cost: { know: 180, elec: 15, steel: 20 },
       time: 20,
       blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
@@ -1166,7 +1178,7 @@
       era: 3,
       side: 'ecology',
       row: 2,
-      pre: ['landcare', 'electronics'],
+      pre: ['waterworks', 'electronics'],
       cost: { know: 180, steel: 30 },
       time: 20,
       blurb: 'Unlocks the sea pump, which holds a stretch of coast dry for as long as it runs.',
@@ -1247,7 +1259,7 @@
       era: 2,
       side: 'ecology',
       row: 2,
-      pre: ['masonry'],
+      pre: ['waterworks'],
       cost: { know: 100, stone: 40 },
       time: 16,
       blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.',
@@ -1293,14 +1305,15 @@
       blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
     },
     greenhouses: {
-      name: 'Greenhouses',
+      name: 'Industrial greenhouses',
       era: 3,
       side: 'society',
       row: 0,
-      pre: ['construction', 'electronics'],
+      pre: ['electronics', 'landcare'],
       cost: { know: 180, steel: 30 },
       time: 20,
-      blurb: 'Unlocks the greenhouse: steady food that no dry spell or warming touches, for power and a larger crew.',
+      blurb:
+        'Unlocks the industrial greenhouse: a great deal of food under glass that no dry spell or warming touches. It likes what a farm likes, costs a lot to build, and draws more power the warmer the world gets.',
     },
     schooling: {
       name: 'Schooling',
@@ -1481,12 +1494,12 @@
     },
     kelp: {
       name: 'Kelp forests',
-      era: 3,
+      era: 2,
       side: 'ecology',
       row: 5,
-      pre: ['boats', 'landcare'],
-      cost: { know: 180, timber: 80 },
-      time: 20,
+      pre: ['boats', 'replant'],
+      cost: { know: 100, timber: 60 },
+      time: 16,
       blurb:
         'Plant kelp on open sea. It cools like half a forest, takes no land, and boats beside it catch more. It breaks down what fouls the water around it. A badly fouled or overheated ocean sickens it, and kills it in the end.',
     },
@@ -2528,9 +2541,14 @@
     return c;
   }
   // power a site draws when fully staffed: by the level for most, nothing for the first level of a hand-dug site, and a steep table for labs
-  const powerNeed = (type, level) => {
+  // What a site draws. Pass the state for a site whose need follows the warming (the industrial greenhouse: once for
+  // each of the two lines the world has crossed, on top of its own).
+  const powerNeed = (type, level, st) => {
     const d = DEFS[type];
-    return !d.need ? 0 : d.needBy ? d.needBy[Math.min(d.needBy.length, level) - 1] : d.need * (d.hand ? level - 1 : level);
+    if (!d.need) return 0;
+    if (d.needBy) return d.needBy[Math.min(d.needBy.length, level) - 1];
+    const hot = d.warmNeed && st ? (st.warm >= TIP1 ? 1 : 0) + (st.warm >= TIP2 ? 1 : 0) : 0;
+    return (d.need + hot) * (d.hand ? level - 1 : level);
   };
   // A storehouse grows into a warehouse and then a logistics hub. Each step is its own research, and from the second it needs power.
   const STORE_NAMES = ['Storehouse', 'Warehouse', 'Logistics hub'],
@@ -3611,6 +3629,10 @@
       for (const o of others) links.push({ i: o.tile.i, good: true });
     } else if (type === 'greenhouse') {
       val = 0.4 * LEVELUP[level - 1];
+      const fw = freshTiles(st, tile);
+      if (fw.length) add(33 * fw.length, 'fresh water', fw);
+      const hot = powerNeed('greenhouse', 1, st);
+      if (hot > DEFS.greenhouse.need) pips.push({ good: false, text: `the world is warm: ${hot} power a level to keep it cool` });
     } else if (type === 'capture') {
       val = LEVELUP[level - 1] * DEFS.capture.cool;
       const dirty = ns.filter(n => n && n.b && FIRE[n.b.type]);
@@ -5054,7 +5076,7 @@
         b.out = 0;
         continue;
       }
-      const need = powerNeed(b.type, b.level) * b.staff + (d.need ? b.machines * MACHINE.power : 0);
+      const need = powerNeed(b.type, b.level, st) * b.staff + (d.need ? b.machines * MACHINE.power : 0);
       demand += need;
       let got = 0,
         plugged = true;
