@@ -4473,7 +4473,7 @@
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---------- research: a tree read left to right, lanes top to bottom ----------
-  const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330, tier: 0.3 };
+  const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330, tier: 0.05, links: 0.15 };
   const LANE_ICON = {
     society:
       'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
@@ -4494,6 +4494,7 @@
   // projects in order of era and depth, dealt out a column at a time, then keep moving or swapping them for as long as
   // that shortens the links. A light pull toward where its tier belongs keeps late projects from drifting early.
   const techColsMemo = {};
+  setTimeout(() => techCols(techRows() - 1), 2500); // worked out ahead, in a quiet moment, so the tree opens at once
   function techCols(per) {
     if (techColsMemo[per]) return techColsMemo[per];
     const ks = Object.keys(TECH),
@@ -4514,10 +4515,29 @@
       col[k] = c;
       held[c] = (held[c] || 0) + 1;
     });
-    const links = ks.flatMap(k => TECH[k].pre.map(p => [p, k])),
-      cost = () =>
-        links.reduce((n, [p, k]) => n + (col[k] - col[p] - 1) ** 2, 0) +
-        TT.tier * ks.reduce((n, k) => n + (col[k] - ideal[k]) ** 2 + (TECH[k].pre.length ? 0 : 50 * col[k]), 0), // and what needs nothing starts the timeline
+    // What a layout costs. Most of all, a project should have something it needs within a column or two: three away
+    // is poor and four is not acceptable. Then every other link should be short, each project should sit roughly where
+    // its cost tier belongs, and what needs nothing starts the timeline.
+    const FAR = [0, 0, 1, 8, 40],
+      cost = () => {
+        let n = 0;
+        for (const k of ks) {
+          const pre = TECH[k].pre;
+          if (!pre.length) {
+            n += 50 * col[k];
+            continue;
+          }
+          let near = 99;
+          for (const p of pre) {
+            const g = col[k] - col[p];
+            if (g < near) near = g;
+            n += TT.links * (g - 1) * (g - 1);
+          }
+          n += near < 5 ? FAR[near] : 40 * (near - 3);
+          n += TT.tier * (col[k] - ideal[k]) ** 2;
+        }
+        return n;
+      },
       fits = k => TECH[k].pre.every(p => col[p] < col[k]) && (kids[k] || []).every(c => col[c] > col[k]),
       full = Array(N + 1).fill(0);
     for (const k of ks) full[col[k]]++;
@@ -4533,15 +4553,15 @@
     let now = cost(),
       best = now,
       keep = { ...col };
-    const STEPS = 30000;
+    const STEPS = 200000;
     for (let i = 0; i < STEPS; i++) {
-      const heat = 3 * (1 - i / STEPS) ** 2,
+      const heat = 6 * (1 - i / STEPS) ** 2,
         a = ks[(rnd() * ks.length) | 0],
         was = col[a];
       let b = null;
       if (rnd() < 0.5) {
-        const c = (rnd() * N) | 0;
-        if (c === was || full[c] >= per) continue;
+        const c = was + ((rnd() * 7) | 0) - 3; // a column nearby
+        if (c < 0 || c >= N || c === was || full[c] >= per) continue;
         col[a] = c;
         if (!fits(a)) {
           col[a] = was;
