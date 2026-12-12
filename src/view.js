@@ -2627,7 +2627,66 @@
   function placePower() {
     for (const el of powerBadges.values()) place2d(el, el._b.tile.x, topY(el._b.tile) + 1.05, el._b.tile.z);
   }
+  // Point at a stock in the top bar: what makes it and what uses it, in units a minute, by kind of site.
+  let flowFor = null;
+  const flowName = k =>
+    k === 'people' ? 'People eating' : k === 'pad' ? 'Building the ship' : k === 'pub' ? 'Pubs' : DEFS[k] ? DEFS[k].name : k;
+  function flowHtml(r) {
+    const cap = r === 'know' ? 0 : S.capOf(st, r),
+      per = v => (v * 60 >= 10 ? Math.round(v * 60) : (v * 60).toFixed(1)),
+      rows = kind =>
+        Object.entries((st.flow && st.flow[kind][r]) || {})
+          .filter(([, v]) => v * 60 >= 0.05)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => {
+            const n = DEFS[k] ? st.bld.filter(b => b.type === k).length : 0;
+            return `<div class="fr"><span>${DEFS[k] && ICON[k] ? `<svg class="ri" viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>` : rico(k === 'people' ? 'people' : r, 'currentColor')}${flowName(k)}${n > 1 ? ` <small>×${n}</small>` : ''}</span><b class="${kind === 'made' ? 'good' : 'bad'}">${kind === 'made' ? '+' : '−'}${per(v)}</b></div>`;
+          })
+          .join(''),
+      made = st.rates[r].made,
+      used = st.rates[r].used,
+      n = made - used,
+      left = n < -0.001 ? st.res[r] / -n : n > 0.001 && cap ? (cap - st.res[r]) / n : 0;
+    return (
+      `<div class="fh">${rico(r)}<b>${RES[r].name}</b><span class="num">${Math.floor(st.res[r])}${cap ? `<small> of ${cap}</small>` : ''}</span></div>` +
+      `<div class="fs"><span class="caps">In</span><b class="good">+${per(made)}</b></div>${rows('made') || '<div class="fr faint">Nothing makes it yet.</div>'}` +
+      `<div class="fs"><span class="caps">Out</span><b class="bad">−${per(used)}</b></div>${rows('used') || '<div class="fr faint">Nothing uses it steadily.</div>'}` +
+      `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.001 ? 'bad' : n > 0.001 ? 'good' : ''}">${n >= 0 ? '+' : '−'}${per(Math.abs(n))} a minute</b></div>` +
+      (left && isFinite(left) && left < 3600
+        ? `<div class="fr faint">${n < 0 ? 'Runs out' : 'Full'} in ${fmtT(left)} at this rate.</div>`
+        : cap && st.res[r] >= cap - 0.5
+          ? '<div class="fr faint">The store is full: what is made beyond this is lost.</div>'
+          : '')
+    );
+  }
+  function syncFlow() {
+    const tip = $('flowtip');
+    if (!flowFor || !started || !$('st_' + flowFor)) {
+      tip.style.display = 'none';
+      return;
+    }
+    const h = flowHtml(flowFor);
+    if (tip._h !== h) {
+      tip.innerHTML = h;
+      tip._h = h;
+    }
+    tip.style.display = 'block';
+    const a = $('st_' + flowFor).getBoundingClientRect(),
+      w = tip.getBoundingClientRect().width;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left + a.width / 2 - w / 2)) / UI + 'px';
+    tip.style.top = (a.bottom + 10) / UI + 'px';
+  }
+  $('stores').addEventListener('pointerover', ev => {
+    const el = ev.target.closest('.store[id^="st_"]');
+    flowFor = el ? el.id.slice(3) : null;
+    syncFlow();
+  });
+  $('stores').addEventListener('pointerleave', () => {
+    flowFor = null;
+    syncFlow();
+  });
   function hud(force) {
+    if (flowFor) syncFlow();
     scoreWindow();
     syncCables();
     syncRail();
@@ -2675,7 +2734,7 @@
       else if (ln !== undefined && ln >= -0.02 && nn < -0.05) react(chip, 'dip'); // it was holding, and now it is falling
       lastStock[r] = st.res[r];
       lastNet[r] = nn;
-      $('st_' + r).title = `${RES[r].name}. ${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
+      $('st_' + r).removeAttribute('title'); // the panel under it says more
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
@@ -3189,6 +3248,7 @@
     overlay = [];
     clearLinks();
   }
+  let clubRings = [];
   function clearLinks() {
     for (const c of chips) c.el.remove();
     chips = [];
@@ -3198,6 +3258,8 @@
       world.remove(linkLines);
       linkLines = null;
     }
+    for (const m of clubRings) if (m.parent) m.parent.remove(m);
+    clubRings = [];
     lastHoverKey = '';
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
@@ -3298,6 +3360,8 @@
       for (const o of overlay) o.el.remove();
       overlay = [];
       ovSig = '';
+      ovCache = [];
+      markBest();
       return;
     }
     const have = new Map(overlay.map(o => [o.t.i, o])),
@@ -3321,7 +3385,7 @@
       }
       if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
       const cls =
         'lab ' +
         d.rank +
@@ -3338,6 +3402,29 @@
     }
     have.forEach(o => o.el.remove());
     overlay = next;
+    markBest();
+  }
+  // The best tiles for the tool in hand, counting neighbours, storehouse, cluster and what the new site does for the others,
+  // wear a gold ring on the ground that breathes; the next best wear a fainter one.
+  let bestRings = [];
+  const bestMat = {
+    best: new THREE.MeshBasicMaterial({ color: 0xffcf86, transparent: true, opacity: 0.9, depthWrite: false }),
+    good: new THREE.MeshBasicMaterial({ color: 0xe8a33d, transparent: true, opacity: 0.4, depthWrite: false }),
+  };
+  function markBest() {
+    const want = tool && !LW[tool] && started ? ovCache.filter(d => (d.rank === 'best' || d.rank === 'good') && d.ok) : [],
+      sig = want.map(d => d.t.i + d.rank[0]).join();
+    if (sig === markBest.sig) return;
+    markBest.sig = sig;
+    for (const m of bestRings) if (m.parent) m.parent.remove(m);
+    bestRings = want.map(d => {
+      const m = new THREE.Mesh(RING, bestMat[d.rank]);
+      m.position.set(d.t.x, topY(d.t) + 0.06, d.t.z);
+      m.renderOrder = 5;
+      if (d.rank === 'best') m.scale.setScalar(1.04);
+      world.add(m);
+      return m;
+    });
   }
   function showLinks(t) {
     const key = tool + '|' + (t ? t.i : -1) + '|' + (t && t.b ? t.b.level : 0);
@@ -3349,6 +3436,17 @@
     if (!same && !S.canPlace(st, tool, t).ok && !/^Need \d/.test(S.canPlace(st, tool, t).why || '')) return;
     const lvl = same ? t.b.level + 1 : 1,
       e = S.effect(st, tool, t, lvl);
+    // the cluster this would join, or begin: every tile of it ringed in its family's colour, this one included
+    const club = S.FAM_OF[tool] ? S.clusterAt(st, t, tool) : null;
+    if (club && club.size > 1)
+      for (const c of club.tiles) {
+        const m = new THREE.Mesh(RING, cluMat[club.fam]);
+        m.position.set(c.x, Math.max(topY(c), c.flooded ? st.sea * H : -9) + 0.09, c.z);
+        m.scale.setScalar(c === t ? 1.12 : 0.9);
+        m.renderOrder = 6;
+        world.add(m);
+        clubRings.push(m);
+      }
     const pos = [],
       col = [];
     for (const l of e.links) {
@@ -4447,7 +4545,16 @@
     el.dataset.sig = sig;
     el.innerHTML =
       `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>` +
-      `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
+      `<div class="td2"><div class="gets"><span class="caps">${kind === 'known' ? 'It gave you' : 'You get'}</span>${
+        un.length
+          ? un
+              .map(
+                u =>
+                  `<span class="get"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg><b>${LW[u] ? LW[u].name : DEFS[u].name}</b></span>`,
+              )
+              .join('')
+          : `<span class="get fx"><svg viewBox="0 0 24 24"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700Z"/></svg><b>${(/^.*?[.!?:](?=\s|$)/.exec(t.blurb) || [t.blurb])[0].replace(/[.:]$/, '')}</b></span>`
+      }</div><p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
   }
   {
     const sc = $('techScroll');
@@ -5006,19 +5113,38 @@
       ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
       : '';
   };
+  // What a site would make here, as a sum you can read: its plain figure, times each thing that multiplies it, each in the
+  // colour of the lines drawn on the map for it. Then the cluster it would join or how far it is from one.
   function tipChips(type, e) {
+    const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, e.x),
+      all = x.neighbours * x.hub * x.cluster * x.commute,
+      y = yieldText(type, e.val),
+      plain = y && all > 0 && !e.unplugged ? yieldText(type, e.val / all) : '',
+      f = v => +v.toFixed(2),
+      parts = [];
+    if (Math.abs(x.neighbours - 1) > 0.004)
+      parts.push(`<span class="fq n" title="What stands beside it, added up">×${f(x.neighbours)}<small>beside it</small></span>`);
+    if (Math.abs(x.hub - 1) > 0.004) parts.push(`<span class="fq h" title="A storehouse in reach">×${f(x.hub)}<small>store</small></span>`);
+    if (Math.abs(x.cluster - 1) > 0.004) parts.push(`<span class="fq c" title="Its cluster">×${f(x.cluster)}<small>cluster</small></span>`);
+    if (x.commute < 0.999)
+      parts.push(`<span class="fq w" title="Only part of its crew can live within reach">×${f(x.commute)}<small>travel</small></span>`);
+    const club = S.FAM_OF[type] && hover ? S.clusterAt(st, hover, type) : null,
+      F = club ? S.FAMILIES[club.fam] : null,
+      col = club ? '#' + FAMCOL[club.fam].toString(16).padStart(6, '0') : '',
+      next = club && club.tier < 2 ? S.CLUSTER_AT[club.tier] : 0;
     const c = [],
-      mx = e.x ? e.x.neighbours * e.x.hub * e.x.cluster : 1,
-      foul = e.pips.find(p => p.foul),
-      hint = e.pips.find(p => p.hint);
-    if (Math.abs(mx - 1) > 0.004) c.push(`<span class="chip ${mx > 1 ? 'amb' : 'bad'}">×${+mx.toFixed(2)}</span>`);
-    if (e.x && e.x.commute < 0.999) c.push(`<span class="chip bad">−${Math.round((1 - e.x.commute) * 100)}% travel</span>`);
+      foul = e.pips.find(p => p.foul);
     if (e.unplugged) c.push('<span class="chip bad">ϟ no power here</span>');
     if (foul) c.push(`<span class="chip bad">fouls ${S.FOULS[type] ? S.FOULS[type][1] : ''} around</span>`);
     return (
+      (plain && parts.length
+        ? `<div class="eq"><span class="fq p">${plain}<small>alone</small></span>${parts.join('')}<span class="fq t">= ${y}</span></div>`
+        : '') +
+      (club
+        ? `<div class="cl" style="--c:${col}">${club.tier ? '◆' : '◇'} ${club.tier ? `<b>${club.name}</b> ×${S.CLUSTER_X[club.tier - 1]} · ${club.size} together` : `${club.size} of ${S.CLUSTER_AT[0]} for a <b>${F.tiers[0].name}</b> (×${S.CLUSTER_X[0]})`}${club.tier && next ? `<small> · ${next - club.size} more for ×${S.CLUSTER_X[club.tier]}</small>` : ''}</div>`
+        : '') +
       (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
-      (hint && !c.length ? `<small class="faint">${hint.text}</small><br>` : '') +
-      (e.pips.length ? '<small class="faint">Hold Shift for how it adds up</small>' : '')
+      (e.pips.length ? '<small class="faint">Hold Shift for every line of it</small>' : '')
     );
   }
   let tipEv = null;
@@ -5416,6 +5542,7 @@
     if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
     syncClusters();
     animRail(time);
+    bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
     animFolk(time);
     placePower();

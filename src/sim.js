@@ -5841,11 +5841,17 @@
       made[r] = 0;
       used[r] = 0;
     }
+    // who made and who used each stock this tick, by kind of site ('people' for eating): for the breakdown in the top bar
+    const by = { made: {}, used: {} },
+      flow = (kind, r, key, x) => {
+        if (x > 0) (by[kind][r] || (by[kind][r] = {}))[key] = ((by[kind][r] || {})[key] || 0) + x;
+      };
     // people eat first
     const eat = eatRate(st) * st.pop * dt,
       got = Math.min(eat, st.res.food);
     st.res.food -= got;
     used.food += got;
+    flow('used', 'food', 'people', got);
     if (eat > 0 && got < eat - 1e-9) st.hunger = Math.min(1, st.hunger + ((1 - got / eat) * dt) / 9);
     else st.hunger = Math.max(0, st.hunger - dt / 6);
 
@@ -5860,10 +5866,12 @@
           x = Math.min(st.res.food, P.food * b.out * dt);
         st.res.food -= x;
         used.food += x;
+        flow('used', 'food', 'pub', x);
         if (P.fuel) {
           const y = Math.min(st.res.fuel, P.fuel * b.out * dt);
           st.res.fuel -= y;
           used.fuel += y;
+          flow('used', 'fuel', 'pub', y);
         }
         continue;
       }
@@ -5871,12 +5879,14 @@
         const x = Math.min(st.res.helium, FUSION.u * b.level * b.out * dt);
         st.res.helium -= x;
         used.helium += x;
+        flow('used', 'helium', b.type, x);
         continue;
       }
       if (b.type === 'reactor') {
         const x = Math.min(st.res.uranium, REACTOR.u * b.level * b.out * dt);
         st.res.uranium -= x;
         used.uranium += x;
+        flow('used', 'uranium', b.type, x);
         continue;
       }
       if (FIRE[b.type]) {
@@ -5885,10 +5895,20 @@
           x = Math.min(st.res.fuel, 0.05 * b.level * k * thrift * dt);
         st.res.fuel -= x;
         used.fuel += x;
+        flow('used', 'fuel', b.type, x);
         continue;
       }
       if (b.type === 'pad') {
-        padWork(st, effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad') * (tierOf(b, 'launch') >= 1 ? 1.25 : 1), dt, used);
+        {
+          const was = Object.assign({}, used);
+          padWork(
+            st,
+            effect(st, 'pad', b.tile, b.level).val * b.out * outMult(st, 'pad') * (tierOf(b, 'launch') >= 1 ? 1.25 : 1),
+            dt,
+            used,
+          );
+          for (const r of RKEYS) flow('used', r, 'pad', used[r] - was[r]);
+        }
         continue;
       }
       let frac = b.out;
@@ -5922,6 +5942,7 @@
         );
         st.res[r] -= x;
         used[r] += x;
+        flow('used', r, b.type, x);
       }
       const t = b.tile;
       let e = effect(st, b.type, t, b.level).val * frac * vetBonus(st, b) * outMult(st, b.type) * dt;
@@ -5946,6 +5967,7 @@
         t.worked = true;
       }
       made[d.out] += e;
+      flow('made', d.out, b.type, e);
     }
     for (const r of RKEYS) {
       const c = capOf(st, r);
@@ -5960,6 +5982,17 @@
       }
       st.rates[r] = { made: made[r] / dt, used: used[r] / dt };
     }
+    // smoothed a little, so that the breakdown does not flicker from tick to tick: units a second, by kind of site
+    const was = st.flow || { made: {}, used: {} };
+    st.flow = { made: {}, used: {} };
+    for (const kind of ['made', 'used'])
+      for (const r of RKEYS) {
+        const keys = new Set(Object.keys(by[kind][r] || {}).concat(Object.keys((was[kind] || {})[r] || {})));
+        for (const k of keys) {
+          const v = 0.7 * (((was[kind] || {})[r] || {})[k] || 0) + 0.3 * (((by[kind][r] || {})[k] || 0) / dt);
+          if (v > 1e-4) (st.flow[kind][r] || (st.flow[kind][r] = {}))[k] = v;
+        }
+      }
 
     // people: children come when there is room and plenty; hunger kills slowly
     tickLand(st, dt);
