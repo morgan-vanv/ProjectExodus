@@ -157,7 +157,7 @@
       name: 'Oil-fired plant',
       foul: [0.45, 2],
       warm: 0.024,
-      fire: { p: 40, f: 0.12 },
+      fire: { p: 40, f: 24 / 60 },
       source: true,
       short: 'Oil plant',
       cost: { steel: 180, stone: 60 },
@@ -255,7 +255,7 @@
       on: LAND,
       tech: 'construction',
       blurb:
-        'Put it among your diggings. While it has a crew, each mine, quarry, uranium mine or deep drill it touches makes +100% for each level of the crane, and a smelter it touches makes +25%. It lifts nothing out of the ground itself.',
+        'Put it among your diggings. While it has a crew, each mine, quarry, coal pit, uranium mine or deep drill it touches makes +100% for each level of the crane, and a smelter it touches makes +25%. It lifts nothing out of the ground itself.',
     },
     mill: {
       name: 'Mill',
@@ -302,7 +302,6 @@
       name: 'Mine',
       foul: [0.35, 1],
       digs: true,
-      drains: true,
       machines: true,
       cost: { timber: 60 },
       jobs: 3,
@@ -312,7 +311,7 @@
       on: ['hill'],
       tech: 'mining',
       blurb:
-        'Ore from the hills, until the deposit runs out. The first level is dug by hand; each level above it needs power. Richer on a vein, and a vein lasts five times as long. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.',
+        'Ore from the hills, for as long as the mine stands: a deposit does not run out. The first level is dug by hand; each level above it needs power. Richer on a vein. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.',
     },
     drill: {
       name: 'Deep drill',
@@ -327,7 +326,7 @@
       on: ['hill'],
       tech: 'deepmine',
       blurb:
-        'Cuts ore from far below any hill, worked out or not, and never runs dry. It takes a crew of twelve and twenty power for every level.',
+        'Cuts ore from far below any hill, stripped or not, and more of it than a mine. It takes a crew of twelve and twenty power for every level.',
     },
     smelter: {
       name: 'Smelter',
@@ -337,7 +336,7 @@
       cost: { timber: 50, ore: 60 },
       jobs: 6,
       out: 'steel',
-      inp: { ore: 0.45, fuel: 0.12 },
+      inp: { ore: 0.45, fuel: 9 / 60 },
       on: LAND,
       tech: 'smelting',
       blurb: 'Burns fuel to smelt ore into steel. Wants a mine and a fuel maker beside it. Pollutes the ground around and below it.',
@@ -384,7 +383,7 @@
       on: LAND,
       tech: 'charcoal',
       blurb:
-        'Burns timber down to fuel. Best with a foresters camp beside it. It burns 30 timber a minute, and cannot be raised a level: for more charcoal, build more kilns.',
+        'Burns timber down to fuel: 30 timber for 12 fuel a minute, and more of both the better it is placed. Best with a foresters camp beside it. It cannot be raised a level: for more charcoal, build more kilns, and find the timber for them.',
     },
     pit: {
       name: 'Coal pit',
@@ -402,14 +401,14 @@
       on: ['hill'],
       tech: 'mining',
       blurb:
-        'Digs fuel straight out of a coal seam until it is gone. The first level is dug by hand; each level above it needs power. Cheap, dense and filthy.',
+        'Digs fuel straight out of a coal seam until it is gone: more than a kiln, with nothing to feed it. The first level is dug by hand; each level above it needs power. A crane lifts it. Cheap, dense and filthy.',
     },
     burner: {
       name: 'Steam engine',
       short: 'Steam engine',
       foul: [0.25, 1],
       warm: 0.01,
-      fire: { p: 8, f: 0.05 },
+      fire: { p: 8, f: 6 / 60 },
       source: true,
       cost: { timber: 40, ore: 50 },
       jobs: 2,
@@ -451,10 +450,11 @@
       jobs: 6,
       need: 1,
       out: 'fuel',
-      inp: { food: 0.25 },
+      inp: { food: 40 / 60 },
       on: LAND,
       tech: 'biofuel',
-      blurb: 'Turns food into fuel. Clean and slow.',
+      blurb:
+        'Turns food into fuel: 40 food for 16 fuel a minute a level, and more of both the better it is placed. Clean, and it works anywhere. It eats the harvest.',
     },
     quarry: {
       name: 'Quarry',
@@ -665,6 +665,16 @@
   const DRAINS = typesWith('drains'); // empties the deposit under it
   const DECK = typesWith('deck'); // a land site that can also stand on an offshore platform (the oil rig stands only there)
   const FIRE = tableOf('fire'); // engines that burn fuel: power a level, fuel a second a level
+  // Fuel, a second for each level. Each way of making it has its own price: charcoal eats timber, biofuel eats the harvest,
+  // coal eats a seam that runs out, and oil (OIL, below) fouls everything near it. A site in `turns` is a converter whose
+  // input follows its output: whatever multiplies what it makes multiplies what it takes, so nothing is made from nothing.
+  const FUEL = {
+    kiln: 12 / 60,
+    pit: 20 / 60,
+    still: 16 / 60,
+    smelter: 9 / 60, // what a smelter burns
+    turns: ['kiln', 'still', 'refinery'],
+  };
   const FOULS = tableOf('foul'); // what a working site fouls: [how badly its own tile, at level 1; how many tiles around it]
   // Sites that make nothing themselves and lift a whole kind of work around them: what each lifts, by how much a level, and the one site that gains a quarter beside it.
   const CATALYST = {
@@ -675,7 +685,13 @@
       none: 'foresters camp, plantation or grove',
       side: 'kiln',
     },
-    crane: { lifts: ['mine', 'quarry', 'umine', 'drill'], pct: 100, what: 'digging site', none: 'mine, quarry or drill', side: 'smelter' },
+    crane: {
+      lifts: ['mine', 'quarry', 'pit', 'umine', 'drill'],
+      pct: 100,
+      what: 'digging site',
+      none: 'mine, quarry, coal pit or drill',
+      side: 'smelter',
+    },
     mill: { lifts: ['farm', 'pasture'], pct: 50, what: 'farm or pasture', none: 'farm or pasture', side: 'still' },
   };
   const PUB = { food: 30 / 60, lift: 75, mood: 0.1, moodMax: 0.4 };
@@ -3257,9 +3273,7 @@
     } else if (type === 'mine') {
       val = tile.ore > 0 ? 0.2 * level * (tile.feat === 'vein' ? 1.6 : 1) : 0;
       if (tile.feat === 'vein') pips.push({ good: true, text: 'on a vein: richer, and feeds electronics' });
-      pips.push(
-        tile.ore > 0 ? { good: tile.ore > 60, text: `${Math.round(tile.ore)} ore left here` } : { good: false, text: 'worked out' },
-      );
+      if (tile.ore <= 0) pips.push({ good: false, text: 'no ore here: the deposit was stripped' });
       const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type)));
       add(rock.length * 20, 'rock around it that nothing else is digging', []);
     } else if (type === 'drill') {
@@ -3270,9 +3284,9 @@
     } else if (type === 'arc') {
       val = 0.26 * level;
     } else if (type === 'kiln') {
-      val = 0.2 * level;
+      val = FUEL.kiln * level;
     } else if (type === 'pit') {
-      val = tile.feat === 'coal' && tile.ore > 0 ? 0.2 * level : 0;
+      val = tile.feat === 'coal' && tile.ore > 0 ? FUEL.pit * level : 0;
       pips.push(
         tile.feat === 'coal' && tile.ore > 0
           ? { good: tile.ore > 100, text: `${Math.round(tile.ore)} coal left here` }
@@ -3283,7 +3297,7 @@
     } else if (type === 'refinery') {
       val = OIL.fuel * level;
     } else if (type === 'still') {
-      val = 0.08 * level;
+      val = FUEL.still * level;
     } else if (type === 'quarry') {
       val = 0.22 * level;
       const rock = ns.filter(n => n && !n.flooded && (n.terrain === 'hill' || n.terrain === 'peak') && !(n.b && DIGS.includes(n.b.type)));
@@ -5904,7 +5918,7 @@
       if (FIRE[b.type]) {
         const k = b.out * Math.max(0.1, b.load || 0),
           thrift = nbrs(st, b.tile).some(n => n && n.b && tierOf(n.b, 'fuel') >= 1) ? 0.67 : 1,
-          x = Math.min(st.res.fuel, 0.05 * b.level * k * thrift * dt);
+          x = Math.min(st.res.fuel, FIRE[b.type].f * b.level * k * thrift * dt);
         st.res.fuel -= x;
         used.fuel += x;
         flow('used', 'fuel', b.type, x);
@@ -5925,9 +5939,14 @@
       }
       let frac = b.out;
       const frac0 = frac;
+      // a fuel converter works as fast as everything around it lets it, and takes its input at that pace
+      const made1 = effect(st, b.type, b.tile, b.level).val * vetBonus(st, b) * outMult(st, b.type),
+        plain = FUEL.turns.includes(b.type) ? (b.type === 'refinery' ? OIL.fuel : FUEL[b.type]) * b.level : 0,
+        pace = plain > 0 ? made1 / plain : 1;
       for (const [r, q] of Object.entries(d.inp || {})) {
         const need =
           q *
+          pace *
           b.level *
           frac *
           (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
@@ -5945,6 +5964,7 @@
         const x = Math.min(
           spare(st, r),
           q *
+            pace *
             b.level *
             frac *
             (tierOf(b, 'metal') >= 1 ? 0.75 : 1) *
@@ -5957,7 +5977,7 @@
         flow('used', r, b.type, x);
       }
       const t = b.tile;
-      let e = effect(st, b.type, t, b.level).val * frac * vetBonus(st, b) * outMult(st, b.type) * dt;
+      let e = made1 * frac * dt;
       if (DRAINS.includes(b.type)) {
         const had = t.ore > 0.001;
         e = Math.min(e, t.ore);
@@ -6379,6 +6399,7 @@
     canSeed,
     seedClouds,
     FIRE,
+    FUEL,
     REACTOR,
     FUSION,
     PUB,

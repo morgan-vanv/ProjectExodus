@@ -3270,34 +3270,37 @@
     camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
     sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
-    mine: () =>
-      'Ore from a hill until the deposit is gone. A vein gives more and lasts longer. Level 1 is dug by hand; above that it needs power.',
+    mine: () => 'Ore from a hill, for as long as the mine stands. A vein gives more. Level 1 is dug by hand; above that it needs power.',
     crane: () =>
-      `Boosts the mines, quarries and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+      `Boosts the mines, quarries, coal pits and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
     plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
     grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
     umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
-    drill: () => 'Ore from deep under any hill, worked out or not. It never runs dry. Wants a big crew and a lot of power.',
+    drill: () => 'Ore from deep under any hill, stripped or not, and more of it than a mine. Wants a big crew and a lot of power.',
     wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
     tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
-    burner: () => `${S.FIRE.burner.p} power a level for the sites beside it, burning fuel. Works anywhere, and smokes.`,
+    burner: () =>
+      `${S.FIRE.burner.p} power a level for the sites beside it, burning ${pm(S.FIRE.burner.f)} fuel a minute at full load. Works anywhere, and smokes.`,
     turbine: () => 'Clean power for the sites beside it. Stronger on high ground, strongest on an offshore platform. Still in a calm.',
     substation: () =>
       'Carries power further: every source and site within its reach shares one grid, and substations near each other join up.',
     dam: () => 'A great deal of clean power from the river. The tile upstream drowns into a pond.',
-    oilplant: () => `${S.FIRE.oilplant.p} power a level from burning fuel. Nothing else heats the world as fast.`,
+    oilplant: () =>
+      `${S.FIRE.oilplant.p} power a level, burning ${pm(S.FIRE.oilplant.f)} fuel a minute at full load. Nothing else heats the world as fast.`,
     reactor: () =>
       `${S.REACTOR.p} power a level from a little uranium, with no smoke. It must have fresh water beside it, or it melts down.`,
     fusion: () => `${S.FUSION.p} power a level from a little helium. No smoke, no water, nothing to melt.`,
-    kiln: () => 'Burns timber into fuel. Best beside a foresters camp or a sawmill.',
-    pit: () => 'Digs fuel straight from a coal seam until it is gone. Cheap and dirty. It must stand on a seam.',
+    kiln: () =>
+      `Burns ${pm(S.DEFS.kiln.inp.timber)} timber into ${pm(S.FUEL.kiln)} fuel a minute, and more of both the better it is placed. Cheap and early; it is the forest that pays.`,
+    pit: () => `Digs ${pm(S.FUEL.pit)} fuel a minute a level from a coal seam, with nothing to feed it, until the seam is gone. Dirty.`,
     well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It fouls the ground.`,
     platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
     rig: () =>
       `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
     refinery: () =>
       `Turns ${pm(S.DEFS.refinery.inp.oil)} crude into ${pm(S.OIL.fuel)} fuel a minute a level: the richest fuel there is, and the dirtiest.`,
-    still: () => 'Turns food into fuel, cleanly. Best beside farms.',
+    still: () =>
+      `Turns ${pm(S.DEFS.still.inp.food)} food into ${pm(S.FUEL.still)} fuel a minute a level, and more of both the better it is placed. Clean, anywhere, and hungry.`,
     smelter: () => 'Burns fuel to turn ore into steel. Best beside a mine and a fuel maker. It fouls the ground around it.',
     arc: () => 'Turns ore into steel with power alone: no fuel, no smoke.',
     factory: () => 'Turns steel and ore into electronics. Best beside a smelter and a lab.',

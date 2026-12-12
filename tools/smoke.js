@@ -1211,13 +1211,29 @@ for (const id of Object.keys(S.EVENTS)) {
   check(f.pcap === 0 && f.status === 'nofuel', 'fusion: nothing without helium');
   fill();
   st.tech.mining = true;
-  const hill = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
-    m = S.place(st, 'mine', hill);
+  // a mine does not empty its deposit; a coal pit does, and is reported when it has
+  {
+    const h = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
+      mine = S.place(st, 'mine', h),
+      o0 = h.ore;
+    for (let i = 0; i < 80; i++) {
+      st.res.food = 290;
+      st.res.ore = 0;
+      S.tick(st, 0.25);
+    }
+    check(
+      mine.out > 0 && h.ore === o0 && mine.status !== 'spent',
+      `ore: a working mine leaves its deposit as it was (${o0} then ${h.ore})`,
+    );
+    st.events.length = 0;
+  }
+  const hill = st.list.find(t => t.feat === 'coal' && !t.b),
+    m = S.place(st, 'pit', hill);
   hill.ore = 0.5;
   let n = 0;
   for (let i = 0; i < 200; i++) {
     st.res.food = 290;
-    st.res.ore = 0;
+    st.res.fuel = 0;
     S.tick(st, 0.25);
     n += st.events.filter(e => e.type === 'spent').length;
     if (st.events.some(e => e.type === 'spent' && e.b !== m)) n += 100;
@@ -1658,7 +1674,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (let i = 0; i < 40; i++) S.tick(st, 0.25);
   const made = st.bld.filter(b => b.type === 'camp').length; // camps may add timber; measure the kiln's draw from the ledger instead
   check(
-    S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber a minute/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb),
+    S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber for 12 fuel/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb),
     'words: the kiln card states its draw and its limit',
   );
   check(n >= 1 && st.res.fuel > 0, `kiln: a staffed kiln makes fuel (${st.res.fuel.toFixed(1)})`);
@@ -1921,7 +1937,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(
     S.SOURCES.length === 8 &&
       S.DIGS.length === 6 &&
-      S.DRAINS.length === 6 &&
+      S.DRAINS.length === 5 &&
       S.MACHINE.types.length === 12 &&
       Object.keys(S.FOULS).length === 17,
     'registry: the lists read off the definitions are the size they were',
@@ -2659,7 +2675,7 @@ for (const id of Object.keys(S.EVENTS)) {
     );
   else console.log('no room for power beside the drill on this map');
   check(
-    /never runs dry/.test(S.DEFS.drill.blurb) && /twenty power/.test(S.DEFS.drill.blurb) && S.DEFS.drill.need === 20,
+    /more of it than a mine/.test(S.DEFS.drill.blurb) && /twenty power/.test(S.DEFS.drill.blurb) && S.DEFS.drill.need === 20,
     'words: the drill card states its power',
   );
   // an empty platform comes down for half its cost; one with a site on it does not
@@ -3467,6 +3483,67 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(S.WALK.bonus === 50 && S.WALK.floor === undefined, 'commute: it is a bonus of 50%, and nothing is cut');
   console.log('playtest fixes checked');
+}
+// fuel: a converter's input follows its output, engines burn what the table says, coal beats charcoal
+{
+  const st = S.create(5, 'isle');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.pop = 60;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 250;
+  };
+  fill();
+  const lone = st.list.find(t => S.canPlace(st, 'kiln', t).ok && !S.nbrs(st, t).some(n => n && (n.b || n.terrain === 'forest'))),
+    k = S.place(st, 'kiln', lone);
+  const run = b => {
+    for (let i = 0; i < 20; i++) {
+      fill();
+      S.tick(st, 0.25);
+    }
+    fill();
+    st.flow = { made: {}, used: {} };
+    const t0 = st.res.timber,
+      f0 = st.res.fuel;
+    S.tick(st, 0.25);
+    return b;
+  };
+  run(k);
+  const use = (st.flow.used.timber && st.flow.used.timber.kiln) || 0,
+    get = (st.flow.made.fuel && st.flow.made.fuel.kiln) || 0;
+  check(
+    get > 0 && Math.abs(use / get - 2.5) < 0.01,
+    `fuel: a kiln burns 2.5 timber for each fuel however fast it works (${(use / get).toFixed(2)})`,
+  );
+  // the same kiln with a camp beside it makes more, and burns more by the same measure
+  const nb = S.nbrs(st, lone).find(n => n && S.canPlace(st, 'camp', n).ok);
+  if (nb) {
+    S.place(st, 'camp', nb);
+    run(k);
+    const use2 = st.flow.used.timber.kiln,
+      get2 = st.flow.made.fuel.kiln;
+    check(
+      get2 > get * 1.1 && Math.abs(use2 / get2 - 2.5) < 0.01,
+      `fuel: a better-placed kiln makes more and burns more (${get2.toFixed(3)} for ${use2.toFixed(3)})`,
+    );
+  }
+  check(
+    S.FUEL.pit > S.FUEL.kiln && S.FUEL.still > S.FUEL.kiln && S.CATALYST.crane.lifts.includes('pit'),
+    'fuel: coal and biofuel each out-make a kiln, and a crane lifts a coal pit',
+  );
+  check(
+    Math.round(S.FIRE.burner.f * 60) === 6 && Math.round(S.FIRE.oilplant.f * 60) === 24 && Math.round(S.DEFS.smelter.inp.fuel * 60) === 9,
+    'fuel: a steam engine burns 6 a minute, an oil plant 24, a smelter 9',
+  );
+  check(
+    S.FIRE.oilplant.f / S.FIRE.oilplant.p < S.FIRE.burner.f / S.FIRE.burner.p,
+    'fuel: the oil plant gets more power from its fuel than the steam engine',
+  );
+  check(
+    Math.round(S.DEFS.still.inp.food * 60) === 40 && /40 food for 16 fuel/.test(S.DEFS.still.blurb),
+    'words: the still says what it eats',
+  );
+  console.log('fuel checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

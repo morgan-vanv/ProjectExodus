@@ -48,11 +48,18 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 - **Rock.** A mine or quarry makes 20% more for every hill or peak tile around it that no other digging is working.
 - **Mines, coal pits and quarries** are dug by hand at level 1; each level above needs power.
+- **Ore does not run out.** A mine works its deposit for as long as it stands. Stripping a vein by hand takes 500 ore at once and the deposit with it. Coal, uranium, helium and oil do run out. Parked: returns that fall with time or with fouling, if endless ore proves too easy.
 - **Catalysts** make nothing themselves and lift what they touch, for each of their levels (`CATALYST`). The **sawmill**: camps, plantations and groves +100%, a kiln +25%. The **crane** (Construction): mines, quarries, uranium mines and deep drills +100%, a smelter +25%. The **mill** (Crop rotation): farms and pastures +50%, a biofuel still +25%. They need a crew and no power. An idle one lifts nothing.
-- **The charcoal kiln** burns 30 timber a minute. See the open question on converters.
+- **Fuel** (`FUEL`, `FIRE`, `OIL`) comes four ways, each with its own price.
+  - **Charcoal:** 30 timber for 12 fuel a minute. Cheap and early; the kiln stays at level 1 and it is the forest that pays.
+  - **Coal:** 20 a minute a level with nothing to feed it, lifted by a crane, filthy, and gone when the seam is (three seams of 900 on every map).
+  - **Biofuel:** 40 food for 16 fuel a minute a level. Clean, anywhere, and the main use for food beyond feeding people and pubs.
+  - **Oil:** 60 crude for 150 fuel a minute a level. Late, enormous, and it fouls and spills.
+  - **A fuel converter's input follows its output.** Whatever multiplies what a kiln, still or refinery makes multiplies what it takes, so a well-placed kiln burns more forest, not less.
+  - **What burns it:** a steam engine 6 a minute a level at full load, a smelter 9, an oil-fired plant 24, a propellant plant 18.
 - **Track** can be laid under a site, and a site can stand on track.
 - **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it. An empty platform can be taken down for half its cost.
-- **Deep drill** (Deep drilling, Horizon): ore without end from under any hill, worked out or not, for a crew of twelve and twenty power a level.
+- **Deep drill** (Deep drilling, Horizon): a quarter more ore than a mine from under any hill, stripped or not, for a crew of twelve and twenty power a level.
 
 ## Stores
 
@@ -80,7 +87,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - A source powers only the sites touching it.
 - **Substations** join every source and site within their reach into a sub-grid. Every substation within six tiles of another is cabled to it and the whole web is one grid. A new one pays for the cable to the nearest only (10 steel a tile). Power is counted against every substation it crosses, so no more crosses than the weakest on the way can carry.
 - **Clean:** water wheel (2 near the head of the river, up to 4 further down; river only), tidal mill (3 at the coast), dam (10); Hydroelectrics doubles all three, wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
-- **Dirty:** steam engine (8), oil-fired plant (40).
+- **Dirty:** steam engine (8 for 6 fuel a minute), oil-fired plant (40 for 24). Fuel is what makes the clean sources worth their cost.
 - **Made plain on the map.** A site in trouble wears one pill naming every cause (power, crew, a missing input, fuel), red if any of them stops it. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
 
 ## The world
@@ -193,5 +200,5 @@ With a building selected, every tile it could stand on shows what the site would
 
 ## Open questions
 
-- **Converters** (issue #29): every site that turns one material into another draws a fixed input while its output takes every multiplier. The kiln is patched (level 1, 30 timber a minute); the rule itself is undecided.
+- **Converters** (issue #29): the fuel converters (kiln, still, refinery) now take input in step with what they make. The smelter, arc furnace, electronics works and propellant plant still draw a fixed input while their output takes every multiplier; whether they follow is undecided.
 - **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.
