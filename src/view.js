@@ -3706,10 +3706,16 @@
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
           : `Not sawing. It lifts nothing without a crew.${short}`;
       case 'station': {
-        const n = S.lineOf(st, b).length;
-        return n > 1
-          ? `On a line of ${n} stations. Homes within ${S.stationReach(st)} tiles of any of them count as beside the sites within ${S.stationReach(st)} tiles of any other.`
-          : `No other station on its track yet. Lay track from here to another station, and the homes around one count as beside the sites around the other.`;
+        const n = S.lineOf(st, b).length,
+          tier = S.stnTier(b),
+          r = S.STN.range[tier - 1];
+        return (
+          `Habitats within ${r} tile${r > 1 ? 's' : ''} hold ×${S.STN.rooms[tier - 1]} their own rooms, count as beside each other, and share any pub in range.` +
+          (tier < b.level ? ` It has no power, so it works as a ${S.STN.names[0].toLowerCase()}.` : '') +
+          (n > 1
+            ? ` On a line of ${n} stations: people who can walk to any of them can work in range of any other stop.`
+            : ' No other stop on its track yet: lay track to a station or a warehouse and its people can ride to work there.')
+        );
       }
       case 'substation': {
         const cap = S.SUB_CAP[b.level - 1],
@@ -3954,8 +3960,15 @@
           : '');
       const topL = S.topLevel(st, b),
         svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || UI_ICON[k] || ''}"/></svg>`,
-        big = now || (b.type === 'storehouse' ? `+${Math.round(e.val)}` : ''),
-        bigUnit = now ? unit : b.type === 'storehouse' ? 'room for every stock' : '';
+        stn = b.type === 'station' ? S.stnTier(b) : 0,
+        big = now || (b.type === 'storehouse' ? `+${S.STORE_BY[Math.min(3, b.eff || 1) - 1]}` : stn ? `×${S.STN.rooms[stn - 1]}` : ''),
+        bigUnit = now
+          ? unit
+          : b.type === 'storehouse'
+            ? 'room for every stock'
+            : stn
+              ? `rooms in homes within ${S.STN.range[stn - 1]} tile${S.STN.range[stn - 1] > 1 ? 's' : ''}`
+              : '';
       // the name with its picture; then the number that matters, and at its right hand the level
       h += `<h2 class="ttl">${svg(b.type)}<span>${S.nameOf(b)}</span></h2>`;
       h += `<div class="hero"><button class="out" data-a="sum" aria-label="How this adds up">${big ? `<span class="big">${big}</span><span class="unit">${bigUnit}</span>` : `<span class="unit">How this adds up</span>`}</button>${

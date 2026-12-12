@@ -1,6 +1,10 @@
 // Rules smoke test: plays islands at random, exercises every decision option, and round-trips saves. Exits non-zero on any failure.
 require('../src/sim.js');
 const S = Sim;
+// These tests were written when every stock held 300 with nothing built, and most of them stock up to just under that to measure
+// some other rule. They keep that room. Storage itself is tested with the real figures in its own block at the end.
+const REAL_CAP = Object.fromEntries(Object.keys(S.RES).map(r => [r, S.RES[r].cap]));
+for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
 let fails = 0;
 const check = (ok, msg) => {
   if (!ok) {
@@ -1248,8 +1252,8 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   S.tick(st, 0.25);
   check(
-    pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 0.5) < 1e-9,
-    `pub: a crew beside it works half as well again (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`,
+    pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - S.PUB_TIERS[0].lift / 100) < 1e-9,
+    `pub: a crew beside it works three-quarters as well again (${pub.status}, ×${v0.toFixed(2)} to ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`,
   );
   check(!mood0 && st.moodWhy.some(w => /pub near home/.test(JSON.stringify(w))), 'pub: the habitat beside it is happier');
   st.res.food = 0;
@@ -1288,8 +1292,8 @@ for (const id of Object.keys(S.EVENTS)) {
     S.tick(st, 0.25);
     S.tick(st, 0.25);
     check(
-      bn && pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 1) < 1e-9,
-      `pub: a powered tavern gives +100% (${pub.status}, ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`,
+      bn && pub.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - S.PUB_TIERS[1].lift / 100) < 1e-9,
+      `pub: a powered tavern gives +125% (${pub.status}, ×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`,
     );
   }
   {
@@ -1300,7 +1304,7 @@ for (const id of Object.keys(S.EVENTS)) {
       S.tick(st, 0.25);
       S.tick(st, 0.25);
       check(
-        p2.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - 1) < 1e-9,
+        p2.out > 0 && Math.abs(S.effect(st, 'farm', ft, 1).x.neighbours - v0 - S.PUB_TIERS[1].lift / 100) < 1e-9,
         `pub: only the best one counts (×${S.effect(st, 'farm', ft, 1).x.neighbours.toFixed(2)})`,
       );
       S.demolish(st, p2);
@@ -1321,7 +1325,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(pub.level === 3 && S.nameOf(pub) === 'Festival hall' && pub.out > 0, `pub: level 3 is a festival hall (${pub.status})`);
   if (far)
     check(
-      S.effect(st, 'farm', far, 1).pips.some(p => /\+100% a festival hall in reach/.test(p.text)),
+      S.effect(st, 'farm', far, 1).pips.some(p => /\+200% a festival hall in reach/.test(p.text)),
       `pub: a festival hall reaches two tiles (${S.effect(st, 'farm', far, 1)
         .pips.map(p => p.text)
         .join('; ')})`,
@@ -2399,7 +2403,10 @@ for (const id of Object.keys(S.EVENTS)) {
       sa && sb && cx() === S.WALK.floor && S.lineOf(st, sa).length === 1,
       'stations: two stations with no track between them are not a line',
     );
-    check(!S.canUpgrade(st, A).ok, 'stations: a station has one level');
+    check(
+      S.canUpgrade(st, A).ok && S.STN.range[0] === 1 && S.nameOf(sa) === 'Halt',
+      'stations: a halt reaches the tiles beside it, and can be raised',
+    );
     let laid = 0;
     for (const x of path.slice(1, -1)) {
       fill();
@@ -2436,7 +2443,7 @@ for (const id of Object.keys(S.EVENTS)) {
     S.WALK.line = 4;
     check(cx() === S.WALK.floor, 'stations: a line reaches only so far');
     st.tech.hsr = true;
-    check(cx() === 1 && S.stationReach(st) === S.WALK.fast, 'stations: High-speed rail takes the limit away and widens a station');
+    check(cx() === 1, 'stations: High-speed rail takes the limit away');
     delete st.tech.hsr;
     S.WALK.line = saved;
     S.demolish(st, sb);
@@ -2451,13 +2458,12 @@ for (const id of Object.keys(S.EVENTS)) {
     S.TECH.hsr &&
       S.TECH.drones &&
       S.DEFS.station.tech === 'rail' &&
-      /two tiles/.test(S.DEFS.station.blurb) &&
-      S.WALK.station === 2 &&
+      /within a walk/.test(S.DEFS.station.blurb) &&
+      /grow with its level/.test(S.DEFS.station.blurb) &&
+      S.STN.range.join() === '1,2,3' &&
       /ten tiles/.test(S.DEFS.station.blurb) &&
-      S.WALK.line === 10 &&
-      /three tiles/.test(S.DEFS.station.blurb) &&
-      S.WALK.fast === 3,
-    'words: the station card states its reach and the length of a line',
+      S.WALK.line === 10,
+    'words: the station card states how people board, that its range grows, and the length of a line',
   );
   check(
     /two tiles/.test(S.TECH.commons.blurb) && /three tiles/.test(S.TECH.guilds.blurb) && S.WALK.more.join() === 'commons,guilds',
@@ -2542,7 +2548,7 @@ for (const id of Object.keys(S.EVENTS)) {
   // a habitat within a station's reach has one more room a level
   const hb = st.bld.find(b => b.type === 'habitat'),
     r0 = S.effect(st, 'habitat', hb.tile, 1).val,
-    spot = st.list.find(x => S.canPlace(st, 'station', x).ok && S.hexDist(x, hb.tile) === 2 && !S.nbrs(st, hb.tile).includes(x));
+    spot = st.list.find(x => S.canPlace(st, 'station', x).ok && S.hexDist(x, hb.tile) === 1); // a halt reaches only the tiles beside it
   const rip = S.ripple(st, 'station', spot, 1);
   check(
     rip.some(r => r.i === hb.tile.i && r.pct > 0),
@@ -2552,10 +2558,13 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   const r1 = S.effect(st, 'habitat', hb.tile, 1);
   check(
-    r1.val === r0 + S.STATION_ROOM && r1.pips.some(p => /station within \d tiles/.test(p.text)),
-    `station: a habitat within two tiles has one more room a level (${r0} to ${r1.val})`,
+    r1.val > r0 && r1.pips.some(p => /×1\.25 its own rooms in range of a halt/.test(p.text)),
+    `station: a habitat beside a halt holds a quarter more of its own rooms (${r0} to ${r1.val})`,
   );
-  check(/one more room a level/.test(S.DEFS.station.blurb) && S.STATION_ROOM === 1, 'words: the station card says what it does for homes');
+  check(
+    /hold more/.test(S.DEFS.station.blurb) && S.STN.rooms.join() === '1.25,1.5,2',
+    'words: the station card says what it does for homes',
+  );
   console.log('cluster audit checked');
 }
 // families for the newer sites, the deep drill, and taking a platform down
@@ -3185,6 +3194,107 @@ for (const id of Object.keys(S.EVENTS)) {
   st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
   check(S.resolveDilemma(st, 0) && !st.dilemma && !S.tradeQuote(st, 'food', 'timber', 5).cost, 'trade: they leave');
   ran++;
+}
+// storage: little with nothing built, and each tier of store adds much more than the last
+{
+  for (const r in REAL_CAP) S.RES[r].cap = REAL_CAP[r];
+  const st = S.create(3);
+  S.settle(st);
+  st.tech.rail = true;
+  st.tech.logistics = true;
+  st.tech.construction = true;
+  const c0 = S.capOf(st, 'timber');
+  check(c0 === 150 && S.capOf(st, 'know') === Infinity, `storage: with nothing built a stock holds 150 (${c0})`);
+  st.res.timber = 150;
+  const spot = st.list.find(t => S.canPlace(st, 'storehouse', t).ok);
+  const sh = S.place(st, 'storehouse', spot);
+  check(
+    S.capOf(st, 'timber') === 150 + S.STORE_BY[0] && S.effect(st, 'storehouse', spot, 1).val === S.STORE_BY[0],
+    `storage: a storehouse adds ${S.STORE_BY[0]}`,
+  );
+  sh.level = 2;
+  sh.eff = 2;
+  check(S.capOf(st, 'timber') === 150 + S.STORE_BY[1], `storage: a working warehouse adds ${S.STORE_BY[1]}`);
+  sh.eff = 1;
+  check(S.capOf(st, 'timber') === 150 + S.STORE_BY[0], 'storage: a warehouse with no power holds what a storehouse does');
+  sh.level = 3;
+  sh.eff = 3;
+  check(
+    S.capOf(st, 'timber') === 150 + S.STORE_BY[2] && S.STORE_BY[2] > 2 * S.STORE_BY[1],
+    `storage: a logistics hub adds ${S.STORE_BY[2]}`,
+  );
+  st.res.ore = 900;
+  sh.eff = 1;
+  S.gain(st, 'ore', 5);
+  check(st.res.ore === 900, 'storage: a stock already over its room keeps what it has and gains nothing');
+  for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
+  console.log('storage checked');
+}
+// the station as the heart of a town: it joins homes, multiplies their own rooms, carries a pub; its range is its level
+{
+  const st = S.create(4, 'island');
+  S.settle(st);
+  for (const id of ['rail', 'commons', 'carpentry', 'construction', 'steam', 'charcoal']) st.tech[id] = true;
+  st.pop = 60;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  };
+  fill();
+  const d = S.hexDist,
+    open = x => x && !x.b && !x.flooded && !x.river && x.terrain === 'meadow';
+  // a station with two habitats beside it that do not touch each other
+  let town = null;
+  for (const c of st.list) {
+    if (!open(c)) continue;
+    const ring = S.nbrs(st, c).filter(open);
+    for (const a of ring) for (const b of ring) if (a !== b && d(a, b) === 2 && !town) town = { c, a, b };
+    if (town) break;
+  }
+  if (town) {
+    const ha = S.place(st, 'habitat', town.a);
+    fill();
+    S.place(st, 'habitat', town.b);
+    fill();
+    const alone = S.effect(st, 'habitat', town.a, 1).val;
+    const sn = S.place(st, 'station', town.c);
+    fill();
+    const joined = S.effect(st, 'habitat', town.a, 1);
+    check(
+      joined.val > alone &&
+        joined.pips.some(p => /joined to it by a station/.test(p.text)) &&
+        joined.pips.some(p => /×1\.25 its own rooms/.test(p.text)),
+      `station: it joins the homes beside it and multiplies their own rooms (${alone} to ${joined.val})`,
+    );
+    check(
+      S.powerNeed('station', 1) === 0 && S.powerNeed('station', 2) === 1 && S.powerNeed('station', 3) === 2,
+      'station: a halt needs no power, a station 1, a terminus 2',
+    );
+    S.upgrade(st, town.c);
+    S.recompute(st);
+    check(
+      sn.level === 2 && S.stnTier(sn) === 1 && sn.status === 'nopower' && S.stnRange(sn) === 1,
+      `station: raised without power it still works as a halt (${sn.status})`,
+    );
+    sn.eff = 2;
+    check(S.stnRange(sn) === 2 && S.nameOf(sn) === 'Station', 'station: with power it reaches two tiles');
+    check(
+      !S.canUpgrade(st, town.c).ok && /High-speed rail/.test(S.canUpgrade(st, town.c).why),
+      'station: a terminus needs High-speed rail',
+    );
+    // a pub two tiles from a home, inside the station's range, serves that home
+    sn.eff = 2;
+    const pt = st.list.find(x => open(x) && d(x, town.c) <= 2 && d(x, town.a) === 2 && x !== town.b);
+    if (pt) {
+      const pub = S.place(st, 'pub', pt);
+      pub.out = 1;
+      sn.eff = 2; // placing the pub worked the power out again, and there is none here: say it has some
+      check(S.pubsFor(st, town.a).includes(pub), 'pub: a station carries it to every home in its range');
+      sn.eff = 1;
+      check(!S.pubsFor(st, town.a).includes(pub) || d(pt, town.c) <= 1, 'pub: and no further than that range');
+    } else console.log('no room to test a pub in a station district on this map');
+    check(ha && true, 'station: found a place to test a town');
+  } else check(false, 'station: found a place to test a town');
+  console.log('station districts checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

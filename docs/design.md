@@ -36,8 +36,8 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 ### Sites that break the level pattern
 
-- **Storehouse → Warehouse → Logistics hub.** Storehouse: +250 storage, ×1.35. Warehouse (Rail): 1 power, ×1.7, and warehouses joined by track work as one, the line worth 5% a tile up to 50%. Logistics hub (Logistics): reach of two tiles, swallows all spare power, and adds +100% for every 60 power on top of ×2.05. Unpowered, the upper two work as a storehouse.
-- **Pub → Tavern → Festival hall.** Pub (Commons): crews touching it +50%, 30 food a minute. Tavern (Urbanism): +100%, 60 food, 1 power. Festival hall (Arcologies): reach of two tiles, +100%, 120 food and 6 fuel. A site takes only its best one. Homes in reach are happier. This is the main food sink.
+- **Storehouse → Warehouse → Logistics hub.** With nothing built every stock holds 150. Storehouse: +150 storage, ×1.35. A working warehouse holds +400 and a logistics hub +1,000 in its place. Warehouse (Rail): 1 power, ×1.7, and warehouses joined by track work as one, the line worth 5% a tile up to 50%. Logistics hub (Logistics): reach of two tiles, swallows all spare power, and adds +100% for every 60 power on top of ×2.05. Unpowered, the upper two work as a storehouse.
+- **Pub → Tavern → Festival hall.** Pub (Commons): crews it serves +75%, 30 food a minute. Tavern (Urbanism): +125%, 60 food, 1 power. Festival hall (Arcologies): reach of two tiles, +200%, 120 food and 6 fuel. A site takes only its best one. Homes in reach are happier. This is the main food sink. A storehouse it touches carries it to everything that storehouse links, and a station to everything in its range, so its lift is multiplied by the hub like any other neighbour's. Each habitat it serves is +0.1 mood, to +0.4.
 - **Lab.** Crews of 4, 8, 16 and power of 1, 4, 9 by level; knowledge is flat per person.
 - **Substation.** Reach is its level in tiles; it carries 10, 20 or 30 power. See Power.
 - **Level 1 only:** charcoal kiln, water wheel, tidal mill.
@@ -59,10 +59,10 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 - A site that makes something and has a crew needs rooms for that crew within reach. The share of the crew that can be housed works in full; the rest travel, and work at half. A site with no homes in reach does half its work.
 - Rooms are counted, not handed out: the same home counts for every site in its reach.
 - **On foot:** one tile at the start, two with Commons, three with Guilds.
-- **By rail:** a station (Rail) gathers homes and sites within two tiles. Stations joined by track are a line of up to ten tiles of track, and the homes around any station on a line count as beside the sites around every other. Track can start at a station.
-- **High-speed rail** (Departure) removes the length limit and widens a station to three tiles. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless power grid.
+- **By rail:** two distances, and they are different things. People board at a station they can walk to (the same walking reach as above). They get off at any stop on the same track and work within that stop's range: a station's range is its level in tiles (1, 2, 3), and a working warehouse serves the sites it already reaches. A line is up to ten tiles of track.
+- **High-speed rail** (Departure) removes the length limit and unlocks the terminus. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless
 - Power sources, sites on the water and homes themselves do not commute.
-- A habitat within a station's reach has one more room a level.
+- **Halt → Station → Terminus.** The station is to a town what the storehouse is to production. Habitats in its range hold ×1.25, ×1.5, ×2 their own rooms (the multiplier is on a habitat's plain rooms only), count as beside each other, and share any pub in range. Range 1, 2, 3 tiles; power none, 1, 2; without power it works as a halt. The terminus needs High-speed rail. A storehouse also joins homes, at half strength, and gives them nothing else: it suits an outpost, the station a village and up.
 - The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
 - **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
 - The placement overlay dims every tile with no homes in reach and marks part-housed tiles with `⌂60%`.

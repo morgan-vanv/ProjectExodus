@@ -29,17 +29,17 @@
 
   // Stocks. Each appears on screen only once the research that makes it is known.
   const RES = {
-    food: { name: 'Food', cap: 300 },
-    timber: { name: 'Timber', cap: 300 },
-    stone: { name: 'Stone', cap: 300, tech: ['masonry'] },
-    ore: { name: 'Ore', cap: 300, tech: ['mining'] },
-    steel: { name: 'Steel', cap: 300, tech: ['smelting'] },
-    elec: { name: 'Electronics', cap: 300, tech: ['electronics'] },
-    oil: { name: 'Crude oil', cap: 300, tech: ['drilling'] },
-    fuel: { name: 'Fuel', cap: 300, tech: ['charcoal'] },
-    helium: { name: 'Helium', cap: 300, tech: ['survey'] },
-    uranium: { name: 'Uranium', cap: 300, tech: ['fission'] },
-    propellant: { name: 'Propellant', cap: 300, tech: ['cryo'] },
+    food: { name: 'Food', cap: 150 },
+    timber: { name: 'Timber', cap: 150 },
+    stone: { name: 'Stone', cap: 150, tech: ['masonry'] },
+    ore: { name: 'Ore', cap: 150, tech: ['mining'] },
+    steel: { name: 'Steel', cap: 150, tech: ['smelting'] },
+    elec: { name: 'Electronics', cap: 150, tech: ['electronics'] },
+    oil: { name: 'Crude oil', cap: 150, tech: ['drilling'] },
+    fuel: { name: 'Fuel', cap: 150, tech: ['charcoal'] },
+    helium: { name: 'Helium', cap: 150, tech: ['survey'] },
+    uranium: { name: 'Uranium', cap: 150, tech: ['fission'] },
+    propellant: { name: 'Propellant', cap: 150, tech: ['cryo'] },
     know: { name: 'Knowledge', cap: Infinity },
   };
   const RKEYS = Object.keys(RES);
@@ -235,7 +235,7 @@
       on: LAND,
       tech: 'commons',
       blurb:
-        'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes +50%, and the habitats beside it are happier. It eats 30 food a minute, as much as five people. With Urbanism it becomes a tavern (+100%, 60 food, 1 power); with Arcologies, a festival hall that reaches two tiles (120 food and 6 fuel). A site takes only its best one.',
+        'Somewhere to go after work. While it has food to serve, every site with a crew beside it makes +75%, and the habitats it serves are happier. A storehouse it touches carries it to everything that storehouse links, and a station carries it to everything in its range. It eats 30 food a minute, as much as five people. With Urbanism it becomes a tavern (+125%, 60 food, 1 power); with Arcologies, a festival hall (+200%) that reaches two tiles (120 food and 6 fuel). A site takes only its best one.',
     },
     sawmill: {
       name: 'Sawmill',
@@ -482,12 +482,14 @@
     },
     station: {
       name: 'Station',
-      cost: { timber: 60, steel: 30 },
+      cost: { timber: 80, steel: 40 },
       on: LAND,
       tech: 'rail',
-      top: 1,
+      need: 1,
+      needBy: [0, 1, 2],
+      hand: true, // with no power it works as a halt
       blurb:
-        'Carries people to work. Every home within two tiles of a station counts as living beside every site within two tiles of any station on the same line of track. A line reaches ten tiles of track; High-speed rail takes the limit away and widens a station to three tiles. A habitat within its reach has one more room a level.',
+        'The heart of a town. Habitats in its range hold more and count as beside each other, and a pub in its range serves all of them. People who live within a walk of a station can ride to any site in range of another stop on the same track: a station, or a working warehouse. Its range and what it gives grow with its level. A line reaches ten tiles of track until High-speed rail.',
     },
     substation: {
       name: 'Substation',
@@ -642,12 +644,12 @@
   const DECK = typesWith('deck'); // a land site that can also stand on an offshore platform (the oil rig stands only there)
   const FIRE = tableOf('fire'); // engines that burn fuel: power a level, fuel a second a level
   const FOULS = tableOf('foul'); // what a working site fouls: [how badly its own tile, at level 1; how many tiles around it]
-  const PUB = { food: 30 / 60, lift: 50, mood: 0.05, moodMax: 0.25 };
+  const PUB = { food: 30 / 60, lift: 75, mood: 0.1, moodMax: 0.4 };
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
-    { name: 'Pub', lift: 50, reach: 1, food: 30 / 60, fuel: 0, tech: null },
-    { name: 'Tavern', lift: 100, reach: 1, food: 60 / 60, fuel: 0, tech: 'apartments' },
-    { name: 'Festival hall', lift: 100, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'arcology' },
+    { name: 'Pub', lift: 75, reach: 1, food: 30 / 60, fuel: 0, tech: null },
+    { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'apartments' },
+    { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'arcology' },
   ];
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 },
@@ -836,7 +838,7 @@
   const MAXLVL = 3,
     UP_GROWTH = 2,
     WIDE_GROWTH = 1.1,
-    STORE = 250;
+    STORE_BY = [150, 400, 1000]; // what one storehouse, warehouse or logistics hub adds to the room for every stock. With nothing built, a stock holds 150.
 
   const BRANCHES = { industry: 'Industry', ecology: 'Ecology', society: 'Society', space: 'Space' };
   const ERAS = ['Settlement', 'Fuel and iron', 'Steel', 'Electronics', 'Departure', 'Horizon'];
@@ -1287,7 +1289,7 @@
       cost: { know: 100, steel: 80 },
       time: 16,
       blurb:
-        'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station, which carries people to work along the same track.',
+        'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station: the heart of a town, which joins the homes around it and carries their people to work along the same track.',
     },
     substations: {
       name: 'Substations',
@@ -1308,7 +1310,8 @@
       pre: ['rail', 'guilds'],
       cost: { know: 300, steel: 150 },
       time: 26,
-      blurb: 'A line of track carries people any distance, and a station gathers homes and sites from three tiles, not two.',
+      blurb:
+        'A line of track carries people any distance, and a station can be raised to a terminus: three tiles of range, and habitats in it hold twice their own rooms.',
     },
     drones: {
       name: 'Commuter drones',
@@ -2471,15 +2474,44 @@
   // A storehouse grows into a warehouse and then a logistics hub. Each step is its own research, and from the second it needs power.
   const STORE_NAMES = ['Storehouse', 'Warehouse', 'Logistics hub'],
     STORE_TECH = [null, 'rail', 'logistics'];
+  // The station is to a town what the storehouse is to production. By level: how far it reaches, what it multiplies a habitat's
+  // plain rooms by, and the power it needs. The last level needs High-speed rail.
+  const STN = { names: ['Halt', 'Station', 'Terminus'], range: [1, 2, 3], rooms: [1.25, 1.5, 2], top: 'hsr', store: 0.5 };
+  const stnTier = b => Math.max(1, Math.min(3, b.id === -1 ? b.level : Math.min(b.level, b.eff || 1))); // the level it is working at: a halt if it has no power
+  const stnRange = b => STN.range[stnTier(b) - 1];
+  // the working stations whose range takes in this tile, the best first
+  const stationsOver = (st, tile) => {
+    const out = st.bld.filter(b => b.type === 'station' && liveSite(b) && b.tile !== tile && hexDist(b.tile, tile) <= stnRange(b));
+    if (st.trial && st.trial.type === 'station' && st.trial.tile !== tile && hexDist(st.trial.tile, tile) <= stnRange(st.trial))
+      out.push(st.trial);
+    return out.sort((a, b) => stnTier(b) - stnTier(a));
+  };
   const nameOf = b =>
-    b.type === 'storehouse' ? STORE_NAMES[Math.min(3, b.level) - 1] : b.type === 'pub' ? pubT(b.level).name : DEFS[b.type].name;
-  const tierNames = type => (type === 'storehouse' ? STORE_NAMES : type === 'pub' ? PUB_TIERS.map(x => x.name) : null);
+    b.type === 'storehouse'
+      ? STORE_NAMES[Math.min(3, b.level) - 1]
+      : b.type === 'pub'
+        ? pubT(b.level).name
+        : b.type === 'station'
+          ? STN.names[Math.min(3, b.level) - 1]
+          : DEFS[b.type].name;
+  const tierNames = type =>
+    type === 'storehouse' ? STORE_NAMES : type === 'pub' ? PUB_TIERS.map(x => x.name) : type === 'station' ? STN.names : null;
   // the working pubs that reach a tile: touching it, or two tiles off for a festival hall
+  // A hub carries a pub: one that touches a storehouse serves everything that storehouse links, and one in a station's range
+  // serves everything in that range.
   const pubsFor = (st, tile) => {
     const out = [];
     for (const n of nbrs(st, tile)) if (n && n.b && n.b.type === 'pub' && n.b.id === -1) out.push(n.b);
-    for (const b of st.bld)
-      if (b.type === 'pub' && b.out > 0 && b.tile && b.tile !== tile && !b.tile.flooded && hexDist(b.tile, tile) <= pubT(b.level).reach)
+    const pubs = st.bld.filter(b => b.type === 'pub' && b.out > 0 && b.tile && b.tile !== tile && !b.tile.flooded);
+    if (!pubs.length) return out;
+    const hubs = hubsNear(st, tile).map(h => linkedBy(st, h)),
+      stops = stationsOver(st, tile);
+    for (const b of pubs)
+      if (
+        hexDist(b.tile, tile) <= pubT(b.level).reach ||
+        hubs.some(l => l.includes(b.tile)) ||
+        stops.some(s => hexDist(b.tile, s.tile) <= stnRange(s))
+      )
         out.push(b);
     return out;
   };
@@ -2508,7 +2540,7 @@
   const maxLevel = st => (has(st, 'construction') ? MAXLVL : 2);
   const capOf = (st, r) =>
     RES[r].cap +
-    (r === 'know' ? 0 : levels(st, 'storehouse') * STORE) +
+    (r === 'know' ? 0 : st.bld.reduce((a, b) => a + (b.type === 'storehouse' ? STORE_BY[tierOfStore(b) - 1] : 0), 0)) + // by the tier it is working at: a warehouse with no power holds what a storehouse does
     (r === 'food' ? 300 * st.clusters.filter(c => c.fam === 'fields' && c.tier >= 2).length : 0);
   function gain(st, r, q) {
     st.res[r] = Math.max(0, Math.min(Math.max(capOf(st, r), st.res[r]), st.res[r] + q));
@@ -2999,6 +3031,21 @@
           via.set(f, h);
         }
     }
+    // a station joins the homes in its range: each counts as beside the others
+    if (type === 'habitat')
+      for (const s of stationsOver(st, tile))
+        for (const b of st.bld)
+          if (
+            b.type === 'habitat' &&
+            b.tile &&
+            b.tile !== tile &&
+            !b.tile.flooded &&
+            !ns.includes(b.tile) &&
+            hexDist(b.tile, s.tile) <= stnRange(s)
+          ) {
+            wt.set(b.tile, 1);
+            via.set(b.tile, s.tile);
+          }
     const club = clusterAt(st, tile, type),
       tier = club ? club.tier : 0;
     if (tier)
@@ -3208,23 +3255,15 @@
       const clean = has(st, 'sanitation'),
         foul = !clean && tile.poll > 0.3 ? 1 : 0,
         village = tier ? 1 : 0;
-      const near = f.length + cnt(hab),
-        stop = stationNear(st, tile);
+      // homes beside it count in full, as do homes a station joins to it; homes joined only by a storehouse count for half
+      const habW = hab.reduce((a, n) => a + (via.has(n) && via.get(n).b && via.get(n).b.type === 'storehouse' ? STN.store : wOf(n)), 0),
+        near = f.length + habW,
+        stop = stationsOver(st, tile)[0] || null,
+        plain = 4 + (has(st, 'carpentry') ? 1 : 0), // what a station multiplies: the habitat's own rooms, before anything around it
+        byStop = stop ? (STN.rooms[stnTier(stop) - 1] - 1) * plain : 0;
       val = Math.round(
         LEVELUP[level - 1] *
-          Math.max(
-            1,
-            Math.round(
-              4 +
-                (has(st, 'carpentry') ? 1 : 0) +
-                (fw.length ? 1 : 0) +
-                0.5 * near +
-                village +
-                (stop ? STATION_ROOM : 0) -
-                (clean ? 0 : ind.length) -
-                foul,
-            ),
-          ),
+          Math.max(1, Math.round(plain + (fw.length ? 1 : 0) + 0.5 * near + village + byStop - (clean ? 0 : ind.length) - foul)),
       );
       if (level > 1) pips.push({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the room of level 1` });
       if (fw.length) {
@@ -3238,12 +3277,15 @@
       if (hab.length) {
         pips.push({
           good: true,
-          text: `+½ room a level for each habitat beside it${hab.some(n => via.has(n)) ? ' or linked by a storehouse' : ''} (${hab.length})`,
+          text: `+½ room a level for each habitat beside it${hab.some(n => via.has(n)) ? ' or joined to it by a station, half that through a storehouse' : ''} (${hab.length})`,
         });
         for (const n of hab) links.push(via.has(n) ? { i: n.i, good: true, via: via.get(n).i } : { i: n.i, good: true });
       }
       if (stop) {
-        pips.push({ good: true, text: `+${STATION_ROOM} room a level with a station within ${stationReach(st)} tiles` });
+        pips.push({
+          good: true,
+          text: `×${STN.rooms[stnTier(stop) - 1]} its own rooms in range of a ${STN.names[stnTier(stop) - 1].toLowerCase()}`,
+        });
         if (stop.tile) links.push({ i: stop.tile.i, good: true });
       }
       if (village) pips.push({ good: true, text: 'Village: +1 room a level' });
@@ -3317,7 +3359,7 @@
         val ? { good: tile.ore > 60, text: `${Math.round(tile.ore)} uranium left here` } : { good: false, text: 'no uranium here' },
       );
     } else if (type === 'storehouse') {
-      val = STORE * level;
+      val = STORE_BY[Math.min(3, level) - 1];
       const here = tile.b && tile.b.type === 'storehouse' && tile.b.level === level ? tile.b : null,
         tier = here ? tierOfStore(here) : level;
       const around = (level >= 3 ? st.list.filter(t => t !== tile && hexDist(t, tile) <= SINK.reach) : ns).filter(
@@ -3422,35 +3464,55 @@
       for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
     } else if (type === 'station') {
       val = 0;
-      const sr = stationReach(st),
-        ghost = { type, level: 1, tile, id: -1 },
+      const ghost = { type, level, tile, id: -1 },
+        me = tile.b && tile.b.type === 'station' && tile.b.level === level ? tile.b : ghost,
+        tierNow = stnTier(me),
+        range = STN.range[tierNow - 1],
         was = st.trial;
       if (!tile.b) st.trial = ghost;
-      const line = lineOf(st, tile.b && tile.b.type === 'station' ? tile.b : ghost);
+      const line = lineOf(st, me);
       st.trial = was;
-      const inReach = f => st.bld.filter(b => b.tile && !b.tile.flooded && f(b) && line.some(e => hexDist(e.tile, b.tile) <= sr));
-      const homes = inReach(b => b.type === 'habitat'),
-        works = inReach(b => commutes(b.type));
-      pips.push({ good: true, text: `gathers homes and sites within ${sr} tiles` });
+      const live = b => b.tile && b.tile !== tile && !b.tile.flooded,
+        town = st.bld.filter(b => live(b) && (b.type === 'habitat' || b.type === 'pub') && hexDist(b.tile, tile) <= range),
+        homes = st.bld.filter(b => live(b) && b.type === 'habitat' && line.some(e => hexDist(e.tile, b.tile) <= walkReach(st))),
+        works = st.bld.filter(b => live(b) && commutes(b.type) && hexDist(b.tile, tile) <= range);
+      pips.push({
+        good: true,
+        text: `${STN.names[level - 1]}: reaches ${STN.range[level - 1]} tile${STN.range[level - 1] > 1 ? 's' : ''}; habitats in range hold ×${STN.rooms[level - 1]} their own rooms`,
+      });
+      if (tierNow < level) pips.push({ good: false, text: `no power: it works as a ${STN.names[0].toLowerCase()}` });
+      pips.push(
+        town.length
+          ? {
+              good: true,
+              text: `joins ${town.length} home${town.length > 1 ? 's and pubs' : ' or pub'} in range as neighbours, and carries a pub to all of them`,
+            }
+          : { good: false, hint: true, text: 'no homes in range yet: it belongs in the middle of a town' },
+      );
       pips.push(
         line.length > 1
           ? { good: true, text: `on a line of ${line.length} stations` }
-          : { good: false, hint: true, text: 'no other station on its track yet: lay track from here to another' },
+          : { good: false, hint: true, text: 'no other stop on its track yet: lay track from here to a station or a warehouse' },
       );
       pips.push(
         homes.length
-          ? { good: true, text: `${homes.length} home${homes.length > 1 ? 's' : ''} on the line` }
-          : { good: false, hint: true, text: 'no homes on the line yet' },
+          ? { good: true, text: `${homes.length} home${homes.length > 1 ? 's' : ''} within a walk of the line` }
+          : { good: false, hint: true, text: 'no homes within a walk of the line yet' },
       );
       pips.push(
         works.length
-          ? { good: true, text: `${works.length} site${works.length > 1 ? 's' : ''} with a crew on the line` }
-          : { good: false, hint: true, text: 'no sites with a crew on the line yet' },
+          ? { good: true, text: `${works.length} site${works.length > 1 ? 's' : ''} with a crew in its range` }
+          : { good: false, hint: true, text: 'no sites with a crew in its range yet' },
       );
-      for (const b of homes.concat(
-        works,
-        line.filter(e => e.tile && e.tile !== tile),
-      ))
+      for (const b of [
+        ...new Set(
+          town.concat(
+            homes,
+            works,
+            line.filter(e => e.tile && e.tile !== tile),
+          ),
+        ),
+      ])
         links.push({ i: b.tile.i, good: true });
     } else if (type === 'substation') {
       val = SUB_CAP[level - 1];
@@ -3704,11 +3766,13 @@
           )
             around.push(n);
       };
-      const ghost = { type, level: level || 1, tile, id: -1 },
-        sr = stationReach(st);
+      const ghost = { type, level: level || 1, tile, id: -1 };
       if (type === 'habitat') near(tile, walkReach(st));
-      const ends = type === 'station' ? [ghost] : st.bld.filter(b => b.type === 'station' && liveSite(b) && hexDist(b.tile, tile) <= sr);
-      for (const e of ends) for (const x of lineOf(st, e)) near(x.tile, sr);
+      // a station lifts what is in its own range, and the sites round every other stop its people can now ride to;
+      // a home lifts the sites round every stop on the line of a station it can walk to
+      const ends =
+        type === 'station' ? [ghost] : st.bld.filter(b => b.type === 'station' && liveSite(b) && hexDist(b.tile, tile) <= walkReach(st));
+      for (const e of ends) for (const x of lineOf(st, e)) near(x.tile, stnRange(x));
     }
     if (type === 'pub' && pubT(level || 1).reach > 1)
       for (const n of st.list)
@@ -3892,6 +3956,8 @@
       const nx = PUB_TIERS[b.level];
       if (!has(st, nx.tech)) return { ok: false, why: `A ${nx.name.toLowerCase()} needs research: ${TECH[nx.tech].name}` };
     }
+    if (b.type === 'station' && b.level === 2 && !has(st, STN.top))
+      return { ok: false, why: `A ${STN.names[2].toLowerCase()} needs research: ${TECH[STN.top].name}` };
     if (b.type === 'storehouse' && b.level < MAXLVL) {
       const need = STORE_TECH[b.level];
       if (!has(st, need)) return { ok: false, why: `A ${STORE_NAMES[b.level].toLowerCase()} needs research: ${TECH[need].name}` };
@@ -4472,31 +4538,26 @@
   // ---------- the commute ----------
   // A site that makes something needs its crew to live within reach. The share that does works in full; the rest travel, and work at half.
   // Reach is on foot at first (one tile, more with Commons and Guilds), then by station and track, and at last by drone from anywhere.
-  const WALK = { base: 1, more: ['commons', 'guilds'], station: 2, fast: 3, line: 10, floor: 0.5 };
+  // Two distances, and they are different things. People board at a station they can walk to: that is walkReach, and research
+  // lengthens it. They get off at any stop on the same track and work within its range: a station's by its level, a warehouse's own.
+  const WALK = { base: 1, more: ['commons', 'guilds'], line: 10, floor: 0.5 };
   const walkReach = st => WALK.base + WALK.more.filter(id => has(st, id)).length;
-  const stationReach = st => (has(st, 'hsr') ? WALK.fast : WALK.station);
   const liveSite = b => b && !b.down && b.tile && !b.tile.flooded;
-  const STATION_ROOM = 1; // people want to live by the line: a habitat within a station's reach has this many more rooms a level
-  const stationNear = (st, tile) => {
-    const sr = stationReach(st);
-    if (st.trial && st.trial.type === 'station' && st.trial.tile !== tile && hexDist(st.trial.tile, tile) <= sr) return st.trial;
-    return st.bld.find(b => b.type === 'station' && liveSite(b) && b.tile !== tile && hexDist(b.tile, tile) <= sr) || null;
-  };
   const roomsOf = (st, b) => (b.id === -1 ? 5 * b.level : b.rooms != null ? b.rooms : effect(st, 'habitat', b.tile, b.level).val);
   const commutes = type => !!DEFS[type].out && !!DEFS[type].jobs && DEFS[type].on[0] !== 'water'; // crews at sea live aboard
-  // every station on the same line as this one: along track, no further than a line reaches
+  // every station on the same line as this stop (a station or a working warehouse): along track, no further than a line reaches
   function lineOf(st, s) {
     const far = has(st, 'hsr') ? Infinity : WALK.line,
       dist = new Map([[s.tile, 0]]),
       todo = [s.tile],
-      out = [s];
+      out = s.type === 'station' ? [s] : [];
     while (todo.length) {
       const t = todo.shift(),
         d = dist.get(t);
       for (const n of nbrs(st, t)) {
         if (!n || dist.has(n) || n.flooded) continue;
         const stop = n.b && n.b.type === 'station' && (liveSite(n.b) || n.b.id === -1);
-        if (!(n.rail || stop) || !(t.rail || n.rail)) continue; // two stations side by side are not a line: there has to be track
+        if (!(n.rail || stop || isWare(n)) || !(t.rail || n.rail)) continue; // two stops side by side are not a line: there has to be track
         const nd = d + (n.rail ? 1 : 0);
         if (nd > far) continue;
         dist.set(n, nd);
@@ -4510,21 +4571,28 @@
   function homesFor(st, tile) {
     const key = st.bld.length + '|' + st.nextId;
     if (!st.comMemo || st.comMemo.key !== key)
-      st.comMemo = { key, homes: st.bld.filter(b => b.type === 'habitat'), stations: st.bld.filter(b => b.type === 'station') }; // who lives and stops where changes only when a site comes or goes
+      st.comMemo = {
+        key,
+        homes: st.bld.filter(b => b.type === 'habitat'),
+        stations: st.bld.filter(b => b.type === 'station'),
+        stores: st.bld.filter(b => b.type === 'storehouse'),
+      }; // who lives and stops where changes only when a site comes or goes
     const homes = st.comMemo.homes.filter(b => liveSite(b) && b.tile !== tile),
       trial = st.trial; // a site being tried out in a preview, which is not in the list of sites
     if (trial && trial.type === 'habitat' && trial.tile !== tile) homes.push(trial);
     if (has(st, 'drones')) return homes.map(h => ({ h, by: 'drone' }));
     const walk = walkReach(st),
-      sr = stationReach(st),
       out = new Map();
     for (const h of homes) if (hexDist(h.tile, tile) <= walk) out.set(h, 'foot');
+    // the stops people can get off at for this tile: a station whose range takes it in, or a working warehouse that reaches it
     const stations = st.comMemo.stations.filter(liveSite);
     if (trial && trial.type === 'station') stations.push(trial);
-    for (const s of stations) {
-      if (hexDist(s.tile, tile) > sr) continue;
-      for (const e of lineOf(st, s)) for (const h of homes) if (!out.has(h) && hexDist(h.tile, e.tile) <= sr) out.set(h, 'rail');
-    }
+    const stops = stations
+      .filter(s => hexDist(s.tile, tile) <= stnRange(s))
+      .concat(st.comMemo.stores.filter(b => liveSite(b) && isWare(b.tile) && reachOf(st, b.tile).includes(tile)));
+    // and everyone who can walk to a station on the same track as one of them rides there
+    for (const g of stops)
+      for (const e of lineOf(st, g)) for (const h of homes) if (!out.has(h) && hexDist(h.tile, e.tile) <= walk) out.set(h, 'rail');
     return [...out].map(([h, by]) => ({ h, by }));
   }
   // how much of its work a site here gets done: { x, rooms, crew, homes }
@@ -4561,7 +4629,7 @@
           if (isWare(n) && !wares.includes(n)) wares.push(n);
         }
       }
-      const people = stations.length > 1 && stations.some(x => lineOf(st, x).length > 1),
+      const people = stations.length > 1 ? stations.some(x => lineOf(st, x).length > 1) : stations.length === 1 && wares.length > 0, // people ride between stations, or from a station out to a warehouse
         goods = wares.length > 1;
       if (!people && !goods) continue;
       // number the tiles outward from one end, so that a light can run along them
@@ -4977,6 +5045,23 @@
       b.eff = got >= 0.99 ? b.level : 1;
       if (b.eff < b.level) b.status = 'nopower';
     }
+    // stations after them: past the first level a station needs power, and is a halt without it
+    for (const b of st.bld) {
+      if (b.type !== 'station') continue;
+      const want = powerNeed('station', b.level);
+      b.out = b.down ? 0 : 1;
+      b.status = b.down ? (b.storm > 0 ? 'storm' : 'awash') : 'ok';
+      if (b.down || !want) {
+        b.eff = 1;
+        continue;
+      }
+      demand += want;
+      const got = takePower(b, want);
+      used += got;
+      b.eff = got >= want - 0.01 ? b.level : 1;
+      b.pgot = got;
+      if (b.eff < b.level) b.status = 'nopower';
+    }
     for (const b of stores)
       if (!b.down && b.eff >= 3) {
         b.sink = takePower(b, 1e9);
@@ -5198,12 +5283,11 @@
     st.grief = Math.max(0, st.grief - dt / 90);
     f(-0.05 * st.grief, 'grief');
     {
-      const homes = new Set();
-      for (const b of st.bld)
-        if (b.type === 'pub' && b.out > 0)
-          for (const n of pubT(b.level).reach > 1 ? st.list.filter(x => hexDist(x, b.tile) <= pubT(b.level).reach) : nbrs(st, b.tile))
-            if (n && n.b && n.b.type === 'habitat') homes.add(n);
-      if (homes.size) f(Math.min(PUB.moodMax, PUB.mood * homes.size), 'a pub near home');
+      // every home a pub serves, whether it touches it or a hub carries it there
+      const served = st.bld.some(b => b.type === 'pub' && b.out > 0)
+        ? st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && pubsFor(st, b.tile).length).length
+        : 0;
+      if (served) f(Math.min(PUB.moodMax, PUB.mood * served), 'a pub near home');
     }
     {
       const byWater = st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && freshTiles(st, b.tile).length).length;
@@ -6240,6 +6324,7 @@
     count,
     levels,
     capOf,
+    gain,
     costText,
     missing,
     afford,
@@ -6315,10 +6400,12 @@
     WALK,
     canScrap,
     scrapPlatform,
-    STATION_ROOM,
-    stationNear,
+    STN,
+    stnTier,
+    stnRange,
+    stationsOver,
+    STORE_BY,
     walkReach,
-    stationReach,
     lineOf,
     liveTrack,
     homesFor,
