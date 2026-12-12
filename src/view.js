@@ -274,42 +274,56 @@
   let swellTex = null,
     seaMats = [];
   const SEA_TONE = { base: 210, trough: 188, crest: 255 };
-  function swell() {
-    if (swellTex) return swellTex;
-    const N = 256,
-      c = document.createElement('canvas');
-    c.width = c.height = N;
-    const g = c.getContext('2d'),
-      img = g.createImageData(N, N),
-      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph), 0);
-    const TROUGH = [
-        [1, 4, 0.4, 1],
-        [2, 7, 2.2, 0.8],
-        [-1, 9, 4.1, 0.6],
-        [3, 6, 5.3, 0.5],
+  // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
+  // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
+  const SEA_N = 128,
+    SEA_WAVES = {
+      // [turns across, turns down, where it starts, weight, how fast it moves]
+      trough: [
+        [1, 4, 0.4, 1, 0.5],
+        [2, 7, 2.2, 0.8, -0.35],
+        [-1, 9, 4.1, 0.6, 0.7],
+        [3, 6, 5.3, 0.5, -0.45],
       ],
-      CREST = [
-        [1, 9, 1.1, 1],
-        [-2, 13, 3.3, 0.7],
-        [3, 17, 0.2, 0.5],
+      crest: [
+        [1, 9, 1.1, 1, 0.9],
+        [-2, 13, 3.3, 0.7, -0.6],
+        [3, 17, 0.2, 0.5, 1.2],
       ],
-      BREAK = [
-        [3, 2, 0.7, 1],
-        [-4, 3, 2.9, 0.8],
-        [5, -1, 4.4, 0.6],
-      ];
+      gap: [
+        [3, 2, 0.7, 1, 0.25],
+        [-4, 3, 2.9, 0.8, -0.2],
+        [5, -1, 4.4, 0.6, 0.3],
+      ],
+    };
+  let seaCtx = null,
+    seaImg = null,
+    seaAt = -9;
+  function paintSea(t) {
+    const N = SEA_N,
+      d = seaImg.data,
+      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
         // a crest is a thin line where one wave crosses zero, broken into short runs by another; a trough is a low patch
-        const crest = Math.abs(wave(CREST, x, y)) < 0.16 && wave(BREAK, x, y) > 0.55,
-          k = crest ? SEA_TONE.crest : wave(TROUGH, x, y) < -1.15 ? SEA_TONE.trough : SEA_TONE.base,
+        const crest = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.2 && wave(SEA_WAVES.gap, x, y) > 0.55,
+          k = crest ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -1.15 ? SEA_TONE.trough : SEA_TONE.base,
           i = (y * N + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
-        img.data[i + 3] = 255;
+        d[i] = d[i + 1] = d[i + 2] = k;
+        d[i + 3] = 255;
       }
-    g.putImageData(img, 0, 0);
+    seaCtx.putImageData(seaImg, 0, 0);
+    swellTex.needsUpdate = true;
+  }
+  function swell() {
+    if (swellTex) return swellTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = SEA_N;
+    seaCtx = c.getContext('2d');
+    seaImg = seaCtx.createImageData(SEA_N, SEA_N);
     swellTex = new THREE.CanvasTexture(c);
     swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
+    paintSea(0);
     return swellTex;
   }
   // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
@@ -1605,7 +1619,7 @@
         const k = new THREE.Mesh(GEO.hex, stainMat[0]);
         k.scale.set(1.03, 0.004, 1.03);
         k.position.set(t.x, 0, t.z);
-        k.renderOrder = 2;
+        k.renderOrder = 3; // always drawn over the sea, never sorted against it: its edge must not move with the camera
         k.visible = false;
         world.add(k);
         t.v.foul = k;
@@ -5297,7 +5311,12 @@
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
-      swellTex.offset.set(time * 0.008 + Math.sin(time * 0.21) * 0.01, Math.sin(time * 0.33) * 0.012); // it drifts along, and rocks a little
+      swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
+      if (gfxAt > 0 && time - seaAt > 0.12) {
+        // about eight frames a second: enough to read as moving water, and cheap. On low graphics the picture is still.
+        seaAt = time;
+        paintSea(time);
+      }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
@@ -5721,6 +5740,7 @@
       if (dist) cam.dist = dist;
       if (phi) cam.phi = phi;
     },
+    paintSea,
     get view() {
       return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
     },
