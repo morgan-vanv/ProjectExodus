@@ -130,7 +130,7 @@
       out: 'timber',
       on: LAND,
       blurb:
-        'Takes only what the stands around it grow back, for as long as they stand. For a lot of timber at once, fell a stand by hand.',
+        'Takes only what the forest around it grows back, for as long as the forest is there. For a lot of timber at once, fell a forest tile by hand.',
     },
     tidal: {
       name: 'Tidal mill',
@@ -224,7 +224,7 @@
       on: ['meadow', 'barren'],
       tech: 'biotech',
       blurb:
-        "Trees bred to grow fast and drink carbon. Three times a plantation's timber, and each level cools the world nearly twice as much as a stand of old forest.",
+        "Trees bred to grow fast and drink carbon. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest.",
     },
     pub: {
       name: 'Pub',
@@ -1731,7 +1731,7 @@
         },
         {
           label: 'Let the forest thicken',
-          note: 'Every stand on the island grows by a fifth of what it has. Saplings gain little.',
+          note: 'Every forest on the island grows by a fifth of what it has. Saplings gain little.',
           run(st) {
             for (const t of st.list) if (liveForest(t)) t.stand = Math.min(1, t.stand * 1.2); // a fifth of what is there: it does little for saplings
           },
@@ -2155,7 +2155,7 @@
         },
         {
           label: 'Ride it out',
-          note: 'Work goes on. Two sites are knocked out for 45 seconds, a stand of forest is flattened, and a sea wall facing the water may go.',
+          note: 'Work goes on. Two sites are knocked out for 45 seconds, a forest tile is flattened, and a sea wall facing the water may go.',
           run(st) {
             knock(st, 2, 45);
             const f = pickTile(st, t => liveForest(t) && !t.b);
@@ -2264,13 +2264,13 @@
       name: 'Wildfire',
       tone: 'blow',
       decision: true,
-      text: 'Smoke is rising from the marked stand. The forest is tinder dry and the fire will not stay where it is.',
+      text: 'Smoke is rising from the marked forest. It is tinder dry and the fire will not stay where it is.',
       w: st => (st.warm > 15 && st.list.filter(liveForest).length >= 3 ? st.warm / 12 : 0),
       setup: st => pickTile(st, t => liveForest(t) && !t.b && t.burn <= 0) || false,
       options: [
         {
           label: 'Cut a firebreak',
-          note: 'You fell every stand beside the marked one and keep half the timber. Only the marked stand burns.',
+          note: 'You fell every forest tile beside the marked one and keep half the timber. Only the marked tile burns.',
           run(st, t) {
             for (const n of nbrs(st, t))
               if (liveForest(n) && !n.b) {
@@ -2286,7 +2286,7 @@
         },
         {
           label: 'Fight it with every hand',
-          note: 'All work halves for 40 seconds. The fire may take one more stand.',
+          note: 'All work halves for 40 seconds. The fire may take one more forest tile.',
           run(st, t) {
             addBuff(st, 'Fighting the fire', 40, { all: 0.5 });
             ignite(st, t, 6);
@@ -2294,7 +2294,7 @@
         },
         {
           label: 'Let it burn',
-          note: 'Work goes on. The fire jumps from stand to stand.',
+          note: 'Work goes on. The fire jumps from forest to forest.',
           run(st, t) {
             ignite(st, t, 1);
           },
@@ -2490,7 +2490,7 @@
     HAND = 0.75,
     CLEAR = 0.4; // how much of a neighbour bonus a storehouse carries by level; how much of a stand's wood comes away when it is felled by hand, and when it is cleared to build on
   const CONSUME = {
-    forest: { verb: 'Fell this stand', res: {}, warm: 1 },
+    forest: { verb: 'Fell this forest', res: {}, warm: 1 },
     herd: { verb: 'Take the herd for meat', res: { food: 150 }, warm: 0.4 },
     shoal: { verb: 'Fish the shoal out', res: { food: 180 }, warm: 0.6 },
     vein: { verb: 'Strip the vein', res: { ore: 500 }, warm: 3, tech: 'mining' },
@@ -3266,7 +3266,7 @@
       val = 0.025 * level * f.reduce((a, n, i) => a + n.stand * (i < 3 ? 1 : 0.5), 0);
       pips.push(
         f.length
-          ? { good: true, text: `works the ${f.length} stand${f.length > 1 ? 's' : ''} in reach` }
+          ? { good: true, text: `works the ${f.length} forest tile${f.length > 1 ? 's' : ''} in reach` }
           : { good: false, text: 'no forest in reach' },
       );
       for (const n of worked) links.push({ i: n.i, good: true });
@@ -3474,8 +3474,8 @@
         good: true,
         text:
           type === 'grove'
-            ? 'cools the world nearly twice as much as a stand of old forest, a level'
-            : 'cools the world like half a stand of forest, a level',
+            ? 'cools the world nearly twice as much as a tile of old forest, a level'
+            : 'cools the world like half a tile of forest, a level',
       });
       dirt();
     } else if (type === 'pub') {
@@ -6228,7 +6228,7 @@
         skip: !o.win,
       },
       { id: 'deaths', label: 'Lives lost', detail: `${dead} × ${-SCORE.death}`, pts: dead * SCORE.death, skip: !dead },
-      { id: 'forest', label: 'Forest standing', detail: `${forests} stands × ${SCORE.forest}`, pts: forests * SCORE.forest },
+      { id: 'forest', label: 'Forest standing', detail: `${forests} forest tiles × ${SCORE.forest}`, pts: forests * SCORE.forest },
       {
         id: 'warm',
         label: 'Warming',

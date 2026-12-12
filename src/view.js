@@ -2169,8 +2169,8 @@
         logLine('A meadow dries to dust.');
       } else if (e.type === 'burned') {
         decorate(e.tile);
-        logLine('A stand of forest burns to ash.');
-      } else if (e.type === 'spread') logLine('The fire jumps to the next stand.');
+        logLine('A forest burns to ash.');
+      } else if (e.type === 'spread') logLine('The fire jumps to the next forest.');
       else if (e.type === 'grown') {
         decorate(e.tile);
         logLine('Saplings have grown into forest.');
@@ -2249,7 +2249,7 @@
         note(`The first habitat stands. ${S.ARRIVE} of you, ${S.RATIONS} food, and a quiet island.`, 'good');
       } else if (e.type === 'felled') {
         decorate(e.tile);
-        logLine('A stand is cut to the last tree.');
+        logLine('A forest is cut to the last tree.');
       } else if (e.type === 'dieback') {
         decorate(e.tile);
         note('A forest dies in foul air.', 'bad');
@@ -3138,7 +3138,7 @@
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock'))
         h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
       else if (!cnt('camp'))
-        h = 'A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a stand by hand.';
+        h = 'A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a forest tile by hand.';
       else if (!cnt('lab'))
         h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
@@ -3991,7 +3991,7 @@
       case 'dock':
         return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
       case 'camp':
-        return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
+        return `Taking only what the forest around it grows back${pct}. It lasts. For more, fell a forest tile by hand.`;
       case 'mine':
         return `Cutting ore${pct}. The deposit does not run out.${short}`;
       case 'smelter':
@@ -4106,7 +4106,7 @@
   }
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'The stand'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
+      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber felled by hand, or ${Math.round(t.stand * S.WOOD * S.CLEAR)} cleared to build on${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
@@ -4122,7 +4122,7 @@
     if (!c) return '';
     if (!c.ok) return `<p class="faint">${c.verb}: ${c.why.toLowerCase()}.</p>`;
     const note = {
-      forest: 'By hand, roots and all. The stand is gone for good and the world warms a little.',
+      forest: 'By hand, roots and all. The forest is gone for good and the world warms a little.',
       herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`,
       shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.',
       vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
@@ -4434,7 +4434,7 @@
         floater(sel, `+${S.costText(c.res)}`, 'good');
         logLine(
           {
-            forest: 'You fell a stand by hand.',
+            forest: 'You fell a forest by hand.',
             herd: 'The herd is taken for meat.',
             shoal: 'The shoal is fished out.',
             vein: 'The vein is blasted out.',
@@ -4713,12 +4713,13 @@
   function techHighlight() {
     if (!techEls) return;
     const on = new Set();
-    const visit = k => {
+    // back as far as what is already known, and no further: the rest is history
+    const visit = (k, first) => {
       if (on.has(k)) return;
       on.add(k);
-      TECH[k].pre.forEach(visit);
+      if (first || !st.tech[k]) TECH[k].pre.forEach(p => visit(p));
     };
-    if (techHover) visit(techHover);
+    if (techHover) visit(techHover, true);
     // Looking back only: what the project stands on. Gold is what is known or can be started now; blue is what
     // would have to be queued behind it.
     const ready = k => TECH[k].pre.every(x => st.tech[x]);
@@ -5343,7 +5344,7 @@
       ],
       ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`],
       ['Forest standing', `${forests} of ${s.startForests} tiles`],
-      ['Used up for good', `${s.consumed} stands, herds and shoals`],
+      ['Used up for good', `${s.consumed} forests, herds and shoals`],
       [
         'Lives lost',
         `${rt.deaths}` +
