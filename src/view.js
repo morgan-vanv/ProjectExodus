@@ -252,10 +252,11 @@
     }
     return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
   };
-  const FRESH = { river: 0x58b4e0, lake: 0x4fa6d8, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) };
+  const FRESH = { river: 0x49b4c6, lake: 0x41a7bb, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) }; // the sea's own blue-green, a little lighter and clearer
   // The sea carries a faint pattern of wave crests that drifts across it.
   // Moving water, without a picture of waves. Both patterns are sums of whole-number sine waves, so they tile with no seam.
-  const RIVER_W = 0.5;
+  const RIVER_W = 0.5,
+    RIVER_BED = Ground.top('sea2'); // the bed of a river is the floor of the shallows
   function ripple(size, terms, shade) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
@@ -321,6 +322,7 @@
       }
     seaCtx.putImageData(seaImg, 0, 0);
     swellTex.needsUpdate = true;
+    for (const k in waterTex) waterTex[k].needsUpdate = true; // the ponds and rivers show the same picture
   }
   function swell() {
     if (swellTex) return swellTex;
@@ -333,25 +335,23 @@
     paintSea(0);
     return swellTex;
   }
-  // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
-  const flowTex = {};
-  const flowOf = key => {
-    if (!flowTex[key]) {
-      const t = ripple(
-        128,
-        [
-          [4, 1, 0, 1],
-          [7, -1, 1.7, 0.6],
-          [3, 0, 3.1, 0.7],
-        ],
-        v => (v > 1.15 ? SEA_TONE.crest : v < -1.2 ? SEA_TONE.trough : SEA_TONE.base), // the sea's three flat tones, long in the direction of travel
-      );
-      t.repeat.set(1, 0.7);
-      flowTex[key] = t;
+  // Fresh water wears the sea's own moving web of light, so sea, pond and river are plainly the same stuff. Each is its
+  // own texture over the one picture the sea repaints, because each is drawn at its own scale: a pond at the sea's, and a
+  // river drawn out along its length and run the way the water goes (one copy toward the middle of a tile, one away).
+  const waterTex = {};
+  const SEA_SPAN = 26.2 / 3.5; // how far across the island one copy of the sea's picture reaches
+  const waterOf = key => {
+    if (!waterTex[key]) {
+      swell();
+      const t = new THREE.CanvasTexture(swellTex.image);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (key === 'pond') t.repeat.set(1.9 / SEA_SPAN, 1.9 / SEA_SPAN);
+      else t.repeat.set(0.2, 0.2);
+      waterTex[key] = t;
     }
-    return flowTex[key];
+    return waterTex[key];
   };
-  const FLOW = { in: () => flowOf('in'), out: () => flowOf('out') };
+  const FLOW = { in: () => waterOf('in'), out: () => waterOf('out') };
   const STAIN_STEPS = 6,
     stainMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x3d342c, o)),
     murkMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x77742f, o)),
@@ -541,7 +541,6 @@
   const topY = t => S.groundLevel(t) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
   // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
-  const SEABED = [0x6f9c8c, 0x4f8078, 0x2c5560];
   const shoreDist = t => {
     const ring = S.nbrs(st, t).filter(Boolean);
     if (ring.some(n => n.terrain !== 'sea')) return 1;
@@ -651,13 +650,26 @@
       group.add(m);
     }
   }
-  // Which painted top a tile wears. The sea floor goes by how far it is from land; low ground that touches the sea has a beach.
-  const BEACH = ['meadow', 'forest', 'barren'];
+  // Which painted top a tile wears. The sea floor goes by how far it is from land, and a pond has the same bed as the shallows.
   function groundKind(t) {
     if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
-    if (t.terrain === 'lake') return 'lakebed';
-    if (BEACH.includes(t.terrain) && t.elev <= 1 && S.nbrs(st, t).some(n => n && n.terrain === 'sea')) return t.terrain + 'Shore';
+    if (t.terrain === 'lake') return 'sea1';
     return t.terrain;
+  }
+  // Which edges of a tile are shore: low ground beside the sea, or ground level with a pond. Cliffs have none.
+  const SANDY = ['meadow', 'forest', 'barren', 'hill'];
+  function shoreOf(t) {
+    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
+    const top = topY(t),
+      out = [];
+    for (const n of S.nbrs(st, t)) {
+      if (!n) continue;
+      const sea = n.terrain === 'sea' || n.flooded,
+        pond = n.terrain === 'lake' && !n.flooded;
+      if ((sea && top - st.sea * H < 0.75) || (pond && Math.abs(top - topY(n)) < 0.3))
+        out.push(+Math.atan2(n.x - t.x, n.z - t.z).toFixed(4));
+    }
+    return out;
   }
   function decorate(t) {
     const d = t.v.decor;
@@ -674,6 +686,7 @@
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.kind = groundKind(t);
     ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
+    ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -752,9 +765,8 @@
         return k;
       };
       if (lake) {
-        // a pond: a dark bed, a deeper middle, and clear water over both
-        loose('hex', 0x2c5f78, 0.95, 0.03, 0.95, 0, 0.015, 0);
-        loose('cyl', 0x1f4a61, 0.55, 0.012, 0.55, 0, 0.034, 0);
+        // a pond: clear water over the painted bed of the tile, with the sea's web of light on it
+        wm.map = waterOf('pond');
         t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
         t.v.fresh.mesh.renderOrder = 1;
         for (let i = 0; i < 2; i++) {
@@ -777,7 +789,7 @@
           const m = wm.clone();
           m.map = out ? FLOW.out() : FLOW.in();
           t.v.fresh.m.push(m);
-          loose('box', 0x23495c, RIVER_W + 0.1, 0.02, len, ux * mid, 0.01, uz * mid, yaw); // the bed, a little wider than the water
+          loose('box', RIVER_BED, RIVER_W + 0.1, 0.02, len, ux * mid, 0.01, uz * mid, yaw); // the bed, a little wider than the water
           loose('box', m, RIVER_W, 0.03, len, ux * mid, 0.035, uz * mid, yaw).renderOrder = 1;
           for (const k of [-1, 1]) {
             // the banks: a low shoulder of earth and a lip of grass, so that the water sits down in a trough
@@ -797,7 +809,7 @@
         for (const n of ins) if (n !== to) arm(n, false);
         for (const n of offs) arm(n, true);
         // where the arms meet: a round pool, with its own bank
-        loose('cyl', 0x23495c, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
+        loose('cyl', RIVER_BED, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
         const pool = wm.clone();
         pool.map = FLOW.out();
         t.v.fresh.m.push(pool);
@@ -1214,10 +1226,15 @@
         part(g, 'cyl', 0xa87440, 0.06, 0.55, 0.06, 0.3, 0.06 + (i === 2 ? 0.1 : 0), 0.18 + (i === 2 ? 0.06 : i * 0.12)).rotation.z =
           Math.PI / 2;
     } else if (ty === 'wheel') {
-      const r = S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
-      turn = r ? Math.atan2(-(r.z - b.tile.z), r.x - b.tile.x) + Math.PI / 2 : 0;
-      part(g, 'box', 0xdccdb0, 0.3, 0.3, 0.3, -0.45, 0.15, 0);
-      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, -0.45, 0.39, 0).rotation.y = Math.PI / 4;
+      // The wheel stands in the stream with its rim along the flow, so the water turns it; the mill house is on the bank
+      // beside it, on the end of the axle. The stream runs toward the tile this one drains to.
+      const to =
+        b.tile.down >= 0
+          ? st.list[b.tile.down]
+          : S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
+      turn = to ? Math.atan2(-(to.z - b.tile.z), to.x - b.tile.x) : 0;
+      part(g, 'box', 0xdccdb0, 0.3, 0.3, 0.3, 0, 0.15, -0.56);
+      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0, 0.39, -0.56).rotation.y = Math.PI / 4;
       v.spin = new THREE.Group();
       v.spin.position.set(0, 0.3, 0);
       g.add(v.spin);
@@ -1228,7 +1245,7 @@
         part(h, 'box', 0x6b4a2e, 0.05, 0.14, 0.2, 0, 0.34, 0);
         v.spin.add(h);
       }
-      part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, -0.2, 0.3, 0);
+      part(g, 'box', 0x55524c, 0.04, 0.04, 0.6, 0, 0.3, -0.26);
     } else if (ty === 'drill') {
       part(g, 'box', 0x77736d, 0.8, 0.12, 0.8, 0, 0.06, 0);
       for (const [x, z] of [
@@ -2133,7 +2150,7 @@
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       if (e.type === 'flood') {
         decorate(e.tile);
-        for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
+        for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
         snd('flood');
         if (e.b) {
           lost.push(e.b);
@@ -5926,8 +5943,9 @@
       }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
-    if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
-    if (flowTex.in) flowTex.in.offset.y -= dt * (droughtOn ? 0.05 : 0.55);
+    if (waterTex.out) waterTex.out.offset.y += dt * (droughtOn ? 0.02 : 0.16);
+    if (waterTex.in) waterTex.in.offset.y -= dt * (droughtOn ? 0.02 : 0.16);
+    if (waterTex.pond) waterTex.pond.offset.set(time * 0.004, 0);
     water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
     water.position.y = (wy + BOT) / 2;
 
