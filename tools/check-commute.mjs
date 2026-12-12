@@ -93,7 +93,9 @@ export default async function (p, expect) {
   });
   await p.waitForTimeout(1200);
   const badge = await p.evaluate(() => ({
-    off: [...document.querySelectorAll('#badges .badge.bad')].map(e => [...e.querySelectorAll('svg')].map(x => x.getAttribute('aria-label')).join('+')),
+    off: [...document.querySelectorAll('#badges .badge.bad')].map(e =>
+      [...e.querySelectorAll('svg')].map(x => x.getAttribute('aria-label')).join('+'),
+    ),
     card: document.getElementById('insp').innerText,
   }));
   console.log(JSON.stringify(badge.off));

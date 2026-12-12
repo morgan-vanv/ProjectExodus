@@ -362,7 +362,10 @@ for (const id of Object.keys(S.EVENTS)) {
     st.res.timber += S.DEFS.farm.cost.timber;
     check(S.canPlace(st, 'farm', other).ok && !!S.place(st, 'farm', other), 'start: anything may be built before the habitat');
     S.tick(st, 5);
-    check(st.t > 0 && !st.over && st.pop === 0 && st.arrived === false, 'start: the clock starts with the first build, and waits for no one');
+    check(
+      st.t > 0 && !st.over && st.pop === 0 && st.arrived === false,
+      'start: the clock starts with the first build, and waits for no one',
+    );
   }
   check(
     !!S.place(st, 'habitat', farm) && st.landed && st.pop === S.ARRIVE && st.res.food === S.RATIONS,

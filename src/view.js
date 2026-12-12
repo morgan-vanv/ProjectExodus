@@ -103,7 +103,7 @@
   const RCOL = {
     food: '#a6d382',
     timber: '#d0a079',
-    ore: '#b9b0a3',
+    ore: '#d98a5f', // rust: ore is the red rock, stone the pale one
     steel: '#9fc2d6',
     elec: '#7fe0d8',
     fuel: '#f0b040',
@@ -118,11 +118,12 @@
   // One picture for every stock, drawn the same way as the building icons. Wherever a stock is named in a small space
   // (a cost, the top bar, a badge over a site) its picture stands in for the word, and the word is on hover.
   const RICON = {
-    food: 'M12 21V9M12 9c0-3 2-5 5-6 0 3-2 5-5 6ZM12 13c0-3-2-5-5-6 0 3 2 5 5 6ZM12 18c0-2.500 2-4 5-4.500 0 2.500-2 4-5 4.500',
-    timber: 'M6 8a4 4 0 1 0 0 8h12a4 4 0 0 0 0-8ZM18 8a4 4 0 0 0 0 8M6 10.500a1.500 1.500 0 1 0 0 3',
+    food: 'M12 21V4M12 7.500 9.500 5M12 7.500 14.500 5M12 11 8.500 8M12 11l3.500-3M12 14.500 8.500 11.500M12 14.500l3.500-3M12 18l-3.500-3M12 18l3.500-3',
+    timber:
+      'M7.500 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM16.500 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM12 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM7.500 16.500h.010M16.500 16.500h.010M12 8.500h.010',
     stone: 'M4 18l2-8 6-4 6 3 2 9ZM6 10l6 3 6-4M12 13v5',
-    ore: 'M4 9c5-5 11-5 16 0M12 5.500V21M9 21h6',
-    steel: 'M5 5h14M5 19h14M10 5v14M14 5v14',
+    ore: 'M3 18 6 9l6-5 6 4 3 8-4 4H6ZM6 9l5 4 7-5M11 13l-1 7M15 16h.010',
+    steel: 'M4 5h16v3H4ZM4 16h16v3H4ZM10 8v8M14 8v8',
     elec: 'M8 8h8v8H8ZM10 3v5M14 3v5M10 16v5M14 16v5M3 10h5M3 14h5M16 10h5M16 14h5',
     oil: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11ZM9.500 15a2.500 2.500 0 0 0 2.500 2.500',
     fuel: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9Z',
@@ -2810,7 +2811,6 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
     {
       const spent = st.bld.filter(b => b.status === 'spent');
       if (spent.length)
@@ -5123,7 +5123,8 @@
       const r = BURNS[b.type] || 'fuel';
       out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
     }
-    for (const k of ['nowater', 'still', 'full'])
+    for (const k of ['nowater', 'still'])
+      // a full store is ordinary: the stock in the top bar says so, and nothing else does
       if (s0 === k) out.push({ word: BADGE[k][0], text: BADGE[k][1], fix: describe(b), stop: k === 'nowater' });
     return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));
   }
