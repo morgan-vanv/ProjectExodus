@@ -186,3 +186,14 @@ With a building selected, every tile it could stand on shows what the site would
 - **Springs.** A survey can find a spring. It marks the tile and changes nothing. A pond dug on it costs a third; a canal can be dug on it with no water beside it and becomes the head of a stream. Built over, it is capped for good.
 - **Trees.** Planting costs 20 timber. A stand under a third grown is saplings and grows at half pace. The harvest-festival choice that thickens the forest adds a fifth of what each stand has. A plantation does not cool the world; a grove does.
 
+## After the first outside playtest
+
+- **Living near work is a bonus.** A site with its whole crew housed within reach gains 50% (`WALK.bonus`), pro rata, as one more good neighbour. A site with no homes near it loses nothing. Stations, walking reach and rail are how the bonus is earned.
+- **Keep means keep.** Nothing that runs by itself takes a stock below the amount kept: converters, pubs and the ship's crew. People still eat, and the player's own spending is not held back.
+- **A full store holds at full.** Crews stand down only while there is no room, and go back the moment there is. The first time a store fills, the game says what that means.
+- **The sea takes a river bed when it takes its banks**, not 0.4 sooner.
+- **Waterworks** (era 2, after Masonry) holds the canal, the pond and irrigation. Earthworks keeps the sea wall, raised ground, filling marsh and cutting down.
+- **Wandering scholars** work for food: writing costs food, teaching costs more, and they can be put to work or sent on for nothing.
+- **Notices say what they need.** `needs(st, tech)` adds the research a notice depends on while it is unknown. A notice about a place can be clicked to go there, and the tile wears a beacon; off screen, the beacon waits at the edge and points.
+- **The Clusters screen** is three tabs: how it works (three pictures and one sum), families (with your progress), and good neighbours (with a filter).
+

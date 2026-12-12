@@ -1040,7 +1040,17 @@
       pre: ['smelting', 'masonry'],
       cost: { know: 100, stone: 40, steel: 10 },
       time: 16,
-      blurb: 'Reshape the island: sea walls, raised ground, canals, and peaks cut down to hills.',
+      blurb: 'Move earth: sea walls, raised ground, marsh filled in, and high ground cut down.',
+    },
+    waterworks: {
+      name: 'Waterworks',
+      era: 2,
+      side: 'ecology',
+      row: 4,
+      pre: ['masonry'],
+      cost: { know: 100, stone: 40 },
+      time: 16,
+      blurb: 'Move water: canals, ponds, and irrigation for dry ground. A spring can be tapped.',
     },
     rocketry: {
       name: 'Rocketry',
@@ -1505,6 +1515,8 @@
   const big = st => Math.max(1, Math.sqrt(st.pop / 16)); // ×2 at 64 people, ×3 at 144: it grows with the colony, but not past what its stores can hold
   // A boat of castaways is a boat: a few more aboard as the colony grows and its name travels, never more than fifteen.
   const boatload = st => Math.min(15, 4 + Math.floor(st.pop / 25));
+  // for any message that points at something the colony may not be able to do yet: what it still has to learn
+  const needs = (st, id) => (has(st, id) ? '' : ` That needs research: ${TECH[id].name}.`);
   const sc = (st, n) => Math.max(5, Math.round((n * big(st)) / 5) * 5);
   // An event's tone: 'gift' is all upside (choose one), 'blow' is all downside (choose what it costs), otherwise a trade.
   const EVENTS = {
@@ -1843,18 +1855,20 @@
       good: true,
       tone: 'gift',
       decision: true,
-      text: 'A handful of scholars have washed up with crates of notes. They will stay a season, one way or another.',
+      text: 'A handful of scholars have washed up with crates of notes. They will work for their keep, or work for you, or go.',
       w: st => goodW(st) * 1.5,
       options: [
         {
-          label: 'Let them write',
+          label: 'Feed them while they write',
+          cost: st => ({ food: sc(st, 30) }),
           note: st => `+${sc(st, 40)} knowledge now.`,
           run(st) {
             give(st, 'know', sc(st, 40));
           },
         },
         {
-          label: 'Have them teach in the labs',
+          label: 'Keep them on to teach in the labs',
+          cost: st => ({ food: sc(st, 60) }),
           need: st => (count(st, 'lab') ? '' : 'Needs a lab'),
           note: 'Labs work half as fast again for three minutes. More in the end, if you have the labs for it.',
           run(st) {
@@ -1867,6 +1881,11 @@
           run(st) {
             st.pop += 2;
           },
+        },
+        {
+          label: 'Send them on their way',
+          note: 'Nothing spared, nothing gained.',
+          run() {},
         },
       ],
     },
@@ -1901,7 +1920,8 @@
               st.events.push({
                 type: 'note',
                 kind: 'good',
-                text: 'The survey struck a spring. Dig a pond or a canal there to bring the water up, or leave it be.',
+                tile: spot,
+                text: `The survey struck a spring. Dig a pond or a canal there to bring the water up, or leave it be.${needs(st, 'waterworks')}`,
               });
           },
         },
@@ -2897,7 +2917,9 @@
   const MARSH_GROW = 120,
     SETTLE = 300; // a marsh takes two minutes to take hold; reclaimed, it settles for five before it will carry a building
   const grownMarsh = t => t.terrain === 'marsh' && (t.marsh || 0) >= MARSH_GROW && !t.settle;
-  const floodLevel = t => groundLevel(t) + (t.levee ? WALL : 0) + (grownMarsh(t) ? 0.5 : 0) + (t.pumped ? 1 : 0);
+  // The sea takes ground by its height. A river bed or a pond is drawn lower than its banks, but floods when they do:
+  // otherwise the mouth of the river drowns after a few felled stands, long before anything else, for no reason a player can see.
+  const floodLevel = t => t.elev + (t.levee ? WALL : 0) + (grownMarsh(t) ? 0.5 : 0) + (t.pumped ? 1 : 0);
   // Some of what lies in the ground is not known until research finds it.
   const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission' };
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
@@ -3737,6 +3759,29 @@
         good: false,
         text: `stands on ${kf === 'coal' ? 'a coal seam' : kf === 'oil' ? 'an oil seep' : 'an ore vein'}: it cannot be worked while this is here`,
       });
+    // a crew that lives within reach is one more good neighbour: up to WALK.bonus percent, by the share of it that does
+    const cm = commute(st, type, tile, level);
+    if (cm.crew) {
+      const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
+        how = has(st, 'drones') ? 'on the island' : 'within reach',
+        pct = WALK.bonus * cm.share;
+      if (pct > 0) {
+        mult += pct / 100;
+        pips.push({
+          good: true,
+          commute: true,
+          text: `+${Math.round(pct)}% ${cm.share >= 0.999 ? `its crew of ${cm.crew} lives ${how}` : `${housed} of its crew of ${cm.crew} live ${how}`}${cm.homes.some(o => o.by === 'rail') ? ', by rail' : ''}`,
+        });
+      }
+      if (cm.share < 0.999)
+        pips.push({
+          good: true,
+          hint: true,
+          commute: true,
+          text: `${housed ? 'house the rest of its crew' : `house its crew of ${cm.crew}`} ${how} for +${Math.round(WALK.bonus - pct)}%${pct ? ' more' : ''}`,
+        });
+      for (const o of cm.homes) if (o.h.tile && !links.some(l => l.i === o.h.tile.i)) links.push({ i: o.h.tile.i, good: true });
+    }
     // Three kinds of bonus multiply each other: neighbours (summed above), a storehouse beside it, and its cluster.
     let hubX = 1,
       clubX = 1;
@@ -3770,33 +3815,14 @@
           text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}`,
         });
     }
-    // and a fourth thing scales the lot: how much of the crew lives within reach
-    const cm = commute(st, type, tile, level);
-    if (cm.crew) {
-      const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
-        how = has(st, 'drones') ? 'on the island' : `within reach`;
-      if (cm.x < 0.999)
-        pips.push({
-          good: false,
-          commute: true,
-          text: `−${Math.round((1 - cm.x) * 100)}% ${housed ? `only ${housed} of its crew of ${cm.crew} can live ${how}` : `no homes ${how} for its crew of ${cm.crew}`}: the rest travel, and work at half`,
-        });
-      else
-        pips.push({
-          good: true,
-          commute: true,
-          text: `its crew of ${cm.crew} lives ${how}${cm.homes.some(o => o.by === 'rail') ? ', by rail' : ''}`,
-        });
-      for (const o of cm.homes) if (o.h.tile && !links.some(l => l.i === o.h.tile.i)) links.push({ i: o.h.tile.i, good: true });
-    }
-    const total = val * mult * hubX * clubX * (producer ? BASE : 1) * cm.x;
+    const total = val * mult * hubX * clubX * (producer ? BASE : 1);
     return {
       val: unplugged ? 0 : total,
       pips,
       links,
       unplugged,
       potential: total,
-      x: { neighbours: mult, hub: hubX, cluster: clubX, commute: cm.x },
+      x: { neighbours: mult, hub: hubX, cluster: clubX, commute: 1, housed: cm.crew ? cm.share : 1 }, // commute is kept at 1 for old callers: nothing is cut any more
     };
   }
   // What placing a site here would do to the sites already beside it: [{ i, pct }]
@@ -4186,7 +4212,7 @@
     canal: {
       name: 'Dig a canal',
       short: 'Canal',
-      tech: 'earthworks',
+      tech: 'waterworks',
       kind: 'engineering',
       cost: { stone: 30, fuel: 10 },
       blurb:
@@ -4195,7 +4221,7 @@
     irrigate: {
       name: 'Irrigate',
       short: 'Irrigate',
-      tech: 'landcare',
+      tech: 'waterworks',
       kind: 'living',
       cost: { timber: 30, stone: 30 },
       blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river, a canal or a pond within three tiles.',
@@ -4211,7 +4237,7 @@
     pond: {
       name: 'Dig a pond',
       short: 'Pond',
-      tech: 'earthworks',
+      tech: 'waterworks',
       kind: 'engineering',
       cost: { stone: 100, fuel: 60 },
       blurb:
@@ -4606,11 +4632,12 @@
   const isWare = h => isHub(h) && tierOfStore(h.b) >= 2; // only a working warehouse or hub takes track
   // Warehouses joined by track are one hub. The line itself is worth something: the more track in it, the more.
   // ---------- the commute ----------
-  // A site that makes something needs its crew to live within reach. The share that does works in full; the rest travel, and work at half.
+  // A site whose crew lives within reach works the better for it: up to WALK.bonus percent, by the share of the crew that does.
+  // It is a good-neighbour bonus like any other. A site with no homes near it loses nothing.
   // Reach is on foot at first (one tile, more with Commons and Guilds), then by station and track, and at last by drone from anywhere.
   // Two distances, and they are different things. People board at a station they can walk to: that is walkReach, and research
   // lengthens it. They get off at any stop on the same track and work within its range: a station's by its level, a warehouse's own.
-  const WALK = { base: 1, more: ['commons', 'guilds'], line: 10, floor: 0.5 };
+  const WALK = { base: 1, more: ['commons', 'guilds'], line: 10, bonus: 50 }; // bonus: what a site gains, in percent, with its whole crew housed within reach
   const walkReach = st => WALK.base + WALK.more.filter(id => has(st, id)).length;
   const liveSite = b => b && !b.down && b.tile && !b.tile.flooded;
   const roomsOf = (st, b) => (b.id === -1 ? 5 * b.level : b.rooms != null ? b.rooms : effect(st, 'habitat', b.tile, b.level).val);
@@ -4667,12 +4694,12 @@
   }
   // how much of its work a site here gets done: { x, rooms, crew, homes }
   function commute(st, type, tile, level) {
-    if (st.noCommute || !commutes(type)) return { x: 1, rooms: 0, crew: 0, homes: [] }; // noCommute is for tests that measure another rule on its own
+    if (st.noCommute || !commutes(type)) return { x: 1, rooms: 0, crew: 0, homes: [], share: 0 }; // noCommute is for tests that measure another rule on its own
     const crew = jobsAt(type, level),
       homes = homesFor(st, tile),
       rooms = homes.reduce((a, o) => a + roomsOf(st, o.h), 0),
       share = Math.min(1, rooms / crew);
-    return { x: WALK.floor + (1 - WALK.floor) * share, rooms, crew, homes, share };
+    return { x: 1, rooms, crew, homes, share };
   }
   // Every run of track that is doing a job: it joins two stations that are one line, or two working warehouses.
   // Returns [{ tiles: [{ i, d }], stations: [site], wares: [tile] }], with d the number of tiles from the run's first end, for drawing a light that travels along it.
@@ -5679,6 +5706,9 @@
   }
   // Is there anything for the pad crew to do right now? If not, they go and work elsewhere.
   // What the pad crew must leave alone: your keep-back, and whatever the next project in the research queue costs.
+  // What something that runs by itself may take of a stock: what is there above the amount set to be kept.
+  // People eating and the player's own spending are not held back by it.
+  const spare = (st, r) => Math.max(0, st.res[r] - (st.keep[r] || 0));
   const held = (st, r) => {
     const b = queueBlock(st),
       id = b ? b.id : st.queue[0];
@@ -5863,12 +5893,12 @@
       if (b.out <= 0) continue;
       if (b.type === 'pub') {
         const P = pubT(b.level),
-          x = Math.min(st.res.food, P.food * b.out * dt);
+          x = Math.min(spare(st, 'food'), P.food * b.out * dt);
         st.res.food -= x;
         used.food += x;
         flow('used', 'food', 'pub', x);
         if (P.fuel) {
-          const y = Math.min(st.res.fuel, P.fuel * b.out * dt);
+          const y = Math.min(spare(st, 'fuel'), P.fuel * b.out * dt);
           st.res.fuel -= y;
           used.fuel += y;
           flow('used', 'fuel', 'pub', y);
@@ -5922,7 +5952,7 @@
           (b.type === 'cryo' && r === 'helium' && tierOf(b, 'launch') >= 2 ? 0.75 : 1) *
           (b.type === 'factory' && r === 'steel' && has(st, 'recycling') ? 0.75 : 1) *
           dt;
-        if (need > st.res[r]) frac *= need > 0 ? st.res[r] / need : 1;
+        if (need > spare(st, r)) frac *= need > 0 ? spare(st, r) / need : 1;
       }
       if (frac <= 1e-6) {
         if (d.inp) b.issue = 'noinput';
@@ -5931,7 +5961,7 @@
       if (d.inp && frac < frac0 * 0.6) b.issue = 'noinput';
       for (const [r, q] of Object.entries(d.inp || {})) {
         const x = Math.min(
-          st.res[r],
+          spare(st, r),
           q *
             b.level *
             frac *
@@ -5978,7 +6008,7 @@
       } // only what reaches the stores counts
       if (r !== 'know') {
         if (st.res[r] >= c - 0.01) st.full[r] = true;
-        else if (st.res[r] < c * 0.9) st.full[r] = false;
+        else if (st.res[r] < c - Math.max(1, c * 0.01)) st.full[r] = false; // crews go back the moment there is room: the stock sits at full, it does not drain to nine-tenths first
       }
       st.rates[r] = { made: made[r] / dt, used: used[r] / dt };
     }
@@ -6397,6 +6427,8 @@
     kelpHealth,
     caughtAt,
     makePond,
+    spare,
+    needs,
     markSpring,
     workCost,
     CATALYST,

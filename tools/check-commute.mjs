@@ -63,14 +63,14 @@ export default async function (p, expect) {
   await p.screenshot({ path: 'commute-0.png' });
   await p.waitForTimeout(900);
   const chips = await p.evaluate(() => ({
-    away: document.querySelectorAll('#labels .lab.far').length,
+    away: document.querySelectorAll('#labels .lab .mw').length, // tiles where the crew could live within reach: a bonus, marked on the tile
     all: document.querySelectorAll('#labels .lab').length,
   }));
   console.log(JSON.stringify(made), JSON.stringify(chips));
   expect(made.stations && made.line === 2, 'two stations joined by track are one line: ' + JSON.stringify(made));
   expect(
-    chips.away > 5 && chips.away <= chips.all,
-    `the overlay dims the tiles where a crew would have to travel (${chips.away} of ${chips.all})`,
+    chips.away > 0 && chips.away <= chips.all,
+    `the overlay marks the tiles where a crew could live within reach (${chips.away} of ${chips.all})`,
   );
   await p.screenshot({ path: 'commute-1.png' });
   await p.evaluate(() => {

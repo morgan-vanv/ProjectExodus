@@ -424,6 +424,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(S.grownMarsh(shore) && S.floodLevel(shore) > lvl0 + 0.4, 'marsh: once grown it holds the sea back half a level');
   check(!S.canWork(st, 'marsh', shore).ok && S.canPlace(st, 'habitat', shore).why.startsWith('Marsh'), 'marsh: nothing can be built on it');
   st.tech.earthworks = true;
+  st.tech.waterworks = true;
   for (const k in st.res) st.res[k] = 290;
   const elev0b = shore.elev;
   check(
@@ -2262,7 +2263,8 @@ for (const id of Object.keys(S.EVENTS)) {
   check(part('saved') === 10 * S.SCORE.saved, 'score: everyone aboard the ship counts again');
   console.log('score checked');
 }
-// the commute: a site that makes something needs rooms for its crew within reach, or the rest travel and work at half
+// the commute: a site whose crew lives within reach makes more, by the share of the crew that does. Nothing is cut for a site with no homes near it.
+// x.housed is that share: 0 with no homes in reach, 1 with the whole crew housed.
 {
   const st = S.create(3, 'island');
   S.settle(st);
@@ -2278,11 +2280,16 @@ for (const id of Object.keys(S.EVENTS)) {
   const far = st.list.filter(
     x => clear(x) && d(x, hab0.tile) >= 5 && S.canPlace(st, 'farm', x).ok && S.nbrs(st, x).filter(clear).length >= 4,
   )[0];
-  const cx = (ty, x, lv) => S.effect(st, ty, x, lv || 1).x.commute;
-  check(cx('farm', far) === S.WALK.floor, `commute: a site with no homes in reach does half its work (${cx('farm', far)})`);
+  const cx = (ty, x, lv) => S.effect(st, ty, x, lv || 1).x.housed;
   check(
-    S.effect(st, 'farm', far, 1).pips.some(p => p.commute && /no homes within reach/.test(p.text)),
-    'commute: and its card says why',
+    cx('farm', far) === 0 && S.effect(st, 'farm', far, 1).x.commute === 1,
+    `commute: a site with no homes in reach has none of its crew housed, and loses nothing for it (${cx('farm', far)})`,
+  );
+  check(
+    S.effect(st, 'farm', far, 1).pips.some(
+      p => p.commute && p.hint && new RegExp('house its crew of \\d+ within reach for \\+' + S.WALK.bonus + '%').test(p.text),
+    ),
+    'commute: and its card says what housing them would give',
   );
   const by = S.nbrs(st, far).find(clear),
     h = S.place(st, 'habitat', by);
@@ -2290,16 +2297,16 @@ for (const id of Object.keys(S.EVENTS)) {
   S.tick(st, 0.25);
   check(h.rooms >= 2 && cx('farm', far) === 1, `commute: a habitat beside it houses its crew (${h.rooms} rooms)`);
   const crew3 = S.jobsAt('smelter', 3),
-    want = S.WALK.floor + (1 - S.WALK.floor) * Math.min(1, h.rooms / crew3);
+    want = Math.min(1, h.rooms / crew3);
   check(
     crew3 > h.rooms && Math.abs(cx('smelter', far, 3) - want) < 1e-9,
     `commute: a crew bigger than the rooms in reach is housed in part (${h.rooms} of ${crew3}: ×${cx('smelter', far, 3).toFixed(2)})`,
   );
   const two = st.list.find(x => clear(x) && d(x, by) === 2 && d(x, hab0.tile) > 4),
     three = st.list.find(x => clear(x) && d(x, by) === 3 && d(x, hab0.tile) > 4);
-  check(cx('farm', two) === S.WALK.floor && S.walkReach(st) === 1, 'commute: at the start people walk one tile');
+  check(cx('farm', two) === 0 && S.walkReach(st) === 1, 'commute: at the start people walk one tile');
   st.tech.commons = true;
-  check(cx('farm', two) === 1 && (!three || cx('farm', three) === S.WALK.floor), 'commute: with Commons they walk two');
+  check(cx('farm', two) === 1 && (!three || cx('farm', three) === 0), 'commute: with Commons they walk two');
   st.tech.guilds = true;
   check(!three || cx('farm', three) === 1, 'commute: with Guilds they walk three');
   delete st.tech.commons;
@@ -2317,7 +2324,7 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   const rip = S.ripple(st, 'habitat', S.nbrs(st, lone).find(clear), 1);
   check(
-    rip.some(r => r.i === lone.i && r.pct > 50),
+    rip.some(r => r.i === lone.i && r.pct >= 30),
     `commute: trying a habitat beside a site shows the lift (${JSON.stringify(rip)})`,
   );
   check(!st.trial, 'commute: the preview leaves nothing behind');
@@ -2327,11 +2334,11 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   S.tick(st, 0.25);
   check(
-    Math.abs(S.effect(st, 'farm', lone, 1).val / made0 - 2) < 0.35,
-    `commute: and placing it about doubles what the site makes (×${(S.effect(st, 'farm', lone, 1).val / made0).toFixed(2)})`,
+    S.effect(st, 'farm', lone, 1).val / made0 > 1.25 && S.effect(st, 'farm', lone, 1).val / made0 <= 1 + S.WALK.bonus / 100 + 0.35,
+    `commute: and placing it lifts what the site makes by up to the bonus (×${(S.effect(st, 'farm', lone, 1).val / made0).toFixed(2)})`,
   );
   check(
-    f2 && /travel, and work at half/.test(JSON.stringify(S.effect(st, 'smelter', far, 3).pips)),
+    f2 && /house the rest of its crew within reach for \+\d+% more/.test(JSON.stringify(S.effect(st, 'smelter', far, 3).pips)),
     'commute: the card names the shortfall',
   );
   console.log('commute checked');
@@ -2389,20 +2396,17 @@ for (const id of Object.keys(S.EVENTS)) {
     const { path, home, site } = plan,
       A = path[0],
       B = path[path.length - 1],
-      cx = () => S.effect(st, 'farm', site, 1).x.commute;
+      cx = () => S.effect(st, 'farm', site, 1).x.housed;
     const h = S.place(st, 'habitat', home);
     fill();
     S.tick(st, 0.25);
-    check(h && cx() === S.WALK.floor, 'stations: before anything, the far site has no homes in reach');
+    check(h && cx() === 0, 'stations: before anything, the far site has no homes in reach');
     const sa = S.place(st, 'station', A);
     fill();
     const sb = S.place(st, 'station', B);
     fill();
     check(S.liveTrack(st).length === 0, 'stations: track that joins nothing is not reported as working');
-    check(
-      sa && sb && cx() === S.WALK.floor && S.lineOf(st, sa).length === 1,
-      'stations: two stations with no track between them are not a line',
-    );
+    check(sa && sb && cx() === 0 && S.lineOf(st, sa).length === 1, 'stations: two stations with no track between them are not a line');
     check(
       S.canUpgrade(st, A).ok && S.STN.range[0] === 1 && S.nameOf(sa) === 'Halt',
       'stations: a halt reaches the tiles beside it, and can be raised',
@@ -2441,13 +2445,13 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     const saved = S.WALK.line;
     S.WALK.line = 4;
-    check(cx() === S.WALK.floor, 'stations: a line reaches only so far');
+    check(cx() === 0, 'stations: a line reaches only so far');
     st.tech.hsr = true;
     check(cx() === 1, 'stations: High-speed rail takes the limit away');
     delete st.tech.hsr;
     S.WALK.line = saved;
     S.demolish(st, sb);
-    check(cx() === S.WALK.floor, 'stations: take one down and the line is cut');
+    check(cx() === 0, 'stations: take one down and the line is cut');
     st.tech.drones = true;
     check(cx() === 1, 'stations: with Commuter drones every home counts');
     done = true;
@@ -2910,7 +2914,8 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'island');
   S.settle(st);
-  for (const id of ['mining', 'smelting', 'masonry', 'charcoal', 'steam', 'earthworks', 'landcare', 'sawmills']) st.tech[id] = true;
+  for (const id of ['mining', 'smelting', 'masonry', 'charcoal', 'steam', 'earthworks', 'waterworks', 'landcare', 'sawmills'])
+    st.tech[id] = true;
   st.pop = 40;
   st.noCommute = true;
   const fill = () => {
@@ -3411,6 +3416,52 @@ for (const id of Object.keys(S.EVENTS)) {
     'trees: planting costs 20, a plantation does not cool, a grove still does',
   );
   console.log('oil, catalysts, tunnels and springs checked');
+}
+// the playtest fixes: the river mouth, the scholars' price, Keep, a full store, what a thing needs
+{
+  const st = S.create(6, 'island');
+  S.settle(st);
+  const rv = st.list.find(t => t.river && !t.flooded);
+  check(!rv || S.floodLevel(rv) === rv.elev, 'sea: a river bed floods at the height of its banks, not before');
+  const E = S.EVENTS.scholars;
+  check(
+    E.options.length === 4 &&
+      E.options[0].cost(st).food > 0 &&
+      E.options[1].cost(st).food > E.options[0].cost(st).food &&
+      !E.options[2].cost &&
+      !E.options[3].cost,
+    'scholars: writing and teaching cost food, and they can be put to work or sent on for nothing',
+  );
+  st.keep.timber = 100;
+  st.res.timber = 130;
+  check(
+    S.spare(st, 'timber') === 30 && S.spare(st, 'ore') === st.res.ore && st.keep.ore === 0,
+    'keep: what runs by itself may take only what is above the amount kept',
+  );
+  st.tech.charcoal = true;
+  st.pop = 20;
+  const kt = st.list.find(t => S.canPlace(st, 'kiln', t).ok);
+  if (kt) {
+    S.place(st, 'kiln', kt);
+    st.res.timber = 105;
+    S.setPriority(st, 'kiln', 3);
+    for (let i = 0; i < 200; i++) S.tick(st, 0.25);
+    check(st.res.timber >= 99.9, `keep: a kiln does not burn timber below what is kept (${st.res.timber.toFixed(1)} left of 100 kept)`);
+  }
+  check(
+    /That needs research: Waterworks/.test(S.needs(st, 'waterworks')) &&
+      S.needs(Object.assign({}, st, { tech: { waterworks: true } }), 'waterworks') === '',
+    'needs: a notice says what has still to be learned, and nothing once it is',
+  );
+  check(
+    S.LANDWORK.canal.tech === 'waterworks' &&
+      S.LANDWORK.pond.tech === 'waterworks' &&
+      S.LANDWORK.irrigate.tech === 'waterworks' &&
+      S.LANDWORK.levee.tech === 'earthworks',
+    'research: Waterworks moves water, Earthworks moves earth',
+  );
+  check(S.WALK.bonus === 50 && S.WALK.floor === undefined, 'commute: it is a bonus of 50%, and nothing is cut');
+  console.log('playtest fixes checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

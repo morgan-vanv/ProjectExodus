@@ -1862,9 +1862,40 @@
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
   }
+  // A notice about a place: the toast can be clicked to go there, and the tile wears a beacon for a while.
+  let evTile = null,
+    camGo = null,
+    beacons = [];
+  const fly = t => {
+    camGo = { x: t.x, z: t.z };
+    pulse(t, 0xffcf86);
+    pulse(t, 0xffcf86, 0.25);
+  };
+  function beacon(t, secs) {
+    if (!t) return;
+    const old = beacons.find(b => b.t === t);
+    if (old) {
+      old.until = Math.max(old.until, time + secs);
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'beacon';
+    el.innerHTML = '<i></i>';
+    $('labels').appendChild(el);
+    beacons.push({ t, el, until: time + secs });
+  }
   const note = (text, kind) => {
     logLine(text);
     toast(text, kind);
+    if (evTile) {
+      const el = $('toasts').firstElementChild,
+        t = evTile;
+      el.classList.add('go');
+      el.title = 'Show me';
+      el.insertAdjacentHTML('beforeend', '<span class="caps">Show me ›</span>');
+      el.onclick = () => fly(t);
+      beacon(t, 14);
+    }
   };
   // Something earned: what kind of thing, its name, what it gives, and the number if there is one. It stays longer than a plain toast.
   function reward(kind, title, sub, big) {
@@ -2085,9 +2116,17 @@
   }
   let firstBorn = true;
   function drainEvents() {
+    try {
+      drainEvents0();
+    } finally {
+      evTile = null;
+    }
+  }
+  function drainEvents0() {
     let floods = 0;
     const lost = [];
     for (const e of st.events) {
+      evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       if (e.type === 'flood') {
         decorate(e.tile);
         for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
@@ -2655,7 +2694,7 @@
       (left && isFinite(left) && left < 3600
         ? `<div class="fr faint">${n < 0 ? 'Runs out' : 'Full'} in ${fmtT(left)} at this rate.</div>`
         : cap && st.res[r] >= cap - 0.5
-          ? '<div class="fr faint">The store is full: what is made beyond this is lost.</div>'
+          ? `<div class="fr faint">The store is full${(names => (names.length ? `, so these stand idle: ${names.join(', ')}` : ''))([...new Set(st.bld.filter(b => b.status === 'full' && DEFS[b.type].out === r).map(b => DEFS[b.type].name.toLowerCase()))])}. Use it, or build storage.</div>`
           : '')
     );
   }
@@ -3022,6 +3061,13 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
+    if (fullR.length && started && !st.miles.fullTip) {
+      st.miles.fullTip = 1; // once a game
+      note(
+        `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
+        'warn',
+      );
+    }
     {
       const spent = st.bld.filter(b => b.status === 'spent');
       if (spent.length)
@@ -3442,7 +3488,7 @@
           }),
         ),
         whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
-      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, ef.x);
+      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
         t,
@@ -3509,21 +3555,13 @@
       if (!d.same && d.own > 0) {
         if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
-        if (d.x.commute < 0.999 && d.x.commute > S.WALK.floor + 0.001)
-          marks.push(
-            `<i class="mw" title="share of the work done: only part of the crew can live within reach">⌂${Math.round(d.x.commute * 100)}%</i>`,
-          ); // a tile with no homes in reach at all is dimmed instead, so the map is not covered in the same warning
+        if (d.x.housed > 0.001 && S.commutes(tool))
+          marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
       }
       if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
       const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls =
-        'lab ' +
-        d.rank +
-        (d.ok ? '' : ' poor') +
-        (marks.length ? ' rich' : '') +
-        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '') +
-        (hover === t ? ' hov' : '');
+      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -3720,7 +3758,7 @@
     if (sig !== sigCard) {
       sigCard = sig;
       el.innerHTML =
-        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
         E.options
           .map((o, i) => {
             const why = S.whyNotDilemma(st, i),
@@ -3758,7 +3796,7 @@
       const chip = (r, attr, on, off) =>
         `<button class="tchip${on ? ' on' : ''}${off ? ' no' : ''}" data-${attr}="${r}" style="--c:${RCOL[r]}"><span>${RES[r].name}</span><small>×${S.WORTH[r]}</small></button>`;
       el.innerHTML =
-        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
         `<div class="tlab caps">You want</div><div class="tchips">${goods.map(r => chip(r, 'tw', r === tWant, false)).join('')}</div>` +
         `<div class="tlab caps">You pay with</div><div class="tchips">${goods.map(r => chip(r, 'tp', r === tPay, r === tWant)).join('')}</div>` +
         (q
@@ -3827,7 +3865,7 @@
       <div class="caps sub">Work <span>who gets hands and power first</span></div>
       ${types.map(ty => `<div class="prow"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="pn">${DEFS[ty].name}</span><span class="pr" data-ty="${ty}">${S.PRIORITIES.map((p, i) => `<button class="${st.prio[ty] === i ? 'on' : ''}" data-p="${i}">${p}</button>`).join('')}</span><span class="pips2" id="pp_${ty}"></span><small id="pw_${ty}"></small></div>`).join('') || '<p class="faint">Nothing to staff yet.</p>'}
       <div class="caps sub">Stores <span>a minute</span></div>
-      ${known.map(r => `<div class="srow" id="sr_${r}"><span class="sn" style="color:${RCOL[r]}">${RES[r].name}</span><span class="sv num" id="ls_${r}"></span><span class="sd num" id="ln_${r}"></span>${r === 'know' ? '' : `<span class="sbar"><b id="lb_${r}" style="background:${RCOL[r]}"></b><i id="lk_${r}"></i></span><label title="The pad crew never hauls this stock below the amount you keep back. The mark on the bar shows it.">keep<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep back ${RES[r].name}"></label>`}</div>`).join('')}`;
+      ${known.map(r => `<div class="srow" id="sr_${r}"><span class="sn" style="color:${RCOL[r]}">${RES[r].name}</span><span class="sv num" id="ls_${r}"></span><span class="sd num" id="ln_${r}"></span>${r === 'know' ? '' : `<span class="sbar"><b id="lb_${r}" style="background:${RCOL[r]}"></b><i id="lk_${r}"></i></span><label title="Nothing that runs by itself takes this stock below this amount: not converters, pubs, power plants or the ship's crew. People still eat, and you can still spend it yourself. The mark on the bar shows it.">keep at least<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep at least this much ${RES[r].name}"></label>`}</div>`).join('')}`;
     }
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
@@ -4102,7 +4140,7 @@
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
     if (t.spring && !t.flooded)
-      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a canal to start a stream from it. Build on it and it is capped for good.</p>`;
+      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a canal to start a stream from it. Build on it and it is capped for good.${S.needs(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
       h += `<p class="good">${t.terrain === 'peak' ? 'A tunnel.' : 'Track.'} It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
@@ -4220,7 +4258,7 @@
       if (Math.abs(mx - 1) > 0.004) chipList.push([mx > 1 ? 'amb' : 'bad', `×${+mx.toFixed(2)}`]);
       if (d.jobs && b.workers > 0 && vb > 1.004)
         chipList.push(b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% run in`] : ['dim', `running in ${Math.round(b.xp * 100)}%`]);
-      if (e.x && e.x.commute < 0.999) chipList.push(['bad', `−${Math.round((1 - e.x.commute) * 100)}% travel`]);
+      if (e.x && S.commutes(b.type) && e.x.housed < 0.999) chipList.push(['dim', `⌂ ${Math.round(e.x.housed * 100)}% housed near`]); // not a penalty: a bonus not yet earned in full
       if (t.poll > 0.08) chipList.push(['bad', `fouled ${Math.round(t.poll * 100)}%`]);
       if (b.status === 'unplugged') chipList.push(['bad', 'ϟ no power']);
       else if (b.status === 'nopower') chipList.push(['bad', `ϟ ${Math.floor(b.pgot || 0)} of ${want}`]);
@@ -4774,54 +4812,139 @@
   }
   $('techClose').onclick = () => veil('techVeil', false);
   // ---------- the guide: families, their clusters, and who likes whom ----------
+  let guideTab = 'how';
+  const an = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+  // a few hexes with pictures on them, for showing a rule at a glance: [[q, r, building, colour, ringed]]
+  function hexFig(cells, w, hgt) {
+    const R = 24,
+      pts = (cx, cy, k) =>
+        Array.from(
+          { length: 6 },
+          (_, i) => `${(cx + R * k * Math.cos((i * Math.PI) / 3)).toFixed(1)},${(cy + R * k * Math.sin((i * Math.PI) / 3)).toFixed(1)}`,
+        ).join(' ');
+    return `<svg class="hexfig" viewBox="0 0 ${w} ${hgt}" aria-hidden="true">${cells
+      .map(([q, r, ty, col, ring]) => {
+        const cx = w / 2 + R * 1.5 * q,
+          cy = hgt / 2 + R * Math.sqrt(3) * (r + q / 2);
+        return (
+          `<polygon points="${pts(cx, cy, 0.96)}" fill="${col}" />` +
+          (ring ? `<polygon points="${pts(cx, cy, 0.8)}" fill="none" stroke="${ring}" stroke-width="3" />` : '') +
+          (ty
+            ? `<path d="${ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
+            : '')
+        );
+      })
+      .join('')}</svg>`;
+  }
   function renderGuide() {
     const ico = ty =>
       `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
     const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
-    let h =
-      '<div class="caps">Clusters</div><p class="dim">Three or more touching sites of one family make a cluster. Touching through a storehouse counts. Inside a cluster every member counts every other as a neighbour, at half strength if they do not touch. At five the cluster grows and gains a second gift.</p><table class="guide"><tbody>';
-    for (const [k, F] of Object.entries(S.FAMILIES)) {
-      const have = st.clusters.filter(c => c.fam === k),
-        best = Math.max(0, ...have.map(c => c.tier));
+    const hex = k => '#' + FAMCOL[k].toString(16).padStart(6, '0');
+    const tab = (k, name) =>
+      `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
+    let h = `<div class="gtabs" role="tablist">${tab('how', 'How it works')}${tab('fam', 'Families')}${tab('pairs', 'Good neighbours')}</div>`;
+    if (guideTab === 'how') {
+      const G = '#8fb04a',
+        M = '#b89858',
+        T = '#c9b037';
       h +=
-        `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>` +
-        F.tiers
-          .map(
-            (t, i) =>
-              `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`,
-          )
-          .join('') +
-        '</tr>';
-    }
-    h +=
-      '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' +
-      S.CHAIN_PCT +
-      '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' +
-      S.CHAINS.map(
-        c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`,
-      ).join('') +
-      '</tbody></table>';
-    h +=
-      '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
-    const seen = new Set();
-    for (const [a, b, pct, ta, tb] of S.PAIRS) {
-      if (!open(a) || !open(b)) continue;
-      const key = a + '|' + ta;
-      if (seen.has(key) && !tb) {
-        continue;
+        '<div class="ghow">' +
+        `<section>${hexFig(
+          [
+            [-1, 0, 'farm', G],
+            [0, 0, 'farm', G],
+            [1, -1, 'pasture', G],
+          ],
+          150,
+          110,
+        )}<h3>1. Neighbours add up</h3><p>A site makes more for what stands beside it. Each pairing has a figure, and they add together.</p></section>` +
+        `<section>${hexFig(
+          [
+            [0, 0, 'storehouse', T],
+            [-1, 0, 'mine', M],
+            [1, -1, 'smelter', M],
+            [0, 1, 'kiln', M],
+          ],
+          150,
+          130,
+        )}<h3>2. A hub joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes.</p></section>` +
+        `<section>${hexFig(
+          [
+            [-1, 0, 'mine', M, hex('metal')],
+            [0, 0, 'smelter', M, hex('metal')],
+            [1, -1, 'quarry', M, hex('metal')],
+          ],
+          150,
+          110,
+        )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
+        '</div>' +
+        `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and lift every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
+    } else if (guideTab === 'fam') {
+      h += '<div class="gfams">';
+      for (const [k, F] of Object.entries(S.FAMILIES)) {
+        const have = st.clusters.filter(c => c.fam === k),
+          best = Math.max(0, ...have.map(c => c.tier)),
+          size = Math.max(0, ...have.map(c => c.tiles.length)),
+          next = best < 2 ? S.CLUSTER_AT[best] : 0;
+        h +=
+          `<section style="--c:${hex(k)}"><h3>${F.name}</h3><div class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
+          F.tiers
+            .map(
+              (t, i) =>
+                `<p class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} together · ${t.name}${best > i ? ' ✓' : ''}</span><span class="num">×${S.CLUSTER_X[i]}</span><br>${t.perk}</p>`,
+            )
+            .join('') +
+          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
       }
-      seen.add(key);
-      h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
+      h +=
+        '</div><div class="caps" style="margin-top:14px">Chains</div><p class="dim">Each step on a tile touching the one before. Every site in the chain makes +' +
+        S.CHAIN_PCT +
+        '% for each other step joined.</p><div class="gchains">' +
+        S.CHAINS.map(
+          c => `<div><b>${c.name}</b> ${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</div>`,
+        ).join('') +
+        '</div>';
+    } else {
+      h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
+      h +=
+        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
+      const seen = new Set();
+      for (const [a, b, pct, ta, tb] of S.PAIRS) {
+        if (!open(a) || !open(b)) continue;
+        const key = a + '|' + ta;
+        if (seen.has(key) && !tb) {
+          continue;
+        }
+        seen.add(key);
+        h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
+      }
+      h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     }
-    h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     $('guideBody').innerHTML = h;
   }
   $('guideBtn').onclick = () => {
     renderGuide();
     veil('guideVeil', true);
   };
+  $('guideBody').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-tab]');
+    if (!b) return;
+    guideTab = b.dataset.tab;
+    renderGuide();
+  });
+  $('guideBody').addEventListener('input', ev => {
+    if (ev.target.id !== 'pairQ') return;
+    const q = ev.target.value.trim().toLowerCase();
+    for (const row of $('guideBody').querySelectorAll('.pairs > div')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
+  });
   $('guideClose').onclick = () => veil('guideVeil', false);
   $('helpBtn').onclick = () => veil('helpVeil', true);
+  $('card').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-show]');
+    if (b && st.list[+b.dataset.show]) fly(st.list[+b.dataset.show]);
+  });
   $('beginBtn').onclick = () => {
     if (started) veil('intro', false);
     else openMaps(true);
@@ -5248,7 +5371,7 @@
   // colour of the lines drawn on the map for it. Then the cluster it would join or how far it is from one.
   function tipChips(type, e) {
     const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, e.x),
-      all = x.neighbours * x.hub * x.cluster * x.commute,
+      all = x.neighbours * x.hub * x.cluster,
       y = yieldText(type, e.val),
       plain = y && all > 0 && !e.unplugged ? yieldText(type, e.val / all) : '',
       f = v => +v.toFixed(2),
@@ -5257,8 +5380,6 @@
       parts.push(`<span class="fq n" title="What stands beside it, added up">×${f(x.neighbours)}<small>beside it</small></span>`);
     if (Math.abs(x.hub - 1) > 0.004) parts.push(`<span class="fq h" title="A storehouse in reach">×${f(x.hub)}<small>store</small></span>`);
     if (Math.abs(x.cluster - 1) > 0.004) parts.push(`<span class="fq c" title="Its cluster">×${f(x.cluster)}<small>cluster</small></span>`);
-    if (x.commute < 0.999)
-      parts.push(`<span class="fq w" title="Only part of its crew can live within reach">×${f(x.commute)}<small>travel</small></span>`);
     const club = S.FAM_OF[type] && hover ? S.clusterAt(st, hover, type) : null,
       F = club ? S.FAMILIES[club.fam] : null,
       col = club ? '#' + FAMCOL[club.fam].toString(16).padStart(6, '0') : '',
@@ -5272,7 +5393,7 @@
         ? `<div class="eq"><span class="fq p">${plain}<small>alone</small></span>${parts.join('')}<span class="fq t">= ${y}</span></div>`
         : '') +
       (club
-        ? `<div class="cl" style="--c:${col}">${club.tier ? '◆' : '◇'} ${club.tier ? `<b>${club.name}</b> ×${S.CLUSTER_X[club.tier - 1]} · ${club.size} together` : `${club.size} of ${S.CLUSTER_AT[0]} for a <b>${F.tiers[0].name}</b> (×${S.CLUSTER_X[0]})`}${club.tier && next ? `<small> · ${next - club.size} more for ×${S.CLUSTER_X[club.tier]}</small>` : ''}</div>`
+        ? `<div class="cl" style="--c:${col}">${club.tier ? '◆' : '◇'} ${club.tier ? `<b>${club.name}</b> ×${S.CLUSTER_X[club.tier - 1]} · ${club.size} together` : `${club.size} of ${S.CLUSTER_AT[0]} for ${/^[AEIOU]/.test(F.tiers[0].name) ? 'an' : 'a'} <b>${F.tiers[0].name}</b> (×${S.CLUSTER_X[0]})`}${club.tier && next ? `<small> · ${next - club.size} more for ×${S.CLUSTER_X[club.tier]}</small>` : ''}</div>`
         : '') +
       (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
       (e.pips.length ? '<small class="faint">Hold Shift for every line of it</small>' : '')
@@ -5492,12 +5613,15 @@
               : 'Everyone is busy. Build homes, or raise its priority in Colony.',
         stop: true,
       });
-    const short = Object.keys(d.inp || {}).filter(r => st.res[r] < 1);
+    const short = Object.keys(d.inp || {}).filter(r => S.spare(st, r) < 1), // what is kept back is not there for it to use
+      kept = short.filter(r => st.res[r] >= 1);
     if (short.length)
       out.push({
         ico: short.map(r => rico(r, '#fff')).join(''),
-        text: `Out of ${short.map(r => RES[r].name.toLowerCase()).join(' and ')}`,
-        fix: 'It starts again when there is some in the stores.',
+        text: `Out of ${short.map(r => RES[r].name.toLowerCase()).join(' and ')}${kept.length ? ` beyond the ${kept.map(r => st.keep[r]).join(' and ')} kept back` : ''}`,
+        fix: kept.length
+          ? 'It starts again when there is more than you keep back. Change that in Colony.'
+          : 'It starts again when there is some in the stores.',
         stop: true,
       });
     if (s0 === 'nofuel') {
@@ -5536,6 +5660,16 @@
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
     el.classList.toggle('lft', left < x);
+  }
+  // Put a marker over a tile. If the tile is off the screen the marker waits at the edge nearest it and points the way.
+  function placeAt(el, t, lift) {
+    proj.set(t.x, Math.max(topY(t), t.flooded ? st.sea * H : -9) + lift, t.z).project(camera);
+    const off = proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.9,
+      m = off ? Math.max(Math.abs(proj.x) / 0.92, Math.abs(proj.y) / 0.84, 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
+      x = off ? proj.x / m : proj.x,
+      y = off ? proj.y / m : proj.y;
+    el.classList.toggle('edge', off);
+    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off ? ` rotate(${Math.atan2(-y, x) + Math.PI / 2}rad)` : ''}`;
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
@@ -5670,7 +5804,22 @@
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
     placeInsp();
-    if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
+    if (dm) placeAt(markEl, dm, 1.5 + Math.sin(time * 3) * 0.08);
+    beacons = beacons.filter(b => {
+      if (time > b.until || !b.el.isConnected) {
+        b.el.remove();
+        return false;
+      }
+      placeAt(b.el, b.t, 1.35 + Math.abs(Math.sin(time * 4)) * 0.18);
+      return true;
+    });
+    if (camGo) {
+      // a glide, not a jump: you can see where you are being taken
+      const k = Math.min(1, dt * 5);
+      cam.target.x += (camGo.x - cam.target.x) * k;
+      cam.target.z += (camGo.z - cam.target.z) * k;
+      if (Math.hypot(camGo.x - cam.target.x, camGo.z - cam.target.z) < 0.05) camGo = null;
+    }
     syncClusters();
     animRail(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
