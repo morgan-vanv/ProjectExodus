@@ -268,21 +268,50 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // the sea's surface: a soft swell in the colour of the water itself, so it looks the same from every angle
+  // The sea's surface, drawn like a painted game tile: the water's own colour, long darker troughs, and thin pale crests.
+  // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
+  // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
   let swellTex = null,
     seaMats = [];
-  const swell = () =>
-    swellTex ||
-    (swellTex = ripple(
-      128,
-      [
-        [1, 2, 0, 1],
-        [-2, 1, 1.3, 0.8],
-        [3, -1, 2.1, 0.5],
-        [2, 3, 4.0, 0.4],
+  const SEA_TONE = { base: 210, trough: 188, crest: 255 };
+  function swell() {
+    if (swellTex) return swellTex;
+    const N = 256,
+      c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d'),
+      img = g.createImageData(N, N),
+      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph), 0);
+    const TROUGH = [
+        [1, 4, 0.4, 1],
+        [2, 7, 2.2, 0.8],
+        [-1, 9, 4.1, 0.6],
+        [3, 6, 5.3, 0.5],
       ],
-      v => 232 + v * 9, // nearly white, a tenth lighter and darker: it tints the sea's own colour and never glares
-    ));
+      CREST = [
+        [1, 9, 1.1, 1],
+        [-2, 13, 3.3, 0.7],
+        [3, 17, 0.2, 0.5],
+      ],
+      BREAK = [
+        [3, 2, 0.7, 1],
+        [-4, 3, 2.9, 0.8],
+        [5, -1, 4.4, 0.6],
+      ];
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        // a crest is a thin line where one wave crosses zero, broken into short runs by another; a trough is a low patch
+        const crest = Math.abs(wave(CREST, x, y)) < 0.16 && wave(BREAK, x, y) > 0.55,
+          k = crest ? SEA_TONE.crest : wave(TROUGH, x, y) < -1.15 ? SEA_TONE.trough : SEA_TONE.base,
+          i = (y * N + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
+        img.data[i + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    swellTex = new THREE.CanvasTexture(c);
+    swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
+    return swellTex;
+  }
   // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
   const flowTex = {};
   const flowOf = key => {
@@ -856,6 +885,7 @@
         d.add(g);
         t.v.seep = g;
         g.userData.rings = [];
+        g.userData.born = time;
         part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
         for (let i = 0; i < 5; i++) {
           const a = i * 1.257 + hash(t, 6) * 3;
@@ -2897,7 +2927,11 @@
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
-    for (const m of seaMats) m.color.copy(SEA0).lerp(SEA1, k * 0.85);
+    for (const m of seaMats)
+      m.color
+        .copy(SEA0)
+        .lerp(SEA1, k * 0.85)
+        .multiplyScalar(m.map ? 255 / SEA_TONE.base : 1); // the base tone of the pattern is not white: give that back
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -5262,8 +5296,8 @@
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
     if (swellTex) {
-      swellTex.repeat.set(4, 4);
-      swellTex.offset.set(time * 0.01, time * 0.006);
+      swellTex.repeat.set(3.5, 3.5);
+      swellTex.offset.set(time * 0.008 + Math.sin(time * 0.21) * 0.01, Math.sin(time * 0.33) * 0.012); // it drifts along, and rocks a little
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
@@ -5379,10 +5413,13 @@
       }
       if (v.seep) {
         v.seep.position.y = wy - topY(t) + 0.02;
+        // The rings are a signal, not scenery: they run for a short while after the field is found, and again
+        // whenever you are looking for somewhere to drill. The dark upwelling itself stays.
+        const calling = !t.b && (time - v.seep.userData.born < 20 || tool === 'rig' || tool === 'platform' || hover === t);
         v.seep.userData.rings.forEach((r, i) => {
           const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
           r.scale.setScalar(0.22 + p * 0.55);
-          r.visible = p < 0.92;
+          r.visible = calling && p < 0.92;
         });
       }
       if (v.cap) {
