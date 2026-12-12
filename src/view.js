@@ -2659,26 +2659,84 @@
           : '')
     );
   }
+  // The same for people: what is adding to them, what is taking them away, which way that is going, and how they feel.
+  // The thresholds here are the ones the rules use in tick().
+  function popHtml() {
+    const pop = Math.floor(st.pop),
+      per = v => (v >= 10 ? Math.round(v) : v.toFixed(1)),
+      town = st.clusters.some(c => c.fam === 'homes' && c.tier >= 2),
+      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood), // seconds between births
+      need = 10 + 2 * st.pop,
+      why = [];
+    if (st.arrived === false) why.push('nobody lives here yet: raise a habitat');
+    else {
+      if (st.pop >= st.house) why.push('no spare rooms');
+      if (st.hunger > 0) why.push('people are hungry');
+      if (st.mood <= 0.3) why.push('people are too unhappy');
+      if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
+    }
+    const births = why.length ? 0 : 60 / every,
+      storm = st.fx.kingtide || st.bld.some(b => b.storm > 0),
+      out = [];
+    if (st.hunger > 0.35) out.push(['Starving', 60 / (6 / (0.5 + st.hunger)), 'not enough food']);
+    if (st.pop > st.house * S.CROWD || (storm && st.pop > st.house))
+      out.push(['Dying of exposure', 60 / 8, storm ? 'no shelter in the storm' : 'far more people than rooms']);
+    if (st.mood < 0.2 && st.pop > 3) out.push(['Giving up and leaving', 60 / 14, 'they are miserable']);
+    const loss = out.reduce((a, o) => a + o[1], 0),
+      n = births - loss,
+      mw = moodWord(st.mood),
+      S0 = st.stats,
+      died = (S0.starved || 0) + (S0.exposed || 0) + (S0.sick || 0) + (S0.buried || 0) + (S0.drowned || 0);
+    return (
+      `<div class="fh">${rico('people', '#f1e4c8')}<b>Colonists</b><span class="num">${pop}<small> in ${st.house} rooms</small></span></div>` +
+      `<div class="fs"><span class="caps">In</span><b class="good">+${per(births)}</b></div>` +
+      (births
+        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>`
+        : `<div class="fr faint">No births: ${why.join(', ')}.</div>`) +
+      `<div class="fs"><span class="caps">Out</span><b class="${loss ? 'bad' : ''}">−${per(loss)}</b></div>` +
+      (out.length
+        ? out
+            .map(
+              o =>
+                `<div class="fr"><span>${o[0]}</span><b class="bad">−${per(o[1])}</b></div><div class="fr faint sub">${o[2][0].toUpperCase() + o[2].slice(1)}.</div>`,
+            )
+            .join('')
+        : '<div class="fr faint">Nobody is dying or leaving.</div>') +
+      `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.01 ? 'bad' : n > 0.01 ? 'good' : ''}">${n > 0.01 ? 'Growing' : n < -0.01 ? 'Shrinking' : 'Holding'}${Math.abs(n) > 0.01 ? ` ${n > 0 ? '+' : '−'}${per(Math.abs(n))} a minute` : ''}</b></div>` +
+      `<div class="fs"><span class="caps">Mood</span><b class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw} · work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%</b></div>` +
+      st.moodWhy
+        .slice()
+        .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
+        .slice(0, 6)
+        .map(
+          x =>
+            `<div class="fr"><span>${x.text[0].toUpperCase() + x.text.slice(1)}</span><b class="${x.v > 0 ? 'good' : 'bad'}">${x.v > 0 ? '+' : '−'}${Math.abs(Math.round(x.v * 100))}</b></div>`,
+        )
+        .join('') +
+      `<div class="fr faint" style="margin-top:6px">${st.idle} without work · so far ${S0.born || 0} born, ${died} died, ${S0.left || 0} left</div>`
+    );
+  }
   function syncFlow() {
-    const tip = $('flowtip');
-    if (!flowFor || !started || !$('st_' + flowFor)) {
+    const tip = $('flowtip'),
+      at = flowFor === '*pop' ? $('stPop') : flowFor ? $('st_' + flowFor) : null;
+    if (!flowFor || !started || !at) {
       tip.style.display = 'none';
       return;
     }
-    const h = flowHtml(flowFor);
+    const h = flowFor === '*pop' ? popHtml() : flowHtml(flowFor);
     if (tip._h !== h) {
       tip.innerHTML = h;
       tip._h = h;
     }
     tip.style.display = 'block';
-    const a = $('st_' + flowFor).getBoundingClientRect(),
+    const a = at.getBoundingClientRect(),
       w = tip.getBoundingClientRect().width;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left + a.width / 2 - w / 2)) / UI + 'px';
     tip.style.top = (a.bottom + 10) / UI + 'px';
   }
   $('stores').addEventListener('pointerover', ev => {
-    const el = ev.target.closest('.store[id^="st_"]');
-    flowFor = el ? el.id.slice(3) : null;
+    const el = ev.target.closest('.store');
+    flowFor = !el ? null : el.id === 'stPop' ? '*pop' : el.id.startsWith('st_') ? el.id.slice(3) : null;
     syncFlow();
   });
   $('stores').addEventListener('pointerleave', () => {
@@ -2715,11 +2773,7 @@
     const mw = moodWord(st.mood);
     $('sPop').innerHTML =
       `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
-    $('stPop').title =
-      `${pop} colonists, rooms for ${st.house}.\n${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
-      st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') +
-      `\n${st.idle} without work` +
-      (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
+    $('stPop').removeAttribute('title'); // the panel under it says more
     for (const r of known) {
       const el = $('s_' + r),
         cap = S.capOf(st, r),
