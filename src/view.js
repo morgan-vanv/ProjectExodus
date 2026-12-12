@@ -2279,7 +2279,7 @@
         decorate(e.tile);
         pulse(e.tile, 0xffcf86);
         pulse(e.tile, 0xffcf86, 0.4);
-        note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Remove it to free its crew.`, 'warn');
+        note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has used up its deposit. Remove it to free its crew.`, 'warn');
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
@@ -2323,7 +2323,7 @@
             e.id === 'mining'
               ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
               : e.id === 'drilling'
-                ? `Oil: ${found.length} seeps on land. What lies under the sea needs Deep survey and Oil power.`
+                ? `Oil: ${found.length} seeps on land. What lies under the sea needs Offshore platforms.`
                 : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
                   ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
                   : `Helium under ${found.length} of the peaks.`,
@@ -2711,7 +2711,7 @@
       every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood), // seconds between births
       need = 10 + 2 * st.pop,
       why = [];
-    if (st.arrived === false) why.push('nobody lives here yet: raise a habitat');
+    if (st.arrived === false) why.push('nobody lives here yet: build a habitat');
     else {
       if (st.pop >= st.house) why.push('no spare rooms');
       if (st.hunger > 0) why.push('people are hungry');
@@ -3013,7 +3013,7 @@
         $('shipList').innerHTML = rows;
       }
       $('shipWords').textContent = !st.pad
-        ? 'Raise a launch pad on high ground.'
+        ? 'Build a launch pad on high ground.'
         : S.shipReady(st)
           ? `Ready, with ${st.ship.seats} seats.`
           : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) &&
@@ -3078,8 +3078,8 @@
         al.push([
           'warn',
           spent.length > 1
-            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Remove them.`
-            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Remove it.`,
+            ? `${spent.length} sites have used up their deposits: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Remove them.`
+            : `The ${DEFS[spent[0].type].name.toLowerCase()} has used up its deposit. Remove it.`,
           't' + spent[0].tile.i,
         ]);
     }
@@ -3125,8 +3125,8 @@
           st.res.timber < DEFS.habitat.cost.timber && !st.landed
             ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.'
             : st.landed
-              ? 'Nobody lives here yet. Raise a habitat (T) and four colonists move in.'
-              : 'Raise a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
+              ? 'Nobody lives here yet. Build a habitat (T) and four colonists move in.'
+              : 'Build a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) {
         h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
@@ -3143,9 +3143,9 @@
         h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
-      else if (starved) h = 'A power source is overloaded. Add a level to it, or put another beside the hungry site.';
+      else if (starved) h = 'A power source is overloaded. Upgrade it, or put another beside the hungry site.';
       else if (st.pop >= st.house) h = 'No room to grow. Children come when there are habitats and food to spare.';
-      else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or add a level to a site.`;
+      else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or upgrade a site.`;
       else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
       const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
@@ -3249,8 +3249,8 @@
   const pm = v => Math.round(v * 60);
   const GIST = {
     habitat: () =>
-      'Homes. Colonists live here, and crews must live within reach of their work. Better by fresh water, forest and other homes.',
-    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil tires unless it rests.',
+      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes.',
+    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil wears out unless it rests.',
     pasture: () => 'Keeps a herd for steady food. It must stand on a herd, and lasts as long as the herd does.',
     dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
@@ -3281,7 +3281,8 @@
     tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
     burner: () =>
       `${S.FIRE.burner.p} power a level for the sites beside it, burning ${pm(S.FIRE.burner.f)} fuel a minute at full load. Works anywhere, and smokes.`,
-    turbine: () => 'Clean power for the sites beside it. Stronger on high ground, strongest on an offshore platform. Still in a calm.',
+    turbine: () =>
+      'Clean power for the sites beside it. Stronger on high ground, strongest on an offshore platform. It stops when the wind drops.',
     substation: () =>
       'Carries power further: every source and site within its reach shares one grid, and substations near each other join up.',
     dam: () => 'A great deal of clean power from the river. The tile upstream drowns into a pond.',
@@ -3893,7 +3894,7 @@
       const note = [
         jobs > 14 || !jobs ? '' : w < jobs ? `${jobs - w} short` : '',
         m ? `${m} machine${m > 1 ? 's' : ''}` : '',
-        full ? 'store full, stood down' : '',
+        full ? 'store full, crew idle' : '',
       ]
         .filter(Boolean)
         .join(' · ');
@@ -3962,7 +3963,7 @@
       case 'unplugged':
         return 'No power source beside it. Put a water wheel, steam engine or turbine on a tile next to it.';
       case 'spent':
-        return 'The deposit is worked out. Remove it and dig elsewhere.';
+        return 'The deposit is used up. Remove it and dig elsewhere.';
       case 'waiting':
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
@@ -3992,7 +3993,7 @@
       case 'camp':
         return `Taking only what the stands around it grow back${pct}. It lasts. For more, fell a stand by hand.`;
       case 'mine':
-        return `Cutting ore${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+        return `Cutting ore${pct}. The deposit does not run out.${short}`;
       case 'smelter':
         return `Burning fuel to smelt ore into steel${pct}.`;
       case 'factory':
@@ -4018,15 +4019,15 @@
       case 'crane':
         return b.out > 0
           ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
-          : `Standing idle. It lifts nothing without a crew.${short}`;
+          : `Standing idle. It boosts nothing without a crew.${short}`;
       case 'mill':
         return b.out > 0
           ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
-          : `Not milling. It lifts nothing without a crew.${short}`;
+          : `Not milling. It boosts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
-          : `Not sawing. It lifts nothing without a crew.${short}`;
+          : `Not sawing. It boosts nothing without a crew.${short}`;
       case 'station': {
         const n = S.lineOf(st, b).length,
           tier = S.stnTier(b),
@@ -4081,7 +4082,7 @@
           (b.level >= 2 && (b.eff || 1) < b.level
             ? ` It has no power, so it works as a plain storehouse.`
             : b.level >= 3
-              ? ` It is swallowing ${Math.round(b.sink || 0)} spare power.`
+              ? ` It is using ${Math.round(b.sink || 0)} spare power.`
               : b.level === 2
                 ? ' It takes 1 power.'
                 : '')
@@ -4140,7 +4141,7 @@
         t.settle > 0
           ? `<p class="good">Settling. Open ground in ${fmtT(t.settle)}.</p>`
           : S.grownMarsh(t)
-            ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and lifts docks and boats beside it by half.</p>'
+            ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and docks and boats beside it catch half as much again.</p>'
             : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
     if (t.platform && t.flooded && !t.b)
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
@@ -4264,7 +4265,9 @@
       const chipList = [];
       if (Math.abs(mx - 1) > 0.004) chipList.push([mx > 1 ? 'amb' : 'bad', `×${+mx.toFixed(2)}`]);
       if (d.jobs && b.workers > 0 && vb > 1.004)
-        chipList.push(b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% run in`] : ['dim', `running in ${Math.round(b.xp * 100)}%`]);
+        chipList.push(
+          b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% experienced crew`] : ['dim', `crew experience ${Math.round(b.xp * 100)}%`],
+        );
       if (e.x && S.commutes(b.type) && e.x.housed < 0.999) chipList.push(['dim', `⌂ ${Math.round(e.x.housed * 100)}% housed near`]); // not a penalty: a bonus not yet earned in full
       if (t.poll > 0.08) chipList.push(['bad', `fouled ${Math.round(t.poll * 100)}%`]);
       if (b.status === 'unplugged') chipList.push(['bad', 'ϟ no power']);
@@ -4276,7 +4279,7 @@
           ? `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
           : '<p class="dim">Nothing beside it changes what it makes.</p>') +
         (d.jobs && b.workers > 0
-          ? `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `Run in: +${Math.round((vb - 1) * 100)}%. A site kept working runs like a well-oiled machine.` : `Running in: ${Math.round(b.xp * 100)}% of the way to +${Math.round(((vb - 1) / Math.max(0.01, b.xp)) * 100)}%. It starts over if the site stands empty.`}</p>`
+          ? `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `Experienced crew: +${Math.round((vb - 1) * 100)}%. A crew gets better the longer its site keeps working.` : `Crew experience: ${Math.round(b.xp * 100)}% of the way to +${Math.round(((vb - 1) / Math.max(0.01, b.xp)) * 100)}%. It starts over if the site stands empty.`}</p>`
           : '') +
         (made && (b.out || 0) < 0.995 ? `<p class="bad">Working at ${Math.round((b.out || 0) * 100)}% of what it could.</p>` : '') +
         (want > 0 && b.status !== 'unplugged' && b.status !== 'nopower'
@@ -4949,7 +4952,7 @@
         )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
         '</div>' +
         `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and lift every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
     } else if (guideTab === 'fam') {
       h += '<div class="gfams">';
       for (const [k, F] of Object.entries(S.FAMILIES)) {
@@ -5627,7 +5630,7 @@
   const BADGE = {
     unplugged: ['ϟ', 'No power beside it', 'bad'],
     nopower: ['½ϟ', 'Short of power', 'bad'],
-    spent: ['worked out', 'Worked out', 'bad'],
+    spent: ['deposit used up', 'Deposit used up', 'bad'],
     idle: ['no crew', 'No crew', 'bad'],
     storm: ['out of action', 'Out of action', 'bad'],
     awash: ['awash', 'Awash', 'bad'],
@@ -5636,7 +5639,7 @@
     noinput: ['needs', 'Short of inputs', 'bad'],
     nothing: ['nothing in reach', 'Nothing left in reach', 'bad'],
     still: ['standing still', 'Standing still', 'warn'],
-    full: ['store full', 'The store is full: the crew is stood down', 'warn'],
+    full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
@@ -5676,9 +5679,9 @@
         text: 'No crew',
         fix:
           b.cap === 0
-            ? 'Its crew is set to none. Raise it on the card.'
+            ? 'Its crew is set to none. Change that in Colony.'
             : st.pop < 1
-              ? 'Nobody lives here yet. Raise a habitat.'
+              ? 'Nobody lives here yet. Build a habitat.'
               : 'Everyone is busy. Build homes, or raise its priority in Colony.',
         stop: true,
       });

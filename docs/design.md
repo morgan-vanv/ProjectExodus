@@ -55,7 +55,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
   - **Coal:** 20 a minute a level with nothing to feed it, lifted by a crane, filthy, and gone when the seam is (three seams of 900 on every map).
   - **Biofuel:** 40 food for 16 fuel a minute a level. Clean, anywhere, and the main use for food beyond feeding people and pubs.
   - **Oil:** 60 crude for 150 fuel a minute a level. Late, enormous, and it fouls and spills.
-  - **A fuel converter's input follows its output.** Whatever multiplies what a kiln, still or refinery makes multiplies what it takes, so a well-placed kiln burns more forest, not less.
+  - **A converter's input follows its output** (`TURNS`). Whatever multiplies what a kiln, still, refinery, smelter, arc furnace, electronics works or propellant plant makes multiplies what it takes by as much, so a well-placed kiln burns more forest and a well-placed smelter eats more ore and fuel. Nothing is made from nothing.
   - **What burns it:** a steam engine 6 a minute a level at full load, a smelter 9, an oil-fired plant 24, a propellant plant 18.
 - **Track** can be laid under a site, and a site can stand on track.
 - **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it. An empty platform can be taken down for half its cost.
@@ -200,5 +200,5 @@ With a building selected, every tile it could stand on shows what the site would
 
 ## Open questions
 
-- **Converters** (issue #29): the fuel converters (kiln, still, refinery) now take input in step with what they make. The smelter, arc furnace, electronics works and propellant plant still draw a fixed input while their output takes every multiplier; whether they follow is undecided.
+- **Words.** Cards say upgrade (not raise a level), boost (not lift), remove (not take down), build (not raise), and experienced crew for the bonus a site earns by being kept working. A word a new player would have to ask about does not go on a card.
 - **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.

@@ -1663,8 +1663,8 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   fill();
   check(
-    k.level === 1 && !S.canUpgrade(st, k.tile).ok && /cannot be raised/.test(S.canUpgrade(st, k.tile).why),
-    `kiln: cannot be raised a level (${S.canUpgrade(st, k.tile).why})`,
+    k.level === 1 && !S.canUpgrade(st, k.tile).ok && /cannot be upgraded/.test(S.canUpgrade(st, k.tile).why),
+    `kiln: cannot be upgraded a level (${S.canUpgrade(st, k.tile).why})`,
   );
   S.setPriority(st, 'kiln', 3);
   st.res.fuel = 0;
@@ -1674,7 +1674,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (let i = 0; i < 40; i++) S.tick(st, 0.25);
   const made = st.bld.filter(b => b.type === 'camp').length; // camps may add timber; measure the kiln's draw from the ledger instead
   check(
-    S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber for 12 fuel/.test(S.DEFS.kiln.blurb) && /cannot be raised/.test(S.DEFS.kiln.blurb),
+    S.DEFS.kiln.inp.timber * 60 === 30 && /30 timber for 12 fuel/.test(S.DEFS.kiln.blurb) && /cannot be upgraded/.test(S.DEFS.kiln.blurb),
     'words: the kiln card states its draw and its limit',
   );
   check(n >= 1 && st.res.fuel > 0, `kiln: a staffed kiln makes fuel (${st.res.fuel.toFixed(1)})`);
@@ -1901,8 +1901,8 @@ for (const id of Object.keys(S.EVENTS)) {
     S.place(st, ty, tl);
     fill();
     check(
-      !S.canUpgrade(st, tl).ok && /cannot be raised/.test(S.canUpgrade(st, tl).why),
-      `${ty}: cannot be raised a level (${S.canUpgrade(st, tl).why})`,
+      !S.canUpgrade(st, tl).ok && /cannot be upgraded/.test(S.canUpgrade(st, tl).why),
+      `${ty}: cannot be upgraded a level (${S.canUpgrade(st, tl).why})`,
     );
   }
 }
@@ -3544,6 +3544,48 @@ for (const id of Object.keys(S.EVENTS)) {
     'words: the still says what it eats',
   );
   console.log('fuel checked');
+}
+// converters: a smelter placed well makes more steel and takes more ore and fuel by the same measure
+{
+  const st = S.create(6, 'isle');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.pop = 60;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 250;
+  };
+  fill();
+  const spot = st.list.find(t => S.canPlace(st, 'smelter', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
+    sm = S.place(st, 'smelter', spot);
+  const measure = () => {
+    for (let i = 0; i < 20; i++) {
+      fill();
+      S.tick(st, 0.25);
+    }
+    fill();
+    S.tick(st, 0.25);
+    return { ore: st.flow.used.ore.smelter, fuel: st.flow.used.fuel.smelter, steel: st.flow.made.steel.smelter };
+  };
+  const a = measure();
+  const want = S.DEFS.smelter.inp.ore / S.TURNS.smelter;
+  check(
+    Math.abs(a.ore / a.steel - want) < 0.01,
+    `converters: a lone smelter takes ${want.toFixed(2)} ore for each steel (${(a.ore / a.steel).toFixed(2)})`,
+  );
+  const nb = S.nbrs(st, spot).find(n => n && S.canPlace(st, 'kiln', n).ok);
+  if (nb) {
+    S.place(st, 'kiln', nb);
+    const b = measure();
+    check(
+      b.steel > a.steel * 1.1 && Math.abs(b.ore / b.steel - want) < 0.01 && Math.abs(b.fuel / b.steel - a.fuel / a.steel) < 0.01,
+      `converters: with a kiln beside it the smelter makes more and takes more, in step (${b.steel.toFixed(3)} steel for ${b.ore.toFixed(3)} ore)`,
+    );
+  }
+  check(
+    ['smelter', 'arc', 'factory', 'cryo', 'kiln', 'still'].every(k => S.TURNS[k] > 0 && S.DEFS[k].inp),
+    'converters: every site with an input has its plain rate in the table',
+  );
+  console.log('converters checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

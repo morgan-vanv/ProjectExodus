@@ -62,7 +62,7 @@
       jobs: 2,
       out: 'food',
       on: ['meadow', 'barren', 'forest'],
-      blurb: 'Feeds the colony. Wants fresh water, a pasture and other farms beside it, or its soil tires.',
+      blurb: 'Feeds the colony. Wants fresh water, a pasture and other farms beside it, or its soil wears out.',
     },
     pasture: {
       name: 'Pasture',
@@ -141,7 +141,7 @@
       on: ['water'],
       tech: 'boats',
       blurb:
-        'Stands in the shallows and turns with the tide: steady power, no crew, no smoke. It gives most where open water meets dry land. If the coast moves inland it keeps turning, for much less. It cannot be raised a level.',
+        'Stands in the shallows and turns with the tide: steady power, no crew, no smoke. It gives most where open water meets dry land. If the coast moves inland it keeps turning, for much less. It cannot be upgraded.',
     },
     dam: {
       name: 'Dam',
@@ -275,7 +275,7 @@
       top: 1,
       on: LAND,
       blurb:
-        'Clean power for the sites beside it, on the river only: two near the head of the river, and up to four further down where more water runs. Stops when the river runs dry. One wheel to a tile: it cannot be raised a level.',
+        'Clean power for the sites beside it, on the river only: two near the head of the river, and up to four further down where more water runs. Stops when the river runs dry. One wheel to a tile: it cannot be upgraded.',
     },
     lab: {
       name: 'Lab',
@@ -383,7 +383,7 @@
       on: LAND,
       tech: 'charcoal',
       blurb:
-        'Burns timber down to fuel: 30 timber for 12 fuel a minute, and more of both the better it is placed. Best with a foresters camp beside it. It cannot be raised a level: for more charcoal, build more kilns, and find the timber for them.',
+        'Burns timber down to fuel: 30 timber for 12 fuel a minute, and more of both the better it is placed. Best with a foresters camp beside it. It cannot be upgraded: for more charcoal, build more kilns, and find the timber for them.',
     },
     pit: {
       name: 'Coal pit',
@@ -401,7 +401,7 @@
       on: ['hill'],
       tech: 'mining',
       blurb:
-        'Digs fuel straight out of a coal seam until it is gone: more than a kiln, with nothing to feed it. The first level is dug by hand; each level above it needs power. A crane lifts it. Cheap, dense and filthy.',
+        'Digs fuel straight out of a coal seam until it is gone: more than a kiln, with nothing to feed it. The first level is dug by hand; each level above it needs power. A crane boosts it. Cheap, dense and filthy.',
     },
     burner: {
       name: 'Steam engine',
@@ -425,7 +425,7 @@
       on: LAND,
       tech: 'wind',
       blurb:
-        'Clean power for the sites beside it. Stronger the higher it stands, and as strong as it gets on an offshore platform. Still in a calm.',
+        'Clean power for the sites beside it. Stronger the higher it stands, and as strong as it gets on an offshore platform. It stops when the wind drops.',
     },
     refinery: {
       name: 'Refinery',
@@ -530,7 +530,7 @@
       on: LAND,
       tech: 'treatment',
       blurb:
-        'Catches what the sites around it would lay on the ground. Every site within two tiles fouls 40% less, 55% at level 2 and 70% at level 3. It cleans nothing that is already fouled.',
+        'Catches part of the pollution from the sites around it before it reaches the ground. Every site within two tiles fouls 40% less, 55% at level 2 and 70% at level 3. It cleans nothing that is already fouled.',
     },
     capture: {
       name: 'Carbon capture',
@@ -666,15 +666,16 @@
   const DECK = typesWith('deck'); // a land site that can also stand on an offshore platform (the oil rig stands only there)
   const FIRE = tableOf('fire'); // engines that burn fuel: power a level, fuel a second a level
   // Fuel, a second for each level. Each way of making it has its own price: charcoal eats timber, biofuel eats the harvest,
-  // coal eats a seam that runs out, and oil (OIL, below) fouls everything near it. A site in `turns` is a converter whose
-  // input follows its output: whatever multiplies what it makes multiplies what it takes, so nothing is made from nothing.
+  // coal eats a seam that runs out, and oil (OIL) fouls everything near it.
   const FUEL = {
     kiln: 12 / 60,
     pit: 20 / 60,
     still: 16 / 60,
     smelter: 9 / 60, // what a smelter burns
-    turns: ['kiln', 'still', 'refinery'],
   };
+  // Converters: what each makes a second a level before anything multiplies it. A converter's input follows its output:
+  // whatever multiplies what it makes multiplies what it takes by as much, so nothing is made from nothing.
+  const TURNS = { kiln: FUEL.kiln, still: FUEL.still, smelter: 0.26, arc: 0.26, factory: 0.2, cryo: 0.2 };
   const FOULS = tableOf('foul'); // what a working site fouls: [how badly its own tile, at level 1; how many tiles around it]
   // Sites that make nothing themselves and lift a whole kind of work around them: what each lifts, by how much a level, and the one site that gains a quarter beside it.
   const CATALYST = {
@@ -816,7 +817,7 @@
       name: 'Fields',
       types: ['farm', 'pasture', 'greenhouse', 'mill'],
       tiers: [
-        { name: 'Breadbasket', perk: 'its soil never tires' },
+        { name: 'Breadbasket', perk: 'its soil never wears out' },
         { name: 'Granary', perk: 'the colony can store 300 more food' },
       ],
     },
@@ -926,7 +927,7 @@
       pre: [],
       cost: { know: 20 },
       time: 8,
-      blurb: 'Farm soil tires half as fast.',
+      blurb: 'Farm soil wears out half as fast.',
     },
     charcoal: {
       name: 'Charcoal',
@@ -1229,7 +1230,7 @@
       cost: { know: 450, steel: 150, elec: 100 },
       time: 32,
       blurb:
-        'A warehouse can be raised to a logistics hub. It reaches two tiles, swallows every bit of spare power it can get, and multiplies everything in its reach by how much it swallowed.',
+        'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
     },
     fusion: {
       name: 'Fusion',
@@ -1269,7 +1270,7 @@
       pre: ['kelp', 'pumps'],
       cost: { know: 300, steel: 40 },
       time: 26,
-      blurb: 'Sink a reef in open water. It becomes a shoal that stands warm seas twice as long as a wild one.',
+      blurb: 'Sink a reef in open water. It becomes a shoal that survives warm seas twice as long as a wild one.',
     },
     hydro: {
       name: 'Hydroelectrics',
@@ -1310,7 +1311,7 @@
       cost: { know: 100 },
       time: 16,
       blurb:
-        'A site runs in twice as fast, and a site that is run in is worth more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.',
+        'Crews gain experience twice as fast, and an experienced crew makes more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.',
     },
     apartments: {
       name: 'Urbanism',
@@ -1330,7 +1331,7 @@
       pre: ['treatment'],
       cost: { know: 300, steel: 40 },
       time: 26,
-      blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.',
+      blurb: 'Removing a site returns everything it cost, and the electronics works uses a quarter less steel.',
     },
     rail: {
       name: 'Rail',
@@ -1341,7 +1342,7 @@
       cost: { know: 100, steel: 80 },
       time: 16,
       blurb:
-        'A storehouse can be raised to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station: the heart of a town, which joins the homes around it and carries their people to work along the same track.',
+        'A storehouse can be upgraded to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station: the heart of a town, which joins the homes around it and carries their people to work along the same track.',
     },
     substations: {
       name: 'Substations',
@@ -1363,7 +1364,7 @@
       cost: { know: 300, steel: 150 },
       time: 26,
       blurb:
-        'A line of track carries people any distance, and a station can be raised to a terminus: three tiles of range, and habitats in it hold twice their own rooms.',
+        'A line of track carries people any distance, and a station can be upgraded to a terminus: three tiles of range, and habitats in it hold twice their own rooms.',
     },
     drones: {
       name: 'Commuter drones',
@@ -1393,7 +1394,7 @@
       pre: ['earthworks', 'electronics'],
       cost: { know: 180, stone: 80, steel: 30 },
       time: 20,
-      blurb: 'Unlocks the treatment works, which catches much of what the sites around it would lay on the ground.',
+      blurb: 'Unlocks the treatment works, which catches much of the pollution from the sites around it.',
     },
     remediation: {
       name: 'Remediation',
@@ -1435,7 +1436,7 @@
       cost: { know: 50, timber: 40 },
       time: 12,
       blurb:
-        'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub, which lifts the crews and the homes beside it. People will walk two tiles to work, not one.',
+        'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub: crews beside it work better and homes beside it are happier. People will walk two tiles to work, not one.',
     },
     sanitation: {
       name: 'Sanitation',
@@ -1455,8 +1456,7 @@
       pre: ['schooling'],
       cost: { know: 180, food: 80 },
       time: 20,
-      blurb:
-        'A site that is run in is worth twice as much: the bonus for keeping a site working doubles. People will walk three tiles to work.',
+      blurb: 'The bonus for an experienced crew doubles. People will walk three tiles to work.',
     },
     arcology: {
       name: 'Arcologies',
@@ -1488,7 +1488,7 @@
       cost: { know: 180, timber: 80 },
       time: 20,
       blurb:
-        'Plant kelp on open sea. It cools like half a forest, takes no land, and lifts the boats beside it. It breaks down what fouls the water around it. A badly fouled or overheated ocean sickens it, and kills it in the end.',
+        'Plant kelp on open sea. It cools like half a forest, takes no land, and boats beside it catch more. It breaks down what fouls the water around it. A badly fouled or overheated ocean sickens it, and kills it in the end.',
     },
   };
   const LANES = ['society', 'ecology', 'industry', 'space'];
@@ -1999,7 +1999,7 @@
         },
         {
           label: 'Work it carefully',
-          note: 'Mines work a tenth better for two minutes, and this mine comes out of it run in.',
+          note: 'Mines work a tenth better for two minutes, and the crew of this mine comes out of it fully experienced.',
           run(st, t) {
             if (t.b) t.b.xp = Math.min(1, t.b.xp + 0.5);
             addBuff(st, 'Rich seam', 120, { mine: 1.1 });
@@ -3190,7 +3190,7 @@
       mult *= 1 - p;
       pips.push({
         good: false,
-        text: `−${Math.round(p * 100)}% its crew works on fouled ground${FOULS[type] ? ' (Sanitation ends this for sites that foul their own)' : ''}`,
+        text: `−${Math.round(p * 100)}% its crew works on fouled ground${FOULS[type] ? ' (Medicine ends this for sites that foul their own)' : ''}`,
       });
     };
     const producer = !!DEFS[type].out;
@@ -3201,7 +3201,7 @@
       else if (tainted(st, tile)) pips.push({ good: false, text: 'the river here is tainted' });
       if (tile.terrain === 'hill') {
         mult *= 0.8;
-        pips.push({ good: true, text: 'terraced: a fifth less, but the soil never tires' });
+        pips.push({ good: true, text: 'terraced: a fifth less, but the soil never wears out' });
       }
       if (tile.terrain === 'barren') {
         mult *= 0.5;
@@ -3209,7 +3209,7 @@
       }
       if (tile.soil < 0.85) {
         mult *= 0.4 + 0.6 * tile.soil;
-        pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% tired soil` });
+        pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% worn-out soil` });
       }
       dirt();
       if (st.fx.rains) mult *= 1.3;
@@ -3279,10 +3279,8 @@
     } else if (type === 'drill') {
       val = 0.25 * level;
       pips.push({ good: true, text: 'cuts ore from far below: it never runs out' });
-    } else if (type === 'smelter') {
-      val = 0.26 * level;
-    } else if (type === 'arc') {
-      val = 0.26 * level;
+    } else if (type === 'smelter' || type === 'arc') {
+      val = TURNS[type] * level;
     } else if (type === 'kiln') {
       val = FUEL.kiln * level;
     } else if (type === 'pit') {
@@ -3293,7 +3291,7 @@
           : { good: false, text: 'no coal here' },
       );
     } else if (type === 'factory') {
-      val = 0.2 * level;
+      val = TURNS.factory * level;
     } else if (type === 'refinery') {
       val = OIL.fuel * level;
     } else if (type === 'still') {
@@ -3306,7 +3304,7 @@
       val = tile.feat === 'helium' && tile.ore > 0 ? 0.12 * level : 0;
       pips.push(val ? { good: tile.ore > 60, text: `${Math.round(tile.ore)} helium left here` } : { good: false, text: 'no helium here' });
     } else if (type === 'cryo') {
-      val = 0.2 * level;
+      val = TURNS.cryo * level;
     } else if (type === 'lab') {
       val = (0.1 * jobsAt('lab', level)) / jobsAt('lab', 1); // every person in a lab is worth the same
       if (level > 1)
@@ -3466,8 +3464,8 @@
           hint: !sink,
           text:
             sink > 0
-              ? `swallowing ${Math.round(sink)} spare power: +${Math.round((sink / SINK.per) * 100)}% on top`
-              : `swallows all the spare power it can reach: +100% for every ${SINK.per}`,
+              ? `using ${Math.round(sink)} spare power: +${Math.round((sink / SINK.per) * 100)}% on top`
+              : `uses all the spare power it can reach: +100% for every ${SINK.per}`,
         });
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
@@ -3527,7 +3525,7 @@
           good: !idle,
           text: `${kilns.length} ${DEFS[C.side].name.toLowerCase()}${kilns.length > 1 ? 's' : ''} ${idle ? 'would make' : 'make'}${kilns.length > 1 || idle ? '' : 's'} +25% beside it`,
         });
-      if (idle) pips.push({ good: false, text: 'no crew: it lifts nothing until it has one' });
+      if (idle) pips.push({ good: false, text: 'no crew: it boosts nothing until it has one' });
       for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
     } else if (type === 'station') {
       val = 0;
@@ -3789,7 +3787,7 @@
         hubX = w.x;
         pips.push({
           good: true,
-          text: `×${+hubX.toFixed(2)} ${STORE_NAMES[w.tier - 1].toLowerCase()} ${ns.includes(best.n) ? 'beside it' : 'in reach'}${w.track ? `, on ${w.track} tile${w.track > 1 ? 's' : ''} of track (×${+w.link.toFixed(2)})` : ''}${w.sink ? `, swallowing ${Math.round(w.sink)} power` : ''}`,
+          text: `×${+hubX.toFixed(2)} ${STORE_NAMES[w.tier - 1].toLowerCase()} ${ns.includes(best.n) ? 'beside it' : 'in reach'}${w.track ? `, on ${w.track} tile${w.track > 1 ? 's' : ''} of track (×${+w.link.toFixed(2)})` : ''}${w.sink ? `, using ${Math.round(w.sink)} power` : ''}`,
         });
         if (best.n.b.level > w.tier)
           pips.push({ good: false, text: `the ${STORE_NAMES[best.n.b.level - 1].toLowerCase()} has no power: it works as a storehouse` });
@@ -3927,7 +3925,7 @@
     if (tile.heal > 0) return { ok: false, why: `Being cleaned: ${Math.ceil(tile.heal / 60)} more minutes` };
     if (tile.burn > 0) return { ok: false, why: 'On fire' };
     if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
-    if (d.unique && st.pad) return { ok: false, why: 'Only one launch pad. Add levels to it instead' };
+    if (d.unique && st.pad) return { ok: false, why: 'Only one launch pad. Upgrade it instead' };
     if (type === 'wheel' || type === 'dam') {
       if (!tile.river) return { ok: false, why: 'Only on the river' };
     } else if (tile.river) return { ok: false, why: 'The river runs here. Only a water wheel or a dam fits' };
@@ -4019,7 +4017,7 @@
         ok: false,
         why:
           DEFS[b.type].top === 1
-            ? `A ${DEFS[b.type].name.toLowerCase()} cannot be raised a level`
+            ? `A ${DEFS[b.type].name.toLowerCase()} cannot be upgraded`
             : b.type === 'habitat' && !has(st, 'apartments')
               ? `Level 4 needs research: ${TECH.apartments.name}`
               : `Level ${topLevel(st, b)} is as far as one site goes`,
@@ -4297,7 +4295,7 @@
     }
     if (id === 'remediate') {
       if (!t || isWet(t) || isFresh(t)) return no('Only ground can be cleaned');
-      if (t.b) return no('Take the site down first');
+      if (t.b) return no('Remove the site first');
       if (t.waste) return no('A meltdown. This ground is lost');
       if (t.heal > 0) return no('Already being cleaned');
       if (t.poll <= (t.scar ? POLLUTE.scarFloor + 0.02 : 0.08))
@@ -4348,7 +4346,7 @@
     } else if (id === 'level') {
       if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
       if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);
-      if (t.b) return no(t.terrain === 'peak' ? 'Remove the bore first' : 'Take the site down first');
+      if (t.b) return no(t.terrain === 'peak' ? 'Remove the bore first' : 'Remove the site first');
       if (t.river || t.rail) return no('Something runs across it');
       if (t.feat === 'helium') return no('This peak is hollow and hisses when struck. It cannot be levelled');
       if (t.feat === 'uranium') return no('There is something under this peak worth more than the stone');
@@ -4533,7 +4531,7 @@
   function whyNotMachine(st, b) {
     if (!b || !MACHINE.types.includes(b.type)) return 'This work cannot be automated';
     if (!has(st, 'automation')) return 'Needs research: Automation';
-    if ((b.machines + 1) * MACHINE.slotsOf(b.type) > crewOf(st, b)) return 'No room for another machine. Add a level';
+    if ((b.machines + 1) * MACHINE.slotsOf(b.type) > crewOf(st, b)) return 'No room for another machine. Upgrade the site';
     return missing(st, machineCost(st));
   }
   function buyMachine(st, b) {
@@ -5939,10 +5937,10 @@
       }
       let frac = b.out;
       const frac0 = frac;
-      // a fuel converter works as fast as everything around it lets it, and takes its input at that pace
+      // a converter works as fast as everything around it lets it, and takes its input at that pace
       const made1 = effect(st, b.type, b.tile, b.level).val * vetBonus(st, b) * outMult(st, b.type),
-        plain = FUEL.turns.includes(b.type) ? (b.type === 'refinery' ? OIL.fuel : FUEL[b.type]) * b.level : 0,
-        pace = plain > 0 ? made1 / plain : 1;
+        plain = (b.type === 'refinery' ? OIL.fuel : TURNS[b.type] || 0) * b.level,
+        pace = d.inp && plain > 0 ? made1 / plain : 1;
       for (const [r, q] of Object.entries(d.inp || {})) {
         const need =
           q *
@@ -6400,6 +6398,7 @@
     seedClouds,
     FIRE,
     FUEL,
+    TURNS,
     REACTOR,
     FUSION,
     PUB,
