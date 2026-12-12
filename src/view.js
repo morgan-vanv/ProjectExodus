@@ -115,9 +115,30 @@
     oil: '#8f8496',
   };
   const LW = S.LANDWORK;
+  // One picture for every stock, drawn the same way as the building icons. Wherever a stock is named in a small space
+  // (a cost, the top bar, a badge over a site) its picture stands in for the word, and the word is on hover.
+  const RICON = {
+    food: 'M12 21V9M12 9c0-3 2-5 5-6 0 3-2 5-5 6ZM12 13c0-3-2-5-5-6 0 3 2 5 5 6ZM12 18c0-2.500 2-4 5-4.500 0 2.500-2 4-5 4.500',
+    timber: 'M6 8a4 4 0 1 0 0 8h12a4 4 0 0 0 0-8ZM18 8a4 4 0 0 0 0 8M6 10.500a1.500 1.500 0 1 0 0 3',
+    stone: 'M4 18l2-8 6-4 6 3 2 9ZM6 10l6 3 6-4M12 13v5',
+    ore: 'M4 9c5-5 11-5 16 0M12 5.500V21M9 21h6',
+    steel: 'M5 5h14M5 19h14M10 5v14M14 5v14',
+    elec: 'M8 8h8v8H8ZM10 3v5M14 3v5M10 16v5M14 16v5M3 10h5M3 14h5M16 10h5M16 14h5',
+    oil: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11ZM9.500 15a2.500 2.500 0 0 0 2.500 2.500',
+    fuel: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9Z',
+    helium: 'M12 3a6 6 0 0 1 6 6c0 4-3 7-6 8-3-1-6-4-6-8a6 6 0 0 1 6-6ZM12 17v4M10 21h4',
+    uranium:
+      'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3v7M4.200 16.500l6.100-3.500M19.800 16.500l-6.100-3.500',
+    propellant: 'M8 8h8v12H8ZM10 8V4h4v4M8 13h8',
+    know: 'M12 7v13M12 7c-2-2-5-2-8-2v13c3 0 6 0 8 2M12 7c2-2 5-2 8-2v13c-3 0-6 0-8 2',
+    power: 'M13 2 5 14h6l-1 8 8-12h-6Z',
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+  };
+  const rico = (r, col) =>
+    `<svg class="ri" viewBox="0 0 24 24" style="color:${col || RCOL[r] || 'currentColor'}" role="img" aria-label="${RES[r] ? RES[r].name : r}"><path d="${RICON[r]}"/></svg>`;
   const costHtml = c =>
     Object.entries(c)
-      .map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`)
+      .map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`)
       .join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -246,8 +267,9 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // the sea's surface: a soft swell, used only to bend the light, so that highlights travel over flat water
-  let swellTex = null;
+  // the sea's surface: a soft swell in the colour of the water itself, so it looks the same from every angle
+  let swellTex = null,
+    seaMats = [];
   const swell = () =>
     swellTex ||
     (swellTex = ripple(
@@ -258,7 +280,7 @@
         [3, -1, 2.1, 0.5],
         [2, 3, 4.0, 0.4],
       ],
-      v => 128 + v * 40,
+      v => 232 + v * 9, // nearly white, a tenth lighter and darker: it tints the sea's own colour and never glares
     ));
   // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
   const flowTex = {};
@@ -467,7 +489,7 @@
   const topY = t => S.groundLevel(t) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
   // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
-  const SEABED = [0x9aa888, 0x5f8f7c, 0x2c5560];
+  const SEABED = [0x6f9c8c, 0x4f8078, 0x2c5560];
   const shoreDist = t => {
     const ring = S.nbrs(st, t).filter(Boolean);
     if (ring.some(n => n.terrain !== 'sea')) return 1;
@@ -1608,17 +1630,20 @@
     slab.castShadow = false;
     water = new THREE.Mesh(
       GEO.hex,
-      new THREE.MeshPhongMaterial({
-        color: 0x2f86a6,
-        bumpMap: swell(),
-        bumpScale: 0.35,
-        transparent: true,
-        opacity: 0.6,
-        shininess: 90,
-        specular: 0x9fd8ee,
-        depthWrite: false,
-        flatShading: true,
-      }),
+      // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
+      (seaMats = [null, swell(), swell()].map(
+        map =>
+          new THREE.MeshPhongMaterial({
+            color: 0x2f86a6,
+            map,
+            transparent: true,
+            opacity: map ? 0.62 : 0.8,
+            shininess: 20,
+            specular: 0x1c3a44,
+            depthWrite: false,
+            flatShading: true,
+          }),
+      )),
     );
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
@@ -2519,14 +2544,14 @@
     if (force || sig !== sigStores) {
       sigStores = sig;
       $('stores').innerHTML =
-        `<div class="store" id="stPop" style="--c:#f1e4c8"><span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
+        `<div class="store" id="stPop" style="--c:#f1e4c8">${rico('people', '#f1e4c8')}<span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
         known
           .map(
             r =>
-              `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
+              `<div class="store" id="st_${r}" style="--c:${RCOL[r]}">${rico(r)}<span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
           )
           .join('') +
-        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>`;
+        `<div class="store" id="stPow" style="--c:#f0d060">${rico('power', '#f0d060')}<span class="caps">Power</span><span class="v num" id="sPow"></span></div>`;
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
@@ -2552,7 +2577,7 @@
       else if (ln !== undefined && ln >= -0.02 && nn < -0.05) react(chip, 'dip'); // it was holding, and now it is falling
       lastStock[r] = st.res[r];
       lastNet[r] = nn;
-      $('st_' + r).title = `${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
+      $('st_' + r).title = `${RES[r].name}. ${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
@@ -2867,7 +2892,7 @@
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
-    water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
+    for (const m of seaMats) m.color.copy(SEA0).lerp(SEA1, k * 0.85);
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -3774,6 +3799,27 @@
     bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
     up: 'M12 20V5M5 12l7-7 7 7',
   };
+  // Make one element's contents the same as another's, changing as little as possible: text and attributes are updated
+  // where they stand, and a node is only replaced when the shape of what is inside it has changed.
+  function morph(a, b) {
+    const x = [...a.childNodes],
+      y = [...b.childNodes];
+    if (x.length !== y.length || x.some((n, i) => n.nodeType !== y[i].nodeType || n.nodeName !== y[i].nodeName)) {
+      a.replaceChildren(...y);
+      return;
+    }
+    x.forEach((n, i) => {
+      const m = y[i];
+      if (n.nodeType !== 1) {
+        if (n.data !== m.data) n.data = m.data;
+        return;
+      }
+      if (n.outerHTML === m.outerHTML) return;
+      for (const at of [...n.attributes]) if (!m.hasAttribute(at.name)) n.removeAttribute(at.name);
+      for (const at of [...m.attributes]) if (n.getAttribute(at.name) !== at.value) n.setAttribute(at.name, at.value);
+      morph(n, m);
+    });
+  }
   function renderInsp(soft) {
     showSelLinks();
     const el = $('insp');
@@ -3910,17 +3956,14 @@
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
-    if (soft && el.dataset.h === h) return;
-    if (soft && inspHover) {
-      // The pointer is on the card, so it is not redrawn under it. The parts that must stay true are swapped in place:
-      // whether the upgrade can be paid for, the number, and the chips.
+    if (el.dataset.h === h) return;
+    if (soft && el.dataset.h) {
+      // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
+      // the press and the release never gets its click.
       const next = document.createElement('div');
       next.innerHTML = h;
-      for (const q of ['.build.up', '.chips', '.row.crew'].concat(sumOn ? [] : ['.out'])) {
-        const a = el.querySelector(q),
-          b = next.querySelector(q);
-        if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(b);
-      }
+      morph(el, next);
+      el.dataset.h = h;
       return;
     }
     el.dataset.h = h;
@@ -4936,19 +4979,33 @@
   );
 
   // ---------- frame ----------
+  // What is wrong with a site that is not working: [mark, in words, how bad]. Power has its own badge.
   const BADGE = {
-    unplugged: ['ϟ', 'No power beside it'],
-    nopower: ['½ϟ', 'Short of power'],
-    spent: ['✕', 'Worked out'],
-    idle: ['zz', 'No workers'],
-    storm: ['!', 'Out of action'],
-    awash: ['≈', 'Awash'],
-    nofuel: ['F', 'Out of fuel'],
-    nowater: ['!', 'No water: running hot'],
-    noinput: ['IN', 'Short of inputs'],
-    nothing: ['0', 'Nothing left in reach'],
-    still: ['–', 'Standing still'],
+    unplugged: ['ϟ', 'No power beside it', 'bad'],
+    nopower: ['½ϟ', 'Short of power', 'bad'],
+    spent: ['worked out', 'Worked out', 'bad'],
+    idle: ['no crew', 'No crew', 'bad'],
+    storm: ['out of action', 'Out of action', 'bad'],
+    awash: ['awash', 'Awash', 'bad'],
+    nofuel: ['needs', 'Out of fuel', 'bad'],
+    nowater: ['no water', 'No water: running hot', 'bad'],
+    noinput: ['needs', 'Short of inputs', 'bad'],
+    nothing: ['nothing in reach', 'Nothing left in reach', 'bad'],
+    still: ['standing still', 'Standing still', 'warn'],
+    full: ['store full', 'The store is full: the crew is stood down', 'warn'],
   };
+  const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  function badgeHtml(b) {
+    const bd = BADGE[b.status];
+    if (b.status === 'idle') return rico('people', '#fff') + bd[0];
+    if (b.status === 'noinput') {
+      const inp = Object.keys(DEFS[b.type].inp || {}),
+        out = inp.filter(r => st.res[r] < 1);
+      return 'needs ' + (out.length ? out : inp).map(r => rico(r, '#fff')).join('');
+    }
+    if (b.status === 'nofuel') return 'needs ' + rico(BURNS[b.type] || 'fuel', '#fff');
+    return bd[0];
+  }
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
     SCORCH = new THREE.Color(0xb8763a),
@@ -5082,8 +5139,8 @@
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
     if (swellTex) {
-      swellTex.repeat.set(7, 7);
-      swellTex.offset.set(time * 0.012, time * 0.007);
+      swellTex.repeat.set(4, 4);
+      swellTex.offset.set(time * 0.01, time * 0.006);
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
@@ -5329,19 +5386,21 @@
           f.position.y = 0.32;
         });
       }
-      const bd = BADGE[b.status];
+      const bd = b.status === 'unplugged' || b.status === 'nopower' ? null : BADGE[b.status]; // power wears its own badge
       if (bd && started) {
         if (!v.badge) {
           v.badge = document.createElement('div');
-          v.badge.className = 'badge';
           $('badges').appendChild(v.badge);
         }
-        if (v.badge.textContent !== bd[0]) {
-          v.badge.textContent = bd[0];
+        const bh = badgeHtml(b);
+        if (v.badge._h !== bh) {
+          v.badge.innerHTML = bh;
+          v.badge._h = bh;
           v.badge.title = bd[1];
+          v.badge.className = 'badge ' + bd[2];
         }
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
-        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px)`;
+        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px) translate(-50%,-50%)`;
       } else if (v.badge) {
         v.badge.remove();
         v.badge = null;
@@ -5488,10 +5547,11 @@
       sel = t;
       renderInsp();
     },
-    look(t, dist) {
+    look(t, dist, phi) {
       cam.target.x = t.x;
       cam.target.z = t.z;
       if (dist) cam.dist = dist;
+      if (phi) cam.phi = phi;
     },
     get view() {
       return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
