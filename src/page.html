@@ -275,7 +275,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 #techCanvas{position:relative}#techLines{position:absolute;left:0;top:0;pointer-events:none}
 #techLines path{fill:none;stroke:rgba(241,228,200,.2);stroke-width:2.200;stroke-linejoin:round;stroke-linecap:round}
 #techLines path.open{stroke:rgba(233,220,187,.75)}#techLines path.known{stroke:#a8873c;stroke-width:2.600}
-#techCanvas.focus #techLines path{opacity:.25}#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.2}
+
 .tera{position:absolute;top:8px;text-align:left;color:var(--ink-dim);border-bottom:1px solid rgba(241,228,200,.16);padding-bottom:3px}
 .lgl{display:inline-flex;align-items:center;gap:5px;font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--side)}.lgl::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--side)}
 .tnode{position:absolute;display:flex;align-items:stretch;gap:0;text-align:left;padding:0;background:#2a2622;border:1px solid rgba(241,228,200,.14);border-radius:30px 7px 7px 30px;color:var(--ink-faint);overflow:hidden;contain:layout paint}
@@ -375,7 +375,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 #techCanvas.focus .tnode{opacity:.28;filter:saturate(.6)}#techCanvas.focus .tnode.hl{opacity:1;filter:none;box-shadow:0 0 0 1px rgba(255,207,134,.55)}
 #techCanvas.focus .tnode.hl.locked,#techCanvas.focus .tnode.hl.short,#techCanvas.focus .tnode.hl.can{outline:1px dashed var(--amber-hi);outline-offset:2px}
 #techCanvas.focus .tnode.hov{box-shadow:0 0 0 2px var(--amber-hi),0 0 22px rgba(255,207,134,.5);outline:0}
-#techCanvas.focus #techLines path{opacity:.07}#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.4;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
+
 .tnode:hover{filter:none}
 .ri{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2.5px}
 .cost::before{display:none}.cost .ri{width:13px;height:13px;margin-right:2px}
@@ -462,7 +462,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #techDetail .td3 small{font-size:13px;color:var(--ink-faint);line-height:1.25}
 @media(max-width:900px){#techDetail{grid-template-columns:1fr;height:auto}#techDetail .td2,#techDetail .td3{padding-left:0;border-left:0}}
 #techLines path{stroke-width:2;opacity:0}
-#techCanvas.focus #techLines path{opacity:.05}#techCanvas.focus #techLines path.far{opacity:0}
+
 #techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.6;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
 #techCanvas.focus #techLines path.hl.wait{stroke:#8fd0ff;filter:drop-shadow(0 0 4px rgba(143,208,255,.6))}
 #techCanvas.focus .tnode.hl.wait{box-shadow:0 0 0 1px rgba(143,208,255,.7);outline:1px dashed #8fd0ff;outline-offset:2px}
