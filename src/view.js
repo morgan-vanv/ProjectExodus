@@ -59,6 +59,9 @@
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18',
     reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3',
     rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
+    tunnel: 'M3 20h18M5 20v-7a7 7 0 0 1 14 0v7M9 20v-6a3 3 0 0 1 6 0v6',
+    crane: 'M6 21V4M3 21h6M6 4h14M6 4l5 4M17 4v7M15.500 11h3v3h-3ZM6 9l4-5',
+    mill: 'M12 21V10M8 21h8M12 10 5 4M12 10l7-6M12 10l-7 5M12 10l7 5M9.500 21l1-6h3l1 6',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13',
     bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4',
     cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
@@ -853,6 +856,20 @@
         d.add(g);
         for (const x of [-0.14, 0.14]) part(g, 'box', 0x2f2b28, 0.035, 0.035, arm.len, x, 0.05, arm.len / 2);
         for (const z of [0.3, 0.62, 0.94]) part(g, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, arm.len * z);
+        if (t.terrain === 'peak' && arm.len > 0.5) {
+          // a tunnel mouth where the track leaves the mountain: stone jambs, a lintel, and the dark behind them
+          for (const x of [-0.27, 0.27]) part(g, 'box', 0x8f8a78, 0.08, 0.4, 0.14, x, 0.2, arm.len - 0.1);
+          part(g, 'box', 0x8f8a78, 0.62, 0.09, 0.14, 0, 0.44, arm.len - 0.1);
+          part(g, 'box', 0x15120f, 0.46, 0.38, 0.06, 0, 0.2, arm.len - 0.16);
+        }
+      }
+    }
+    if (t.spring && !t.b && !t.flooded) {
+      part(d, 'cyl', 0x8f8a78, 0.2, 0.05, 0.2, 0.3, 0.025, 0.3).castShadow = false;
+      part(d, 'cyl', 0x58b4e0, 0.15, 0.06, 0.15, 0.3, 0.03, 0.3).castShadow = false;
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + hash(t, 7);
+        part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
       }
     }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
@@ -1313,6 +1330,29 @@
       v.spin.position.set(-0.36, 0.2, 0.1);
       g.add(v.spin);
       part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+    } else if (ty === 'crane') {
+      // a mast on a footing, a long jib, and a load hanging from it
+      part(g, 'box', 0x77736d, 0.36, 0.1, 0.36, -0.2, 0.05, 0);
+      part(g, 'box', 0xd0a23c, 0.07, 0.95, 0.07, -0.2, 0.55, 0);
+      part(g, 'box', 0xd0a23c, 0.8, 0.06, 0.06, 0.12, 1.0, 0);
+      part(g, 'box', 0x55524c, 0.16, 0.12, 0.12, -0.5, 1.0, 0);
+      part(g, 'box', 0x2f2b28, 0.015, 0.45, 0.015, 0.42, 0.77, 0);
+      part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.5, 0);
+      part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, -0.2, 0.18, 0.3);
+    } else if (ty === 'mill') {
+      // a round tower with a cap, and four sails that turn while it has a crew
+      part(g, 'cyl', 0xdccdb0, 0.24, 0.5, 0.24, 0, 0.25, 0);
+      part(g, 'cone', 0x94482f, 0.27, 0.2, 0.27, 0, 0.6, 0);
+      part(g, 'box', 0x6b4a2e, 0.1, 0.14, 0.04, 0, 0.09, 0.24);
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.5, 0.27);
+      g.add(v.spin);
+      for (let i = 0; i < 4; i++) {
+        const h = new THREE.Group();
+        h.rotation.z = (i * Math.PI) / 2;
+        part(h, 'box', 0xf2ede2, 0.09, 0.34, 0.015, 0, 0.2, 0);
+        v.spin.add(h);
+      }
     } else if (ty === 'station') {
       part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
       part(g, 'box', 0xd9c9a3, 0.5, 0.26, 0.3, -0.16, 0.2, 0.06);
@@ -2967,9 +3007,9 @@
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   const CATS = {
-    Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'station'],
-    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'plantation', 'grove', 'umine', 'drill'],
+    Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
+    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'tunnel', 'station'],
+    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'drill'],
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'pit', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc'],
@@ -3701,6 +3741,14 @@
               ? 'No fuel to light the hall. It does no good until there is some.'
               : `Shut.${short}`;
       }
+      case 'crane':
+        return b.out > 0
+          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
+          : `Standing idle. It lifts nothing without a crew.${short}`;
+      case 'mill':
+        return b.out > 0
+          ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
+          : `Not milling. It lifts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
@@ -3824,8 +3872,10 @@
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
+    if (t.spring && !t.flooded)
+      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a canal to start a stream from it. Build on it and it is capped for good.</p>`;
     if (t.rail && !t.flooded && !t.b)
-      h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
+      h += `<p class="good">${t.terrain === 'peak' ? 'A tunnel.' : 'Track.'} It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
     else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t))
       h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
@@ -4998,7 +5048,7 @@
     else if (LW[tool]) {
       const ok = S.canWork(st, tool, hover);
       h =
-        `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` +
+        `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
         (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
     } else if (hover.b && hover.b.type === tool) {
       const ok = S.canUpgrade(st, hover);

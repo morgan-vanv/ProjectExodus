@@ -157,14 +157,14 @@
       name: 'Oil-fired plant',
       foul: [0.45, 2],
       warm: 0.024,
-      fire: { p: 20, f: 0.12 },
+      fire: { p: 40, f: 0.12 },
       source: true,
       short: 'Oil plant',
       cost: { steel: 180, stone: 60 },
       jobs: 4,
       on: LAND,
       tech: 'oilpower',
-      blurb: 'Burns fuel for twenty power a level. Nothing else heats the world as fast.',
+      blurb: 'Burns fuel for forty power a level. Nothing else heats the world as fast.',
     },
     reactor: {
       name: 'Reactor',
@@ -208,11 +208,11 @@
       cost: { timber: 60 },
       jobs: 2,
       out: 'timber',
-      cool: 0.0005,
+      cool: 0,
       on: ['meadow', 'barren'],
       tech: 'forestry',
       blurb:
-        'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest, and it cools the world like half a stand of forest for each level.',
+        'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest. It is a crop, not a forest: it does not cool the world.',
     },
     grove: {
       name: 'Engineered grove',
@@ -246,6 +246,26 @@
       tech: 'sawmills',
       blurb:
         'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +100% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A storehouse carries this to the sites around the storehouse too.',
+    },
+    crane: {
+      name: 'Crane',
+      cost: { timber: 60, steel: 40 },
+      jobs: 3,
+      service: true,
+      on: LAND,
+      tech: 'construction',
+      blurb:
+        'Lifts nothing out of the ground itself. While it has a crew, each mine, quarry, uranium mine or deep drill it touches makes +100% for each level of the crane, and a smelter it touches makes +25%.',
+    },
+    mill: {
+      name: 'Mill',
+      cost: { timber: 90 },
+      jobs: 3,
+      service: true,
+      on: LAND,
+      tech: 'rotation',
+      blurb:
+        'Grows nothing itself. While it has a crew, each farm or pasture it touches makes +50% food for each level of the mill, and a biofuel still it touches makes +25%.',
     },
     wheel: {
       name: 'Water wheel',
@@ -417,7 +437,7 @@
       jobs: 10,
       need: 2,
       out: 'fuel',
-      inp: { oil: 0.3 },
+      inp: { oil: 1 },
       on: LAND,
       tech: 'drilling',
       blurb: 'Cracks crude oil into fuel, faster than anything else. Among the dirtiest things you can build.',
@@ -573,6 +593,8 @@
     'station',
     'pub',
     'sawmill',
+    'crane',
+    'mill',
     'greenhouse',
     'substation',
     'tidal',
@@ -644,6 +666,18 @@
   const DECK = typesWith('deck'); // a land site that can also stand on an offshore platform (the oil rig stands only there)
   const FIRE = tableOf('fire'); // engines that burn fuel: power a level, fuel a second a level
   const FOULS = tableOf('foul'); // what a working site fouls: [how badly its own tile, at level 1; how many tiles around it]
+  // Sites that make nothing themselves and lift a whole kind of work around them: what each lifts, by how much a level, and the one site that gains a quarter beside it.
+  const CATALYST = {
+    sawmill: {
+      lifts: ['camp', 'plantation', 'grove'],
+      pct: 100,
+      what: 'timber site',
+      none: 'foresters camp, plantation or grove',
+      side: 'kiln',
+    },
+    crane: { lifts: ['mine', 'quarry', 'umine', 'drill'], pct: 100, what: 'digging site', none: 'mine, quarry or drill', side: 'smelter' },
+    mill: { lifts: ['farm', 'pasture'], pct: 50, what: 'farm or pasture', none: 'farm or pasture', side: 'still' },
+  };
   const PUB = { food: 30 / 60, lift: 75, mood: 0.1, moodMax: 0.4 };
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
@@ -662,6 +696,8 @@
     'greenhouse',
     'pub',
     'sawmill',
+    'crane',
+    'mill',
     'well',
     'rig',
     'burner',
@@ -704,6 +740,7 @@
   const WOOD = 120,
     FELL = 0.75,
     GROW = 0.001,
+    SAPLING = 1 / 3, // a stand thinner than this is saplings: it grows at half the pace
     WALL = 1.2;
   const CROWD = 1.25;
   // Who likes whom. [a, b, percent a level, what a says, what b says]. A missing last entry means only a gains.
@@ -729,6 +766,14 @@
     ['well', 'refinery', 33, 'piped straight to the refinery', 'crude piped straight in'],
     ['bore', 'cryo', 33, 'piped straight to the plant', 'helium piped straight in'],
     ['kiln', 'sawmill', 25, 'offcuts from a working sawmill'],
+    ['mine', 'crane', 100, 'a working crane'],
+    ['quarry', 'crane', 100, 'a working crane'],
+    ['umine', 'crane', 100, 'a working crane'],
+    ['drill', 'crane', 100, 'a working crane'],
+    ['smelter', 'crane', 25, 'ore hoisted straight in by a working crane'],
+    ['farm', 'mill', 50, 'a working mill'],
+    ['pasture', 'mill', 50, 'a working mill'],
+    ['still', 'mill', 25, 'chaff from a working mill'],
     ['smelter', 'kiln', 25, 'fuel made next door', 'a smelter to feed'],
     ['smelter', 'pit', 25, 'fuel dug next door', 'a smelter to feed'],
     ['factory', 'lab', 33, 'a lab next door', 'instruments from the works'],
@@ -753,7 +798,7 @@
   const FAMILIES = {
     fields: {
       name: 'Fields',
-      types: ['farm', 'pasture', 'greenhouse'],
+      types: ['farm', 'pasture', 'greenhouse', 'mill'],
       tiers: [
         { name: 'Breadbasket', perk: 'its soil never tires' },
         { name: 'Granary', perk: 'the colony can store 300 more food' },
@@ -777,7 +822,7 @@
     },
     metal: {
       name: 'Metal',
-      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory'],
+      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory', 'crane'],
       tiers: [
         { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
         { name: 'Foundry', perk: 'it fouls the ground half as much' },
@@ -838,6 +883,7 @@
   const MAXLVL = 3,
     UP_GROWTH = 2,
     WIDE_GROWTH = 1.1,
+    OIL = { well: 0.6, rig: 1.2, fuel: 2.5 }, // crude a second from a well and from a rig, a level; fuel a second from a refinery, a level, which takes 1 crude a second. The dirtiest fuel is the richest by far.
     STORE_BY = [150, 400, 1000]; // what one storehouse, warehouse or logistics hub adds to the room for every stock. With nothing built, a stock holds 150.
 
   const BRANCHES = { industry: 'Industry', ecology: 'Ecology', society: 'Society', space: 'Space' };
@@ -1145,7 +1191,7 @@
       pre: ['replant', 'sawmills'],
       cost: { know: 100, timber: 60 },
       time: 16,
-      blurb: 'Unlocks the tree plantation: timber without felling, and cooling with it.',
+      blurb: 'Unlocks the tree plantation: timber without felling.',
     },
     biotech: {
       name: 'Biotechnology',
@@ -1677,9 +1723,9 @@
         },
         {
           label: 'Let the forest thicken',
-          note: 'Every stand on the island grows by a fifth, and saplings by more.',
+          note: 'Every stand on the island grows by a fifth of what it has. Saplings gain little.',
           run(st) {
-            for (const t of st.list) if (liveForest(t)) t.stand = Math.min(1, t.stand + (t.stand < 0.5 ? 0.35 : 0.2));
+            for (const t of st.list) if (liveForest(t)) t.stand = Math.min(1, t.stand * 1.2); // a fifth of what is there: it does little for saplings
           },
         },
         {
@@ -1851,11 +1897,11 @@
             addBuff(st, 'Surveyed ground', 120, { mine: 1.25 });
             give(st, 'know', sc(st, 15));
             const spot = st.rnd() < 0.5 ? springSpot(st, t) : null;
-            if (spot && makePond(st, spot))
+            if (spot && markSpring(st, spot))
               st.events.push({
                 type: 'note',
                 kind: 'good',
-                text: 'The survey struck a spring. There is fresh water where there was none.',
+                text: 'The survey struck a spring. Dig a pond or a canal there to bring the water up, or leave it be.',
               });
           },
         },
@@ -2397,7 +2443,7 @@
     },
   };
 
-  const PLANT_COST = 10,
+  const PLANT_COST = 20,
     TIP1 = 30,
     TIP2 = 60,
     COLLAPSE = 80,
@@ -2690,6 +2736,7 @@
           down: -1,
           levee: 0,
           canal: false,
+          spring: false,
         };
         const e = ring <= edge ? height(x, z) + (rnd() - 0.5) * 1.3 : -9;
         if (e >= 0.5) {
@@ -3007,6 +3054,7 @@
       status: 'ok',
     };
     tile.b = b;
+    tile.spring = false; // built over, a spring is capped for good
     st.bld.push(b);
     if (type === 'pad') st.pad = b;
     return b;
@@ -3191,7 +3239,7 @@
       if (st.fx.fishrun) mult *= 2;
       if (st.fx.redtide && tier < 1) mult *= 0.5;
     } else if (type === 'well' || type === 'rig') {
-      val = tile.feat === 'oil' && tile.ore > 0 ? (type === 'rig' ? 0.6 : 0.35) * level : 0;
+      val = tile.feat === 'oil' && tile.ore > 0 ? (type === 'rig' ? OIL.rig : OIL.well) * level : 0;
       pips.push(val ? { good: tile.ore > 200, text: `${Math.round(tile.ore)} crude left here` } : { good: false, text: 'no oil here' });
     } else if (type === 'camp') {
       // every stand in reach is worked; the three best count in full and the rest for half. More crews work them all harder.
@@ -3231,7 +3279,7 @@
     } else if (type === 'factory') {
       val = 0.2 * level;
     } else if (type === 'refinery') {
-      val = 0.5 * level;
+      val = OIL.fuel * level;
     } else if (type === 'still') {
       val = 0.08 * level;
     } else if (type === 'quarry') {
@@ -3439,26 +3487,27 @@
         text: `eats ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and burns ${Math.round(P.fuel * 60)} fuel` : ''}`,
       });
       for (const n of crews.concat(homes)) links.push({ i: n.i, good: true });
-    } else if (type === 'sawmill') {
+    } else if (CATALYST[type]) {
+      const C = CATALYST[type];
       val = 0;
       // everything it lifts: what it touches, and what a storehouse or its cluster carries it to
       const reach = new Map();
       for (const n of ns) if (n && n.b && !n.flooded) reach.set(n, 1);
       for (const [f, w] of wt) if (!reach.has(f)) reach.set(f, w);
-      const wood = [...reach.keys()].filter(n => ['camp', 'plantation', 'grove'].includes(n.b.type)),
-        kilns = [...reach.keys()].filter(n => n.b.type === 'kiln');
+      const wood = [...reach.keys()].filter(n => C.lifts.includes(n.b.type)),
+        kilns = [...reach.keys()].filter(n => n.b.type === C.side);
       const far = wood.filter(n => !ns.includes(n)).length;
-      const idle = tile.b && tile.b.type === 'sawmill' && !(tile.b.out > 0);
+      const idle = tile.b && tile.b.type === type && !(tile.b.out > 0);
       if (wood.length)
         pips.push({
           good: !idle,
-          text: `${idle ? 'would lift' : 'lifts'} ${wood.length} timber site${wood.length > 1 ? 's' : ''} by ${100 * level}%${far ? ` (${far === wood.length ? 'all' : far} through a storehouse or its cluster${wood.some(n => reach.get(n) < 1) ? ', some at half strength' : ''})` : ''}`,
+          text: `${idle ? 'would lift' : 'lifts'} ${wood.length} ${C.what}${wood.length > 1 ? 's' : ''} by ${C.pct * level}%${far ? ` (${far === wood.length ? 'all' : far} through a storehouse or its cluster${wood.some(n => reach.get(n) < 1) ? ', some at half strength' : ''})` : ''}`,
         });
-      else pips.push({ good: false, hint: true, text: 'no foresters camp, plantation or grove in reach yet' });
+      else pips.push({ good: false, hint: true, text: `no ${C.none} in reach yet` });
       if (kilns.length)
         pips.push({
           good: !idle,
-          text: `${kilns.length} kiln${kilns.length > 1 ? 's' : ''} ${idle ? 'would get' : 'get'}${kilns.length > 1 ? '' : 's'} its offcuts: +25% fuel`,
+          text: `${kilns.length} ${DEFS[C.side].name.toLowerCase()}${kilns.length > 1 ? 's' : ''} ${idle ? 'would make' : 'make'}${kilns.length > 1 || idle ? '' : 's'} +25% beside it`,
         });
       if (idle) pips.push({ good: false, text: 'no crew: it lifts nothing until it has one' });
       for (const n of wood.concat(kilns)) links.push({ i: n.i, good: true });
@@ -3682,6 +3731,7 @@
     }
     const kf = knownFeat(st, tile),
       digs = { coal: 'pit', oil: type === 'rig' ? 'rig' : 'well', vein: 'mine' }[kf];
+    if (tile.spring && !tile.b) pips.push({ good: false, text: 'stands on a spring: building here caps it for good' });
     if (digs && type !== digs)
       pips.push({
         good: false,
@@ -4150,6 +4200,14 @@
       cost: { timber: 30, stone: 30 },
       blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river, a canal or a pond within three tiles.',
     },
+    tunnel: {
+      name: 'Bore a tunnel',
+      short: 'Tunnel',
+      tech: 'rail',
+      kind: 'engineering',
+      cost: { steel: 60, fuel: 40 },
+      blurb: 'Track through a peak, where none can be laid. It carries on from track like any other tile of it, and the peak stays a peak.',
+    },
     pond: {
       name: 'Dig a pond',
       short: 'Pond',
@@ -4169,22 +4227,33 @@
         'Cuts high ground down a step, for its stone. A hill becomes bare, dry ground (80 stone), and loses whatever ore was in it; irrigate it to grow on it. With Automation, a peak becomes a hill you can build on (120 stone). The world warms a little.',
     },
   };
+  // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
+  const workCost = (st, id, t) => (id === 'pond' && t && t.spring ? scale(LANDWORK.pond.cost, 1 / 3) : LANDWORK[id].cost);
   function canWork(st, id, t) {
     const L = LANDWORK[id],
       no = why => ({ ok: false, why });
     if (!L) return no('Unknown');
+    const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
       if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
       if (!nbrs(st, t).some(n => n && !n.flooded && n.terrain !== 'sea')) return no('Needs shallows beside dry land');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'reclaim') {
       if (!t || t.terrain !== 'marsh' || t.flooded) return no('Needs a marsh');
       if (t.settle > 0) return no('Already settling');
       if (!grownMarsh(t)) return no('The marsh has not taken hold yet');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'tunnel') {
+      if (!t || t.terrain !== 'peak' || t.flooded) return no('Only a peak needs a tunnel. Lay track on open ground');
+      if (t.rail) return no('Track runs here already');
+      if (!nbrs(st, t).some(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'storehouse' || n.b.type === 'station')))))
+        return no('A tunnel starts at a storehouse or a station, or carries on from track');
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'rail') {
@@ -4194,14 +4263,14 @@
         return no('Needs meadow, bare ground or hill');
       if (!nbrs(st, t).some(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'storehouse' || n.b.type === 'station')))))
         return no('Track starts at a storehouse or a station, or carries on from track');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'platform') {
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
       if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil')) return no('Something is here already');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'remediate') {
@@ -4211,19 +4280,19 @@
       if (t.heal > 0) return no('Already being cleaned');
       if (t.poll <= (t.scar ? POLLUTE.scarFloor + 0.02 : 0.08))
         return no(t.scar ? 'Scarred ground comes back no further than this' : 'This ground is clean enough');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'kelp') {
       if (!t || t.terrain !== 'sea') return no('Needs open sea');
       if (t.feat || t.b || t.kelp || t.platform) return no('Something is here already');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (id === 'reef') {
       if (!t || t.terrain !== 'sea') return no('Needs open sea');
       if (t.feat || t.b || t.kelp || t.platform) return no('Something is here already');
-      const short = missing(st, L.cost);
+      const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
     if (!t || t.flooded || t.terrain === 'sea') return no('Under water');
@@ -4247,8 +4316,8 @@
       if (t.terrain === 'peak' || t.terrain === 'hill' || t.elev >= 4) return no('High enough already');
     } else if (id === 'canal') {
       if (t.b || t.river || kf || t.levee || !(open || t.terrain === 'forest')) return no('Needs open ground');
-      if (!nbrs(st, t).some(n => fresh(n) && !n.flooded && n.elev >= t.elev))
-        return no('Needs river or pond beside it, no lower than this ground');
+      if (!t.spring && !nbrs(st, t).some(n => fresh(n) && !n.flooded && n.elev >= t.elev))
+        return no('Needs river or pond beside it, no lower than this ground, or a spring under it');
     } else if (id === 'irrigate') {
       if (t.terrain !== 'barren' || t.b || t.river) return no('Only bare, dry ground can be irrigated');
       if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river, a canal or a pond within ${WATER_REACH} tiles`);
@@ -4262,12 +4331,13 @@
       if (t.feat === 'helium') return no('This peak is hollow and hisses when struck. It cannot be levelled');
       if (t.feat === 'uranium') return no('There is something under this peak worth more than the stone');
     }
-    const why = missing(st, L.cost);
+    const why = missing(st, cost);
     return why ? no(why) : { ok: true };
   }
   function work(st, id, t) {
     if (!canWork(st, id, t).ok) return false;
-    pay(st, LANDWORK[id].cost);
+    pay(st, workCost(st, id, t));
+    if (id === 'pond' || id === 'canal') t.spring = false; // tapped
     if (id === 'plant') {
       t.terrain = 'forest';
       t.stand = 0.05;
@@ -4285,8 +4355,8 @@
       t.settle = 0;
     } else if (id === 'reclaim') {
       t.settle = SETTLE;
-    } else if (id === 'rail') {
-      t.rail = true;
+    } else if (id === 'rail' || id === 'tunnel') {
+      t.rail = true; // a tunnel is track through a peak
       st.netMemo = null;
     } else if (id === 'remediate') {
       t.heal = HEAL_TIME;
@@ -5098,7 +5168,8 @@
             t.terrain = 'barren';
             st.events.push({ type: 'dieback', tile: t });
           }
-        } else if (!t.worked && t.burn <= 0 && t.stand < 1) t.stand = Math.min(1, t.stand + GROW * (1 - t.poll) * dt);
+        } else if (!t.worked && t.burn <= 0 && t.stand < 1)
+          t.stand = Math.min(1, t.stand + GROW * (t.stand < SAPLING ? 0.5 : 1) * (1 - t.poll) * dt); // saplings are slow to take
       }
       if (t.terrain === 'marsh' && !t.flooded) {
         if (t.settle > 0) {
@@ -5332,6 +5403,13 @@
     st.events.push({ type: 'redraw', tile: t, pulse: true });
     return true;
   }
+  // A spring is a place where water can be had, and nothing more until it is tapped: the tile stays what it was.
+  function markSpring(st, t) {
+    if (!t || t.b || isWet(t) || t.river || t.spring) return false;
+    t.spring = true;
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    return true;
+  }
   const springSpot = (st, near) =>
     st.list
       .filter(
@@ -5341,6 +5419,7 @@
           !t.river &&
           !t.feat &&
           !t.rail &&
+          !t.spring &&
           (t.terrain === 'meadow' || t.terrain === 'barren') &&
           !nbrs(st, t).some(n => fresh(n)),
       )
@@ -6162,6 +6241,7 @@
       down: t.down,
       levee: t.levee,
       canal: t.canal,
+      spring: t.spring,
       from: t.from,
       ring: t.ring,
     }));
@@ -6284,6 +6364,10 @@
     kelpHealth,
     caughtAt,
     makePond,
+    markSpring,
+    workCost,
+    CATALYST,
+    OIL,
     plumeOf,
     CROWD,
     ERAS,

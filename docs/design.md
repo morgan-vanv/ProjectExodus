@@ -177,3 +177,12 @@ With a building selected, every tile it could stand on shows what the site would
 - `node tools/fuzz.js` plays every map at random from a seed and prints a fingerprint of each final state. Run it before and after a refactor: the same fingerprints mean the same game.
 - `npm run format` formats the source with Prettier. Run it before committing.
 - Pushing to `main` runs the rules test, then builds and deploys.
+
+## Added in the December balance pass
+
+- **Oil pays for its risk.** A well pumps 36 crude a minute a level and a rig 72. A refinery takes 60 crude and makes 150 fuel a minute a level. The oil power plant gives 40 power a level. Fouling, warming and spills are unchanged; the clean sources are unchanged.
+- **Catalysts.** Like the sawmill, the **crane** (Construction) and the **mill** (Crop rotation) make nothing themselves. With a crew, a crane lifts each mine, quarry, uranium mine and deep drill it touches by 100% a level, and a smelter by 25%; a mill lifts each farm and pasture by 50% a level, and a biofuel still by 25%. They belong to Metal and Fields. One table, `CATALYST`, holds all three.
+- **Tunnels.** Bore a tunnel (Rail; 60 steel, 40 fuel) lays track through a peak. It follows the rules of track, and the peak stays a peak.
+- **Springs.** A survey can find a spring. It marks the tile and changes nothing. A pond dug on it costs a third; a canal can be dug on it with no water beside it and becomes the head of a stream. Built over, it is capped for good.
+- **Trees.** Planting costs 20 timber. A stand under a third grown is saplings and grows at half pace. The harvest-festival choice that thickens the forest adds a fifth of what each stand has. A plantation does not cool the world; a grove does.
+

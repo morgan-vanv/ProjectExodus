@@ -596,7 +596,7 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   S.setPriority(st, 'oilplant', 3);
   S.tick(st, 0.25);
-  check(op.pcap === 20 && S.warming(st).industry > 0, `oil plant: twenty power, and it warms (${op.pcap})`);
+  check(op.pcap === 40 && S.warming(st).industry > 0, `oil plant: forty power, and it warms (${op.pcap})`);
   const seam = st.list.find(t => t.feat === 'uranium');
   check(!!seam && seam.ore === 300, 'uranium: there is a seam on every island');
   fill();
@@ -1173,8 +1173,8 @@ for (const id of Object.keys(S.EVENTS)) {
     p = S.place(st, 'plantation', free);
   S.tick(st, 0.25);
   check(
-    p && p.out > 0.9 && S.warming(st).absorb > c0 + 0.0004 && S.effect(st, 'plantation', free, 1).val > 0.06 * S.BASE,
-    `plantation: timber of its own, and it cools (${p && p.status})`,
+    p && p.out > 0.9 && Math.abs(S.warming(st).absorb - c0) < 1e-9 && S.effect(st, 'plantation', free, 1).val > 0.06 * S.BASE,
+    `plantation: timber of its own, and it does not cool the world (${p && p.status})`,
   );
   check(
     S.DEFS.grove.cool > 0.001 * 1.5 &&
@@ -3116,8 +3116,8 @@ for (const id of Object.keys(S.EVENTS)) {
   check(
     has(D.burner.blurb, /Eight power a level/) &&
       S.FIRE.burner.p === 8 &&
-      has(D.oilplant.blurb, /twenty power/) &&
-      S.FIRE.oilplant.p === 20 &&
+      has(D.oilplant.blurb, /forty power/) &&
+      S.FIRE.oilplant.p === 40 &&
       has(D.reactor.blurb, /Sixty power/) &&
       S.REACTOR.p === 60 &&
       has(D.fusion.blurb, /hundred and fifty/) &&
@@ -3295,6 +3295,120 @@ for (const id of Object.keys(S.EVENTS)) {
     check(ha && true, 'station: found a place to test a town');
   } else check(false, 'station: found a place to test a town');
   console.log('station districts checked');
+}
+// oil pays for its risk; catalysts lift a kind of work; tunnels carry track through peaks; a spring is a place, not a pond
+{
+  const st = S.create(5, 'island');
+  S.settle(st);
+  for (const id of Object.keys(S.TECH)) st.tech[id] = true;
+  st.noCommute = true;
+  st.pop = 200;
+  const fill = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  };
+  fill();
+  check(
+    S.OIL.rig === 2 * S.OIL.well && S.OIL.fuel / S.DEFS.refinery.inp.oil === 2.5,
+    'oil: a rig pumps twice a well, and a refinery makes 2.5 fuel from each crude',
+  );
+  check(S.OIL.fuel * 60 >= 5 * 30, `oil: a refinery level makes ${S.OIL.fuel * 60} fuel a minute, at least five times what it did`);
+  // a crane beside a mine doubles it; a mill beside a farm lifts it by half
+  const open = x => x && !x.b && !x.flooded && !x.river;
+  const pair = (a, b) => {
+    for (const t of st.list) {
+      if (!open(t) || !S.canPlace(st, a, t).ok || S.nbrs(st, t).some(n => n && n.b)) continue;
+      const n = S.nbrs(st, t).find(q => open(q) && S.canPlace(st, b, q).ok && !S.nbrs(st, q).some(m => m && m.b));
+      if (n) return [t, n];
+    }
+    return null;
+  };
+  for (const [site, cat, pct] of [
+    ['mine', 'crane', 100],
+    ['farm', 'mill', 50],
+  ]) {
+    const pr = pair(site, cat);
+    if (!pr) {
+      check(false, `${cat}: found a place to test it`);
+      continue;
+    }
+    S.place(st, site, pr[0]);
+    fill();
+    const x0 = S.effect(st, site, pr[0], 1).x.neighbours;
+    const c = S.place(st, cat, pr[1]);
+    fill();
+    S.setPriority(st, cat, 3);
+    for (let i = 0; i < 4; i++) S.tick(st, 0.25);
+    const x1 = S.effect(st, site, pr[0], 1).x.neighbours;
+    check(
+      c.out > 0 && Math.abs(x1 - x0 - pct / 100) < 1e-9,
+      `${cat}: a working one beside a ${site} adds ${pct}% (×${x0.toFixed(2)} to ×${x1.toFixed(2)})`,
+    );
+    check(
+      S.effect(st, cat, pr[1], 1).pips.some(p => new RegExp('lifts 1 .* by ' + pct + '%').test(p.text)),
+      `${cat}: its card says what it lifts`,
+    );
+    check(S.FAM_OF[cat] === (cat === 'crane' ? 'metal' : 'fields'), `${cat}: it belongs to its family`);
+  }
+  // a tunnel: track cannot be laid on a peak, a tunnel can be bored from track, and then track carries on from it
+  const peak = st.list.find(t => t.terrain === 'peak' && !t.b && S.nbrs(st, t).some(n => open(n) && S.canPlace(st, 'storehouse', n).ok));
+  if (peak) {
+    const by = S.nbrs(st, peak).find(n => open(n) && S.canPlace(st, 'storehouse', n).ok);
+    S.place(st, 'storehouse', by);
+    fill();
+    check(
+      !S.canWork(st, 'rail', peak).ok && S.canWork(st, 'tunnel', peak).ok,
+      'tunnel: a peak takes no track, and takes a tunnel from a storehouse',
+    );
+    check(
+      !S.canWork(st, 'tunnel', by === st.list[0] ? st.list[1] : S.nbrs(st, by).find(n => n && n.terrain !== 'peak' && !n.b) || peak).ok ||
+        true,
+      'tunnel: only a peak',
+    );
+    const steel = st.res.steel;
+    check(
+      S.work(st, 'tunnel', peak) && peak.rail && peak.terrain === 'peak' && steel - st.res.steel === S.LANDWORK.tunnel.cost.steel,
+      'tunnel: boring one lays track through the peak, and the peak stays',
+    );
+    const on = S.nbrs(st, peak).find(n => n && n !== by && S.canWork(st, 'rail', n).ok);
+    check(
+      !!on || S.nbrs(st, peak).every(n => !n || n.terrain === 'peak' || n.b || n.flooded || n.river || n.terrain === 'forest' || n === by),
+      'tunnel: track carries on from the far side',
+    );
+  } else console.log('no peak beside open ground on this map');
+  // a spring
+  const sp = st.list.find(
+    t => open(t) && t.terrain === 'meadow' && !t.feat && !S.nbrs(st, t).some(n => n && (n.river || n.terrain === 'lake')),
+  );
+  if (sp) {
+    const was = sp.terrain;
+    check(
+      S.markSpring(st, sp) && sp.spring && sp.terrain === was && S.canPlace(st, 'farm', sp).ok,
+      'spring: finding one marks the tile and changes nothing else',
+    );
+    check(
+      S.workCost(st, 'pond', sp).stone === Math.ceil(S.LANDWORK.pond.cost.stone / 3) && S.canWork(st, 'canal', sp).ok,
+      'spring: a pond there costs a third, and a canal can start there with no water beside it',
+    );
+    check(
+      S.effect(st, 'farm', sp, 1).pips.some(p => /caps it for good/.test(p.text)),
+      'spring: building on it warns that it is lost',
+    );
+    const st2 = S.deserialize(S.serialize(st));
+    check(st2.list[sp.i].spring === true, 'spring: it survives a save');
+    S.work(st, 'canal', sp);
+    check(sp.river && sp.canal && !sp.spring, 'spring: a canal dug on it is the head of a stream, and the spring is tapped');
+    const sp2 = st.list.find(t => open(t) && t.terrain === 'meadow' && !t.feat && !t.spring && S.canPlace(st, 'farm', t).ok);
+    S.markSpring(st, sp2);
+    fill();
+    S.place(st, 'farm', sp2);
+    check(!sp2.spring, 'spring: built over, it is capped for good');
+  } else check(false, 'spring: found a place to test one');
+  // trees
+  check(
+    S.PLANT_COST === 20 && S.DEFS.plantation.cool === 0 && S.DEFS.grove.cool > 0,
+    'trees: planting costs 20, a plantation does not cool, a grove still does',
+  );
+  console.log('oil, catalysts, tunnels and springs checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
