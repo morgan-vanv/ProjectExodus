@@ -1870,7 +1870,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(3, 'isle');
   S.settle(st);
   powerUp(st);
-  st.tech.tides = true;
+  st.tech.boats = true;
   st.tech.construction = true;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
@@ -1941,12 +1941,13 @@ for (const id of Object.keys(S.EVENTS)) {
       'sea oil: Oil drilling finds the oil on land and not under the sea',
     );
     st.tech.survey = true;
-    check(S.knownFeat(st, sea) === null, 'sea oil: Deep survey alone does not find it');
     st.tech.oilpower = true;
-    check(S.knownFeat(st, sea) === 'oil', 'sea oil: Deep survey and Oil power together find it');
+    check(S.knownFeat(st, sea) === null, 'sea oil: neither Deep survey nor Oil power finds it');
+    st.tech.offshore = true;
+    check(S.knownFeat(st, sea) === 'oil', 'sea oil: Offshore platforms, which can reach it, finds it');
     check(
-      /sea bed/.test(S.TECH.survey.blurb) && /sea bed/.test(S.TECH.oilpower.blurb) && !/sea/.test(S.TECH.drilling.blurb),
-      'words: the three projects say who finds which oil',
+      /sea bed/.test(S.TECH.offshore.blurb) && !/sea/.test(S.TECH.survey.blurb + S.TECH.oilpower.blurb + S.TECH.drilling.blurb),
+      'words: the projects say who finds which oil',
     );
   }
 }
@@ -2019,9 +2020,9 @@ for (const id of Object.keys(S.EVENTS)) {
     S.effect(st, 'smelter', spot, 1).pips.some(p => /crew works on fouled ground/.test(p.text)),
     'pollution: a site that fouls its own ground works the worse for it',
   );
-  st.tech.sanitation = true;
-  check(!S.effect(st, 'smelter', spot, 1).pips.some(p => /crew works on fouled ground/.test(p.text)), 'pollution: until Sanitation');
-  delete st.tech.sanitation;
+  st.tech.medicine = true;
+  check(!S.effect(st, 'smelter', spot, 1).pips.some(p => /crew works on fouled ground/.test(p.text)), 'pollution: until Medicine');
+  delete st.tech.medicine;
   const nb = ring(1)[0];
   if (nb) {
     const e = S.effect(st, 'lab', nb, 1),
@@ -2170,7 +2171,7 @@ for (const id of Object.keys(S.EVENTS)) {
       !D.turbine.foul,
     'pollution: digging fouls and does not warm; burning warms; refining fouls most',
   );
-  check(/no longer works the worse/.test(S.TECH.sanitation.blurb), 'words: Sanitation says what it does for crews');
+  check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
   console.log('pollution model checked');
 }
 // the score: points for what is made and stored, for people, and against what it cost the world; noted over time for the graph
@@ -3459,9 +3460,10 @@ for (const id of Object.keys(S.EVENTS)) {
   check(
     S.LANDWORK.canal.tech === 'waterworks' &&
       S.LANDWORK.pond.tech === 'waterworks' &&
-      S.LANDWORK.irrigate.tech === 'waterworks' &&
+      S.LANDWORK.reclaim.tech === 'waterworks' &&
+      S.LANDWORK.irrigate.tech === 'landcare' &&
       S.LANDWORK.levee.tech === 'earthworks',
-    'research: Waterworks moves water, Earthworks moves earth',
+    'research: Waterworks moves water, Earthworks moves earth, Land care waters the ground',
   );
   check(S.WALK.bonus === 50 && S.WALK.floor === undefined, 'commute: it is a bonus of 50%, and nothing is cut');
   console.log('playtest fixes checked');

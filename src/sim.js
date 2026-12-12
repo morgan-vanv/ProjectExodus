@@ -139,7 +139,7 @@
       cost: { timber: 100 },
       top: 1,
       on: ['water'],
-      tech: 'tides',
+      tech: 'boats',
       blurb:
         'Stands in the shallows and turns with the tide: steady power, no crew, no smoke. It gives most where open water meets dry land. If the coast moves inland it keeps turning, for much less. It cannot be raised a level.',
     },
@@ -933,14 +933,15 @@
       blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal pit.',
     },
     boats: {
-      name: 'Boatbuilding',
+      name: 'Seafaring',
       era: 1,
       side: 'society',
       row: 0,
       pre: ['carpentry'],
-      cost: { know: 50, timber: 40 },
+      cost: { know: 50, timber: 50 },
       time: 12,
-      blurb: 'Unlocks the fishing boat, which works the open sea and cannot be drowned.',
+      blurb:
+        'Unlocks the fishing boat, which works the open sea and cannot be drowned, and the tidal mill: steady power from the shallows, for as long as the coast stays where it is.',
     },
     replant: {
       name: 'Replanting',
@@ -987,7 +988,7 @@
       era: 2,
       side: 'society',
       row: 0,
-      pre: ['carpentry', 'smelting'],
+      pre: ['smelting', 'masonry'],
       cost: { know: 100, steel: 20 },
       time: 16,
       blurb: 'Sites can reach level 3.',
@@ -1000,7 +1001,7 @@
       pre: ['replant'],
       cost: { know: 100, timber: 40 },
       time: 16,
-      blurb: 'Terrace farms onto the hills.',
+      blurb: 'Terrace farms onto the hills, and irrigate bare, dry ground near water into meadow.',
     },
     biofuel: {
       name: 'Biofuel',
@@ -1040,7 +1041,7 @@
       pre: ['smelting', 'masonry'],
       cost: { know: 100, stone: 40, steel: 10 },
       time: 16,
-      blurb: 'Move earth: sea walls, raised ground, marsh filled in, and high ground cut down.',
+      blurb: 'Move earth: sea walls, raised ground, and high ground cut down.',
     },
     waterworks: {
       name: 'Waterworks',
@@ -1050,16 +1051,16 @@
       pre: ['masonry'],
       cost: { know: 100, stone: 40 },
       time: 16,
-      blurb: 'Move water: canals, ponds, and irrigation for dry ground. A spring can be tapped.',
+      blurb: 'Move water: canals and ponds, and marsh drained into open ground. A spring can be tapped.',
     },
     rocketry: {
       name: 'Rocketry',
-      era: 2,
+      era: 3,
       side: 'space',
-      row: 1,
-      pre: ['smelting'],
-      cost: { know: 100, steel: 40 },
-      time: 16,
+      row: 0,
+      pre: ['electronics', 'construction'],
+      cost: { know: 180, steel: 60 },
+      time: 20,
       blurb: 'Unlocks the launch pad and the hull.',
     },
     medicine: {
@@ -1070,17 +1071,8 @@
       pre: ['commons'],
       cost: { know: 100, food: 60 },
       time: 16,
-      blurb: 'Children arrive sooner when there is room and food.',
-    },
-    rewild: {
-      name: 'Rewilding',
-      era: 3,
-      side: 'ecology',
-      row: 0,
-      pre: ['landcare'],
-      cost: { know: 180, timber: 60, food: 40 },
-      time: 20,
-      blurb: 'Every forest cools the world half as much again.',
+      blurb:
+        'Children arrive sooner when there is room and food, and the crew of a site that fouls its own ground no longer works the worse for it.',
     },
     wind: {
       name: 'Wind power',
@@ -1110,37 +1102,36 @@
       pre: ['electronics', 'drilling'],
       cost: { know: 180, elec: 15, steel: 20 },
       time: 20,
-      blurb: 'Build a platform on open water. An oil rig, a wind turbine or a substation can stand on it.',
+      blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
     },
     propulsion: {
       name: 'Propulsion',
-      era: 3,
+      era: 4,
       side: 'space',
-      row: 0,
-      pre: ['electronics', 'rocketry'],
-      cost: { know: 180, elec: 20 },
-      time: 20,
+      row: 1,
+      pre: ['rocketry', 'substations'],
+      cost: { know: 300, elec: 30 },
+      time: 26,
       blurb: 'Unlocks the propulsion system.',
     },
     survey: {
       name: 'Deep survey',
       era: 3,
-      side: 'space',
-      row: 1,
-      pre: ['electronics', 'rocketry'],
+      side: 'industry',
+      row: 4,
+      pre: ['electronics', 'drilling'],
       cost: { know: 180, elec: 10 },
       time: 20,
-      blurb:
-        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. With Oil power, it finds the oil under the sea bed too.',
+      blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.',
     },
     lifesupport: {
       name: 'Life support',
-      era: 3,
+      era: 4,
       side: 'space',
       row: 2,
-      pre: ['electronics', 'rocketry'],
-      cost: { know: 180, elec: 30 },
-      time: 20,
+      pre: ['rocketry', 'greenhouses'],
+      cost: { know: 300, elec: 40 },
+      time: 26,
       blurb: 'Unlocks life support.',
     },
     arc: {
@@ -1168,7 +1159,7 @@
       era: 5,
       side: 'ecology',
       row: 0,
-      pre: ['climate'],
+      pre: ['climate', 'remediation'],
       cost: { know: 450, elec: 40, steel: 40 },
       time: 32,
       blurb: 'Unlocks the carbon capture plant: strong, steady cooling for a great deal of power.',
@@ -1234,16 +1225,6 @@
       time: 32,
       blurb: 'Unlocks the fusion reactor: the most power there is, on helium.',
     },
-    tides: {
-      name: 'Tide mills',
-      era: 1,
-      side: 'ecology',
-      row: 1,
-      pre: ['carpentry'],
-      cost: { know: 50, timber: 30 },
-      time: 12,
-      blurb: 'Unlocks the tidal mill: steady power from the shallows, for as long as the coast stays where it is.',
-    },
     dams: {
       name: 'Dams',
       era: 2,
@@ -1262,15 +1243,14 @@
       pre: ['drilling'],
       cost: { know: 180, steel: 30 },
       time: 20,
-      blurb:
-        'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier. With Deep survey, it finds the oil under the sea bed.',
+      blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier.',
     },
     reefs: {
       name: 'Reef building',
       era: 4,
       side: 'ecology',
       row: 2,
-      pre: ['pumps'],
+      pre: ['kelp', 'pumps'],
       cost: { know: 300, steel: 40 },
       time: 26,
       blurb: 'Sink a reef in open water. It becomes a shoal that stands warm seas twice as long as a wild one.',
@@ -1283,7 +1263,7 @@
       pre: ['dams', 'electronics'],
       cost: { know: 180, elec: 60, steel: 60 },
       time: 20,
-      blurb: 'Every dam gives twice the power.',
+      blurb: 'Everything the water turns gives twice the power: dams, water wheels and tidal mills.',
     },
     fission: {
       name: 'Fission',
@@ -1331,7 +1311,7 @@
       era: 4,
       side: 'ecology',
       row: 3,
-      pre: ['wind'],
+      pre: ['treatment'],
       cost: { know: 300, steel: 40 },
       time: 26,
       blurb: 'Taking a site down returns everything it cost, and the electronics works uses a quarter less steel.',
@@ -1425,7 +1405,7 @@
       era: 4,
       side: 'space',
       row: 0,
-      pre: ['propulsion', 'survey'],
+      pre: ['rocketry', 'survey'],
       cost: { know: 300, elec: 20, helium: 20 },
       time: 26,
       blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.',
@@ -1446,18 +1426,17 @@
       era: 3,
       side: 'society',
       row: 1,
-      pre: ['medicine', 'masonry'],
+      pre: ['medicine', 'waterworks'],
       cost: { know: 180, stone: 60 },
       time: 20,
-      blurb:
-        'Habitats no longer lose rooms to foul ground or to industry next door, and the crew of a site that fouls its own ground no longer works the worse for it.',
+      blurb: 'Habitats no longer lose rooms to foul ground or to industry next door.',
     },
     guilds: {
       name: 'Guilds',
       era: 3,
       side: 'society',
       row: 2,
-      pre: ['commons'],
+      pre: ['schooling'],
       cost: { know: 180, food: 80 },
       time: 20,
       blurb:
@@ -1475,22 +1454,23 @@
     },
     climate: {
       name: 'Climate science',
-      era: 4,
+      era: 3,
       side: 'ecology',
       row: 0,
-      pre: ['rewild', 'wind'],
-      cost: { know: 300, elec: 40 },
-      time: 26,
-      blurb: 'The gauge shows where the warming will stand in ten minutes. The way to carbon capture and cloud seeding.',
+      pre: ['landcare', 'schooling'],
+      cost: { know: 180, timber: 60, food: 40 },
+      time: 20,
+      blurb:
+        'Every forest cools the world half as much again, and the gauge shows where the warming will stand in ten minutes. The way to carbon capture and cloud seeding.',
     },
     kelp: {
       name: 'Kelp forests',
-      era: 4,
+      era: 3,
       side: 'ecology',
-      row: 1,
-      pre: ['pumps'],
-      cost: { know: 300, timber: 80 },
-      time: 26,
+      row: 5,
+      pre: ['boats', 'landcare'],
+      cost: { know: 180, timber: 80 },
+      time: 20,
       blurb:
         'Plant kelp on open sea. It cools like half a forest, takes no land, and lifts the boats beside it. It breaks down what fouls the water around it. A badly fouled or overheated ocean sickens it, and kills it in the end.',
     },
@@ -3009,7 +2989,7 @@
     return n ? p / n : 0;
   };
   const shoalWorth = n => (0.3 + 0.7 * n.stock) * (1 - Math.min(0.8, n.poll * 1.5));
-  const SEA_OIL = ['survey', 'oilpower']; // the oil under the sea bed is found only once both are known
+  const SEA_OIL = ['offshore']; // the oil under the sea bed is found by the project that can reach it
   const seaOil = t => !!t && t.feat === 'oil' && t.terrain === 'sea';
   const knownFeat = (st, t) =>
     !t || !t.feat
@@ -3186,10 +3166,10 @@
         pips.push({ good: false, text: `−${Math.round(p * 100)}% polluted ground` });
       }
     };
-    // Any other crew on fouled ground works less. A site that fouls its own ground suffers it too, until Sanitation.
+    // Any other crew on fouled ground works less. A site that fouls its own ground suffers it too, until Medicine.
     const sick = () => {
       if (dirtied || !DEFS[type].jobs || type === 'habitat' || DEFS[type].on[0] === 'water' || tile.poll <= 0.08) return;
-      if (FOULS[type] && has(st, 'sanitation')) return;
+      if (FOULS[type] && has(st, 'medicine')) return;
       const p = Math.min(POLLUTE.crew.max, POLLUTE.crew.per * tile.poll);
       mult *= 1 - p;
       pips.push({
@@ -3368,7 +3348,8 @@
       return { val, pips, links, potential: val };
     } else if (type === 'wheel') {
       const flow = wheelPower(st, tile);
-      val = st.fx.drought || st.dam > st.t ? 0 : Math.round(flow * LEVELUP[level - 1]);
+      val = st.fx.drought || st.dam > st.t ? 0 : Math.round(flow * LEVELUP[level - 1]) * (has(st, 'hydro') ? 2 : 1);
+      if (has(st, 'hydro')) pips.push({ good: true, text: 'hydroelectrics: twice the power' });
       pips.push(
         flow > RIVER.wheel
           ? { good: true, text: `+${flow - RIVER.wheel} power from the river above it: more water, more power` }
@@ -3393,7 +3374,8 @@
     } else if (FIRE[type]) val = FIRE[type].p * LEVELUP[level - 1];
     else if (type === 'tidal') {
       const coast = ns.some(n => n && !n.flooded && n.terrain !== 'sea' && n.terrain !== 'lake');
-      val = Math.round((coast ? 3 : 1) * LEVELUP[level - 1]);
+      val = Math.round((coast ? 3 : 1) * LEVELUP[level - 1]) * (has(st, 'hydro') ? 2 : 1);
+      if (has(st, 'hydro')) pips.push({ good: true, text: 'hydroelectrics: twice the power' });
       pips.push(
         coast
           ? { good: true, text: 'the tide runs hard along the shore' }
@@ -4143,7 +4125,7 @@
     reclaim: {
       name: 'Fill a marsh',
       short: 'Fill marsh',
-      tech: 'earthworks',
+      tech: 'waterworks',
       kind: 'engineering',
       cost: { stone: 80, timber: 40 },
       blurb:
@@ -4221,7 +4203,7 @@
     irrigate: {
       name: 'Irrigate',
       short: 'Irrigate',
-      tech: 'waterworks',
+      tech: 'landcare',
       kind: 'living',
       cost: { timber: 30, stone: 30 },
       blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river, a canal or a pond within three tiles.',
@@ -4589,7 +4571,7 @@
           b.out *
           (nbrs(st, b.tile).some(n => n && n.b && FIRE[n.b.type]) ? 0.4 : 1) *
           (tierOf(b, 'restore') >= 2 ? 1.5 : tierOf(b, 'restore') >= 1 ? 1.25 : 1);
-    const green = stands * ABSORB * (has(st, 'rewild') ? 1.5 : 1) + planted,
+    const green = stands * ABSORB * (has(st, 'climate') ? 1.5 : 1) + planted,
       wet = (marsh + st.list.filter(t => t.kelp).length * kelpHealth(st)) * ABSORB * 0.5,
       absorb = green + wet + capture;
     const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
@@ -6316,6 +6298,7 @@
     });
     return JSON.stringify(o);
   }
+  const MERGED = { tides: 'boats', rewild: 'climate' };
   function deserialize(text) {
     try {
       const o = JSON.parse(text);
@@ -6335,6 +6318,13 @@
         if (b.type === 'pad') st.pad = b;
         if ((b.type === 'lab' || b.type === 'pub') && b.cap === (b.type === 'lab' ? 2 : 2) * b.level) b.cap = jobsAt(b.type, b.level);
       } // labs and pubs saved before their crews grew
+      // projects that have since been merged into another: what was learned is kept under the new name
+      for (const [old, now] of Object.entries(MERGED)) {
+        if (st.tech && st.tech[old]) st.tech[now] = true;
+        if (st.tech) delete st.tech[old];
+      }
+      if (Array.isArray(st.queue)) st.queue = st.queue.filter(k => TECH[k]);
+      if (st.research && !TECH[st.research.id]) st.research = null;
       st.rnd = () => rand(st);
       recompute(st);
       return st;

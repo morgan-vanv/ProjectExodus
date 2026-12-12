@@ -79,7 +79,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 - A source powers only the sites touching it.
 - **Substations** join every source and site within their reach into a sub-grid. Every substation within six tiles of another is cabled to it and the whole web is one grid. A new one pays for the cable to the nearest only (10 steel a tile). Power is counted against every substation it crosses, so no more crosses than the weakest on the way can carry.
-- **Clean:** water wheel (2 near the head of the river, up to 4 further down; river only), tidal mill (3 at the coast), dam (10, twice that with Hydroelectrics), wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
+- **Clean:** water wheel (2 near the head of the river, up to 4 further down; river only), tidal mill (3 at the coast), dam (10); Hydroelectrics doubles all three, wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
 - **Dirty:** steam engine (8), oil-fired plant (40).
 - **Made plain on the map.** A site in trouble wears one pill naming every cause (power, crew, a missing input, fuel), red if any of them stops it. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
 
@@ -91,14 +91,14 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
   - **Ground.** A working site lays pollution on its own tile and on the ground around it, falling off with distance as 1 / (1 + (d / 1.5)²) out to its range (one to three tiles). Ground climbs toward what is laid on it and never falls on its own. Forest or marsh beside it soaks it up. Ground fouled past 0.8 is scarred: forest and marsh bring it back to 0.4 and no further.
   - **Fresh water.** A river hands what falls in it downstream every second and does not foul its banks; the water shows what it is carrying. A marsh on the bank takes out a share. A lake keeps it. Water under a plume climbs to what is laid on it and no higher.
   - **The sea.** What reaches it spreads to the water around it and thins as it goes, so one source stains its own waters, not half the ocean; a share of it goes into one level for the whole ocean (`POLLUTE.sea`, `thin`, `oceanShare`). No water is cleaner than the ocean. The ocean heals on its own only below 15%; once past 30% it never falls under 15% again, and past 50% never under 30%. Kelp and reefs bring it down to that floor.
-  - **Who it hurts.** Crops and pasture most. Any other crew on fouled ground loses up to 40% of its work, including the crew of the site that fouled it, until Sanitation. Homes lose rooms and mood. Forests die back. Herds sicken and die. Shoals thin.
+  - **Who it hurts.** Crops and pasture most. Any other crew on fouled ground loses up to 40% of its work, including the crew of the site that fouled it, until Medicine. Sanitation keeps homes from losing rooms. Homes lose rooms and mood. Forests die back. Herds sicken and die. Shoals thin.
   - **Clean-up comes in three costs.** Free and slow: forest and marsh beside fouled ground, marsh on a riverbank, kelp and reefs at sea. Prevention: the **treatment works** (Waste treatment; 150 stone, 120 steel, 60 electronics; crew of 10, 6 power a level) makes every site within two tiles foul 40%, 55%, then 70% less, and cleans nothing. Cure: **remediation** (200 stone, 250 steel, 100 electronics and 150 fuel a tile; five minutes) cleans one empty tile. Scarred ground comes back only to 0.4, and a meltdown not at all.
   - **The sea is the hard one.** Nothing breaks the ocean's floors. Kelp works less well as the ocean fouls past 15% and not at all at 50%, warm seas past the second tipping point halve it again, and a kelp forest in a ruined sea dies. A reef stands warm seas twice as long as a wild shoal, and no longer for ever.
 - **Oil on the water** is its own thing. A spill leaves a slick that drifts, lingers for minutes, and fouls the water under it. Kelp breaks it up.
 - **Three looks:** fouled ground is a grey-brown stain, fouled water a murky olive, and a slick a black sheet with a coloured sheen.
-- **Oil** pays for its risk: a well pumps 36 crude a minute a level and a rig 72; a refinery takes 60 crude and makes 150 fuel a minute a level. Oil under the sea is found only once Deep survey and Oil power are both known, and its rings show for a few seconds then, and while a rig or platform is in hand. Oil drilling finds the oil on land.
+- **Oil** pays for its risk: a well pumps 36 crude a minute a level and a rig 72; a refinery takes 60 crude and makes 150 fuel a minute a level. Oil under the sea is found by Offshore platforms, the project that can reach it, and its rings show for a few seconds then, and while a rig or platform is in hand. Oil drilling finds the oil on land.
 - **Climate tools.** Marsh and forest; the carbon capture plant; the sea pump; cloud seeding; kelp; reefs.
-- **Land works**, shaping the island. Earthworks holds the first four; Waterworks (after Masonry) holds the canal, the pond and irrigation:
+- **Land works**, shaping the island. Earthworks moves earth (sea wall, raised ground, cutting down); Waterworks (after Masonry) moves water (canal, pond, filling a marsh); Land care irrigates:
   - **Raise**, **sea wall**, **sea pump** and **fill a marsh** hold the sea back or take ground from it.
   - **Cut down:** a hill becomes bare, dry ground a step lower, gives 80 stone, and loses its ore. With Automation, a peak becomes a hill and gives 120.
   - **Canal:** leads the river on, from a river, a canal or a pond onto a tile beside it, no higher. It flows: it runs on to the lowest water beside it, carries what falls in it, and a wheel on it turns as strongly as the river it was led from. A canal that would dead-end runs on into the next.
@@ -126,7 +126,11 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## Research
 
-59 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+57 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+
+- **A project should give something you can build or feel**, and no more than about three things. One that only opens the way to others is merged into a neighbour (Climate science took in Rewilding; Seafaring is the fishing boat and the tidal mill).
+- **The ship is late.** Rocketry stands on Electronics and Construction; propulsion, life support and cryogenics are Departure projects, so the ship is finished in the era named for it.
+- **Lines run on.** Commons, Schooling, Guilds; Medicine and Waterworks, Sanitation; Seafaring and Land care, Kelp, Reefs; Treatment, Remediation, Carbon capture.
 
 - A prerequisite is always from one or two eras back. Asking for a project queues everything it stands on.
 - Knowledge costs 20, 50, 100, 180, 300, 450 by era.
