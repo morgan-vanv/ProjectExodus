@@ -2891,7 +2891,7 @@
     recompute(st);
     return st;
   }
-  // For tests, bots and checks: do the opening by hand. Fell the forest nearest the start and raise the first habitat.
+  // For tests and checks: do the opening by hand. Fell the forest nearest the start and raise the first habitat.
   function settle(st) {
     if (st.landed && st.arrived !== false) return true;
     const home = st.list[st.home],

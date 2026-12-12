@@ -82,7 +82,10 @@ for (const id of Object.keys(S.EVENTS)) {
       continue;
     }
     S.resolveDilemma(st, i);
-    for (let k = 0; k < 1400; k++) S.tick(st, 0.25);
+    // the aftermath: the longest effect of any option lasts 240 seconds. The first minute runs at the game's own step,
+    // the rest in whole seconds, which is all a crash and a save round trip need and a quarter of the work.
+    for (let k = 0; k < 240; k++) S.tick(st, 0.25);
+    for (let k = 0; k < 290; k++) S.tick(st, 1);
     check(S.deserialize(S.serialize(st)), `${id} option ${i}: save round trip`);
     ran++;
   }

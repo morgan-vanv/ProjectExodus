@@ -155,6 +155,9 @@
     ['balanced', 3.7e6, true, false],
     ['high', 9e6, true, true],
   ];
+  // The browser checks draw in software, where pixels are dear: they ask for a sketch (a quarter of the pixels each way, no
+  // shadows). Everything else, the layout and what is clicked included, is as the player has it.
+  const SKETCH = !!window.TIDEFALL_SKETCH;
   let gfxAt = 1;
   try {
     const k = localStorage.getItem('tidefall-gfx');
@@ -166,6 +169,7 @@
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight,
       dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (SKETCH) return 0.25;
     return Math.max(0.5, Math.min(dpr, Math.sqrt(GFX[gfxAt][1] / Math.max(1, w * h))));
   };
   renderer.setPixelRatio(pixelRatio());
@@ -5086,7 +5090,7 @@
   }
   function syncGfx() {
     const g = GFX[gfxAt];
-    sun.castShadow = g[2];
+    sun.castShadow = g[2] && !SKETCH;
     shadowDirty = true;
     document.body.classList.toggle('soft', g[3]);
     $('gfxBtn').textContent = `Graphics: ${g[0]}`;
