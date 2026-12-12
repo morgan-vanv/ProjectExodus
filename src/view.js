@@ -2595,6 +2595,8 @@
     $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
     $('clock').textContent = fmtT(st.t);
+    $('tideMini').textContent =
+      `${$('tideName').textContent}${$('tideRate').textContent ? ' ' + $('tideRate').textContent : ''} · sea ${st.sea.toFixed(1)}`;
     // the world
     const rate = st.warmRate || 0;
     $('tideName').textContent =
@@ -2988,39 +2990,39 @@
       d = DEFS[ty],
       cost = lw ? lw.cost : S.placeCost(st, ty),
       held = (tool === ty && !cardFor) || tool === ty;
-    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
+    // The card for a tool is a glance: what it is and costs, one sentence, and a row of small facts in pictures.
+    // The whole description is on hover; what goes with what is in the Clusters guide; why a tile is good is on the tile.
+    const blurb = lw ? lw.blurb : d.blurb,
+      first = (/^.*?[.!?](?=\s|$)/.exec(blurb) || [blurb])[0],
+      svgOf = k => `<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || ''}"/></svg>`;
+    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p title="${esc(blurb)}">${first}</p>`;
     if (d) {
       const facts = [];
-      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
+      if (d.jobs)
+        facts.push(`<span class="tcc" title="Crew, by level">${rico('people', '#f1e4c8')}${d.jobsBy ? d.jobsBy.join('/') : d.jobs}</span>`);
       if (d.need)
         facts.push(
-          `<span class="pwf"><i>ϟ power</i> ${d.needBy ? (d.needBy.filter(x => x).length < d.needBy.length ? d.needBy.map(x => x || 'none').join(', ') + ' by level' : d.needBy.join(', ') + ' by level') : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}, from a source or substation in reach</span>`,
+          `<span class="tcc pw" title="Power it needs, by level${d.hand ? '. It works by hand at level 1' : ''}">${rico('power', '#ffe07a')}${d.needBy ? d.needBy.join('/') : d.need}</span>`,
         );
-      if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
-      if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
-      const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
-      if (likes.length)
-        h += `<div class="tcl"><i>beside</i>${likes
-          .slice(0, 5)
-          .map(
-            x =>
-              `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
-          )
-          .join('')}</div>`;
-      const F = S.FAMILIES[S.FAM_OF[ty]];
-      for (const { c, i } of S.chainsOf(ty))
-        h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
-      if (F)
-        h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
+      if (d.warm) facts.push(`<span class="tcc bad" title="Running it warms the world">warms</span>`);
+      if (S.FOULS[ty]) facts.push(`<span class="tcc bad" title="It fouls the ground around it">fouls ${S.FOULS[ty][1]}</span>`);
+      for (const x of (S.LIKES[ty] || [])
+        .filter(x => open(x.of))
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 4))
+        facts.push(
+          `<span class="tcc ${x.pct > 0 ? 'good' : 'bad'}" title="${x.of === ty ? 'Another one' : esc(lname(x.of))} beside it">${svgOf(x.of)}${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
+        );
+      if (facts.length) h += `<div class="tcr">${facts.join('')}</div>`;
     }
-    if (held)
-      h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
     if (h !== sigTCard) {
       sigTCard = h;
       el.innerHTML = h;
       el.hidden = false;
     }
   }
+  // while a tool is in hand the bottom-left column steps aside: the tile under the pointer says what matters
+  const placing = () => $('hud').classList.toggle('placing', !!tool && started);
   function setTool(t) {
     if (t !== tool) snd('tick');
     tool = t;
@@ -3034,6 +3036,7 @@
     }
     for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t);
     syncToolCard();
+    placing();
     if (t) {
       sel = null;
       renderInsp();
@@ -4460,8 +4463,43 @@
     snd('tick');
   };
   $('newBtn').onclick = () => openMaps();
+  // The world panel and the ship panel fold to their heading on a click of it, and stay that way.
+  const FOLDS = { tide: 'tidefall-fold-world', ship: 'tidefall-fold-ship' };
+  for (const [id, key] of Object.entries(FOLDS)) {
+    const el = $(id),
+      head = el.querySelector('.ghead');
+    const set = on => {
+      el.classList.toggle('min', on);
+      head.setAttribute('aria-expanded', !on);
+      try {
+        localStorage.setItem(key, on ? '1' : '');
+      } catch (e) {
+        /* no storage */
+      }
+    };
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.title = 'Click to fold this away, or open it again';
+    head.insertAdjacentHTML('beforeend', '<svg class="foldi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>');
+    head.addEventListener('click', ev => {
+      ev.stopPropagation();
+      set(!el.classList.contains('min'));
+    });
+    head.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        set(!el.classList.contains('min'));
+      }
+    });
+    try {
+      if (localStorage.getItem(key)) set(true);
+    } catch (e) {
+      /* no storage */
+    }
+  }
   $('tide').addEventListener('click', ev => {
-    if (!ev.target.closest('button')) $('tide').classList.toggle('open');
+    if (!ev.target.closest('button') && !$('tide').classList.contains('min')) $('tide').classList.toggle('open');
   });
   // every [data-ico] in the page is drawn from the same icons as the build tray
   const EXTRA_ICON = {
@@ -4841,7 +4879,29 @@
       ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
       : '';
   };
+  function tipChips(type, e) {
+    const c = [],
+      mx = e.x ? e.x.neighbours * e.x.hub * e.x.cluster : 1,
+      foul = e.pips.find(p => p.foul),
+      hint = e.pips.find(p => p.hint);
+    if (Math.abs(mx - 1) > 0.004) c.push(`<span class="chip ${mx > 1 ? 'amb' : 'bad'}">×${+mx.toFixed(2)}</span>`);
+    if (e.x && e.x.commute < 0.999) c.push(`<span class="chip bad">−${Math.round((1 - e.x.commute) * 100)}% travel</span>`);
+    if (e.unplugged) c.push('<span class="chip bad">ϟ no power here</span>');
+    if (foul) c.push(`<span class="chip bad">fouls ${S.FOULS[type] ? S.FOULS[type][1] : ''} around</span>`);
+    return (
+      (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
+      (hint && !c.length ? `<small class="faint">${hint.text}</small><br>` : '') +
+      (e.pips.length ? '<small class="faint">Hold Shift for how it adds up</small>' : '')
+    );
+  }
+  let tipEv = null;
+  for (const k of ['keydown', 'keyup'])
+    addEventListener(k, e => {
+      if (e.key === 'Shift' && tipEv && tool && hover)
+        showTip({ clientX: tipEv.clientX, clientY: tipEv.clientY, shiftKey: k === 'keydown' });
+    });
   function showTip(ev) {
+    tipEv = ev;
     const tip = $('tip');
     const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
     if (!hover || (!tool && !trouble)) {
@@ -4866,7 +4926,9 @@
         y = yieldText(tool, e.val);
       h =
         ok.ok || /^Need \d/.test(ok.why || '')
-          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
+          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${
+              ev.shiftKey ? pipsList(tool, hover) : tipChips(tool, e)
+            }${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
           : `<span class="bad">${ok.why}</span>`;
     }
     tip.innerHTML = h;
