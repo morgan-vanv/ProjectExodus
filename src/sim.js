@@ -904,7 +904,7 @@
     STORE_BY = [150, 400, 1000]; // what one storehouse, warehouse or logistics hub adds to the room for every stock. With nothing built, a stock holds 150.
 
   const BRANCHES = { industry: 'Industry', ecology: 'Ecology', society: 'Society', space: 'Space' };
-  const ERAS = ['Settlement', 'Fuel and iron', 'Steel', 'Electronics', 'Departure', 'Horizon'];
+  const ERAS = ['Settlement', 'Fuel and iron', 'Steel', 'Industrial', 'Departure', 'Horizon'];
   // Each project costs knowledge and some of what the era before it makes.
   // Research is laid out like a map: `era` is the column, `side` the lane, `row` the place within the lane.
   // Every prerequisite sits in an earlier column. Goods costs do the rest of the gating, so few projects need two parents.

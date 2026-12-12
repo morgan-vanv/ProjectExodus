@@ -133,7 +133,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## Research
 
-57 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+57 projects in six eras: Settlement, Fuel and iron, Steel, Industrial, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
 
 - **A project should give something you can build or feel**, and no more than about three things. One that only opens the way to others is merged into a neighbour (Climate science took in Rewilding; Seafaring is the fishing boat and the tidal mill).
 - **The ship is late.** Rocketry stands on Electronics and Construction; propulsion, life support and cryogenics are Departure projects, so the ship is finished in the era named for it.
