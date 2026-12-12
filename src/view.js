@@ -2687,6 +2687,7 @@
   });
   function hud(force) {
     if (flowFor) syncFlow();
+    document.body.classList.toggle('paused', paused && started && !st.over);
     scoreWindow();
     syncCables();
     syncRail();
@@ -3139,6 +3140,82 @@
   }
   // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
   const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
+  // One or two plain lines for each thing you can build: what it is for, and the one thing it needs. The card shows this;
+  // the whole description is on hover. Figures come from the rules, so they cannot drift.
+  const pm = v => Math.round(v * 60);
+  const GIST = {
+    habitat: () =>
+      'Homes. Colonists live here, and crews must live within reach of their work. Better by fresh water, forest and other homes.',
+    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil tires unless it rests.',
+    pasture: () => 'Keeps a herd for steady food. It must stand on a herd, and lasts as long as the herd does.',
+    dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
+    boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
+    mill: () =>
+      `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew; grows nothing itself.`,
+    greenhouse: () => 'Food under glass on any open ground. No dry spell or warming touches it. Needs power and a large crew.',
+    reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
+    lab: () => 'Makes knowledge for research. Every person in it counts the same, so bigger labs want more crew and much more power.',
+    storehouse: () =>
+      `Holds +${S.STORE_BY[0]} of every stock, makes every producer touching it ×1.35, and joins the sites around it as neighbours.`,
+    pub: () =>
+      `Crews it serves work +${S.PUB_TIERS[0].lift}% and homes are happier. A storehouse or station carries it further. Eats food.`,
+    rail: () => 'One tile of track. Joins warehouses into one, and carries people between stations and warehouses.',
+    tunnel: () => 'Track through a peak, where ordinary track cannot go. It carries on from track.',
+    station: () =>
+      `The heart of a town. Habitats in range hold ×${S.STN.rooms[0]} and share a pub; people who can walk to it ride the track to work.`,
+    camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
+    sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
+    quarry: () => 'Steady stone from a hill. It never runs out.',
+    mine: () =>
+      'Ore from a hill until the deposit is gone. A vein gives more and lasts longer. Level 1 is dug by hand; above that it needs power.',
+    crane: () =>
+      `Boosts the mines, quarries and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+    plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
+    grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
+    umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
+    drill: () => 'Ore from deep under any hill, worked out or not. It never runs dry. Wants a big crew and a lot of power.',
+    wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
+    tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
+    burner: () => `${S.FIRE.burner.p} power a level for the sites beside it, burning fuel. Works anywhere, and smokes.`,
+    turbine: () => 'Clean power for the sites beside it. Stronger on high ground, strongest on an offshore platform. Still in a calm.',
+    substation: () =>
+      'Carries power further: every source and site within its reach shares one grid, and substations near each other join up.',
+    dam: () => 'A great deal of clean power from the river. The tile upstream drowns into a pond.',
+    oilplant: () => `${S.FIRE.oilplant.p} power a level from burning fuel. Nothing else heats the world as fast.`,
+    reactor: () =>
+      `${S.REACTOR.p} power a level from a little uranium, with no smoke. It must have fresh water beside it, or it melts down.`,
+    fusion: () => `${S.FUSION.p} power a level from a little helium. No smoke, no water, nothing to melt.`,
+    kiln: () => 'Burns timber into fuel. Best beside a foresters camp or a sawmill.',
+    pit: () => 'Digs fuel straight from a coal seam until it is gone. Cheap and dirty. It must stand on a seam.',
+    well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It fouls the ground.`,
+    platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
+    rig: () =>
+      `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
+    refinery: () =>
+      `Turns ${pm(S.DEFS.refinery.inp.oil)} crude into ${pm(S.OIL.fuel)} fuel a minute a level: the richest fuel there is, and the dirtiest.`,
+    still: () => 'Turns food into fuel, cleanly. Best beside farms.',
+    smelter: () => 'Burns fuel to turn ore into steel. Best beside a mine and a fuel maker. It fouls the ground around it.',
+    arc: () => 'Turns ore into steel with power alone: no fuel, no smoke.',
+    factory: () => 'Turns steel and ore into electronics. Best beside a smelter and a lab.',
+    fill: () => 'Raises an empty tile by one, up to height 4, so the sea reaches it later.',
+    levee: () => 'A sea wall round one tile: the sea must rise further to take it.',
+    pump: () => 'Keeps its tile and the tiles beside it dry against a higher sea, while it has power and a crew.',
+    reclaim: () => 'Fills a grown marsh to make open ground you can build on.',
+    level: () => 'Cuts a hill down to open ground, or a peak down to a hill, for its stone.',
+    canal: () => 'Leads fresh water onto a tile beside a river, pond or canal, or up from a spring. It flows downhill from there.',
+    pond: () => 'Turns open ground into still fresh water, for the farms and homes beside it. Cheap on a spring.',
+    irrigate: () => 'Turns bare, dry ground into meadow. Needs a river, canal or pond within three tiles.',
+    plant: () => 'Saplings on open ground. They are slow to become forest, and cool the world little until then.',
+    marsh: () => 'Reeds on the shore. Grown, they hold the sea back, cool the world, and help docks and boats beside them.',
+    kelp: () => 'A kelp forest on open sea. It cleans the water around it and the ocean as a whole.',
+    treat: () => 'Catches part of the pollution from the sites around it before it reaches the ground.',
+    remediate: () => 'Digs out fouled ground on one empty tile. Slow and costly; scarred ground never fully heals.',
+    capture: () => 'Pulls heat out of the sky: the only cooling strong enough to turn a runaway world. Needs a great deal of power.',
+    pad: () => 'Where the ship is built, part by part. High ground only, and only one.',
+    bore: () => 'Drills a peak for the helium under it. Propellant and fusion both need helium.',
+    cryo: () => 'Turns fuel and helium into propellant: the only thing that lifts a ship.',
+  };
+  const gistOf = (ty, blurb) => (GIST[ty] ? GIST[ty]() : (/^(?:.*?[.!?](?=\s|$)){1,2}/.exec(blurb) || [blurb])[0]);
   function syncToolCard() {
     const ty = cardFor || tool,
       el = $('toolCard');
@@ -3156,7 +3233,7 @@
     // The card for a tool is a glance: what it is and costs, one sentence, and a row of small facts in pictures.
     // The whole description is on hover; what goes with what is in the Clusters guide; why a tile is good is on the tile.
     const blurb = lw ? lw.blurb : d.blurb,
-      first = (/^.*?[.!?](?=\s|$)/.exec(blurb) || [blurb])[0],
+      first = gistOf(ty, blurb),
       svgOf = k => `<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || ''}"/></svg>`;
     let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p title="${esc(blurb)}">${first}</p>`;
     if (d) {

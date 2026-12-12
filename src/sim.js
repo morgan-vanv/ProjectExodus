@@ -255,7 +255,7 @@
       on: LAND,
       tech: 'construction',
       blurb:
-        'Lifts nothing out of the ground itself. While it has a crew, each mine, quarry, uranium mine or deep drill it touches makes +100% for each level of the crane, and a smelter it touches makes +25%.',
+        'Put it among your diggings. While it has a crew, each mine, quarry, uranium mine or deep drill it touches makes +100% for each level of the crane, and a smelter it touches makes +25%. It lifts nothing out of the ground itself.',
     },
     mill: {
       name: 'Mill',
@@ -265,7 +265,7 @@
       on: LAND,
       tech: 'rotation',
       blurb:
-        'Grows nothing itself. While it has a crew, each farm or pasture it touches makes +50% food for each level of the mill, and a biofuel still it touches makes +25%.',
+        'Put it among your fields. While it has a crew, each farm or pasture it touches makes +50% food for each level of the mill, and a biofuel still it touches makes +25%. It grows nothing itself.',
     },
     wheel: {
       name: 'Water wheel',
@@ -296,7 +296,7 @@
       needBy: [0, 1, 1],
       on: LAND,
       blurb:
-        'Holds 250 more of every stock a level. Every producer touching it makes ×1.35, and every site touching it counts as a neighbour of every other. With Rail it becomes a warehouse (×1.7, takes 1 power, joins others by track); with Logistics, a logistics hub.',
+        'Holds 150 more of every stock. Every producer touching it makes ×1.35, and every site touching it counts as a neighbour of every other. With Rail it becomes a warehouse (holds 400, ×1.7, takes 1 power, joins others by track, and is a stop people can ride to); with Logistics, a logistics hub that holds 1,000.',
     },
     mine: {
       name: 'Mine',

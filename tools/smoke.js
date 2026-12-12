@@ -3109,7 +3109,9 @@ for (const id of Object.keys(S.EVENTS)) {
     has = (txt, re) => re.test(txt);
   check(
     has(D.storehouse.blurb, new RegExp('×' + (1 + S.HUB))) &&
-      has(D.storehouse.blurb, /250 more/) &&
+      has(D.storehouse.blurb, new RegExp(S.STORE_BY[0] + ' more')) &&
+      has(D.storehouse.blurb, new RegExp('holds ' + S.STORE_BY[1])) &&
+      has(D.storehouse.blurb, new RegExp('holds ' + S.STORE_BY[2].toLocaleString('en'))) &&
       !/half strength|10% better/.test(D.storehouse.blurb),
     'words: the storehouse card states its real multiplier and storage',
   );
