@@ -268,32 +268,32 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // The sea's surface, drawn like a painted game tile: the water's own colour, long darker troughs, and thin pale crests.
+  // The sea's surface, drawn like a painted game tile: the water's own colour, darker pools, and a pale web of light over them.
   // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
   // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
   let swellTex = null,
     seaMats = [];
-  const SEA_TONE = { base: 210, trough: 188, crest: 255 };
+  const SEA_TONE = { base: 220, trough: 203, crest: 252 }; // gentle: a tenth lighter for the web, a tenth darker for the pools
   // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
   // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
   const SEA_N = 128,
     SEA_WAVES = {
       // [turns across, turns down, where it starts, weight, how fast it moves]
+      // low, slow patches: the darker pools inside the web
       trough: [
-        [1, 4, 0.4, 1, 0.5],
-        [2, 7, 2.2, 0.8, -0.35],
-        [-1, 9, 4.1, 0.6, 0.7],
-        [3, 6, 5.3, 0.5, -0.45],
+        [2, 3, 0.4, 1, 0.3],
+        [-3, 2, 2.2, 0.8, -0.22],
+        [1, -4, 4.1, 0.7, 0.4],
+        [4, 1, 5.3, 0.5, -0.28],
       ],
+      // The web: waves running every which way, none longer than another. Where their sum crosses zero is a closed, wandering
+      // line, and those lines join up into a net, the way light does on the floor of shallow water.
       crest: [
-        [1, 9, 1.1, 1, 0.9],
-        [-2, 13, 3.3, 0.7, -0.6],
-        [3, 17, 0.2, 0.5, 1.2],
-      ],
-      gap: [
-        [3, 2, 0.7, 1, 0.25],
-        [-4, 3, 2.9, 0.8, -0.2],
-        [5, -1, 4.4, 0.6, 0.3],
+        [3, 5, 1.1, 1, 0.5],
+        [-5, 3, 3.3, 0.9, -0.38],
+        [6, -2, 0.2, 0.8, 0.62],
+        [2, -6, 2.6, 0.7, -0.45],
+        [-4, -4, 4.9, 0.6, 0.3],
       ],
     };
   let seaCtx = null,
@@ -305,9 +305,9 @@
       wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
-        // a crest is a thin line where one wave crosses zero, broken into short runs by another; a trough is a low patch
-        const crest = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.2 && wave(SEA_WAVES.gap, x, y) > 0.55,
-          k = crest ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -1.15 ? SEA_TONE.trough : SEA_TONE.base,
+        // the web is where its waves cross zero; a pool is a low patch of the slower ones
+        const web = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.26,
+          k = web ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -0.9 ? SEA_TONE.trough : SEA_TONE.base,
           i = (y * N + x) * 4;
         d[i] = d[i + 1] = d[i + 2] = k;
         d[i + 3] = 255;
@@ -337,7 +337,7 @@
           [7, -1, 1.7, 0.6],
           [3, 0, 3.1, 0.7],
         ],
-        v => 205 + v * 20, // soft bands of lighter water, long in the direction of travel
+        v => (v > 1.15 ? SEA_TONE.crest : v < -1.2 ? SEA_TONE.trough : SEA_TONE.base), // the sea's three flat tones, long in the direction of travel
       );
       t.repeat.set(1, 0.7);
       flowTex[key] = t;
@@ -345,8 +345,9 @@
     return flowTex[key];
   };
   const FLOW = { in: () => flowOf('in'), out: () => flowOf('out') };
-  const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
-    murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
+  const STAIN_STEPS = 6,
+    stainMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x3d342c, o)),
+    murkMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x77742f, o)),
     slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
   const sheenMat = [sheet(0xb57bd6, 0.55), sheet(0x4fd0c0, 0.5), sheet(0xe6c35a, 0.45)];
   const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }),
@@ -772,9 +773,15 @@
           }
           return { ux, uz };
         };
-        const ins = S.nbrs(st, t).filter(n => n && n.down === t.i && (n.river || n.terrain === 'lake')),
-          to = t.down >= 0 ? st.list[t.down] : null;
-        for (const n of ins) arm(n, false);
+        // water comes in from every tile that drains here, and from the tile a canal was led from; it leaves toward the tile
+        // this one drains to, and into any canal led off it
+        const fresh = n => n && !n.flooded && (n.river || n.terrain === 'lake'),
+          ring = S.nbrs(st, t),
+          ins = ring.filter(n => fresh(n) && (n.down === t.i || (t.canal && t.from === n.i))),
+          to = t.down >= 0 ? st.list[t.down] : null,
+          offs = ring.filter(n => fresh(n) && n.canal && n.from === t.i && n !== to && !ins.includes(n));
+        for (const n of ins) if (n !== to) arm(n, false);
+        for (const n of offs) arm(n, true);
         // where the arms meet: a round pool, with its own bank
         loose('cyl', 0x23495c, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
         const pool = wm.clone();
@@ -785,9 +792,15 @@
           const { ux, uz } = arm(to, true);
           const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
           if (drop > 0.1) {
-            const f = part(d, 'box', fallMat, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
+            // the fall is the river's own water, a little paler, with the same pattern running down it
+            const fm = wm.clone();
+            fm.map = FLOW.out();
+            fm.userData.fall = true;
+            t.v.fresh.m.push(fm);
+            const f = part(d, 'box', fm, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
             f.rotation.y = Math.atan2(ux, uz);
             f.castShadow = false;
+            f.renderOrder = 1;
           }
         }
       }
@@ -5179,6 +5192,7 @@
   const badgeHtml = cz => cz.map(c => c.ico || '').join('') + (cz.find(c => c.word) ? `<span>${cz.find(c => c.word).word}</span>` : '');
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
+    WHITE = new THREE.Color(0xffffff),
     SCORCH = new THREE.Color(0xb8763a),
     TIRED = new THREE.Color(0xcdbb8c),
     proj = new THREE.Vector3();
@@ -5406,14 +5420,18 @@
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
-          lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0,
+          lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
         f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
+          // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
+          const foul = v.fresh.lake ? t.poll : Math.min(1, Math.max(t.poll, (t.carry || 0) / (S.POLLUTE.rise * 1.667)));
           for (const m of v.fresh.m) {
             m.color.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
-            if (t.poll > 0.02) m.color.lerp(FRESH.murk, Math.min(0.9, t.poll * 2.2));
-            m.opacity = (v.fresh.lake ? 0.74 : 0.86) + Math.min(0.12, t.poll * 0.6); // fouled water is cloudy: the bed goes out of sight
+            if (foul > 0.02) m.color.lerp(FRESH.murk, Math.min(0.92, foul * 1.6));
+            if (m.userData.fall) m.color.lerp(WHITE, 0.35);
+            if (m.map) m.color.multiplyScalar(255 / SEA_TONE.base);
+            m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : (v.fresh.lake ? 0.74 : 0.86) + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
           }
           if (v.fresh.mesh) v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
         }

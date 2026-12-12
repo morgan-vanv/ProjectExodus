@@ -2830,14 +2830,16 @@
   // Fresh water carries what falls in it downstream to the sea. The sea spreads it, and thins it into one level for the whole ocean, which comes back only while it is low.
   const POLLUTE = {
     rise: 0.03, // how fast ground climbs toward what is laid on it, a second
+    half: 1.5, // how far out, in tiles, a plume has fallen to half its strength
     soak: { forest: 0.003, marsh: 0.008, own: 0.004 }, // what each forest or marsh beside a tile takes off it a second, and what a forest or marsh takes off itself
     scar: 0.8, // ground that has been this foul is scarred
     scarFloor: 0.4, // and forest and marsh can bring scarred ground no lower than this
     river: 0.6, // the share a river tile hands downstream each second
     lake: 0.01, // what still fresh water loses a second
     filter: 0.3, // the share of a river's load a marsh beside it takes out
-    sea: 0.12, // the share a sea tile hands to the water around it each second
-    thin: 0.02, // the share of what a sea tile holds above the ocean's level that thins into the ocean each second
+    sea: 0.24, // the share a sea tile hands to the water around it each second
+    thin: 0.04, // the share of what a sea tile holds above the ocean's level that breaks down each second: it is what stops a plume a few tiles out
+    oceanShare: 0.25, // and the part of that which ends up in the ocean as a whole. One source does not foul every sea
     kelp: 0.06, // what kelp breaks down a second on its own tile
     oceanHeal: 0.0005, // what the ocean loses a second, while it is below the first line
     oceanKelp: 0.00003, // and what each kelp forest or reef takes off it a second, down to its floor
@@ -2874,6 +2876,9 @@
     return Math.min(0.9, best);
   };
   // what a site of this kind and level would lay on each tile around it: [{ t, c }]
+  // How a plume thins with distance: strongest where it is made, about two-thirds one tile out, a third at two, a fifth at three.
+  // A relaxed inverse square, so that the source always shows.
+  const plumeAt = d => 1 / (1 + (d / POLLUTE.half) ** 2);
   function plumeOf(st, type, tile, level) {
     const f = FOULS[type];
     if (!f) return [];
@@ -2881,7 +2886,7 @@
       out = [];
     for (const t of st.list) {
       const d = hexDist(t, tile);
-      if (d <= f[1]) out.push({ t, c: s * (1 - d / (f[1] + 1)) });
+      if (d <= f[1]) out.push({ t, c: s * plumeAt(d) });
     }
     return out;
   }
@@ -4247,6 +4252,7 @@
           .sort((a, b) => a.elev - b.elev)[0];
       t.from = src ? src.i : -1;
       t.down = out ? out.i : -1;
+      if (src && src.canal && src.down < 0) src.down = t.i; // a canal that ended here now runs on into this one
     } else if (id === 'irrigate') {
       t.terrain = 'meadow';
       t.soil = 1;
@@ -5071,7 +5077,7 @@
       f.s *= 1 - caughtAt(st, b.tile);
       for (const t of st.list) {
         const d = hexDist(t, b.tile);
-        if (d <= f.r) laid[t.i] = 1 - (1 - laid[t.i]) * (1 - f.s * (1 - d / (f.r + 1))); // several sources add up, and never past 1
+        if (d <= f.r) laid[t.i] = 1 - (1 - laid[t.i]) * (1 - f.s * plumeAt(d)); // several sources add up, and never past 1
       }
     }
     let seaTiles = 0,
@@ -5104,7 +5110,7 @@
           t.kelp = false; // a kelp forest does not outlive the sea it grew in
           st.events.push({ type: 'kelpDied', tile: t });
         }
-        t.poll = Math.min(1, t.poll + laid[t.i] * POLLUTE.rise);
+        if (laid[t.i] > t.poll) t.poll += (laid[t.i] - t.poll) * POLLUTE.rise; // like ground, water under a plume climbs to what is laid on it and no higher
         const over = t.poll - st.ocean;
         if (over > 0.001) {
           const outs = nbrs(st, t).filter(n => n && isWet(n)),
@@ -5112,12 +5118,13 @@
           for (const n of outs) add[n.i] += flow / outs.length;
           const eat = t.kelp ? POLLUTE.kelp * kh : 0, // what healthy kelp breaks down for good
             gone = (over - flow) * Math.max(eat, POLLUTE.thin);
-          thinned += eat >= POLLUTE.thin ? 0 : gone; // open water, and kelp too sick to work, only thin it into the ocean
+          thinned += eat >= POLLUTE.thin ? 0 : gone * POLLUTE.oceanShare; // open water, and kelp too sick to work, pass part of it on to the ocean
           t.poll -= flow + gone;
         }
       } else if (fresh) {
         // fresh water: a river hands most of what it holds downstream every second; a lake keeps it
         t.poll = Math.min(1, t.poll + laid[t.i] * POLLUTE.rise);
+        t.carry = t.river ? t.poll : 0; // what is passing through a river this second: the river shows it, though it keeps little
         if (t.poll < 0.002) {
           t.poll = 0;
           continue;

@@ -1984,8 +1984,8 @@ for (const id of Object.keys(S.EVENTS)) {
     at = k => plume.filter(o => d(o.t, spot) === k).map(o => o.c);
   check(
     Math.abs(at(0)[0] - 0.5) < 1e-9 &&
-      at(1).every(c => Math.abs(c - (0.5 * 2) / 3) < 1e-9) &&
-      at(2).every(c => Math.abs(c - 0.5 / 3) < 1e-9) &&
+      at(1).every(c => Math.abs(c - 0.5 / (1 + (1 / S.POLLUTE.half) ** 2)) < 1e-9) && // a relaxed inverse square: half strength at POLLUTE.half tiles
+      at(2).every(c => Math.abs(c - 0.5 / (1 + (2 / S.POLLUTE.half) ** 2)) < 1e-9) &&
       plume.every(o => d(o.t, spot) <= 2),
     `pollution: a smelter lays 0.5 on its own tile, less with distance, and nothing past two tiles (${at(0)}, ${at(1)[0].toFixed(2)}, ${at(2)[0].toFixed(2)})`,
   );
