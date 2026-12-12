@@ -43,6 +43,7 @@ export default async function (p) {
   console.log('early:', JSON.stringify(await read()));
   const chip = await p.$('#heatChips button');
   if (chip) {
+    await p.hover('#tide');
     await chip.click();
     await p.waitForTimeout(400);
     await p.screenshot({ path: `gauge-${tag}-chip.png` });

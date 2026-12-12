@@ -23,7 +23,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .caps{font-family:var(--caps);letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:var(--amber)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
-#hud,#labels,#badges,#tip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
+#hud,#labels,#badges,#tip,#sumtip,#flowtip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
 #hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
@@ -124,7 +124,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .tool.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}
 .tool.poor{opacity:.45}
 /* inspector */
-#insp{position:absolute;left:0;top:0;width:270px;font-size:15px;z-index:9;background:#15110e;max-height:calc(100% - 112px);overflow-y:auto;border-top:3px solid var(--amber);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#insp{position:absolute;left:0;top:0;width:312px;font-size:15px;z-index:9;background:#15110e;max-height:calc(100% - 112px);overflow-y:auto;border-top:3px solid var(--amber);box-shadow:0 8px 28px rgba(0,0,0,.5)}
 #insp::before{content:'';position:absolute;top:50%;left:-9px;border:8px solid transparent;border-left-width:0;border-right-color:var(--panel);transform:translateY(-50%)}#insp.lft::before{left:auto;right:-9px;border-right-width:0;border-left-width:8px;border-left-color:var(--panel);border-right-color:transparent}
 #insp h2{margin:2px 0 4px;font-size:20px;font-weight:500}
 #insp p{margin:4px 0}
@@ -138,6 +138,25 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 /* floating things */
 #tip{position:absolute;pointer-events:none;font-size:14px;padding:6px 9px;max-width:230px;display:none;z-index:5}
 #tip b{font-weight:500;font-size:15px}
+#sumtip{position:absolute;pointer-events:none;font-size:14px;padding:10px 12px;width:260px;display:none;z-index:12;background:#1d1814;border:1px solid rgba(232,163,61,.45);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#sumtip b{font-weight:500;font-size:16px;color:var(--amber-hi)}#sumtip p{margin:6px 0 0}
+#insp .out{display:flex;align-items:baseline;gap:8px;width:100%;margin:2px 0 6px;padding:2px 0;border:0;background:none;color:inherit;text-align:left;cursor:help;min-height:44px}
+#insp .out .big{font:500 40px/1 var(--mono);color:var(--amber-hi)}#insp .out .unit{font-size:15px;color:var(--ink-dim);border-bottom:1px dotted var(--ink-faint)}
+#insp .out:hover .big{text-shadow:0 0 18px rgba(255,207,134,.55)}
+#insp h2.ttl{display:flex;align-items:center;gap:8px}#insp h2.ttl svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--amber-hi);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.hero{display:flex;align-items:stretch;justify-content:space-between;gap:10px;margin:2px 0 6px}.hero .out{flex:1;min-width:0;margin:0;flex-wrap:wrap}
+.lv{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px 12px;border-left:1px solid rgba(241,228,200,.16)}
+.lv .caps{font-size:10.5px;color:var(--ink-dim)}.lv b{font:500 28px/1.05 var(--mono);color:var(--ink)}.lv .lvl{font-size:10px;letter-spacing:1px}
+.row.crew>svg,.gbtn svg,.rm svg,.build.up>svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gbtn,.rm{display:inline-flex;align-items:center;gap:6px}.row.crew>svg{color:var(--ink-dim)}
+.build.up{display:flex;align-items:center;gap:10px}.build.up>svg{width:20px;height:20px;color:var(--good)}.build.up.no>svg{color:var(--ink-faint)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
+.chip{font:12.5px var(--mono);padding:1px 8px;border-radius:11px;border:1px solid var(--ink-faint);color:var(--ink-dim);white-space:nowrap}.chip.good{border-color:var(--good);color:var(--good)}.chip.bad{border-color:var(--bad);color:#ff9a8a}.chip.amb{border-color:var(--amber);color:var(--amber-hi);background:rgba(255,207,134,.1)}
+.row.foot{justify-content:space-between;margin-top:10px;flex-wrap:nowrap;gap:6px}.row.foot .rm,.gbtn{white-space:nowrap}.row.foot .rm{padding:0 9px}
+.hero .out .unit{line-height:1.2}
+.gbtn{min-height:36px;padding:0 4px 0 0;border:0;background:none;color:var(--ink-dim);font:500 13px var(--caps,inherit);letter-spacing:.1em;text-transform:uppercase}.gbtn:hover{color:var(--ink)}.gbtn.bad{color:#ff9a8a}
+.rm{min-height:36px;padding:0 12px;border:1px solid rgba(241,228,200,.3);background:none;color:var(--ink-dim);font-size:14px}.rm:hover{border-color:var(--bad);color:#ff9a8a}.rm small{font-family:var(--mono);font-size:12px;margin-left:4px}
+.gnd{margin-top:8px;padding-top:8px;border-top:1px solid rgba(241,228,200,.14)}
 #badges{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .badge{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(16,13,11,.9);border:1px solid var(--bad);color:var(--bad);font:500 11px/18px var(--mono);text-align:center}
 /* overlays */
@@ -197,7 +216,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 #chron{pointer-events:auto;display:flex;flex-direction:column;gap:2px}
 #chronBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-faint);padding:2px 0}#chronBtn:hover{color:var(--amber-hi)}
 #chronBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#chron.open #chronBtn svg{transform:rotate(180deg)}
-#chron:not(.open) #log p:nth-last-child(n+3){display:none}
+#chron:not(.open) #log p{display:none}
 #chron.open #log{max-height:240px;overflow-y:auto;background:var(--panel);padding:6px 9px;border:1px solid rgba(241,228,200,.12);pointer-events:auto}
 #log time{font:11.500px var(--mono);color:var(--ink-faint);margin-right:7px}
 #colony{position:absolute;right:12px;top:104px;bottom:12px;width:372px;overflow-y:auto;z-index:4;font-size:15px;border-top:3px solid var(--amber);padding-bottom:12px}
@@ -303,6 +322,151 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .tcf .pwf{color:#ffe07a}.tcf .pwf i{color:#ffe07a}
 .pwline{font-size:14.500px;margin:4px 0}.pwline.ok{color:#ffe07a}.pwline.low{color:#ffb35c}.pwline.off{color:#ff8a78;font-weight:500}
 .floatf{font:700 15px var(--mono);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8);color:var(--amber-hi)}.floatf.good{color:var(--good)}.floatf.bad{color:var(--bad)}
+.toast.won{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-left:4px solid var(--amber-hi);background:#16120f;box-shadow:0 0 22px rgba(255,207,134,.22);animation:won .45s cubic-bezier(.2,1.6,.4,1)}
+.toast.won .caps{display:block;font-size:11.5px;color:var(--amber-hi)}.toast.won b{display:block;font-size:17px;font-weight:700}.toast.won small{display:block;font-size:13.5px;color:var(--ink-dim)}
+.toast.won .big{font:500 24px var(--mono);color:var(--amber-hi);white-space:nowrap}
+@keyframes won{from{transform:translateX(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.toast.won{animation:none}}
+.floatf.slam{font:700 34px var(--mono);color:var(--amber-hi);text-shadow:0 2px 4px #000,0 0 26px rgba(255,207,134,.85);white-space:nowrap;animation:slam .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes slam{from{font-size:90px;letter-spacing:.2em}to{font-size:34px;letter-spacing:0}}
+@media (prefers-reduced-motion:reduce){.floatf.slam{animation:none}}
+.lab:not(.best):not(.hov) span{display:none}.lab.rich:not(.best):not(.hov):not(.good):not(.up){opacity:.7;background:rgba(16,13,11,.5);padding:0 5px;border-color:transparent}
+.lab.hov{opacity:1;background:rgba(16,13,11,.92);border-color:var(--amber);z-index:2}
+#tide{cursor:default}#tide:not(:hover):not(.open) #heatChips,#tide:not(:hover):not(.open) #coolChips,#tide:not(:hover):not(.open) #tideWords,#tide:not(:hover):not(.open) #seaWords,#tide:not(:hover):not(.open) #heatWhy{display:none}
+#tide:not(:hover):not(.open)::after{content:'Point here for causes and cooling';display:block;margin-top:6px;font:11px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint)}
+#alerts:not(:hover)>*:nth-child(n+3){display:none}#alerts:not(:hover)>*:nth-child(2):not(:last-child)::after{content:'more ▾';font:11px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);white-space:nowrap}
+#welcome{width:min(600px,100%)}#welcome .lede{font-size:18px}
+.steps{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:st}
+.steps li{counter-increment:st;display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
+.steps li b{font-weight:500;font-size:16px;color:var(--ink)}.steps li b::before{content:counter(st) '. ';color:var(--amber);font-family:var(--mono);font-size:13px}
+.steps li span{font-size:14px;color:var(--ink-dim);line-height:1.3}
+[data-ico] svg{width:30px;height:30px;fill:none;stroke:var(--amber-hi);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--ink-dim);margin:10px 0 4px}.keys kbd{font:12px var(--mono);color:var(--ink);border:1px solid rgba(241,228,200,.3);border-radius:3px;padding:1px 6px;margin-right:5px}
+#welcome .row{margin-top:12px}#welcome .cta{margin-top:0}#welcome .key,#helpClose{min-height:40px;padding:0 14px;border:1px solid rgba(241,228,200,.3)}
+#helpCard{background:#14110e}#helpVeil{background:rgba(5,6,10,.86)}#helpCard .ghead{display:flex;justify-content:space-between;align-items:center}
+.helpgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.helpgrid section{padding:12px 14px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
+.helpgrid h3{margin:6px 0 4px;font-size:19px;font-weight:500;color:var(--ink)}.helpgrid p{font-size:15px;margin:0;line-height:1.35}
+.helpgrid summary{cursor:pointer;margin-top:8px;font:12px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}.helpgrid details p{margin-top:6px;color:var(--ink-dim);font-size:14.5px}
+@media (max-width:1000px){.helpgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.helpgrid,.steps{grid-template-columns:1fr}}
+/* after Charles: one slim row of stocks, label beside number; a slim build tray; a calmer tree while a project is pointed at */
+#stores{padding:5px 14px 6px;gap:3px 16px}
+.store{flex-direction:row;align-items:baseline;gap:6px;min-width:0;position:relative}
+.store .caps{font-size:10.5px;letter-spacing:.1em}
+.store .v{font-size:19px;font-weight:500;color:var(--ink)}.store .v small{font-size:11.5px;font-weight:400}.store .v small.good,.store .v small.bad{font-size:11px;margin-left:1px}
+.store .v.fullv{color:var(--amber-hi)}.store .v.fullv::after{content:' full';font-size:9.5px}
+.store.dip{animation:dip .6s ease-out}@keyframes dip{20%{transform:translateX(-3px)}40%{transform:translateX(3px);filter:brightness(1.4)}60%{transform:translateX(-2px)}}
+.store.dip .v{animation:dipc .9s ease-out}@keyframes dipc{0%,60%{color:#ff8a78}}
+.store.bump .v{animation:bumpc .9s ease-out}@keyframes bumpc{0%,60%{color:#c8f0a4}}
+.dl{position:absolute;left:50%;top:100%;font:700 14px var(--mono);font-style:normal;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000;animation:dl 1.5s ease-out forwards}.dl.good{color:var(--good)}.dl.bad{color:#ff8a78}
+@keyframes dl{0%{opacity:0;transform:translate(-50%,-6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,2px) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,16px)}}
+@media (prefers-reduced-motion:reduce){.store.dip,.store.bump,.store.dip .v,.store.bump .v{animation:none}.dl{animation-duration:.01s;animation-delay:1.2s}}
+#techBtn{flex-direction:row;align-items:center;gap:8px;padding:6px 11px 8px;min-width:230px;position:relative;background:var(--panel);border-color:rgba(241,228,200,.16)}#techBtn>svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#techBtn .v{margin-left:auto}
+#techBtn .caps{font-size:11px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}#techBtn .v{font-size:17px;white-space:nowrap}
+#techBtn .rb{position:absolute;left:0;right:0;bottom:0;margin:0;height:2px}
+#tools{padding:3px 6px 5px;gap:2px}#tools .trow{gap:2px 4px}
+.catb{font-size:11.5px;padding:3px 8px 4px}
+.tool{flex-direction:row;width:auto;gap:6px;padding:5px 10px 5px 8px;align-items:center;min-height:32px}
+.tool svg{width:20px;height:20px}.tool .n{font-size:12.5px}.tool .c{display:none}
+.tool .pw{position:static;font-size:10px;margin-left:-2px}
+.tool.poor svg,.tool.poor .n{opacity:.45}
+.tnode{transition:opacity .15s,box-shadow .15s}#techLines path{transition:opacity .15s}
+#techCanvas.focus .tnode{opacity:.28;filter:saturate(.6)}#techCanvas.focus .tnode.hl{opacity:1;filter:none;box-shadow:0 0 0 1px rgba(255,207,134,.55)}
+#techCanvas.focus .tnode.hl.locked,#techCanvas.focus .tnode.hl.short,#techCanvas.focus .tnode.hl.can{outline:1px dashed var(--amber-hi);outline-offset:2px}
+#techCanvas.focus .tnode.hov{box-shadow:0 0 0 2px var(--amber-hi),0 0 22px rgba(255,207,134,.5);outline:0}
+#techCanvas.focus #techLines path{opacity:.07}#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.4;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
+.tnode:hover{filter:none}
+.ri{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2.5px}
+.cost::before{display:none}.cost .ri{width:13px;height:13px;margin-right:2px}
+.store>.ri{width:17px;height:17px;align-self:center}.store .caps{display:none}
+.tool{display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;column-gap:7px;row-gap:0;justify-items:start;align-items:center;padding:4px 10px 4px 8px}.tool>svg{grid-row:1/3}.tool .n{grid-column:2;grid-row:1}.tool .c{grid-column:2/4;grid-row:2}.tool .pw{grid-column:3;grid-row:1}.tool .c:empty{display:none}
+.tool .c{display:inline-flex;flex-wrap:nowrap;gap:6px;font-size:11.5px}.tool .c .cost{font-size:11.5px}.tool .c .ri{width:12px;height:12px}
+.badge{width:auto;min-width:0;height:auto;margin:0;display:inline-flex;align-items:center;gap:4px;padding:1px 8px 2px;border-radius:10px;font:700 11.5px/1.4 var(--mono);white-space:nowrap;color:#fff;background:#b3261e;border:1px solid #ff8a78;animation:pb .9s ease-in-out infinite}
+.badge{pointer-events:none}.badge.warn{background:rgba(16,13,11,.9);color:#ffb35c;border-color:#ffb35c;animation:none}.badge .ri{width:13px;height:13px;stroke-width:2.2}
+.ghead[role=button]{cursor:pointer;gap:8px}.ghead[role=button]:hover .caps{color:var(--amber-hi)}
+.foldi{width:14px;height:14px;flex:none;fill:none;stroke:var(--ink-faint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.min .foldi{transform:rotate(180deg)}
+#tideMini{display:none;flex:1;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tide #clock{margin-left:auto}
+#tide.min>*:not(.ghead),#ship.min>*:not(.ghead){display:none!important}#tide.min::after{display:none!important}
+#tide.min #tideMini{display:block}#tide.min,#ship.min{padding-top:7px;padding-bottom:7px}
+#hud.placing #left{display:none}
+#toolCard{width:auto;min-width:240px;max-width:300px}#toolCard p{margin:3px 0 5px}
+.tcr{display:flex;flex-wrap:wrap;gap:4px 5px}
+.tcc{display:inline-flex;align-items:center;gap:3px;font:12px var(--mono);padding:1px 7px;border-radius:10px;border:1px solid rgba(241,228,200,.2);color:var(--ink-dim);white-space:nowrap}.tcc .ri{width:13px;height:13px}
+.tcc.good{color:var(--good);border-color:rgba(166,211,130,.5)}.tcc.bad{color:#ff9a8a;border-color:rgba(232,112,90,.5)}.tcc.pw{color:#ffe07a}
+#tip .chips{margin:4px 0 2px}#tip .chip{font-size:11.5px}
+.rm.wide{display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start}.rm .back{margin-left:auto;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.rm .back .cost{font-size:12px}
+.row.foot{margin-top:8px}
+.tool.nudge{border-color:var(--amber);animation:ping 1.4s ease-in-out infinite}
+.badge{gap:3px;padding:2px 7px}.badge span{margin-left:2px}.badge.bad{background:#b3261e;border-color:#ff8a78;color:#fff}
+.badge.warn .ri{color:#ffb35c!important}
+.clab{font-size:10.5px;padding:0 6px;background:rgba(16,13,11,.7)}
+#tip .cz{display:flex;gap:6px;align-items:flex-start;margin-top:5px;font-size:13.5px;line-height:1.25}#tip .cz .ri{margin-top:2px;flex:none}#tip .cz b{font-size:13.5px}
+#tip .cz.bad b{color:#ff9a8a}#tip .cz.warn b{color:#ffb35c}#tip .cz .ri{color:currentColor!important}#tip .cz.bad{color:#ff9a8a}#tip .cz.warn{color:#ffb35c}#tip .cz small{color:var(--ink-dim)}
+#flowtip{position:absolute;display:none;pointer-events:none;z-index:12;width:250px;padding:10px 12px;font-size:14px;background:#1d1814;border:1px solid rgba(232,163,61,.45);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#flowtip .fh{display:flex;align-items:center;gap:7px;margin-bottom:4px}#flowtip .fh b{font-weight:500;font-size:16.5px}#flowtip .fh .num{margin-left:auto;font-size:16px}#flowtip .fh small{color:var(--ink-dim);font-size:12px}
+#flowtip .fs{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;padding-top:5px;border-top:1px solid rgba(241,228,200,.14)}#flowtip .fs .caps{color:var(--ink-dim);font-size:11px}#flowtip .fs b{font:500 15px var(--mono)}
+#flowtip .fr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:1px 0;color:var(--ink-dim)}#flowtip .fr span{display:inline-flex;align-items:center;gap:5px}#flowtip .fr b{font:13px var(--mono)}#flowtip .fr small{color:var(--ink-faint)}
+#flowtip .fr .ri{width:14px;height:14px}#flowtip .net b{font-size:16px}#flowtip .good{color:var(--good)}#flowtip .bad{color:#ff9a8a}
+.store[id^=st_],#stPop{cursor:help}#flowtip{width:290px}#flowtip .fs{gap:12px}#flowtip .fs b{text-align:right;font-size:14px}#flowtip .net b{font-size:15px}#flowtip .fr.sub{font-size:12.5px;margin-top:-2px}
+.lab u{display:block;text-decoration:none;font:700 8.5px var(--caps);letter-spacing:.14em;text-transform:uppercase;margin-top:-1px}
+.lab.best{font-size:15px;padding:2px 9px 3px;box-shadow:0 0 0 2px rgba(26,16,6,.6),0 0 18px rgba(255,207,134,.9)}.lab.best b{font-size:18px}
+#tip .eq{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px 7px;margin:5px 0 3px}
+.fq{display:inline-flex;flex-direction:column;align-items:center;font:500 14px/1.1 var(--mono);color:var(--ink)}.fq small{font:9.5px var(--caps);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin-top:1px}
+.fq.n{color:#a6d382}.fq.h{color:#ffd58a}.fq.c{color:#d9c3ff}.fq.w{color:#ff9a8a}.fq.t{color:var(--amber-hi);font-size:16px;font-weight:700;justify-content:center}
+#tip .cl{font-size:13px;color:var(--c);margin:2px 0}#tip .cl b{font-weight:700;font-size:13px}#tip .cl small{color:var(--ink-dim)}
+#tip{max-width:270px}
+#techDetail .gets{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:4px}#techDetail .gets .caps{color:var(--amber-hi);font-size:11.5px;margin-right:2px}
+#techDetail .get{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 5px;border:1px solid var(--amber);border-radius:16px;background:rgba(232,163,61,.14);white-space:nowrap;max-width:100%}
+#techDetail .get svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--amber-hi);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#techDetail .get b{font-weight:500;font-size:15.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+#techDetail .get.fx{border-style:dashed;white-space:normal;border-radius:10px}#techDetail .get.fx b{font-size:14px;line-height:1.2}
+.tnode .ti svg{width:19px;height:19px;opacity:1}.tnode.can .ti svg,.tnode.short .ti svg{stroke:#7a4a08;stroke-width:1.9}
+#toolCard{max-width:330px}#toolCard p{font-size:14px;line-height:1.3;color:var(--ink)}
+/* paused: the island goes quiet and grey, the frame is edged in amber, and a tag says so */
+#view{transition:filter .25s}body.paused #view{filter:saturate(.8) brightness(.93)}
+body.paused::after{content:'';position:fixed;inset:0;pointer-events:none;border:3px solid var(--amber);box-shadow:inset 0 0 60px rgba(232,163,61,.28);z-index:4}
+#pauseTag{position:fixed;left:50%;top:92px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 18px;background:var(--amber);color:#1a1006;z-index:8;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.5);zoom:var(--ui,1)}
+#pauseTag svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+#pauseTag b{font:700 17px var(--caps);letter-spacing:.2em;text-transform:uppercase}#pauseTag span{font-size:14px;opacity:.8}
+body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite}@keyframes pz{50%{opacity:.72}}
+@media (prefers-reduced-motion:reduce){body.paused #pauseTag{animation:none}}
+.beacon{position:absolute;left:0;top:0;width:26px;height:34px;pointer-events:none;z-index:3}
+.beacon i{position:absolute;inset:0;background:var(--amber-hi);clip-path:polygon(50% 100%,0 38%,22% 0,78% 0,100% 38%);filter:drop-shadow(0 0 8px #e8a33d) drop-shadow(0 2px 2px #000)}
+.beacon.edge i,.mark.edge{clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}.mark.edge{width:24px;height:28px;background:var(--amber-hi);color:transparent;filter:drop-shadow(0 0 8px #e8a33d)}
+.toast.go{pointer-events:auto;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}.toast.go:hover{background:#231c15}.toast.go .caps{flex:none;font-size:10.5px;color:var(--amber-hi)}
+#card .link.show{color:var(--amber-hi);font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;padding:0}
+.gtabs{display:flex;gap:4px;margin:10px 0 12px;border-bottom:1px solid rgba(241,228,200,.14)}
+.gtab{min-height:40px;padding:0 16px;font:14px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.gtab:hover{color:var(--ink)}.gtab.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+.ghow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ghow section,.gfams section{padding:12px 14px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
+.ghow h3,.gfams h3{margin:6px 0 4px;font-size:19px;font-weight:500;color:var(--ink)}.ghow p{margin:0;font-size:15px;line-height:1.35;color:var(--ink-dim)}
+.hexfig{display:block;width:150px;max-width:100%;height:auto;margin:0 auto}
+.gsum{margin:14px 0 6px;padding:12px 14px;border:1px solid var(--amber);background:rgba(232,163,61,.08)}.gsum .eq{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 6px}.gsum .fq{font-size:22px}.gsum .fq small{font-size:11px}.gsum .fq.t{font-size:26px}.gsum p{margin:0;font-size:14.5px}
+.gmore{margin:10px 0 0;padding-left:18px;font-size:15px;color:var(--ink-dim);line-height:1.45}.gmore b{color:var(--ink);font-weight:500}
+.gfams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.gfams section{border-top:3px solid var(--c)}.gfams h3{color:var(--c)}
+.gfams p{margin:6px 0 0;font-size:14.5px;color:var(--ink-dim);line-height:1.3}.gfams p .caps{color:var(--ink)}.gfams p .num{float:right;color:var(--c)}.gfams p.have .caps{color:var(--good)}
+.gprog{margin-top:8px;padding-top:6px;border-top:1px solid rgba(241,228,200,.12);font-size:13.5px;color:var(--ink-faint)}
+.gchains{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px;font-size:14.5px;color:var(--ink-dim)}.gchains b{color:var(--ink);font-weight:500;margin-right:6px}
+#pairQ{width:min(360px,100%);min-height:40px;padding:0 12px;font:inherit;font-size:15px;color:var(--ink);background:#0f0c0a;border:1px solid rgba(241,228,200,.25)}#pairQ:focus-visible{outline:2px solid var(--amber-hi)}
+@media (max-width:820px){.ghow,.gfams,.gchains{grid-template-columns:1fr}}
+.lab .mw{color:#9be08a}.lab.best .mw{color:#3a2408}
+#techDetail{grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,4fr);gap:0 28px;height:124px;padding-top:10px;border-top:1px solid rgba(241,228,200,.14)}
+#techDetail>div{min-width:0;display:flex;flex-direction:column;gap:3px}#techDetail .caps{font-size:11px;color:var(--ink-faint)}
+#techDetail .td1 h3{font-size:26px;line-height:1.1;margin:0}#techDetail .td1 p{color:var(--ink-dim);font-size:15px;margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#techDetail .td2,#techDetail .td3{padding-left:22px;border-left:1px solid rgba(241,228,200,.12)}
+#techDetail .gets{margin:2px 0 0;gap:6px}#techDetail .get.fx b{font-size:15px;color:var(--ink-dim)}
+.tcosts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:2px}
+.tcost{display:inline-flex;align-items:center;gap:5px;font:500 18px var(--mono);color:var(--ink)}.tcost .ri{width:18px;height:18px}.tcost.short{color:#ff9a8a}
+.ttime{font:13px var(--mono);color:var(--ink-faint);margin-left:auto}
+.tstate{margin-top:6px;font-size:17px;font-weight:500;line-height:1.2}.tstate.good{color:var(--good)}.tstate.bad{color:#ff9a8a}.tstate.amber{color:var(--amber-hi)}.tstate.dim{color:var(--ink-dim)}
+#techDetail .td3 small{font-size:13px;color:var(--ink-faint);line-height:1.25}
+@media(max-width:900px){#techDetail{grid-template-columns:1fr;height:auto}#techDetail .td2,#techDetail .td3{padding-left:0;border-left:0}}
+#techLines path{stroke-width:2}#techLines path.far{opacity:0}
+#techCanvas.focus #techLines path{opacity:.05}#techCanvas.focus #techLines path.far{opacity:0}
+#techCanvas.focus #techLines path.hl{opacity:1;stroke:var(--amber-hi);stroke-width:2.6;filter:drop-shadow(0 0 4px rgba(255,207,134,.7))}
+#techCanvas.focus #techLines path.out{opacity:.5;stroke:#9fd8ff;stroke-width:1.5;stroke-dasharray:4 6}
+#techCanvas.focus .tnode.next{opacity:.85;filter:none;box-shadow:0 0 0 1px #9fd8ff}
+.tnode .tr{min-width:0}.tnode .ti{flex:none}.tnode .tcs{min-width:0;display:flex;justify-content:flex-end}.tneed{display:block;font:10.5px var(--caps);letter-spacing:.05em;text-transform:uppercase;color:#a89c84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 #tools{flex-direction:column;align-items:center;gap:4px}
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
@@ -339,6 +503,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="pauseTag" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><b>Paused</b><span>Space to resume</span></div>
 <div id="haze"></div>
 <div class="blur t"></div><div class="blur b"></div>
 <div id="badges"></div>
@@ -348,7 +513,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 <div id="hud">
   <div id="lefttop">
   <section id="tide" class="panel">
-    <div class="ghead"><span class="caps">The world</span><span class="num dim" id="clock">0:00</span></div>
+    <div class="ghead"><span class="caps">The world</span><span id="tideMini"></span><span class="num dim" id="clock">0:00</span></div>
     <h1><span id="tideName">Steady</span><span id="tideRate"></span></h1>
     <div id="warmN" class="notches" title="Warming. From 30 the planet starts warming itself. From 60 there is no return. From 80 the farms begin to fail."></div>
     <div id="warmTicks"><span style="left:30%">tipping</span><span style="left:60%">no return</span><span style="left:83%">collapse</span></div>
@@ -386,6 +551,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
       <button class="key ico" id="guideBtn" title="Clusters and good neighbours"><svg viewBox="0 0 24 24"><path d="M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z"/></svg>Clusters</button>
       <button class="key ico" id="menuBtn" title="Sound, help, interface size, new colony" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
+    <div class="ctlrow"><button id="techBtn" title="Open research (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3"/></svg><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button></div>
     <div id="menu" class="panel" hidden>
       <button id="muteBtn">Sound on</button>
       <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution and soft edges.">Graphics: balanced</button>
@@ -402,22 +568,43 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 </div>
 <aside id="colony" class="panel" hidden></aside>
 <div id="tip" class="panel"></div>
+<div id="sumtip" class="panel"></div>
+<div id="flowtip" class="panel"></div>
 
-<div class="veil show" id="intro"><div class="card panel">
-  <div class="caps">Proof of concept, eighth pass</div>
+<div class="veil show" id="intro"><div class="card panel" id="welcome">
+  <div class="caps">A colony prototype</div>
   <h2>Tidefall</h2>
-  <p>An untouched island, and nobody on it yet. <b>Nothing here is against you.</b> The world warms only as much as you make it: people, industry, and everything you use up. Forest cools it again.</p>
-  <p><b>Pick a building, then read the island.</b> Every spot shows what the site would make there, and under the number, why: ×n for a storehouse, ◆ for a cluster, dots for a chain, ▲ and ▼ for neighbours it would lift or hurt. The best spots for the whole colony glow. Hover for the detail. Click a site you already have with the same tool to add a level.</p>
-  <p><b>Buildings take only what grows back.</b> A foresters camp, pasture, dock or farm lasts for ever and gives a steady trickle. For a lot at once, click the tile and take it by hand: fell the stand, take the herd, fish out the shoal, strip the vein. It is gone for good. Ore is finite either way. Industry fouls the ground around it out to a fixed distance, and that ground stays fouled unless forest or marsh beside it soaks it up; crews, homes, herds and crops on it all suffer. Water carries it to the sea, and in time to the whole ocean.</p>
-  <p><b>Power reaches only the sites right beside its source.</b> A substation carries it further. <b>Three things multiply each other:</b> good neighbours, a storehouse touching the site, and a cluster of three or five of one family. <b>A chain</b> is a row of production, each step touching the one before, and every step in it makes more. A site on its own is weak; the Clusters button lists what goes with what.</p>
-  <p><b>Crews have to live near their work.</b> A site makes its full amount only if there are rooms for its whole crew within reach: one tile at first, further with Commons and Guilds. The rest travel, and work at half. Homes do badly in fouled air, so put them close but upwind and upstream. Later, a station at each end of a line of track joins the homes around one to the sites around the other.</p>
-  <p><b>Not everything is on the map yet.</b> Research finds the ore and coal under the hills, and later the helium under the peaks. The ship flies on propellant made from fuel and helium, and nothing else. Later still you can reshape the island: sea walls, canals and raised ground, or marsh and terraces.</p>
-  <p><b>The sea is worth working.</b> Boats fish the open water and cannot be drowned, and there is oil under it. Fish thin out as the sea warms or is fouled, and a rig will foul it sooner or later.</p>
-  <p><b>Research opens everything else</b> (R), and Colony (C) sets what comes first. Keep people fed, housed and content: unhappy crews work slowly, and miserable ones leave.</p>
-  <p><b>You start with nothing.</b> Fell a forest by hand, raise a habitat, and four colonists move in. From there the colony runs as long as you can keep it alive.</p>
-  <p><b>The ship is the way out.</b> If the world turns, build it on high ground and choose who boards. Launching ends the game.</p>
-  <p class="faint" style="font-size:15px">Drag to turn the island, arrow keys or WASD to move around it, scroll to zoom. Space pauses. The game saves itself in this browser.</p>
-  <button class="cta" id="beginBtn">Begin</button>
+  <p class="lede">An untouched island. <b>Nothing here is against you</b>: the world warms only as much as you make it.</p>
+  <ol class="steps">
+    <li><i data-ico="axe"></i><b>Fell a forest</b><span>Click a stand and take its timber by hand.</span></li>
+    <li><i data-ico="habitat"></i><b>Raise a habitat</b><span>Four colonists move in.</span></li>
+    <li><i data-ico="hexes"></i><b>Build together</b><span>Pick a building and the island shows what it would make on every tile.</span></li>
+    <li><i data-ico="pad"></i><b>Stay, or leave</b><span>Keep them alive as long as you can, or build the ship.</span></li>
+  </ol>
+  <div class="keys"><span><kbd>Drag</kbd> turn</span><span><kbd>Middle drag</kbd> or <kbd>WASD</kbd> move</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Space</kbd> pause</span></div>
+  <div class="row"><button class="cta" id="beginBtn">Begin</button><button class="key" id="howBtn">How to play</button></div>
+</div></div>
+<div class="veil" id="helpVeil"><div class="card panel xwide" id="helpCard">
+  <div class="ghead"><h2>How to play</h2><button class="key" id="helpClose">Back to the island</button></div>
+  <div class="helpgrid">
+    <section><i data-ico="cursor"></i><h3>Read the island</h3><p>Pick a building. Every tile shows what it would make there. The best glow.</p>
+      <details><summary>More</summary><p>Point at a tile for why. Click a site you already have with the same tool to upgrade it. Click any site to see its number; point at the number for how it adds up.</p></details></section>
+    <section><i data-ico="hexes"></i><h3>Together is stronger</h3><p><b>Neighbours × storehouse × cluster.</b> The three multiply each other.</p>
+      <details><summary>More</summary><p>A cluster is three or five of one family touching. A chain is a row of production, each step touching the one before. The Clusters button lists what goes with what.</p></details></section>
+    <section><i data-ico="people"></i><h3>Crews live near work</h3><p>A site works fully only with homes for its crew in reach. The rest travel, and work at half.</p>
+      <details><summary>More</summary><p>Reach is one tile, then more with Commons and Guilds. A station at each end of a line of track joins homes to sites far away. A site kept working runs in and makes more. Colony (C) sets who gets crew first.</p></details></section>
+    <section><i data-ico="burner"></i><h3>Power is local</h3><p>It reaches only the sites beside its source. A substation carries it further.</p>
+      <details><summary>More</summary><p>A site with no power works as level 1. A red ϟ over a site says it is short.</p></details></section>
+    <section><i data-ico="camp"></i><h3>Take what grows back</h3><p>Camps, farms, pastures and docks last for ever. Taking by hand gives a lot once, and it is gone.</p>
+      <details><summary>More</summary><p>Ore, coal, oil and helium are finite either way. Research (R) finds what is under the hills, the peaks and the sea.</p></details></section>
+    <section><i data-ico="sun"></i><h3>You warm the world</h3><p>People, industry and what you use up warm it. Forest cools it. Past the marks it runs away.</p>
+      <details><summary>More</summary><p>Warming brings dry spells, then a rising sea. Sea walls, raised ground and marsh hold it back for a while.</p></details></section>
+    <section><i data-ico="treat"></i><h3>Industry fouls the ground</h3><p>Out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer.</p>
+      <details><summary>More</summary><p>Forest and marsh beside it soak it up. Water carries it to the sea, and in time to the whole ocean. Scarred ground never fully heals.</p></details></section>
+    <section><i data-ico="pad"></i><h3>The ship is the way out</h3><p>Build it on high ground, choose who boards, and launch. That ends the game.</p>
+      <details><summary>More</summary><p>It flies on propellant made from fuel and helium, and nothing else.</p></details></section>
+  </div>
+  <div class="keys"><span><kbd>Drag</kbd> turn the island</span><span><kbd>Middle drag</kbd> or <kbd>WASD</kbd> move</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>Space</kbd> pause</span><span><kbd>1 2 3</kbd> speed</span><span><kbd>R</kbd> research</span><span><kbd>C</kbd> colony</span><span class="faint">The game saves itself in this browser.</span></div>
 </div></div>
 <div class="veil" id="techVeil"><div class="card panel" id="techCard">
   <div id="techHead">

@@ -1,6 +1,6 @@
 # Tidefall: the design as it stands
 
-This describes the game as it is on `main`. It is rewritten when rules change, not appended to. Figures here are checked against the code by tests where they also appear on cards.
+This describes the game as it is on `main`. It is rewritten when rules change, not appended to: a new rule goes in the section it belongs to, and the line it replaces goes. Figures here are checked against the code by tests where they also appear on cards.
 
 ## The idea
 
@@ -19,15 +19,17 @@ An incremental-inspired colony game on a hex island. You start with nothing, and
 ## The start
 
 - Nothing and nobody. Fell a forest by hand: 90 timber from a full stand (48 if it is cleared by building on it).
-- The first habitat (50 timber) brings four colonists and 50 food, and starts the clock, the warming and the sea.
+- Anything may be built first. The clock, the warming and the sea start with the first thing built.
+- The first habitat (50 timber) brings four colonists and 50 food. The colony cannot be lost before they arrive.
 - No free power: the first lab needs a water wheel beside it.
 - Each person eats 0.1 food a second (a fifth less with Arcologies). Births follow housing and food.
 
 ## What a site makes
 
-Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the work its crew gets done (see The commute).
+Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its crew that is at work. The tile tip shows the sum while placing: alone × beside it × store × cluster.
 
 - **Neighbours.** Each good neighbour adds 25%, 33%, 50% or 100% for each of its levels, summed. `PAIRS` in `src/sim.js` lists who likes whom, and the Clusters guide is drawn from it.
+- **Living near work** counts as one more good neighbour. See The commute.
 - **Chains.** A line of production, each step touching the one before, gives every site in it +50% for each other step, on top of neighbour bonuses: mine, smelter (or arc furnace), electronics works; camp (or plantation or grove), sawmill, kiln; well (or rig), refinery, oil-fired plant; deep bore, propellant plant, launch pad; uranium mine, reactor. An idle sawmill breaks its chain.
 - **Storehouse.** A producer touching one is multiplied, and everything touching it counts as a neighbour of everything else touching it.
 - **Clusters.** Three touching sites of one family (Fields, Homes, Learning, Metal, Fuel and timber, Power, Restoration, Launch, Sea) make ×1.25; five make ×2. Each family also has a gift at three and at five. Touching through a storehouse counts. Sites that stand on the water (boats, tidal mills, anything on a platform) belong to clusters like any other. The greenhouse is in Fields and the oil rig in Fuel and timber. The pub and the station are in Homes, so a Village can be a mixed district. The uranium mine and the deep drill are in Metal. The treatment works, carbon capture and sea pump are Restoration: their treatment and capture do a quarter more at three, half as much again at five. The deep bore, propellant plant and launch pad are Launch: at three, ship parts are built a quarter faster; at five, its propellant plants use a quarter less helium. Storehouses and substations have no family.
@@ -36,8 +38,8 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 ### Sites that break the level pattern
 
-- **Storehouse → Warehouse → Logistics hub.** Storehouse: +250 storage, ×1.35. Warehouse (Rail): 1 power, ×1.7, and warehouses joined by track work as one, the line worth 5% a tile up to 50%. Logistics hub (Logistics): reach of two tiles, swallows all spare power, and adds +100% for every 60 power on top of ×2.05. Unpowered, the upper two work as a storehouse.
-- **Pub → Tavern → Festival hall.** Pub (Commons): crews touching it +50%, 30 food a minute. Tavern (Urbanism): +100%, 60 food, 1 power. Festival hall (Arcologies): reach of two tiles, +100%, 120 food and 6 fuel. A site takes only its best one. Homes in reach are happier. This is the main food sink.
+- **Storehouse → Warehouse → Logistics hub.** With nothing built every stock holds 150. Storehouse: +150 storage, ×1.35. A working warehouse holds +400 and a logistics hub +1,000 in its place. Warehouse (Rail): 1 power, ×1.7, and warehouses joined by track work as one, the line worth 5% a tile up to 50%. Logistics hub (Logistics): reach of two tiles, swallows all spare power, and adds +100% for every 60 power on top of ×2.05. Unpowered, the upper two work as a storehouse.
+- **Pub → Tavern → Festival hall.** Pub (Commons): crews it serves +75%, 30 food a minute. Tavern (Urbanism): +125%, 60 food, 1 power. Festival hall (Arcologies): reach of two tiles, +200%, 120 food and 6 fuel. A site takes only its best one. Homes in reach are happier. This is the main food sink. A storehouse it touches carries it to everything that storehouse links, and a station to everything in its range, so its lift is multiplied by the hub like any other neighbour's. Each habitat it serves is +0.1 mood, to +0.4.
 - **Lab.** Crews of 4, 8, 16 and power of 1, 4, 9 by level; knowledge is flat per person.
 - **Substation.** Reach is its level in tiles; it carries 10, 20 or 30 power. See Power.
 - **Level 1 only:** charcoal kiln, water wheel, tidal mill.
@@ -46,62 +48,70 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 - **Rock.** A mine or quarry makes 20% more for every hill or peak tile around it that no other digging is working.
 - **Mines, coal pits and quarries** are dug by hand at level 1; each level above needs power.
-- **The sawmill** (3 crew) makes no timber. Camps, plantations and groves it touches make +100% for each of its levels.
+- **Catalysts** make nothing themselves and lift what they touch, for each of their levels (`CATALYST`). The **sawmill**: camps, plantations and groves +100%, a kiln +25%. The **crane** (Construction): mines, quarries, uranium mines and deep drills +100%, a smelter +25%. The **mill** (Crop rotation): farms and pastures +50%, a biofuel still +25%. They need a crew and no power. An idle one lifts nothing.
 - **The charcoal kiln** burns 30 timber a minute. See the open question on converters.
 - **Track** can be laid under a site, and a site can stand on track.
 - **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it. An empty platform can be taken down for half its cost.
 - **Deep drill** (Deep drilling, Horizon): ore without end from under any hill, worked out or not, for a crew of twelve and twenty power a level.
 
+## Stores
+
+- With nothing built every stock holds 150; storehouses and their upper tiers add to it (above).
+- **Keep** (Colony drawer) sets an amount of a stock that nothing running by itself will take: converters, pubs and the ship's parts leave it alone. People still eat, burners and reactors still burn, and the player's own spending is not held back.
+- **A full store holds at full.** Crews stand down only while there is no room and go back the moment there is. The first time a store fills, the game says what that means; after that it is shown on the site, not announced.
+
 ## The commute
 
 `WALK` in `src/sim.js` holds the numbers.
 
-- A site that makes something and has a crew needs rooms for that crew within reach. The share of the crew that can be housed works in full; the rest travel, and work at half. A site with no homes in reach does half its work.
+- **Living near work is a bonus, not a need.** A site with its whole crew housed within reach gains 50% (`WALK.bonus`), pro rata for a part of it, added to its neighbour sum. A site with no homes in reach loses nothing.
 - Rooms are counted, not handed out: the same home counts for every site in its reach.
 - **On foot:** one tile at the start, two with Commons, three with Guilds.
-- **By rail:** a station (Rail) gathers homes and sites within two tiles. Stations joined by track are a line of up to ten tiles of track, and the homes around any station on a line count as beside the sites around every other. Track can start at a station.
-- **High-speed rail** (Departure) removes the length limit and widens a station to three tiles. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless power grid.
+- **By rail:** two distances, and they are different things. People board at a station they can walk to (the same walking reach as above). They get off at any stop on the same track and work within that stop's range: a station's range is its level in tiles (1, 2, 3), and a working warehouse serves the sites it already reaches. A line is up to ten tiles of track.
+- **High-speed rail** (Departure) removes the length limit and unlocks the terminus. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless
 - Power sources, sites on the water and homes themselves do not commute.
-- A habitat within a station's reach has one more room a level.
+- **Halt → Station → Terminus.** The station is to a town what the storehouse is to production. Habitats in its range hold ×1.25, ×1.5, ×2 their own rooms (the multiplier is on a habitat's plain rooms only), count as beside each other, and share any pub in range. Range 1, 2, 3 tiles; power none, 1, 2; without power it works as a halt. The terminus needs High-speed rail. A storehouse also joins homes, at half strength, and gives them nothing else: it suits an outpost, the station a village and up.
 - The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
 - **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
-- The placement overlay dims every tile with no homes in reach and marks part-housed tiles with `⌂60%`.
+- The placement overlay marks part-housed tiles with `⌂60%`.
 
 ## Power
 
 - A source powers only the sites touching it.
 - **Substations** join every source and site within their reach into a sub-grid. Every substation within six tiles of another is cabled to it and the whole web is one grid. A new one pays for the cable to the nearest only (10 steel a tile). Power is counted against every substation it crosses, so no more crosses than the weakest on the way can carry.
 - **Clean:** water wheel (2 near the head of the river, up to 4 further down; river only), tidal mill (3 at the coast), dam (10, twice that with Hydroelectrics), wind turbine (2 to 5 by height, more together), reactor (60, on uranium, needs fresh water beside it or it melts down), fusion (150, on helium).
-- **Dirty:** steam engine (8), oil-fired plant (20).
-- **Made plain on the map.** A site short of power wears a badge: red "ϟ needs 4" with no source in reach, amber "ϟ 2 of 4" when its sources are spent. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
+- **Dirty:** steam engine (8), oil-fired plant (40).
+- **Made plain on the map.** A site in trouble wears one pill naming every cause (power, crew, a missing input, fuel), red if any of them stops it. While a power tool is chosen, or a source is selected, every site that needs power shows what it draws. Tools that need power from their first level carry a ϟ in the tray, and a site's card says what it draws and from what.
 
 ## The world
 
-- **Warming.** People and industry warm the world; forests, marsh, plantations and groves cool it. Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone if the warming comes back down. No return can be undone by bringing the warming back under 55.
-- **The sea** rises in half levels and takes the lowest tiles first. Boats, rigs, tidal mills and anything on a platform cannot be drowned.
+- **Warming.** People and industry warm the world; forests, marsh and groves cool it (a plantation does not). Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone if the warming comes back down. No return can be undone by bringing the warming back under 55.
+- **The sea** rises in half levels and takes the lowest tiles first. A river bed is taken when its banks are, not sooner. Boats, rigs, tidal mills and anything on a platform cannot be drowned.
 - **Pollution** (`POLLUTE` and each site's `foul` in `src/sim.js`) is separate from warming. Every site warms, fouls, or both, by what it does: digging fouls and does not warm; burning warms; refining and electronics foul most.
-  - **Ground.** A working site lays pollution on its own tile and, less with each tile out, on the ground within a fixed range (one to three tiles). Ground climbs toward what is laid on it and never falls on its own. Forest or marsh beside it soaks it up. Ground fouled past 0.8 is scarred: forest and marsh bring it back to 0.4 and no further.
-  - **Fresh water.** A river hands what falls in it downstream every second and does not foul its banks. A marsh on the bank takes out a share. A lake keeps it.
-  - **The sea.** What reaches it spreads to the water around it and thins into one level for the whole ocean. No water is cleaner than the ocean. The ocean heals on its own only below 15%; once past 30% it never falls under 15% again, and past 50% never under 30%. Kelp and reefs bring it down to that floor.
+  - **Ground.** A working site lays pollution on its own tile and on the ground around it, falling off with distance as 1 / (1 + (d / 1.5)²) out to its range (one to three tiles). Ground climbs toward what is laid on it and never falls on its own. Forest or marsh beside it soaks it up. Ground fouled past 0.8 is scarred: forest and marsh bring it back to 0.4 and no further.
+  - **Fresh water.** A river hands what falls in it downstream every second and does not foul its banks; the water shows what it is carrying. A marsh on the bank takes out a share. A lake keeps it. Water under a plume climbs to what is laid on it and no higher.
+  - **The sea.** What reaches it spreads to the water around it and thins as it goes, so one source stains its own waters, not half the ocean; a share of it goes into one level for the whole ocean (`POLLUTE.sea`, `thin`, `oceanShare`). No water is cleaner than the ocean. The ocean heals on its own only below 15%; once past 30% it never falls under 15% again, and past 50% never under 30%. Kelp and reefs bring it down to that floor.
   - **Who it hurts.** Crops and pasture most. Any other crew on fouled ground loses up to 40% of its work, including the crew of the site that fouled it, until Sanitation. Homes lose rooms and mood. Forests die back. Herds sicken and die. Shoals thin.
   - **Clean-up comes in three costs.** Free and slow: forest and marsh beside fouled ground, marsh on a riverbank, kelp and reefs at sea. Prevention: the **treatment works** (Waste treatment; 150 stone, 120 steel, 60 electronics; crew of 10, 6 power a level) makes every site within two tiles foul 40%, 55%, then 70% less, and cleans nothing. Cure: **remediation** (200 stone, 250 steel, 100 electronics and 150 fuel a tile; five minutes) cleans one empty tile. Scarred ground comes back only to 0.4, and a meltdown not at all.
   - **The sea is the hard one.** Nothing breaks the ocean's floors. Kelp works less well as the ocean fouls past 15% and not at all at 50%, warm seas past the second tipping point halve it again, and a kelp forest in a ruined sea dies. A reef stands warm seas twice as long as a wild shoal, and no longer for ever.
 - **Oil on the water** is its own thing. A spill leaves a slick that drifts, lingers for minutes, and fouls the water under it. Kelp breaks it up.
 - **Three looks:** fouled ground is a grey-brown stain, fouled water a murky olive, and a slick a black sheet with a coloured sheen.
-- **Oil under the sea** is marked by a dark upwelling with slow amber rings, and is found only once Deep survey and Oil power are both known. Oil drilling finds the oil on land.
+- **Oil** pays for its risk: a well pumps 36 crude a minute a level and a rig 72; a refinery takes 60 crude and makes 150 fuel a minute a level. Oil under the sea is found only once Deep survey and Oil power are both known, and its rings show for a few seconds then, and while a rig or platform is in hand. Oil drilling finds the oil on land.
 - **Climate tools.** Marsh and forest; the carbon capture plant; the sea pump; cloud seeding; kelp; reefs.
-- **Land works**, shaping the island:
+- **Land works**, shaping the island. Earthworks holds the first four; Waterworks (after Masonry) holds the canal, the pond and irrigation:
   - **Raise**, **sea wall**, **sea pump** and **fill a marsh** hold the sea back or take ground from it.
   - **Cut down:** a hill becomes bare, dry ground a step lower, gives 80 stone, and loses its ore. With Automation, a peak becomes a hill and gives 120.
-  - **Canal:** leads the river on, from a river, a canal or a pond onto a tile beside it, no higher. It flows: it runs on to the lowest water beside it, carries what falls in it, and a wheel on it turns as strongly as the river it was led from.
+  - **Canal:** leads the river on, from a river, a canal or a pond onto a tile beside it, no higher. It flows: it runs on to the lowest water beside it, carries what falls in it, and a wheel on it turns as strongly as the river it was led from. A canal that would dead-end runs on into the next.
   - **Dig a pond** (100 stone, 60 fuel): still fresh water anywhere on open ground.
   - **Irrigate** (Land care): bare, dry ground within three tiles of a river, canal or pond becomes meadow. So the road from a hill to a field is: cut down, bring water near, irrigate.
-- **Ecology works**, healing it: plant forest, marsh, kelp, the treatment works, remediation, carbon capture.
+  - **Bore a tunnel** (Rail; 60 steel, 40 fuel) lays track through a peak. The peak stays a peak.
+- **Ecology works**, healing it: plant forest (20 timber; a stand under a third grown is saplings and grows at half pace), marsh, kelp, the treatment works, remediation, carbon capture.
 - **The trading ship** (Charles's): a rare event, never twice within eight minutes. Pick what to buy and what to pay with; the price is the ratio of their worth plus a 40% cut. Their hold is limited and grows with the colony. Knowledge cannot be traded.
+- **Wandering scholars** work for food: writing costs food, teaching costs more, and they can be put to work or sent on for nothing.
 - **Castaways** come by the boatload: 4, plus 1 for every 25 colonists, at most 15, for 15 food each.
 - **Event costs** grow with the square root of the colony's size, so late costs stay within what the stores can hold.
-- **Springs.** Paying the prospectors to survey sometimes strikes a spring: a pond of fresh water on dry ground. A mine can break into one: pump it out (and gain a pond beside it), shore it up and work at half for a while, or let it flood and keep the pond where the mine was.
-- **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options.
+- **Springs.** A survey can find a spring. It marks the tile and changes nothing. A pond dug on it costs a third; a canal can start on it with no water beside it and becomes the head of a stream. Built over, it is capped for good. A mine can break into one: pump it out (and gain a pond beside it), shore it up and work at half for a while, or let it flood and keep the pond where the mine was.
+- **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options. A notice says which research it is waiting on (`needs(st, tech)`), and one about a place can be clicked to go there.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
 
 ## Rivers
@@ -116,7 +126,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of the w
 
 ## Research
 
-58 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+59 projects in six eras: Settlement, Fuel and iron, Steel, Electronics, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
 
 - A prerequisite is always from one or two eras back. Asking for a project queues everything it stands on.
 - Knowledge costs 20, 50, 100, 180, 300, 450 by era.
@@ -137,25 +147,22 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **Hidden window:** the backquote key opens the live score, table and graph, during play.
 - The weights are first guesses and have not been tuned.
 
-## Open questions
-
-- **Converters** (issue #29): every site that turns one material into another draws a fixed input while its output takes every multiplier. The kiln is patched (level 1, 30 timber a minute); the rule itself is undecided.
-- **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.
-
 ## Interface
 
 - **The pacing gauge** (top left) is the clock of the game. A notched warming bar with gaps at the three thresholds, the stage in large type with its trend, and one headline: the next threshold and when it lands at this rate. Under it, what is heating the world as chips (click one to light those sites), then the sea in half levels with the lowest sites marked on it and when the first is taken. The panel border heats with the stage.
 - **The ship** has its own tracker under the gauge, and only once Rocketry is known.
-- **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters), and a menu for the rare things (sound, interface size, how to play, new colony).
+- **The top bar** is one icon and one number for each stock, with its rate a minute; a big change jumps. Hovering a stock shows what makes and what uses it, by kind of site; hovering the colonists shows rooms, births and mood.
+- **Controls** (top right): time as one segment (pause, 1×, 2×, 4×), the two panels (Colony, Clusters, with Research under them), and a menu for the rare things (sound, interface size, graphics, how to play, new colony). A paused game is tinted and framed, and says so.
 - **Scale**: every panel is drawn at a size that follows the window, so a 4K screen gets panels about twice as large as a laptop and a little more island. The menu holds four sizes on top of that.
 - **The build tray** (bottom) has nine tabs, by what you are trying to do: Food, Town, Materials, Power, Fuel, Industry, Land (shaping the island), Ecology (healing it), Ship. No tab holds more than nine tools, and each runs left to right in the order things unlock. A tab appears once something in it is open. Each has a letter key; the same letter again steps through what is in it. Hovering or holding a tool shows one card: what it is, what it costs, its crew and power, who it likes beside it, and the cluster its family forms.
 - **Guidance** is one line at the foot of the alerts column, not a caption over the tray.
 - **The colony drawer** (C) shows work as rows of job pips with a four-level priority, and stores as stock bars with a per-minute arrow and a mark for what is kept back. Exact figures are on hover.
-- **Alerts** are chips. Clicking one goes to what it is about: the site, the drawer, research, or the right group in the tray.
+- **Alerts** are chips. Clicking one goes to what it is about: the site, the drawer, research, or the right group in the tray. A notice about a place carries Show me: the view glides there and the tile wears a beacon, which waits at the edge of the screen when the place is out of sight.
 - **The chronicle** shows its last two lines; the rest opens on request, with times.
-- **The inspector** is a card beside the tile it describes, not a panel in the corner.
-
-- **The research tree** is laid out after Civilization: a few rows tall (three to five, by the window's height) and as wide as it needs to be, so it only scrolls sideways. An era takes as many columns as it needs; each column keeps one row free so that neighbouring columns sit half a row apart. Within an era, projects are ordered by where their prerequisites sit, to keep lines from crossing. Cards are built once and updated in place, and everything around the tree is a fixed height, so pointing at a project moves nothing. Costs show on a card only once it can be researched; the rest is in the panel underneath.
+- **The site card** stands beside the tile it describes. One large number (what the site makes), its level beside it, then chips for what is helping and hurting; the ground and the full sum are a click or a hover away. It is updated in place, never rebuilt under the pointer.
+- **Rewards** are shown, not logged: a finished project or a formed cluster gets its own toast and a mark on the island.
+- **The welcome** is four short steps with pictures, and How to play is eight cards. The Clusters screen has three tabs: how it works (three pictures and one sum), families (with your progress), and good neighbours (with a filter).
+- **The research tree** is laid out after Civilization: a few rows tall (three to five, by the window's height) and as wide as it needs to be, so it only scrolls sideways. An era takes as many columns as it needs; each column keeps one row free so that neighbouring columns sit half a row apart. Nearly every project stands on the era before it, so within an era projects are put in the columns that make the most connectors short (`techCols`). Only a connector between neighbouring columns is drawn at rest, as one curve; a locked card names anything else it needs. Pointing at a project draws its whole chain back, and a dashed line to what it leads to. The panel underneath says three things once each: what the project is, what you get, and what it costs with the one thing to do. Cards are built once and updated in place, and everything around the tree is a fixed height, so pointing at a project moves nothing.
 
 ## Performance
 
@@ -163,17 +170,24 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **Shadows** are redrawn ten times a second, and at once when something is built or reshaped, not on every frame.
 - **Tool highlights** (which tiles a tool may go on) are worked out four times a second, not for every tile on every frame.
 - **Graphics setting** in the menu. Low: about 1.3 million pixels and no shadows. Balanced (the default): sharp up to 2560×1440, drawn at that and scaled up beyond it, with shadows. High: full resolution and the soft blurred edges at the top and bottom of the screen.
-- **Measuring.** `node tools/shot.mjs perf.mjs` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed.
+- **Measuring.** `npm run perf` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed. In the rules, `recompute` runs on every tick and is the first place to look if a large colony slows.
 
 ## Placement overlay
 
-With a building selected, every tile it could stand on shows what the site would make there and, under the number, why: `×1.35` a storehouse, `◆×1.25` a cluster, `●●` the length of a chain (gold when whole), `▲2` neighbours it would lift, `▼1` neighbours it would hurt. Tiles are ranked by what the whole colony gains, and the best glow.
+With a building selected, every tile it could stand on shows what the site would make there and, under the number, why: `×1.35` a storehouse, `◆×1.25` a cluster, `●●` the length of a chain (gold when whole), `▲2` neighbours it would lift, `▼1` neighbours it would hurt. Tiles are ranked by what the whole colony gains; the best wear a gold ring on the ground. The tile under the pointer shows the sum, and the tiles of the cluster it would join are ringed. Shift shows every line.
 
 ## Working on the code
 
-- `src/sim.js` holds every rule and runs under Node. What a site is lives in one place, its entry in `DEFS`: cost, crew, power, what it emits, whether it is a power source, a digging, and so on. Lists such as `SOURCES` and `EMIT` are read off those entries.
-- `npm test` runs the rules test. It includes a registry check (every site is in the tray, has an icon and is in the build and crew orders) and a words check (figures on cards match the constants).
-- `npm run check` runs every browser check in headless Chrome.
-- `node tools/fuzz.js` plays every map at random from a seed and prints a fingerprint of each final state. Run it before and after a refactor: the same fingerprints mean the same game.
+- `src/sim.js` holds every rule and runs under Node. What a site is lives in one place, its entry in `DEFS`: cost, crew, power, what it emits, whether it is a power source, a digging, and so on. Lists such as `SOURCES` and `EMIT` are read off those entries. A number that matters has a name and one home (`WALK`, `STN`, `POLLUTE`, `OIL`, `CATALYST`, `SCORE`).
+- `src/view.js` draws and never decides: anything it shows comes from the rules, so a card cannot disagree with the game.
+- `npm test` runs the rules test (about 25 seconds). It includes a registry check (every site is in the tray, has an icon and is in the build and crew orders) and a words check (figures on cards match the constants).
+- `npm run check` runs every browser check in one headless Chrome (about four minutes on two cores). `npm run check -- tree card` runs only the checks with those words in their names. The checks draw a sketch (a sixteenth of the pixels, no shadows), because Chrome draws in software there and the game's clock follows its frames.
+- `npm run verify` builds and runs both. Run it before opening a pull request.
+- `npm run fuzz` plays every map at random from a seed and prints a fingerprint of each final state. Run it before and after a refactor: the same fingerprints mean the same game.
 - `npm run format` formats the source with Prettier. Run it before committing.
-- Pushing to `main` runs the rules test, then builds and deploys.
+- A pull request into `main` runs the rules test and the browser checks. Pushing to `main` runs the rules test, then builds and deploys.
+
+## Open questions
+
+- **Converters** (issue #29): every site that turns one material into another draws a fixed input while its output takes every multiplier. The kiln is patched (level 1, 30 timber a minute); the rule itself is undecided.
+- **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.

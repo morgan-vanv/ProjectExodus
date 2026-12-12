@@ -19,6 +19,7 @@ export default async function (p, expect) {
     for (const id of ['smelting', 'electronics', 'rocketry', 'mining', 'masonry', 'charcoal', 'steam']) st.tech[id] = true;
     st.tech.survey = true;
     S.queueResearch(st, 'oilpower');
+    if (st.research) st.research.left = 0.5; // the headless browser runs the clock slowly; the check is about what is drawn, not how long the lab takes
   });
   for (let i = 0; i < 40; i++) {
     await p.waitForTimeout(1000);

@@ -59,6 +59,9 @@
     substation: 'M4 20h16M8 20V9h8v11M6 9h12M9 9V5M15 9V5M7 5h4M13 5h4M12 12l-1.500 3h3L12 18',
     reclaim: 'M3 19h18M5 19v-4h14v4M8 15v-3h8v3M12 4v6M9 7l3 3 3-3',
     rail: 'M7 3v18M17 3v18M5 6h14M5 11h14M5 16h14',
+    tunnel: 'M3 20h18M5 20v-7a7 7 0 0 1 14 0v7M9 20v-6a3 3 0 0 1 6 0v6',
+    crane: 'M6 21V4M3 21h6M6 4h14M6 4l5 4M17 4v7M15.500 11h3v3h-3ZM6 9l4-5',
+    mill: 'M12 21V10M8 21h8M12 10 5 4M12 10l7-6M12 10l-7 5M12 10l7 5M9.500 21l1-6h3l1 6',
     quarry: 'M3 20h18M5 20v-5h5v-4h5V7h4v13',
     bore: 'M12 2v20M8 22l4-14 4 14M9 16h6M10 12h4',
     cryo: 'M6 20V8a3 3 0 0 1 6 0v12ZM14 20v-8a2.5 2.5 0 0 1 5 0v8ZM3 20h18M9 2v3',
@@ -103,7 +106,7 @@
   const RCOL = {
     food: '#a6d382',
     timber: '#d0a079',
-    ore: '#b9b0a3',
+    ore: '#d98a5f', // rust: ore is the red rock, stone the pale one
     steel: '#9fc2d6',
     elec: '#7fe0d8',
     fuel: '#f0b040',
@@ -115,9 +118,31 @@
     oil: '#8f8496',
   };
   const LW = S.LANDWORK;
+  // One picture for every stock, drawn the same way as the building icons. Wherever a stock is named in a small space
+  // (a cost, the top bar, a badge over a site) its picture stands in for the word, and the word is on hover.
+  const RICON = {
+    food: 'M12 21V4M12 7.500 9.500 5M12 7.500 14.500 5M12 11 8.500 8M12 11l3.500-3M12 14.500 8.500 11.500M12 14.500l3.500-3M12 18l-3.500-3M12 18l3.500-3',
+    timber:
+      'M7.500 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM16.500 13a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM12 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM7.500 16.500h.010M16.500 16.500h.010M12 8.500h.010',
+    stone: 'M4 18l2-8 6-4 6 3 2 9ZM6 10l6 3 6-4M12 13v5',
+    ore: 'M3 18 6 9l6-5 6 4 3 8-4 4H6ZM6 9l5 4 7-5M11 13l-1 7M15 16h.010',
+    steel: 'M4 5h16v3H4ZM4 16h16v3H4ZM10 8v8M14 8v8',
+    elec: 'M8 8h8v8H8ZM10 3v5M14 3v5M10 16v5M14 16v5M3 10h5M3 14h5M16 10h5M16 14h5',
+    oil: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11ZM9.500 15a2.500 2.500 0 0 0 2.500 2.500',
+    fuel: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9Z',
+    helium: 'M12 3a6 6 0 0 1 6 6c0 4-3 7-6 8-3-1-6-4-6-8a6 6 0 0 1 6-6ZM12 17v4M10 21h4',
+    uranium:
+      'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3v7M4.200 16.500l6.100-3.500M19.800 16.500l-6.100-3.500',
+    propellant: 'M8 8h8v12H8ZM10 8V4h4v4M8 13h8',
+    know: 'M12 7v13M12 7c-2-2-5-2-8-2v13c3 0 6 0 8 2M12 7c2-2 5-2 8-2v13c-3 0-6 0-8 2',
+    power: 'M13 2 5 14h6l-1 8 8-12h-6Z',
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+  };
+  const rico = (r, col) =>
+    `<svg class="ri" viewBox="0 0 24 24" style="color:${col || RCOL[r] || 'currentColor'}" role="img" aria-label="${RES[r] ? RES[r].name : r}"><path d="${RICON[r]}"/></svg>`;
   const costHtml = c =>
     Object.entries(c)
-      .map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`)
+      .map(([r, q]) => `<span class="cost" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`)
       .join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -130,6 +155,9 @@
     ['balanced', 3.7e6, true, false],
     ['high', 9e6, true, true],
   ];
+  // The browser checks draw in software, where pixels are dear: they ask for a sketch (a quarter of the pixels each way, no
+  // shadows). Everything else, the layout and what is clicked included, is as the player has it.
+  const SKETCH = !!window.TIDEFALL_SKETCH;
   let gfxAt = 1;
   try {
     const k = localStorage.getItem('tidefall-gfx');
@@ -141,6 +169,7 @@
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight,
       dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (SKETCH) return 0.25;
     return Math.max(0.5, Math.min(dpr, Math.sqrt(GFX[gfxAt][1] / Math.max(1, w * h))));
   };
   renderer.setPixelRatio(pixelRatio());
@@ -184,15 +213,148 @@
   };
   const PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true }); // one material for every plain-coloured part, with the colour carried by the mesh
   const glow = c => new THREE.MeshBasicMaterial({ color: c });
-  const riverMat = new THREE.MeshStandardMaterial({ color: 0x58b4e0, roughness: 0.4, metalness: 0, flatShading: true });
   const lakeMat = new THREE.MeshStandardMaterial({ color: 0x4fa6d8, roughness: 0.3, metalness: 0, flatShading: true });
   const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf7, transparent: true, opacity: 0.8 });
   const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
   const capMat = new THREE.MeshBasicMaterial({ colorWrite: false });
   // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
-  const stainMat = [0.22, 0.4, 0.58].map(o => sheet(0x3d342c, o)),
-    murkMat = [0.25, 0.42, 0.6].map(o => sheet(0x77742f, o)),
+  // Scarred ground is cracked, and stays cracked: dark lines drawn once and laid flat on the tile.
+  const crackGeo = new THREE.PlaneGeometry(1.5, 1.5);
+  let crackTex = null;
+  const crackMat = () => {
+    if (!crackTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.strokeStyle = 'rgba(14,10,8,.9)';
+      g.lineCap = 'round';
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
+      for (let i = 0; i < 7; i++) {
+        let a = rnd() * 6.28,
+          x = 64 + Math.cos(a) * 8,
+          y = 64 + Math.sin(a) * 8;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) {
+          a += (rnd() - 0.5) * 1.3;
+          x += Math.cos(a) * 9;
+          y += Math.sin(a) * 9;
+          if (Math.hypot(x - 64, y - 64) > 50) break;
+          g.lineTo(x, y);
+          g.lineWidth = Math.max(1, g.lineWidth - 0.4);
+        }
+        g.stroke();
+      }
+      crackTex = new THREE.CanvasTexture(c);
+    }
+    return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
+  };
+  const FRESH = { river: 0x58b4e0, lake: 0x4fa6d8, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) };
+  // The sea carries a faint pattern of wave crests that drifts across it.
+  // Moving water, without a picture of waves. Both patterns are sums of whole-number sine waves, so they tile with no seam.
+  const RIVER_W = 0.5;
+  function ripple(size, terms, shade) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d'),
+      img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        let v = 0;
+        for (const [kx, ky, ph, w] of terms) v += w * Math.sin(((kx * x + ky * y) / size) * 6.2832 + ph);
+        const k = shade(v),
+          i = (y * size + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
+        img.data[i + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+  // The sea's surface, drawn like a painted game tile: the water's own colour, darker pools, and a pale web of light over them.
+  // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
+  // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
+  let swellTex = null,
+    seaMats = [];
+  const SEA_TONE = { base: 220, trough: 203, crest: 252 }; // gentle: a tenth lighter for the web, a tenth darker for the pools
+  // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
+  // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
+  const SEA_N = 128,
+    SEA_WAVES = {
+      // [turns across, turns down, where it starts, weight, how fast it moves]
+      // low, slow patches: the darker pools inside the web
+      trough: [
+        [2, 3, 0.4, 1, 0.3],
+        [-3, 2, 2.2, 0.8, -0.22],
+        [1, -4, 4.1, 0.7, 0.4],
+        [4, 1, 5.3, 0.5, -0.28],
+      ],
+      // The web: waves running every which way, none longer than another. Where their sum crosses zero is a closed, wandering
+      // line, and those lines join up into a net, the way light does on the floor of shallow water.
+      crest: [
+        [3, 5, 1.1, 1, 0.5],
+        [-5, 3, 3.3, 0.9, -0.38],
+        [6, -2, 0.2, 0.8, 0.62],
+        [2, -6, 2.6, 0.7, -0.45],
+        [-4, -4, 4.9, 0.6, 0.3],
+      ],
+    };
+  let seaCtx = null,
+    seaImg = null,
+    seaAt = -9;
+  function paintSea(t) {
+    const N = SEA_N,
+      d = seaImg.data,
+      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        // the web is where its waves cross zero; a pool is a low patch of the slower ones
+        const web = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.26,
+          k = web ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -0.9 ? SEA_TONE.trough : SEA_TONE.base,
+          i = (y * N + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = k;
+        d[i + 3] = 255;
+      }
+    seaCtx.putImageData(seaImg, 0, 0);
+    swellTex.needsUpdate = true;
+  }
+  function swell() {
+    if (swellTex) return swellTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = SEA_N;
+    seaCtx = c.getContext('2d');
+    seaImg = seaCtx.createImageData(SEA_N, SEA_N);
+    swellTex = new THREE.CanvasTexture(c);
+    swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
+    paintSea(0);
+    return swellTex;
+  }
+  // a river's surface: long light streaks that run down its length. One copy runs toward the middle of the tile and one away from it.
+  const flowTex = {};
+  const flowOf = key => {
+    if (!flowTex[key]) {
+      const t = ripple(
+        128,
+        [
+          [4, 1, 0, 1],
+          [7, -1, 1.7, 0.6],
+          [3, 0, 3.1, 0.7],
+        ],
+        v => (v > 1.15 ? SEA_TONE.crest : v < -1.2 ? SEA_TONE.trough : SEA_TONE.base), // the sea's three flat tones, long in the direction of travel
+      );
+      t.repeat.set(1, 0.7);
+      flowTex[key] = t;
+    }
+    return flowTex[key];
+  };
+  const FLOW = { in: () => flowOf('in'), out: () => flowOf('out') };
+  const STAIN_STEPS = 6,
+    stainMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x3d342c, o)),
+    murkMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x77742f, o)),
     slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
   const sheenMat = [sheet(0xb57bd6, 0.55), sheet(0x4fd0c0, 0.5), sheet(0xe6c35a, 0.45)];
   const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }),
@@ -377,6 +539,22 @@
     saveAcc = 0,
     drawer = false;
   const topY = t => S.groundLevel(t) * H;
+  // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
+  // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
+  const SEABED = [0x6f9c8c, 0x4f8078, 0x2c5560];
+  const shoreDist = t => {
+    const ring = S.nbrs(st, t).filter(Boolean);
+    if (ring.some(n => n.terrain !== 'sea')) return 1;
+    return ring.some(n => S.nbrs(st, n).some(m => m && m.terrain !== 'sea')) ? 2 : 3;
+  };
+  function railArms(t) {
+    const arms = S.nbrs(st, t)
+      .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
+      .map(n => ({ a: Math.atan2(n.x - t.x, n.z - t.z), len: Math.hypot(n.x - t.x, n.z - t.z) / 2 }));
+    if (!arms.length) arms.push({ a: 0, len: 0.6 }, { a: Math.PI, len: 0.6 });
+    else if (arms.length === 1) arms.push({ a: arms[0].a + Math.PI, len: 0.4 });
+    return arms;
+  }
   const store = (() => {
     try {
       localStorage.setItem('__t', '1');
@@ -482,10 +660,13 @@
     }
     t.v.shoal = null;
     t.v.flow = null;
+    t.v.fresh = null;
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
-    t.v.base.setHex(wetT ? 0x6d6753 : COLOR[t.terrain]).offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
+    t.v.base
+      .setHex(t.terrain === 'sea' ? SEABED[Math.min(2, shoreDist(t) - 1)] : wetT && t.terrain === 'lake' ? 0x6d6753 : COLOR[t.terrain])
+      .offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -545,11 +726,93 @@
       }
     }
     if (wetT) {
-      // a bed cut below the banks, water filling it edge to edge, and a little movement on top
       const lake = t.terrain === 'lake';
-      part(d, 'hex', lake ? lakeMat : riverMat, 0.95, 0.07, 0.95, 0, 0.035, 0).castShadow = false;
+      // every tile of fresh water has its own colour: brown in a dry spell, murky when something upstream fouls it
+      const wm = new THREE.MeshPhongMaterial({
+        color: lake ? FRESH.lake : FRESH.river,
+        transparent: true,
+        opacity: lake ? 0.74 : 0.86,
+        shininess: 80,
+        specular: 0xbfe6f5,
+        flatShading: true,
+        depthWrite: false,
+      });
+      t.v.fresh = { m: [wm], lake, mesh: null };
+      const loose = (geo, m, sx, sy, sz, x, y, z, yaw) => {
+        const k = part(d, geo, m, sx, sy, sz, x, y, z);
+        k.rotation.y = yaw || 0;
+        k.castShadow = false;
+        return k;
+      };
+      if (lake) {
+        // a pond: a dark bed, a deeper middle, and clear water over both
+        loose('hex', 0x2c5f78, 0.95, 0.03, 0.95, 0, 0.015, 0);
+        loose('cyl', 0x1f4a61, 0.55, 0.012, 0.55, 0, 0.034, 0);
+        t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
+        t.v.fresh.mesh.renderOrder = 1;
+        for (let i = 0; i < 2; i++) {
+          const a = hash(t, i + 2) * 6.28;
+          loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
+        }
+      } else {
+        // A river is a channel, not a flooded tile: it comes in from each tile that drains into this one, meets in the middle,
+        // and leaves toward the tile it drains to. Earth banks stand either side of it, the bed is dark below it,
+        // and the surface carries a pattern that runs the way the water does.
+        const arm = (n, out) => {
+          const dx = n.x - t.x,
+            dz = n.z - t.z,
+            L = Math.hypot(dx, dz),
+            ux = dx / L,
+            uz = dz / L,
+            len = L / 2,
+            yaw = Math.atan2(ux, uz),
+            mid = len / 2;
+          const m = wm.clone();
+          m.map = out ? FLOW.out() : FLOW.in();
+          t.v.fresh.m.push(m);
+          loose('box', 0x23495c, RIVER_W + 0.1, 0.02, len, ux * mid, 0.01, uz * mid, yaw); // the bed, a little wider than the water
+          loose('box', m, RIVER_W, 0.03, len, ux * mid, 0.035, uz * mid, yaw).renderOrder = 1;
+          for (const k of [-1, 1]) {
+            // the banks: a low shoulder of earth and a lip of grass, so that the water sits down in a trough
+            const o = (RIVER_W / 2 + 0.1) * k;
+            loose('box', 0x6d5f47, 0.12, 0.09, len, ux * mid - uz * o, 0.045, uz * mid + ux * o, yaw);
+            loose('box', 0x7c9a55, 0.1, 0.05, len, ux * mid - uz * (o + 0.1 * k), 0.025, uz * mid + ux * (o + 0.1 * k), yaw);
+          }
+          return { ux, uz };
+        };
+        // water comes in from every tile that drains here, and from the tile a canal was led from; it leaves toward the tile
+        // this one drains to, and into any canal led off it
+        const fresh = n => n && !n.flooded && (n.river || n.terrain === 'lake'),
+          ring = S.nbrs(st, t),
+          ins = ring.filter(n => fresh(n) && (n.down === t.i || (t.canal && t.from === n.i))),
+          to = t.down >= 0 ? st.list[t.down] : null,
+          offs = ring.filter(n => fresh(n) && n.canal && n.from === t.i && n !== to && !ins.includes(n));
+        for (const n of ins) if (n !== to) arm(n, false);
+        for (const n of offs) arm(n, true);
+        // where the arms meet: a round pool, with its own bank
+        loose('cyl', 0x23495c, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
+        const pool = wm.clone();
+        pool.map = FLOW.out();
+        t.v.fresh.m.push(pool);
+        loose('cyl', pool, RIVER_W / 2, 0.03, RIVER_W / 2, 0, 0.036, 0).renderOrder = 1;
+        if (to) {
+          const { ux, uz } = arm(to, true);
+          const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
+          if (drop > 0.1) {
+            // the fall is the river's own water, a little paler, with the same pattern running down it
+            const fm = wm.clone();
+            fm.map = FLOW.out();
+            fm.userData.fall = true;
+            t.v.fresh.m.push(fm);
+            const f = part(d, 'box', fm, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
+            f.rotation.y = Math.atan2(ux, uz);
+            f.castShadow = false;
+            f.renderOrder = 1;
+          }
+        }
+      }
       for (const n of S.nbrs(st, t)) {
-        if (!n || n.flooded || n.river || n.terrain === 'lake') continue;
+        if (!n || n.flooded || n.river || n.terrain === 'lake' || !lake) continue;
         const dx = n.x - t.x,
           dz = n.z - t.z,
           L = Math.hypot(dx, dz),
@@ -561,33 +824,15 @@
         }
         if (hash(n, t.i) > 0.45) part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, ux * 0.7 - uz * 0.05, 0.16, uz * 0.7 + ux * 0.05);
       }
-      if (lake) {
-        for (let i = 0; i < 2; i++) {
-          const a = hash(t, i + 2) * 6.28;
-          part(d, 'cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4).castShadow = false;
+      if (!lake)
+        for (let i = 0; i < 5; i++) {
+          // stones and reeds on the open ground of a river tile, clear of the channel
+          const a = hash(t, i + 40) * 6.28,
+            r = 0.62 + hash(t, i + 50) * 0.2,
+            sz = 0.05 + hash(t, i + 60) * 0.05;
+          if (i < 3) part(d, 'rock', 0x8f8a78, sz, sz * 0.7, sz, Math.cos(a) * r, 0.03, Math.sin(a) * r);
+          else part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, Math.cos(a) * r, 0.11, Math.sin(a) * r);
         }
-      } else if (t.down >= 0) {
-        const n = st.list[t.down],
-          dx = n.x - t.x,
-          dz = n.z - t.z,
-          L = Math.hypot(dx, dz),
-          ux = dx / L,
-          uz = dz / L;
-        const drop = topY(t) - (n.terrain === 'sea' || n.flooded ? st.sea * H - 0.07 : topY(n));
-        if (drop > 0.1) {
-          const f = part(d, 'box', fallMat, 0.56, drop, 0.05, ux * 0.86, 0.07 - drop / 2, uz * 0.86);
-          f.rotation.y = Math.atan2(ux, uz);
-          f.castShadow = false;
-        }
-        const fl = (t.v.flow = { ux, uz, m: [] });
-        for (let i = 0; i < 3; i++) {
-          const s = new THREE.Mesh(GEO.box, streakMat);
-          s.scale.set(0.2, 0.008, 0.03);
-          s.rotation.y = Math.atan2(-uz, ux);
-          d.add(s);
-          fl.m.push(s);
-        }
-      }
     }
     if (t.kelp)
       for (const [x, z, hh] of [
@@ -609,8 +854,27 @@
     }
     if (t.rail && !t.flooded) {
       part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0);
-      for (const x of [-0.14, 0.14]) part(d, 'box', 0x2f2b28, 0.035, 0.035, 1.2, x, 0.05, 0);
-      for (const z of [-0.4, -0.13, 0.13, 0.4]) part(d, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, z);
+      for (const arm of railArms(t)) {
+        const g = new THREE.Group();
+        g.rotation.y = arm.a;
+        d.add(g);
+        for (const x of [-0.14, 0.14]) part(g, 'box', 0x2f2b28, 0.035, 0.035, arm.len, x, 0.05, arm.len / 2);
+        for (const z of [0.3, 0.62, 0.94]) part(g, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, arm.len * z);
+        if (t.terrain === 'peak' && arm.len > 0.5) {
+          // a tunnel mouth where the track leaves the mountain: stone jambs, a lintel, and the dark behind them
+          for (const x of [-0.27, 0.27]) part(g, 'box', 0x8f8a78, 0.08, 0.4, 0.14, x, 0.2, arm.len - 0.1);
+          part(g, 'box', 0x8f8a78, 0.62, 0.09, 0.14, 0, 0.44, arm.len - 0.1);
+          part(g, 'box', 0x15120f, 0.46, 0.38, 0.06, 0, 0.2, arm.len - 0.16);
+        }
+      }
+    }
+    if (t.spring && !t.b && !t.flooded) {
+      part(d, 'cyl', 0x8f8a78, 0.2, 0.05, 0.2, 0.3, 0.025, 0.3).castShadow = false;
+      part(d, 'cyl', 0x58b4e0, 0.15, 0.06, 0.15, 0.3, 0.03, 0.3).castShadow = false;
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + hash(t, 7);
+        part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
+      }
     }
     if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee)
@@ -669,6 +933,7 @@
         d.add(g);
         t.v.seep = g;
         g.userData.rings = [];
+        g.userData.born = time;
         part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
         for (let i = 0; i < 5; i++) {
           const a = i * 1.257 + hash(t, 6) * 3;
@@ -1069,6 +1334,29 @@
       v.spin.position.set(-0.36, 0.2, 0.1);
       g.add(v.spin);
       part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+    } else if (ty === 'crane') {
+      // a mast on a footing, a long jib, and a load hanging from it
+      part(g, 'box', 0x77736d, 0.36, 0.1, 0.36, -0.2, 0.05, 0);
+      part(g, 'box', 0xd0a23c, 0.07, 0.95, 0.07, -0.2, 0.55, 0);
+      part(g, 'box', 0xd0a23c, 0.8, 0.06, 0.06, 0.12, 1.0, 0);
+      part(g, 'box', 0x55524c, 0.16, 0.12, 0.12, -0.5, 1.0, 0);
+      part(g, 'box', 0x2f2b28, 0.015, 0.45, 0.015, 0.42, 0.77, 0);
+      part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.5, 0);
+      part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, -0.2, 0.18, 0.3);
+    } else if (ty === 'mill') {
+      // a round tower with a cap, and four sails that turn while it has a crew
+      part(g, 'cyl', 0xdccdb0, 0.24, 0.5, 0.24, 0, 0.25, 0);
+      part(g, 'cone', 0x94482f, 0.27, 0.2, 0.27, 0, 0.6, 0);
+      part(g, 'box', 0x6b4a2e, 0.1, 0.14, 0.04, 0, 0.09, 0.24);
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.5, 0.27);
+      g.add(v.spin);
+      for (let i = 0; i < 4; i++) {
+        const h = new THREE.Group();
+        h.rotation.z = (i * Math.PI) / 2;
+        part(h, 'box', 0xf2ede2, 0.09, 0.34, 0.015, 0, 0.2, 0);
+        v.spin.add(h);
+      }
     } else if (ty === 'station') {
       part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
       part(g, 'box', 0xd9c9a3, 0.5, 0.26, 0.3, -0.16, 0.2, 0.06);
@@ -1388,7 +1676,7 @@
         const k = new THREE.Mesh(GEO.hex, stainMat[0]);
         k.scale.set(1.03, 0.004, 1.03);
         k.position.set(t.x, 0, t.z);
-        k.renderOrder = 2;
+        k.renderOrder = 3; // always drawn over the sea, never sorted against it: its edge must not move with the camera
         k.visible = false;
         world.add(k);
         t.v.foul = k;
@@ -1444,15 +1732,20 @@
     slab.castShadow = false;
     water = new THREE.Mesh(
       GEO.hex,
-      new THREE.MeshPhongMaterial({
-        color: 0x2f86a6,
-        transparent: true,
-        opacity: 0.72,
-        shininess: 90,
-        specular: 0x9fd8ee,
-        depthWrite: false,
-        flatShading: true,
-      }),
+      // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
+      (seaMats = [null, swell(), swell()].map(
+        map =>
+          new THREE.MeshPhongMaterial({
+            color: 0x2f86a6,
+            map,
+            transparent: true,
+            opacity: map ? 0.62 : 0.8,
+            shininess: 20,
+            specular: 0x1c3a44,
+            depthWrite: false,
+            flatShading: true,
+          }),
+      )),
     );
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
@@ -1573,10 +1866,52 @@
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
   }
+  // A notice about a place: the toast can be clicked to go there, and the tile wears a beacon for a while.
+  let evTile = null,
+    camGo = null,
+    beacons = [];
+  const fly = t => {
+    camGo = { x: t.x, z: t.z };
+    pulse(t, 0xffcf86);
+    pulse(t, 0xffcf86, 0.25);
+  };
+  function beacon(t, secs) {
+    if (!t) return;
+    const old = beacons.find(b => b.t === t);
+    if (old) {
+      old.until = Math.max(old.until, time + secs);
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'beacon';
+    el.innerHTML = '<i></i>';
+    $('labels').appendChild(el);
+    beacons.push({ t, el, until: time + secs });
+  }
   const note = (text, kind) => {
     logLine(text);
     toast(text, kind);
+    if (evTile) {
+      const el = $('toasts').firstElementChild,
+        t = evTile;
+      el.classList.add('go');
+      el.title = 'Show me';
+      el.insertAdjacentHTML('beforeend', '<span class="caps">Show me ›</span>');
+      el.onclick = () => fly(t);
+      beacon(t, 14);
+    }
   };
+  // Something earned: what kind of thing, its name, what it gives, and the number if there is one. It stays longer than a plain toast.
+  function reward(kind, title, sub, big) {
+    const box = $('toasts'),
+      el = document.createElement('div');
+    el.className = 'toast won';
+    el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
+    box.prepend(el);
+    while (box.children.length > 4) box.lastChild.remove();
+    setTimeout(() => el.classList.add('out'), 8200);
+    setTimeout(() => el.remove(), 8800);
+  }
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
@@ -1785,9 +2120,17 @@
   }
   let firstBorn = true;
   function drainEvents() {
+    try {
+      drainEvents0();
+    } finally {
+      evTile = null;
+    }
+  }
+  function drainEvents0() {
     let floods = 0;
     const lost = [];
     for (const e of st.events) {
+      evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       if (e.type === 'flood') {
         decorate(e.tile);
         for (const n of S.nbrs(st, e.tile)) if (n && n.v && (n.river || n.terrain === 'lake')) decorate(n);
@@ -1850,7 +2193,7 @@
             {
               marsh: 'Reeds go in along the shore. They take hold in two minutes.',
               levee: 'A sea wall goes up.',
-              fill: 'The ground is raised a level.',
+              fill: 'The ground is raised by one.',
               canal: 'Fresh water runs down the new canal.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
@@ -1869,11 +2212,13 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
-      } else if (e.type === 'built') decorate(e.b.tile);
-      else if (e.type === 'silted') {
+      } else if (e.type === 'built') {
+        decorate(e.b.tile);
+        if (e.b.type === 'station' || e.b.type === 'storehouse') for (const n of S.nbrs(st, e.b.tile)) if (n && n.v && n.rail) decorate(n); // track turns to meet it
+      } else if (e.type === 'silted') {
         reshape(e.tile);
         pulse(e.tile, 0xa6d382);
-        note('A marsh has silted up into meadow, a level higher than it was.', 'good');
+        note('A marsh has silted up into meadow, one higher than it was.', 'good');
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
@@ -1934,22 +2279,22 @@
         decorate(e.tile);
         pulse(e.tile, 0xffcf86);
         pulse(e.tile, 0xffcf86, 0.4);
-        note(
-          `The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Take it down to free its crew.`,
-          'warn',
-        );
+        note(`The ${(e.b ? DEFS[e.b.type].name : 'mine').toLowerCase()} has worked out its deposit. Remove it to free its crew.`, 'warn');
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
       } else if (e.type === 'combo') {
         snd('combo');
-        note(`${e.name}: ${e.perk}.`, 'good');
+        logLine(`${e.name}: ${e.perk}.`);
+        reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
         say(`${e.name}!`, 4);
         cluSig = '';
-        for (const i of e.tiles) {
-          pulse(st.list[i], 0xffcf86);
-          floater(st.list[i], e.name, 'good');
-        }
+        e.tiles.forEach((i, n) => {
+          pulse(st.list[i], 0xffcf86, n * 0.08);
+          pulse(st.list[i], 0xfff0c2, 0.3 + n * 0.08);
+          if (n) floater(st.list[i], `×${S.CLUSTER_X[e.tier - 1]}`, 'good', 0.25 + n * 0.08);
+        });
+        floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
       } else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
       else if (e.type === 'decision') {
         snd('decision');
@@ -1963,7 +2308,8 @@
       else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
-        note(`Research complete: ${TECH[e.id].name}.`, 'good');
+        logLine(`Research complete: ${TECH[e.id].name}.`);
+        reward('Research complete', TECH[e.id].name, un.length ? `Unlocked: ${un.join(', ')}` : TECH[e.id].blurb);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -2023,7 +2369,29 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
   const net = r => st.rates[r].made - st.rates[r].used;
-  const trend = r => (r > 0.02 ? '<small class="good">▲</small>' : r < -0.02 ? '<small class="bad">▼</small>' : '');
+  // which way a stock is going, and how fast, in units a minute
+  const trend = r =>
+    r > 0.02
+      ? `<small class="good">▲${Math.abs(r * 60) >= 1 ? Math.round(r * 60) : ''}</small>`
+      : r < -0.02
+        ? `<small class="bad">▼${Math.abs(r * 60) >= 1 ? Math.round(-r * 60) : ''}</small>`
+        : '';
+  // The top bar answers back. A stock that jumps shows by how much; a rate that climbs swells; a rate that turns down flashes red.
+  const lastStock = {},
+    JUMP = { least: 15, share: 0.04 };
+  function react(chip, cls) {
+    chip.classList.remove('bump', 'dip');
+    void chip.offsetWidth;
+    chip.classList.add(cls);
+  }
+  function jump(chip, by) {
+    const el = document.createElement('i');
+    el.className = 'dl ' + (by > 0 ? 'good' : 'bad');
+    el.textContent = `${by > 0 ? '+' : '−'}${Math.abs(Math.round(by))}`;
+    chip.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+    react(chip, by > 0 ? 'bump' : 'dip');
+  }
   let sigStores = '',
     sigTools = '',
     sigCol = '',
@@ -2069,6 +2437,7 @@
   let railSig = null,
     railGlow = [],
     railWorld = null;
+  let trains = [];
   const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
   function syncRail() {
     if (!world) return;
@@ -2092,6 +2461,8 @@
     railWorld = world;
     for (const o of railGlow) if (o.m.parent) o.m.parent.remove(o.m);
     railGlow = [];
+    for (const tr of trains) if (tr.g.parent) tr.g.parent.remove(tr.g);
+    trains = [];
     lines.forEach((l, k) => {
       const len = Math.max(1, ...l.tiles.map(t => t.d));
       for (const { i, d } of l.tiles) {
@@ -2099,16 +2470,42 @@
           grp = new THREE.Group();
         grp.position.set(t.x, topY(t) + 0.075, t.z);
         const mat = railMat();
-        for (const x of [-0.14, 0.14]) {
-          const m = new THREE.Mesh(GEO.box, mat);
-          m.scale.set(0.05, 0.02, 1.2);
-          m.position.x = x;
-          m.castShadow = false;
-          m.renderOrder = 4;
-          grp.add(m);
+        for (const arm of railArms(t)) {
+          const sub = new THREE.Group();
+          sub.rotation.y = arm.a;
+          grp.add(sub);
+          for (const x of [-0.14, 0.14]) {
+            const m = new THREE.Mesh(GEO.box, mat);
+            m.scale.set(0.05, 0.02, arm.len);
+            m.position.set(x, 0, arm.len / 2);
+            m.castShadow = false;
+            m.renderOrder = 4;
+            sub.add(m);
+          }
         }
         world.add(grp);
         railGlow.push({ m: grp, mat, d, len });
+      }
+      {
+        // a train for every working line: it runs from one end of the track to the other and back
+        const far = new Map(l.tiles.map(o => [o.i, o.d]));
+        let d = len;
+        const end = l.tiles.reduce((a, o) => (o.d > a.d ? o : a), l.tiles[0]);
+        d = end.d;
+        const path = [st.list[end.i]];
+        while (d > 0) {
+          const n = S.nbrs(st, path[path.length - 1]).find(x => x && far.get(x.i) === d - 1);
+          if (!n) break;
+          path.push(n);
+          d--;
+        }
+        if (path.length > 1) {
+          const g = new THREE.Group();
+          part(g, 'box', 0x2a2420, 0.26, 0.13, 0.5, 0, 0.065, 0);
+          part(g, 'box', glow(0xffcf86), 0.27, 0.035, 0.44, 0, 0.1, 0).castShadow = false;
+          world.add(g);
+          trains.push({ g, path, off: k * 2.3 });
+        }
       }
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
@@ -2141,18 +2538,114 @@
       const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
     }
+    for (const tr of trains) {
+      const n = tr.path.length - 1,
+        span = n / 1.6 + 1.6, // one way, with a stop at the end
+        ph = (time + tr.off) % (2 * span),
+        one = ph < span ? ph : 2 * span - ph,
+        u = Math.max(0, Math.min(n - 0.0001, (one - 0.8) * 1.6)),
+        i = Math.floor(u),
+        f = u - i,
+        a = tr.path[i],
+        b = tr.path[i + 1];
+      tr.g.position.set(a.x + (b.x - a.x) * f, topY(a) + (topY(b) - topY(a)) * f + 0.08, a.z + (b.z - a.z) * f);
+      tr.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    }
+  }
+  // ---------- people: a few figures walk between each working site and the home its crew lives in; idle people stand about among the homes ----------
+  let folk = [],
+    folkSig = '',
+    folkAt = 0,
+    folkWorld = null;
+  const FOLK = { max: 60, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
+  function syncFolk(now) {
+    if (!world || !started || now - folkAt < 1500) return;
+    folkAt = now;
+    const sig =
+      st.bld.length +
+      '|' +
+      st.bld.reduce((a, b) => a + (b.workers || 0) * ((b.id % 7) + 1), 0) +
+      '|' +
+      Math.min(FOLK.idle, st.idle | 0) +
+      '|' +
+      gfxAt;
+    if (sig === folkSig && folkWorld === world) return;
+    folkSig = sig;
+    folkWorld = world;
+    for (const f of folk) if (f.m.parent) f.m.parent.remove(f.m);
+    folk = [];
+    if (gfxAt === 0) return; // low graphics: nobody is drawn
+    const body = (tone, x, y, z) => {
+      const m = new THREE.Mesh(GEO.box, mat(FOLK.tones[tone % FOLK.tones.length]));
+      m.scale.set(0.07, 0.16, 0.07);
+      m.position.set(x, y, z);
+      world.add(m);
+      return m;
+    };
+    for (const b of st.bld) {
+      if (folk.length >= FOLK.max) break;
+      if (!DEFS[b.type].jobs || !(b.workers > 0) || b.tile.flooded || !S.commutes(b.type)) continue;
+      const t = b.tile,
+        home = S.commute(st, b.type, t, b.level)
+          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded)
+          .map(o => o.h.tile)
+          .sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
+      if (!home) continue;
+      const dx = t.x - home.x,
+        dz = t.z - home.z,
+        len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++) {
+        const side = (i - (n - 1) / 2) * 0.13; // walk abreast, not in each other
+        folk.push({
+          m: body(b.id + i, home.x, topY(home) + 0.08, home.z),
+          ax: home.x + (dx / len) * 0.4 - (dz / len) * side,
+          az: home.z + (dz / len) * 0.4 + (dx / len) * side,
+          ay: topY(home),
+          bx: t.x - (dx / len) * 0.4 - (dz / len) * side,
+          bz: t.z - (dz / len) * 0.4 + (dx / len) * side,
+          by: topY(t),
+          len: Math.max(0.3, len - 0.8),
+          ph: ((b.id * 37 + i * 91) % 100) / 7,
+        });
+      }
+    }
+    const homes = st.bld.filter(b => b.type === 'habitat' && !b.tile.flooded);
+    for (let j = 0, n = homes.length ? Math.min(FOLK.idle, st.idle | 0) : 0; j < n; j++) {
+      const h = homes[j % homes.length].tile,
+        a = j * 2.4 + h.i;
+      folk.push({ m: body(j, h.x + Math.cos(a) * 0.62, topY(h) + 0.08, h.z + Math.sin(a) * 0.62), stand: true, y: topY(h) + 0.08, ph: j });
+    }
+  }
+  function animFolk(time) {
+    for (const f of folk) {
+      if (f.stand) {
+        f.m.position.y = f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.012;
+        continue;
+      }
+      const span = f.len / FOLK.speed + FOLK.rest * 2,
+        ph = (time + f.ph) % (2 * span),
+        one = ph < span ? ph : 2 * span - ph,
+        u = Math.max(0, Math.min(1, ((one - FOLK.rest) * FOLK.speed) / f.len)),
+        moving = u > 0 && u < 1;
+      f.m.position.set(
+        f.ax + (f.bx - f.ax) * u,
+        f.ay + (f.by - f.ay) * u + 0.08 + (moving ? Math.abs(Math.sin(time * 9 + f.ph)) * 0.025 : 0),
+        f.az + (f.bz - f.az) * u,
+      );
+    }
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
   const POWER_TOOLS = () => !!tool && !LW[tool] && (S.SOURCES.includes(tool) || tool === 'substation' || !!DEFS[tool].need);
+  let powerView = false;
   function syncPower() {
-    const all = POWER_TOOLS() || (sel && sel.b && (S.SOURCES.includes(sel.b.type) || sel.b.type === 'substation')),
+    const all = (powerView = !!(POWER_TOOLS() || (sel && sel.b && (S.SOURCES.includes(sel.b.type) || sel.b.type === 'substation')))),
       keep = new Set();
     if (started)
       for (const b of st.bld) {
-        const need = b.pneed || 0,
-          short = b.status === 'unplugged' || b.status === 'nopower';
-        if (!(short || (all && need > 0))) continue;
+        const need = b.pneed || 0;
+        if (!(all && need > 0)) continue; // a site short of power says so on its one badge; these figures are for planning a grid
         keep.add(b.id);
         let el = powerBadges.get(b.id);
         if (!el) {
@@ -2177,7 +2670,125 @@
   function placePower() {
     for (const el of powerBadges.values()) place2d(el, el._b.tile.x, topY(el._b.tile) + 1.05, el._b.tile.z);
   }
+  // Point at a stock in the top bar: what makes it and what uses it, in units a minute, by kind of site.
+  let flowFor = null;
+  const flowName = k =>
+    k === 'people' ? 'People eating' : k === 'pad' ? 'Building the ship' : k === 'pub' ? 'Pubs' : DEFS[k] ? DEFS[k].name : k;
+  function flowHtml(r) {
+    const cap = r === 'know' ? 0 : S.capOf(st, r),
+      per = v => (v * 60 >= 10 ? Math.round(v * 60) : (v * 60).toFixed(1)),
+      rows = kind =>
+        Object.entries((st.flow && st.flow[kind][r]) || {})
+          .filter(([, v]) => v * 60 >= 0.05)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => {
+            const n = DEFS[k] ? st.bld.filter(b => b.type === k).length : 0;
+            return `<div class="fr"><span>${DEFS[k] && ICON[k] ? `<svg class="ri" viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>` : rico(k === 'people' ? 'people' : r, 'currentColor')}${flowName(k)}${n > 1 ? ` <small>×${n}</small>` : ''}</span><b class="${kind === 'made' ? 'good' : 'bad'}">${kind === 'made' ? '+' : '−'}${per(v)}</b></div>`;
+          })
+          .join(''),
+      made = st.rates[r].made,
+      used = st.rates[r].used,
+      n = made - used,
+      left = n < -0.001 ? st.res[r] / -n : n > 0.001 && cap ? (cap - st.res[r]) / n : 0;
+    return (
+      `<div class="fh">${rico(r)}<b>${RES[r].name}</b><span class="num">${Math.floor(st.res[r])}${cap ? `<small> of ${cap}</small>` : ''}</span></div>` +
+      `<div class="fs"><span class="caps">In</span><b class="good">+${per(made)}</b></div>${rows('made') || '<div class="fr faint">Nothing makes it yet.</div>'}` +
+      `<div class="fs"><span class="caps">Out</span><b class="bad">−${per(used)}</b></div>${rows('used') || '<div class="fr faint">Nothing uses it steadily.</div>'}` +
+      `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.001 ? 'bad' : n > 0.001 ? 'good' : ''}">${n >= 0 ? '+' : '−'}${per(Math.abs(n))} a minute</b></div>` +
+      (left && isFinite(left) && left < 3600
+        ? `<div class="fr faint">${n < 0 ? 'Runs out' : 'Full'} in ${fmtT(left)} at this rate.</div>`
+        : cap && st.res[r] >= cap - 0.5
+          ? `<div class="fr faint">The store is full${(names => (names.length ? `, so these stand idle: ${names.join(', ')}` : ''))([...new Set(st.bld.filter(b => b.status === 'full' && DEFS[b.type].out === r).map(b => DEFS[b.type].name.toLowerCase()))])}. Use it, or build storage.</div>`
+          : '')
+    );
+  }
+  // The same for people: what is adding to them, what is taking them away, which way that is going, and how they feel.
+  // The thresholds here are the ones the rules use in tick().
+  function popHtml() {
+    const pop = Math.floor(st.pop),
+      per = v => (v >= 10 ? Math.round(v) : v.toFixed(1)),
+      town = st.clusters.some(c => c.fam === 'homes' && c.tier >= 2),
+      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood), // seconds between births
+      need = 10 + 2 * st.pop,
+      why = [];
+    if (st.arrived === false) why.push('nobody lives here yet: raise a habitat');
+    else {
+      if (st.pop >= st.house) why.push('no spare rooms');
+      if (st.hunger > 0) why.push('people are hungry');
+      if (st.mood <= 0.3) why.push('people are too unhappy');
+      if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
+    }
+    const births = why.length ? 0 : 60 / every,
+      storm = st.fx.kingtide || st.bld.some(b => b.storm > 0),
+      out = [];
+    if (st.hunger > 0.35) out.push(['Starving', 60 / (6 / (0.5 + st.hunger)), 'not enough food']);
+    if (st.pop > st.house * S.CROWD || (storm && st.pop > st.house))
+      out.push(['Dying of exposure', 60 / 8, storm ? 'no shelter in the storm' : 'far more people than rooms']);
+    if (st.mood < 0.2 && st.pop > 3) out.push(['Giving up and leaving', 60 / 14, 'they are miserable']);
+    const loss = out.reduce((a, o) => a + o[1], 0),
+      n = births - loss,
+      mw = moodWord(st.mood),
+      S0 = st.stats,
+      died = (S0.starved || 0) + (S0.exposed || 0) + (S0.sick || 0) + (S0.buried || 0) + (S0.drowned || 0);
+    return (
+      `<div class="fh">${rico('people', '#f1e4c8')}<b>Colonists</b><span class="num">${pop}<small> in ${st.house} rooms</small></span></div>` +
+      `<div class="fs"><span class="caps">In</span><b class="good">+${per(births)}</b></div>` +
+      (births
+        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>`
+        : `<div class="fr faint">No births: ${why.join(', ')}.</div>`) +
+      `<div class="fs"><span class="caps">Out</span><b class="${loss ? 'bad' : ''}">−${per(loss)}</b></div>` +
+      (out.length
+        ? out
+            .map(
+              o =>
+                `<div class="fr"><span>${o[0]}</span><b class="bad">−${per(o[1])}</b></div><div class="fr faint sub">${o[2][0].toUpperCase() + o[2].slice(1)}.</div>`,
+            )
+            .join('')
+        : '<div class="fr faint">Nobody is dying or leaving.</div>') +
+      `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.01 ? 'bad' : n > 0.01 ? 'good' : ''}">${n > 0.01 ? 'Growing' : n < -0.01 ? 'Shrinking' : 'Holding'}${Math.abs(n) > 0.01 ? ` ${n > 0 ? '+' : '−'}${per(Math.abs(n))} a minute` : ''}</b></div>` +
+      `<div class="fs"><span class="caps">Mood</span><b class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw} · work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%</b></div>` +
+      st.moodWhy
+        .slice()
+        .sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
+        .slice(0, 6)
+        .map(
+          x =>
+            `<div class="fr"><span>${x.text[0].toUpperCase() + x.text.slice(1)}</span><b class="${x.v > 0 ? 'good' : 'bad'}">${x.v > 0 ? '+' : '−'}${Math.abs(Math.round(x.v * 100))}</b></div>`,
+        )
+        .join('') +
+      `<div class="fr faint" style="margin-top:6px">${st.idle} without work · so far ${S0.born || 0} born, ${died} died, ${S0.left || 0} left</div>`
+    );
+  }
+  function syncFlow() {
+    const tip = $('flowtip'),
+      at = flowFor === '*pop' ? $('stPop') : flowFor ? $('st_' + flowFor) : null;
+    if (!flowFor || !started || !at) {
+      tip.style.display = 'none';
+      return;
+    }
+    const h = flowFor === '*pop' ? popHtml() : flowHtml(flowFor);
+    if (tip._h !== h) {
+      tip.innerHTML = h;
+      tip._h = h;
+    }
+    tip.style.display = 'block';
+    const a = at.getBoundingClientRect(),
+      w = tip.getBoundingClientRect().width;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left + a.width / 2 - w / 2)) / UI + 'px';
+    tip.style.top = (a.bottom + 10) / UI + 'px';
+  }
+  $('stores').addEventListener('pointerover', ev => {
+    const el = ev.target.closest('.store');
+    flowFor = !el ? null : el.id === 'stPop' ? '*pop' : el.id.startsWith('st_') ? el.id.slice(3) : null;
+    syncFlow();
+  });
+  $('stores').addEventListener('pointerleave', () => {
+    flowFor = null;
+    syncFlow();
+  });
   function hud(force) {
+    if (flowFor) syncFlow();
+    document.body.classList.toggle('paused', paused && started && !st.over);
     scoreWindow();
     syncCables();
     syncRail();
@@ -2192,25 +2803,20 @@
     if (force || sig !== sigStores) {
       sigStores = sig;
       $('stores').innerHTML =
-        `<div class="store" id="stPop" style="--c:#f1e4c8"><span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
+        `<div class="store" id="stPop" style="--c:#f1e4c8">${rico('people', '#f1e4c8')}<span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
         known
           .map(
             r =>
-              `<div class="store" id="st_${r}" style="--c:${RCOL[r]}"><span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
+              `<div class="store" id="st_${r}" style="--c:${RCOL[r]}">${rico(r)}<span class="caps">${RES[r].name}</span><span class="v num" id="s_${r}"></span></div>`,
           )
           .join('') +
-        `<div class="store" id="stPow" style="--c:#f0d060"><span class="caps">Power</span><span class="v num" id="sPow"></span></div>` +
-        `<button id="techBtn" title="Open research (R)"><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button>`;
+        `<div class="store" id="stPow" style="--c:#f0d060">${rico('power', '#f0d060')}<span class="caps">Power</span><span class="v num" id="sPow"></span></div>`;
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
     $('sPop').innerHTML =
-      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small> of ${st.house} housed · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
-    $('stPop').title =
-      `${mw}: work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%.\n` +
-      st.moodWhy.map(x => `${x.v > 0 ? '+' : '−'} ${x.text}`).join('\n') +
-      `\n${st.idle} without work` +
-      (st.hunger > 0 ? `\nHunger ${Math.round(st.hunger * 100)}%` : '');
+      `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
+    $('stPop').removeAttribute('title'); // the panel under it says more
     for (const r of known) {
       const el = $('s_' + r),
         cap = S.capOf(st, r),
@@ -2219,22 +2825,24 @@
       el.classList.toggle('fullv', full);
       const nn = net(r),
         ln = lastNet[r];
-      if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) {
-        const chip = $('st_' + r);
-        chip.classList.remove('bump');
-        void chip.offsetWidth;
-        chip.classList.add('bump');
-      }
+      const chip = $('st_' + r),
+        was = lastStock[r];
+      if (was !== undefined && started && Math.abs(st.res[r] - was) >= Math.max(JUMP.least, cap * JUMP.share)) jump(chip, st.res[r] - was);
+      else if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) react(chip, 'bump');
+      else if (ln !== undefined && ln >= -0.02 && nn < -0.05) react(chip, 'dip'); // it was holding, and now it is falling
+      lastStock[r] = st.res[r];
       lastNet[r] = nn;
-      $('st_' + r).title = `${net(r) >= 0 ? '+' : ''}${net(r).toFixed(2)} a second. Room for ${cap}.`;
+      $('st_' + r).removeAttribute('title'); // the panel under it says more
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
     $('sPow').innerHTML =
-      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small> of ${Math.round(p.supply)} used</small>`;
-    $('stPow').title = p.grid
-      ? 'The grid carries power to every site.'
-      : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.';
+      `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small>/${Math.round(p.supply)}</small>`;
+    $('stPow').title =
+      `${Math.round(p.used)} of ${Math.round(p.supply)} power used.\n` +
+      (p.grid
+        ? 'The grid carries power to every site.'
+        : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
       canTech = S.canResearchAny(st);
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
@@ -2242,6 +2850,8 @@
     $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
     $('clock').textContent = fmtT(st.t);
+    $('tideMini').textContent =
+      `${$('tideName').textContent}${$('tideRate').textContent ? ' ' + $('tideRate').textContent : ''} · sea ${st.sea.toFixed(1)}`;
     // the world
     const rate = st.warmRate || 0;
     $('tideName').textContent =
@@ -2455,15 +3065,21 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length) al.push(['warn', `Store full, crews stood down: ${fullR.map(r => RES[r].name).join(', ')}.`, 'c']);
+    if (fullR.length && started && !st.miles.fullTip) {
+      st.miles.fullTip = 1; // once a game
+      note(
+        `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
+        'warn',
+      );
+    }
     {
       const spent = st.bld.filter(b => b.status === 'spent');
       if (spent.length)
         al.push([
           'warn',
           spent.length > 1
-            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Take them down.`
-            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Take it down.`,
+            ? `${spent.length} sites are worked out: ${[...new Set(spent.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}. Remove them.`
+            : `The ${DEFS[spent[0].type].name.toLowerCase()} is worked out. Remove it.`,
           't' + spent[0].tile.i,
         ]);
     }
@@ -2490,6 +3106,7 @@
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
+      b.classList.toggle('nudge', ty === 'habitat' && st.arrived === false && S.afford(st, cost)); // not a rule, a suggestion
       const c = b.querySelector('.c'),
         h = costHtml(cost);
       if (c._h !== h) {
@@ -2503,11 +3120,13 @@
         bad = false;
       const cnt = ty => S.count(st, ty);
       if (flash && performance.now() < flash.until) h = flash.text;
-      else if (!st.landed)
+      else if (st.arrived === false)
         h =
-          st.res.timber < DEFS.habitat.cost.timber
+          st.res.timber < DEFS.habitat.cost.timber && !st.landed
             ? 'Nothing here is yours yet. Click a forest tile and fell it by hand for timber.'
-            : 'Now raise a habitat (T). Four colonists move in, and the clock starts.';
+            : st.landed
+              ? 'Nobody lives here yet. Raise a habitat (T) and four colonists move in.'
+              : 'Raise a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
       else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) {
         h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
@@ -2532,14 +3151,18 @@
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
     }
-    if (sel && (force || Math.floor(st.t * 2) % 2 === 0)) renderInsp(true);
+    if (sel) renderInsp(true);
     if ($('techVeil').classList.contains('show')) renderTech();
     if (drawer) renderColony();
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     sun.color.copy(SUN0).lerp(SUN1, k);
     hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
-    water.material.color.copy(SEA0).lerp(SEA1, k * 0.85);
+    for (const m of seaMats)
+      m.color
+        .copy(SEA0)
+        .lerp(SEA1, k * 0.85)
+        .multiplyScalar(m.map ? 255 / SEA_TONE.base : 1); // the base tone of the pattern is not white: give that back
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -2548,9 +3171,9 @@
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   const CATS = {
-    Food: ['farm', 'pasture', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'station'],
-    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'plantation', 'grove', 'umine', 'drill'],
+    Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
+    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'tunnel', 'station'],
+    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'drill'],
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'pit', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc'],
@@ -2621,6 +3244,82 @@
   }
   // The card over the tray: what the thing under the pointer (or in hand) is, what it costs, who it likes beside it.
   const lname = ty => (DEFS[ty] ? DEFS[ty].name : ty).toLowerCase();
+  // One or two plain lines for each thing you can build: what it is for, and the one thing it needs. The card shows this;
+  // the whole description is on hover. Figures come from the rules, so they cannot drift.
+  const pm = v => Math.round(v * 60);
+  const GIST = {
+    habitat: () =>
+      'Homes. Colonists live here, and crews must live within reach of their work. Better by fresh water, forest and other homes.',
+    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil tires unless it rests.',
+    pasture: () => 'Keeps a herd for steady food. It must stand on a herd, and lasts as long as the herd does.',
+    dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
+    boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
+    mill: () =>
+      `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew; grows nothing itself.`,
+    greenhouse: () => 'Food under glass on any open ground. No dry spell or warming touches it. Needs power and a large crew.',
+    reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
+    lab: () => 'Makes knowledge for research. Every person in it counts the same, so bigger labs want more crew and much more power.',
+    storehouse: () =>
+      `Holds +${S.STORE_BY[0]} of every stock, makes every producer touching it ×1.35, and joins the sites around it as neighbours.`,
+    pub: () =>
+      `Crews it serves work +${S.PUB_TIERS[0].lift}% and homes are happier. A storehouse or station carries it further. Eats food.`,
+    rail: () => 'One tile of track. Joins warehouses into one, and carries people between stations and warehouses.',
+    tunnel: () => 'Track through a peak, where ordinary track cannot go. It carries on from track.',
+    station: () =>
+      `The heart of a town. Habitats in range hold ×${S.STN.rooms[0]} and share a pub; people who can walk to it ride the track to work.`,
+    camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
+    sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
+    quarry: () => 'Steady stone from a hill. It never runs out.',
+    mine: () =>
+      'Ore from a hill until the deposit is gone. A vein gives more and lasts longer. Level 1 is dug by hand; above that it needs power.',
+    crane: () =>
+      `Boosts the mines, quarries and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+    plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
+    grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
+    umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
+    drill: () => 'Ore from deep under any hill, worked out or not. It never runs dry. Wants a big crew and a lot of power.',
+    wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
+    tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
+    burner: () => `${S.FIRE.burner.p} power a level for the sites beside it, burning fuel. Works anywhere, and smokes.`,
+    turbine: () => 'Clean power for the sites beside it. Stronger on high ground, strongest on an offshore platform. Still in a calm.',
+    substation: () =>
+      'Carries power further: every source and site within its reach shares one grid, and substations near each other join up.',
+    dam: () => 'A great deal of clean power from the river. The tile upstream drowns into a pond.',
+    oilplant: () => `${S.FIRE.oilplant.p} power a level from burning fuel. Nothing else heats the world as fast.`,
+    reactor: () =>
+      `${S.REACTOR.p} power a level from a little uranium, with no smoke. It must have fresh water beside it, or it melts down.`,
+    fusion: () => `${S.FUSION.p} power a level from a little helium. No smoke, no water, nothing to melt.`,
+    kiln: () => 'Burns timber into fuel. Best beside a foresters camp or a sawmill.',
+    pit: () => 'Digs fuel straight from a coal seam until it is gone. Cheap and dirty. It must stand on a seam.',
+    well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It fouls the ground.`,
+    platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
+    rig: () =>
+      `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
+    refinery: () =>
+      `Turns ${pm(S.DEFS.refinery.inp.oil)} crude into ${pm(S.OIL.fuel)} fuel a minute a level: the richest fuel there is, and the dirtiest.`,
+    still: () => 'Turns food into fuel, cleanly. Best beside farms.',
+    smelter: () => 'Burns fuel to turn ore into steel. Best beside a mine and a fuel maker. It fouls the ground around it.',
+    arc: () => 'Turns ore into steel with power alone: no fuel, no smoke.',
+    factory: () => 'Turns steel and ore into electronics. Best beside a smelter and a lab.',
+    fill: () => 'Raises an empty tile by one, up to height 4, so the sea reaches it later.',
+    levee: () => 'A sea wall round one tile: the sea must rise further to take it.',
+    pump: () => 'Keeps its tile and the tiles beside it dry against a higher sea, while it has power and a crew.',
+    reclaim: () => 'Fills a grown marsh to make open ground you can build on.',
+    level: () => 'Cuts a hill down to open ground, or a peak down to a hill, for its stone.',
+    canal: () => 'Leads fresh water onto a tile beside a river, pond or canal, or up from a spring. It flows downhill from there.',
+    pond: () => 'Turns open ground into still fresh water, for the farms and homes beside it. Cheap on a spring.',
+    irrigate: () => 'Turns bare, dry ground into meadow. Needs a river, canal or pond within three tiles.',
+    plant: () => 'Saplings on open ground. They are slow to become forest, and cool the world little until then.',
+    marsh: () => 'Reeds on the shore. Grown, they hold the sea back, cool the world, and help docks and boats beside them.',
+    kelp: () => 'A kelp forest on open sea. It cleans the water around it and the ocean as a whole.',
+    treat: () => 'Catches part of the pollution from the sites around it before it reaches the ground.',
+    remediate: () => 'Digs out fouled ground on one empty tile. Slow and costly; scarred ground never fully heals.',
+    capture: () => 'Pulls heat out of the sky: the only cooling strong enough to turn a runaway world. Needs a great deal of power.',
+    pad: () => 'Where the ship is built, part by part. High ground only, and only one.',
+    bore: () => 'Drills a peak for the helium under it. Propellant and fusion both need helium.',
+    cryo: () => 'Turns fuel and helium into propellant: the only thing that lifts a ship.',
+  };
+  const gistOf = (ty, blurb) => (GIST[ty] ? GIST[ty]() : (/^(?:.*?[.!?](?=\s|$)){1,2}/.exec(blurb) || [blurb])[0]);
   function syncToolCard() {
     const ty = cardFor || tool,
       el = $('toolCard');
@@ -2635,39 +3334,39 @@
       d = DEFS[ty],
       cost = lw ? lw.cost : S.placeCost(st, ty),
       held = (tool === ty && !cardFor) || tool === ty;
-    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p>${lw ? lw.blurb : d.blurb}</p>`;
+    // The card for a tool is a glance: what it is and costs, one sentence, and a row of small facts in pictures.
+    // The whole description is on hover; what goes with what is in the Clusters guide; why a tile is good is on the tile.
+    const blurb = lw ? lw.blurb : d.blurb,
+      first = gistOf(ty, blurb),
+      svgOf = k => `<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || ''}"/></svg>`;
+    let h = `<div class="tch"><b>${lw ? lw.name : d.name}</b><span>${costHtml(cost)}</span></div><p title="${esc(blurb)}">${first}</p>`;
     if (d) {
       const facts = [];
-      if (d.jobs) facts.push(`<span><i>crew</i> ${d.jobsBy ? d.jobsBy.join(' / ') + ' by level' : d.jobs + ' a level'}</span>`);
+      if (d.jobs)
+        facts.push(`<span class="tcc" title="Crew, by level">${rico('people', '#f1e4c8')}${d.jobsBy ? d.jobsBy.join('/') : d.jobs}</span>`);
       if (d.need)
         facts.push(
-          `<span class="pwf"><i>ϟ power</i> ${d.needBy ? (d.needBy.filter(x => x).length < d.needBy.length ? d.needBy.map(x => x || 'none').join(', ') + ' by level' : d.needBy.join(', ') + ' by level') : d.hand ? 'none at level 1, then ' + d.need + ' a level' : d.need + ' a level'}, from a source or substation in reach</span>`,
+          `<span class="tcc pw" title="Power it needs, by level${d.hand ? '. It works by hand at level 1' : ''}">${rico('power', '#ffe07a')}${d.needBy ? d.needBy.join('/') : d.need}</span>`,
         );
-      if (d.warm) facts.push(`<span class="bad"><i>heat</i> warms the world</span>`);
-      if (facts.length) h += `<div class="tcf">${facts.join('')}</div>`;
-      const likes = (S.LIKES[ty] || []).filter(x => open(x.of)).sort((a, b) => b.pct - a.pct);
-      if (likes.length)
-        h += `<div class="tcl"><i>beside</i>${likes
-          .slice(0, 5)
-          .map(
-            x =>
-              `<span class="${x.pct > 0 ? 'good' : 'bad'}">${x.of === ty ? 'another' : lname(x.of)} ${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
-          )
-          .join('')}</div>`;
-      const F = S.FAMILIES[S.FAM_OF[ty]];
-      for (const { c, i } of S.chainsOf(ty))
-        h += `<div class="tcl"><i>chain</i><span class="good">${c.steps.map((g, k) => (k === i ? `<b>${DEFS[g[0]].name.toLowerCase()}</b>` : DEFS[g[0]].name.toLowerCase())).join(' → ')}: +${S.CHAIN_PCT}% for each other step joined</span></div>`;
-      if (F)
-        h += `<div class="tcl"><i>cluster</i><span class="clu">${S.CLUSTER_AT[0]} together: ${F.tiers[0].name}, ${F.tiers[0].perk}</span></div>`;
+      if (d.warm) facts.push(`<span class="tcc bad" title="Running it warms the world">warms</span>`);
+      if (S.FOULS[ty]) facts.push(`<span class="tcc bad" title="It fouls the ground around it">fouls ${S.FOULS[ty][1]}</span>`);
+      for (const x of (S.LIKES[ty] || [])
+        .filter(x => open(x.of))
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 4))
+        facts.push(
+          `<span class="tcc ${x.pct > 0 ? 'good' : 'bad'}" title="${x.of === ty ? 'Another one' : esc(lname(x.of))} beside it">${svgOf(x.of)}${x.pct > 0 ? '+' : '−'}${Math.round(Math.abs(x.pct) * (x.pct > 0 ? S.ADJ : 1))}%</span>`,
+        );
+      if (facts.length) h += `<div class="tcr">${facts.join('')}</div>`;
     }
-    if (held)
-      h += `<div class="tck">${lw ? 'The tiles it can go on are lit.' : 'Click a lit tile, or one you already have to add a level.'} <kbd>Esc</kbd> puts it away.</div>`;
     if (h !== sigTCard) {
       sigTCard = h;
       el.innerHTML = h;
       el.hidden = false;
     }
   }
+  // while a tool is in hand the bottom-left column steps aside: the tile under the pointer says what matters
+  const placing = () => $('hud').classList.toggle('placing', !!tool && started);
   function setTool(t) {
     if (t !== tool) snd('tick');
     tool = t;
@@ -2681,6 +3380,7 @@
     }
     for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t);
     syncToolCard();
+    placing();
     if (t) {
       sel = null;
       renderInsp();
@@ -2729,6 +3429,7 @@
     overlay = [];
     clearLinks();
   }
+  let clubRings = [];
   function clearLinks() {
     for (const c of chips) c.el.remove();
     chips = [];
@@ -2738,6 +3439,8 @@
       world.remove(linkLines);
       linkLines = null;
     }
+    for (const m of clubRings) if (m.parent) m.parent.remove(m);
+    clubRings = [];
     lastHoverKey = '';
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
@@ -2789,7 +3492,7 @@
           }),
         ),
         whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
-      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, ef.x);
+      const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
         t,
@@ -2838,6 +3541,8 @@
       for (const o of overlay) o.el.remove();
       overlay = [];
       ovSig = '';
+      ovCache = [];
+      markBest();
       return;
     }
     const have = new Map(overlay.map(o => [o.t.i, o])),
@@ -2854,20 +3559,13 @@
       if (!d.same && d.own > 0) {
         if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
-        if (d.x.commute < 0.999 && d.x.commute > S.WALK.floor + 0.001)
-          marks.push(
-            `<i class="mw" title="share of the work done: only part of the crew can live within reach">⌂${Math.round(d.x.commute * 100)}%</i>`,
-          ); // a tile with no homes in reach at all is dimmed instead, so the map is not covered in the same warning
+        if (d.x.housed > 0.001 && S.commutes(tool))
+          marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
       }
       if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls =
-        'lab ' +
-        d.rank +
-        (d.ok ? '' : ' poor') +
-        (marks.length ? ' rich' : '') +
-        (!d.same && d.x.commute <= S.WALK.floor + 0.001 ? ' far' : '');
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -2877,6 +3575,29 @@
     }
     have.forEach(o => o.el.remove());
     overlay = next;
+    markBest();
+  }
+  // The best tiles for the tool in hand, counting neighbours, storehouse, cluster and what the new site does for the others,
+  // wear a gold ring on the ground that breathes; the next best wear a fainter one.
+  let bestRings = [];
+  const bestMat = {
+    best: new THREE.MeshBasicMaterial({ color: 0xffcf86, transparent: true, opacity: 0.9, depthWrite: false }),
+    good: new THREE.MeshBasicMaterial({ color: 0xe8a33d, transparent: true, opacity: 0.4, depthWrite: false }),
+  };
+  function markBest() {
+    const want = tool && !LW[tool] && started ? ovCache.filter(d => (d.rank === 'best' || d.rank === 'good') && d.ok) : [],
+      sig = want.map(d => d.t.i + d.rank[0]).join();
+    if (sig === markBest.sig) return;
+    markBest.sig = sig;
+    for (const m of bestRings) if (m.parent) m.parent.remove(m);
+    bestRings = want.map(d => {
+      const m = new THREE.Mesh(RING, bestMat[d.rank]);
+      m.position.set(d.t.x, topY(d.t) + 0.06, d.t.z);
+      m.renderOrder = 5;
+      if (d.rank === 'best') m.scale.setScalar(1.04);
+      world.add(m);
+      return m;
+    });
   }
   function showLinks(t) {
     const key = tool + '|' + (t ? t.i : -1) + '|' + (t && t.b ? t.b.level : 0);
@@ -2888,6 +3609,17 @@
     if (!same && !S.canPlace(st, tool, t).ok && !/^Need \d/.test(S.canPlace(st, tool, t).why || '')) return;
     const lvl = same ? t.b.level + 1 : 1,
       e = S.effect(st, tool, t, lvl);
+    // the cluster this would join, or begin: every tile of it ringed in its family's colour, this one included
+    const club = S.FAM_OF[tool] ? S.clusterAt(st, t, tool) : null;
+    if (club && club.size > 1)
+      for (const c of club.tiles) {
+        const m = new THREE.Mesh(RING, cluMat[club.fam]);
+        m.position.set(c.x, Math.max(topY(c), c.flooded ? st.sea * H : -9) + 0.09, c.z);
+        m.scale.setScalar(c === t ? 1.12 : 0.9);
+        m.renderOrder = 6;
+        world.add(m);
+        clubRings.push(m);
+      }
     const pos = [],
       col = [];
     for (const l of e.links) {
@@ -2952,7 +3684,7 @@
     el.textContent = text;
     el.style.opacity = 0;
     $('labels').appendChild(el);
-    fxList.push({ kind: 'float', el, tile: t, t: -(delay || 0), life: 1.6 });
+    fxList.push({ kind: 'float', el, tile: t, t: -(delay || 0), life: cls === 'slam' ? 2.8 : 1.6 });
   }
   const snapshot = t =>
     S.nbrs(st, t)
@@ -3030,7 +3762,7 @@
     if (sig !== sigCard) {
       sigCard = sig;
       el.innerHTML =
-        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
         E.options
           .map((o, i) => {
             const why = S.whyNotDilemma(st, i),
@@ -3068,7 +3800,7 @@
       const chip = (r, attr, on, off) =>
         `<button class="tchip${on ? ' on' : ''}${off ? ' no' : ''}" data-${attr}="${r}" style="--c:${RCOL[r]}"><span>${RES[r].name}</span><small>×${S.WORTH[r]}</small></button>`;
       el.innerHTML =
-        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ' · marked on the island' : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
         `<div class="tlab caps">You want</div><div class="tchips">${goods.map(r => chip(r, 'tw', r === tWant, false)).join('')}</div>` +
         `<div class="tlab caps">You pay with</div><div class="tchips">${goods.map(r => chip(r, 'tp', r === tPay, r === tWant)).join('')}</div>` +
         (q
@@ -3137,7 +3869,7 @@
       <div class="caps sub">Work <span>who gets hands and power first</span></div>
       ${types.map(ty => `<div class="prow"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="pn">${DEFS[ty].name}</span><span class="pr" data-ty="${ty}">${S.PRIORITIES.map((p, i) => `<button class="${st.prio[ty] === i ? 'on' : ''}" data-p="${i}">${p}</button>`).join('')}</span><span class="pips2" id="pp_${ty}"></span><small id="pw_${ty}"></small></div>`).join('') || '<p class="faint">Nothing to staff yet.</p>'}
       <div class="caps sub">Stores <span>a minute</span></div>
-      ${known.map(r => `<div class="srow" id="sr_${r}"><span class="sn" style="color:${RCOL[r]}">${RES[r].name}</span><span class="sv num" id="ls_${r}"></span><span class="sd num" id="ln_${r}"></span>${r === 'know' ? '' : `<span class="sbar"><b id="lb_${r}" style="background:${RCOL[r]}"></b><i id="lk_${r}"></i></span><label title="The pad crew never hauls this stock below the amount you keep back. The mark on the bar shows it.">keep<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep back ${RES[r].name}"></label>`}</div>`).join('')}`;
+      ${known.map(r => `<div class="srow" id="sr_${r}"><span class="sn" style="color:${RCOL[r]}">${RES[r].name}</span><span class="sv num" id="ls_${r}"></span><span class="sd num" id="ln_${r}"></span>${r === 'know' ? '' : `<span class="sbar"><b id="lb_${r}" style="background:${RCOL[r]}"></b><i id="lk_${r}"></i></span><label title="Nothing that runs by itself takes this stock below this amount: not converters, pubs, power plants or the ship's crew. People still eat, and you can still spend it yourself. The mark on the bar shows it.">keep at least<input type="number" min="0" step="10" id="keep_${r}" data-keep="${r}" value="${st.keep[r] || 0}" aria-label="Keep at least this much ${RES[r].name}"></label>`}</div>`).join('')}`;
     }
     $('colHead').innerHTML = `${Math.floor(st.pop)} people <span class="${st.idle >= 3 ? 'warnc' : 'dim'}">${st.idle} idle</span>`;
     for (const ty of types) {
@@ -3227,7 +3959,7 @@
       case 'unplugged':
         return 'No power source beside it. Put a water wheel, steam engine or turbine on a tile next to it.';
       case 'spent':
-        return 'The deposit is worked out. Take it down and dig elsewhere.';
+        return 'The deposit is worked out. Remove it and dig elsewhere.';
       case 'waiting':
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
@@ -3280,15 +4012,29 @@
               ? 'No fuel to light the hall. It does no good until there is some.'
               : `Shut.${short}`;
       }
+      case 'crane':
+        return b.out > 0
+          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
+          : `Standing idle. It lifts nothing without a crew.${short}`;
+      case 'mill':
+        return b.out > 0
+          ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
+          : `Not milling. It lifts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
           ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
           : `Not sawing. It lifts nothing without a crew.${short}`;
       case 'station': {
-        const n = S.lineOf(st, b).length;
-        return n > 1
-          ? `On a line of ${n} stations. Homes within ${S.stationReach(st)} tiles of any of them count as beside the sites within ${S.stationReach(st)} tiles of any other.`
-          : `No other station on its track yet. Lay track from here to another station, and the homes around one count as beside the sites around the other.`;
+        const n = S.lineOf(st, b).length,
+          tier = S.stnTier(b),
+          r = S.STN.range[tier - 1];
+        return (
+          `Habitats within ${r} tile${r > 1 ? 's' : ''} hold ×${S.STN.rooms[tier - 1]} their own rooms, count as beside each other, and share any pub in range.` +
+          (tier < b.level ? ` It has no power, so it works as a ${S.STN.names[0].toLowerCase()}.` : '') +
+          (n > 1
+            ? ` On a line of ${n} stations: people who can walk to any of them can work in range of any other stop.`
+            : ' No other stop on its track yet: lay track to a station or a warehouse and its people can ride to work there.')
+        );
       }
       case 'substation': {
         const cap = S.SUB_CAP[b.level - 1],
@@ -3328,7 +4074,7 @@
         return `Smelting steel with power alone${pct}.${short}`;
       case 'storehouse':
         return (
-          `Room for ${e.val} more of every stock.` +
+          `${(t => (t ? t[0].toUpperCase() + t.slice(1) + '.' : 'Holds more of every stock.'))((e.pips.find(q => /^lifts/.test(q.text)) || {}).text)}` +
           (b.level >= 2 && (b.eff || 1) < b.level
             ? ` It has no power, so it works as a plain storehouse.`
             : b.level >= 3
@@ -3396,20 +4142,85 @@
     if (t.platform && t.flooded && !t.b)
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
-      h += `<div class="row"><button class="link" data-a="scrap">Take the platform down (+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))})</button></div>`;
+      h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
+    if (t.spring && !t.flooded)
+      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a canal to start a stream from it. Build on it and it is capped for good.${S.needs(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
-      h += `<p class="good">Track. It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
+      h += `<p class="good">${t.terrain === 'peak' ? 'A tunnel.' : 'Track.'} It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
     else if (!t.flooded && t.terrain !== 'sea' && st.sea >= S.floodLevel(t))
       h += '<p class="good">Below the sea, and dry only because the ground around it holds.</p>';
     if (t.b && t.b.type === 'farm') h += `<p class="${t.soil < 0.5 ? 'bad' : 'dim'}">Soil at ${Math.round(t.soil * 100)}%.</p>`;
     return h;
   }
+  let selLines = null,
+    selKey = '';
+  function showSelLinks() {
+    const b = sel && sel.b && !sel.b.gone && !tool ? sel.b : null,
+      key = b ? b.id + '|' + b.level + '|' + st.bld.length : '';
+    if (key === selKey) return;
+    selKey = key;
+    if (selLines) {
+      if (selLines.parent) selLines.parent.remove(selLines);
+      selLines.geometry.dispose();
+      selLines = null;
+    }
+    if (!b) return;
+    const t = sel,
+      pos = [],
+      col = [];
+    const seg = (n, c) => {
+      pos.push(t.x, topY(t) + 0.3, t.z, n.x, topY(n) + 0.3, n.z);
+      col.push(...c, ...c);
+    };
+    for (const l of S.effect(st, b.type, t, b.level).links) seg(st.list[l.i], l.good ? [0.65, 0.83, 0.51] : [0.91, 0.44, 0.35]);
+    if (S.commutes(b.type)) for (const o of S.commute(st, b.type, t, b.level).homes) if (o.by === 'foot') seg(o.h.tile, [0.44, 0.76, 0.88]);
+    if (S.powerNeed(b.type, b.level) > 0) for (const x of S.sourcesFor(st, b)) seg(x.tile, [1, 0.88, 0.48]);
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    selLines = new THREE.LineSegments(
+      g,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthTest: false }),
+    );
+    selLines.renderOrder = 5;
+    world.add(selLines);
+  }
+  const UI_ICON = {
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    layers: 'M12 4 3 9l9 5 9-5ZM3 14l9 5 9-5',
+    bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+    up: 'M12 20V5M5 12l7-7 7 7',
+  };
+  // Make one element's contents the same as another's, changing as little as possible: text and attributes are updated
+  // where they stand, and a node is only replaced when the shape of what is inside it has changed.
+  function morph(a, b) {
+    const x = [...a.childNodes],
+      y = [...b.childNodes];
+    if (x.length !== y.length || x.some((n, i) => n.nodeType !== y[i].nodeType || n.nodeName !== y[i].nodeName)) {
+      a.replaceChildren(...y);
+      return;
+    }
+    x.forEach((n, i) => {
+      const m = y[i];
+      if (n.nodeType !== 1) {
+        if (n.data !== m.data) n.data = m.data;
+        return;
+      }
+      if (n.outerHTML === m.outerHTML) return;
+      for (const at of [...n.attributes]) if (!m.hasAttribute(at.name)) n.removeAttribute(at.name);
+      for (const at of [...m.attributes]) if (n.getAttribute(at.name) !== at.value) n.setAttribute(at.name, at.value);
+      morph(n, m);
+    });
+  }
   function renderInsp(soft) {
+    showSelLinks();
     const el = $('insp');
     if (!sel) {
       el.hidden = true;
       el.dataset.h = '';
+      hideSum();
       return;
     }
     el.hidden = false;
@@ -3424,7 +4235,7 @@
           ? 'Under water.'
           : S.awash(st, t)
             ? 'Awash in the king tide.'
-            : `Ground level ${t.elev}${t.river ? ', in the river bed' : ''}.` +
+            : `Height ${t.elev}${t.river ? ', in the river bed' : ''}.` +
               (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [
       t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain],
@@ -3435,49 +4246,82 @@
     ]
       .filter(Boolean)
       .join(' · ');
-    let h = `<div class="caps">${tag}</div>`;
+    let h = b && !b.gone ? '' : `<div class="caps">${tag}</div>`;
     if (b && !b.gone) {
       const d = DEFS[b.type],
         e = S.effect(st, b.type, t, b.level);
-      h += `<h2>${S.nameOf(b)} <span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, S.topLevel(st, b) - b.level))}</span></h2><p>${describe(b)}</p>`;
-      if (S.powerNeed(b.type, b.level) > 0) {
-        const want = S.powerNeed(b.type, b.level),
-          from = [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))];
-        h +=
-          b.status === 'unplugged'
-            ? '' // its description already says so, and what to do
-            : b.status === 'nopower'
-              ? `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`
-              : `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`;
-      }
-      if (d.jobs && b.workers > 0)
-        h += `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `A veteran crew. +${Math.round((S.vetBonus(st, b) - 1) * 100)}%.` : `The crew is learning the work (${Math.round(b.xp * 100)}%).`}</p>`;
-      h += `<p class="dim">${when}</p>`;
+      const vb = d.jobs ? S.vetBonus(st, b) : 1,
+        made = d.out && !S.SOURCES.includes(b.type),
+        unit = yieldUnit(b.type);
+      // The one number on the card is what the site makes right now. How it adds up is behind a hover; the ground is behind a click.
+      const now = yieldText(b.type, made ? e.val * (b.out || 0) * vb * S.outMult(st, b.type) : e.val);
+      const mx = e.x ? e.x.neighbours * e.x.hub * e.x.cluster : 1,
+        want = S.powerNeed(b.type, b.level),
+        from = want > 0 ? [...new Set(S.sourcesFor(st, b).map(x => S.nameOf(x).toLowerCase()))] : [];
+      const chipList = [];
+      if (Math.abs(mx - 1) > 0.004) chipList.push([mx > 1 ? 'amb' : 'bad', `×${+mx.toFixed(2)}`]);
+      if (d.jobs && b.workers > 0 && vb > 1.004)
+        chipList.push(b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% run in`] : ['dim', `running in ${Math.round(b.xp * 100)}%`]);
+      if (e.x && S.commutes(b.type) && e.x.housed < 0.999) chipList.push(['dim', `⌂ ${Math.round(e.x.housed * 100)}% housed near`]); // not a penalty: a bonus not yet earned in full
+      if (t.poll > 0.08) chipList.push(['bad', `fouled ${Math.round(t.poll * 100)}%`]);
+      if (b.status === 'unplugged') chipList.push(['bad', 'ϟ no power']);
+      else if (b.status === 'nopower') chipList.push(['bad', `ϟ ${Math.floor(b.pgot || 0)} of ${want}`]);
       const pips = e.pips.filter(p => !/clears/.test(p.text));
-      if (pips.length)
-        h += `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`;
+      sumHtml =
+        `<b>${now ? `${now} ${unit}` : S.nameOf(b)}</b>` +
+        (pips.length
+          ? `<ul class="pips">${pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
+          : '<p class="dim">Nothing beside it changes what it makes.</p>') +
+        (d.jobs && b.workers > 0
+          ? `<p class="${b.xp >= 1 ? 'good' : 'dim'}">${b.xp >= 1 ? `Run in: +${Math.round((vb - 1) * 100)}%. A site kept working runs like a well-oiled machine.` : `Running in: ${Math.round(b.xp * 100)}% of the way to +${Math.round(((vb - 1) / Math.max(0.01, b.xp)) * 100)}%. It starts over if the site stands empty.`}</p>`
+          : '') +
+        (made && (b.out || 0) < 0.995 ? `<p class="bad">Working at ${Math.round((b.out || 0) * 100)}% of what it could.</p>` : '') +
+        (want > 0 && b.status !== 'unplugged' && b.status !== 'nopower'
+          ? `<p class="pwline ok">ϟ ${want} power${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}.</p>`
+          : '');
+      const topL = S.topLevel(st, b),
+        svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || UI_ICON[k] || ''}"/></svg>`,
+        stn = b.type === 'station' ? S.stnTier(b) : 0,
+        big = now || (b.type === 'storehouse' ? `+${S.STORE_BY[Math.min(3, b.eff || 1) - 1]}` : stn ? `×${S.STN.rooms[stn - 1]}` : ''),
+        bigUnit = now
+          ? unit
+          : b.type === 'storehouse'
+            ? 'room for every stock'
+            : stn
+              ? `rooms in homes within ${S.STN.range[stn - 1]} tile${S.STN.range[stn - 1] > 1 ? 's' : ''}`
+              : '';
+      // the name with its picture; then the number that matters, and at its right hand the level
+      h += `<h2 class="ttl">${svg(b.type)}<span>${S.nameOf(b)}</span></h2>`;
+      h += `<div class="hero"><button class="out" data-a="sum" aria-label="How this adds up">${big ? `<span class="big">${big}</span><span class="unit">${bigUnit}</span>` : `<span class="unit">How this adds up</span>`}</button>${
+        topL > 1 || b.level > 1
+          ? `<div class="lv" title="Level ${b.level} of ${topL}"><span class="caps">Level</span><b>${b.level}</b><span class="lvl">${'◆'.repeat(b.level)}${'◇'.repeat(Math.max(0, topL - b.level))}</span></div>`
+          : ''
+      }</div>`;
+      if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
+      h += `<p>${describe(b)}</p>`;
+      if (b.status === 'nopower')
+        h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
+      if (d.jobs)
+        h += `<div class="row crew">${svg('people')}<span class="caps">Crew</span><button class="step" data-a="less" aria-label="Fewer crew">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More crew">+</button></div>`;
+      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
+        const why = S.whyNotMachine(st, b);
+        h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
+      }
       {
         const u = S.canUpgrade(st, t);
         h +=
           b.level >= S.topLevel(st, b)
             ? ''
-            : `<button class="build${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Add level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+            : `<button class="build up${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${svg('up')}<span>${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
                 const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
                   z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
-              })()}</button>`;
+              })()}</span></button>`;
       }
-      h += landRow(t);
-      if (d.jobs)
-        h += `<div class="row"><span class="caps">Workers</span><button class="step" data-a="less" aria-label="Fewer workers">−</button><span class="num">${b.workers} / ${b.cap}</span><button class="step" data-a="more" aria-label="More workers">+</button><button class="link ${b.pin ? 'on' : ''}" data-a="pin" title="Staff this site before the others">${b.pin ? 'Staffed first' : 'Staff first'}</button></div>`;
-      if (S.MACHINE.types.includes(b.type) && S.has(st, 'automation')) {
-        const why = S.whyNotMachine(st, b);
-        h += `<div class="row"><span class="caps">Machines</span><span class="num">${b.machines}</span><button class="step" data-a="mach" title="${esc(why)}" ${why ? 'style="opacity:.45"' : ''} aria-label="Add a machine">+</button>${costHtml(S.machineCost(st))}</div>`;
-      }
-      if (d.jobs) h += `<p class="faint" style="font-size:13px">Priority: ${S.PRIORITIES[st.prio[b.type]]}. Change it in Colony (C).</p>`;
-      if (kf && b.type !== 'mine') h += consumeRow(t);
-      h += takeRow(t);
-      h += `<div class="row"><button class="link" data-a="raze">Take it down (+${S.costText(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, Math.floor(q)])))})</button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
+      h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button></div><div class="row"><button class="rm wide" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove<span class="back">${costHtml(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, '+' + Math.floor(q)])))}</span></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
+      if (groundOpen)
+        h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
       h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
@@ -3513,23 +4357,70 @@
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
-    if (soft && (el.dataset.h === h || inspHover)) return;
+    if (el.dataset.h === h) return;
+    if (soft && el.dataset.h) {
+      // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
+      // the press and the release never gets its click.
+      const next = document.createElement('div');
+      next.innerHTML = h;
+      morph(el, next);
+      el.dataset.h = h;
+      return;
+    }
     el.dataset.h = h;
     el.innerHTML = h;
   }
-  let inspHover = false;
+  let inspHover = false,
+    groundOpen = false,
+    sumHtml = '',
+    sumOn = false;
+  // How a site's number adds up: a panel beside the card, shown while the number is pointed at (or tapped).
+  function showSum() {
+    const out = $('insp').querySelector('.out'),
+      tip = $('sumtip');
+    if (!out || !sumHtml) return hideSum();
+    tip.innerHTML = sumHtml;
+    tip.style.display = 'block';
+    const card = $('insp').getBoundingClientRect(),
+      box = tip.getBoundingClientRect(),
+      x = card.right + 10 + box.width < innerWidth ? card.right + 10 : card.left - box.width - 10;
+    tip.style.left = Math.max(8, x) / UI + 'px';
+    tip.style.top = Math.max(8, Math.min(innerHeight - box.height - 8, out.getBoundingClientRect().top)) / UI + 'px';
+    sumOn = true;
+  }
+  function hideSum() {
+    $('sumtip').style.display = 'none';
+    sumOn = false;
+  }
   $('insp').onpointerenter = () => {
     inspHover = true;
   };
   $('insp').onpointerleave = () => {
     inspHover = false;
+    hideSum();
   };
+  $('insp').addEventListener('pointerover', ev => {
+    if (ev.pointerType === 'mouse' && ev.target.closest('.out')) showSum();
+  });
+  $('insp').addEventListener('pointerout', ev => {
+    if (
+      ev.pointerType === 'mouse' &&
+      ev.target.closest('.out') &&
+      !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.out'))
+    )
+      hideSum();
+  });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
     const a = ev.target.closest('[data-a]');
     if (!a || !sel) return;
     const b = sel.b,
       act = a.dataset.a;
+    if (act === 'sum') return sumOn ? hideSum() : showSum();
+    if (act === 'ground') {
+      groundOpen = !groundOpen;
+      return renderInsp();
+    }
     if (act === 'take') {
       const c = S.consumable(st, sel);
       if (c && S.consume(st, sel)) {
@@ -3557,10 +4448,9 @@
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
-      if (act === 'pin') b.pin = !b.pin;
       if (act === 'raze') {
         S.demolish(st, b);
-        logLine(`You take down the ${d.name.toLowerCase()}.`);
+        logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
     S.recompute(st);
@@ -3589,35 +4479,77 @@
   // An era is as many columns as it needs; each column keeps one row free, so that neighbouring columns sit half a row apart.
   // How many rows there is room for depends only on the window. Everything above and below the tree is a fixed height, so nothing here moves when you point at a project.
   const techRows = () => Math.max(TT.rowsMin, Math.min(TT.rowsMax, Math.floor((innerHeight / UI - TT.chrome - TT.top) / TT.pitch)));
+  // Which column of its era each project sits in. Nearly every project stands on the era before it, and an era is several
+  // columns wide, so a connector is only short when the two ends land in columns side by side. The columns are chosen to
+  // make as many connectors short as can be: start from the projects dealt out in turn, then keep moving or swapping
+  // projects within an era for as long as that makes another connector short.
+  const techColsMemo = {};
+  function techCols(per) {
+    if (techColsMemo[per]) return techColsMemo[per];
+    const col = {},
+      base = [],
+      wide = [],
+      ks = Object.keys(TECH),
+      lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row;
+    let c0 = 0;
+    for (let e = 0; e < S.ERAS.length; e++) {
+      const ids = ks.filter(k => TECH[k].era === e).sort((a, b) => lane(a) - lane(b));
+      wide[e] = Math.max(1, Math.ceil(ids.length / per));
+      base[e] = c0;
+      ids.forEach((k, i) => (col[k] = c0 + (i % wide[e])));
+      c0 += wide[e];
+    }
+    const edges = ks.flatMap(k => TECH[k].pre.map(p => [p, k])),
+      short = () => edges.reduce((n, [p, k]) => n + (col[k] - col[p] === 1 ? 1 : 0), 0),
+      held = c => ks.filter(k => col[k] === c).length;
+    for (let again = true, turns = 0; again && turns < 40; turns++) {
+      again = false;
+      for (const a of ks) {
+        const e = TECH[a].era;
+        for (let c = base[e]; c < base[e] + wide[e]; c++) {
+          if (c === col[a] || held(c) >= per) continue;
+          const was = col[a],
+            n = short();
+          col[a] = c;
+          if (short() > n) again = true;
+          else col[a] = was;
+        }
+        for (const b of ks) {
+          if (TECH[b].era !== e || col[a] === col[b]) continue;
+          const n = short();
+          [col[a], col[b]] = [col[b], col[a]];
+          if (short() > n) again = true;
+          else [col[a], col[b]] = [col[b], col[a]];
+        }
+      }
+    }
+    return (techColsMemo[per] = { col, base, wide });
+  }
   function techLayout() {
     const rows = techRows(),
       per = rows - 1,
-      step = TT.w + TT.gapX;
+      step = TT.w + TT.gapX,
+      C = techCols(per);
     const pos = {},
       eraX = [],
       eraW = [];
-    let x = TT.left,
-      col = 0;
+    let x = TT.left;
     for (let e = 0; e < S.ERAS.length; e++) {
-      // order a column by where each project's prerequisites sit, so the lines cross as little as they can
+      // within a column, order by where each project's prerequisites sit, so the lines cross as little as they can
       const lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row,
         pull = k => (TECH[k].pre.length ? TECH[k].pre.reduce((a, p) => a + pos[p].y, 0) / TECH[k].pre.length : -1);
-      const ids = Object.keys(TECH)
-        .filter(k => TECH[k].era === e)
-        .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
-      const cols = Math.max(1, Math.ceil(ids.length / per)),
-        groups = Array.from({ length: cols }, () => []);
-      ids.forEach((k, i) => groups[i % cols].push(k)); // dealt out in turn, so every column runs from the top of the tree to the bottom
       eraX[e] = x;
-      groups.forEach((part, c) => {
-        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((col + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the half-row stagger is never lost
+      for (let c = 0; c < C.wide[e]; c++) {
+        const part = Object.keys(TECH)
+          .filter(k => C.col[k] === C.base[e] + c)
+          .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
+        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((C.base[e] + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the stagger holds
         part.forEach((k, r) => {
           pos[k] = { x: x + c * step, y: Math.round(off + r * TT.pitch), r, n: part.length };
         });
-      });
-      x += cols * step;
-      col += cols;
-      eraW[e] = cols * step - TT.gapX;
+      }
+      x += C.wide[e] * step;
+      eraW[e] = C.wide[e] * step - TT.gapX;
     }
     return { pos, eraX, eraW, rows, width: x - TT.gapX + TT.left, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
   }
@@ -3693,17 +4625,27 @@
             : Object.entries(t.cost)
                 .map(([r, q]) => (st.res[r] < q ? 0 : 1))
                 .join('');
-      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '');
+      const unmet = kind === 'locked' || kind === 'queued' ? t.pre.filter(x => !st.tech[x]) : [];
+      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '') + unmet.join();
       if (s === n.sig) continue; // nothing about this card has changed
       n.sig = s;
       n.el.className = 'tnode ' + kind + (techLit.has(k) ? ' hl' : '');
       n.mark.textContent = kind === 'known' ? '✓' : kind === 'queued' ? String(st.queue.indexOf(k) + 1) : '';
-      n.chips.innerHTML = costs === '' ? '' : techChips(k);
+      n.chips.innerHTML =
+        costs !== ''
+          ? techChips(k)
+          : kind === 'locked' && unmet.length
+            ? `<span class="tneed" title="Research these first">needs ${unmet.map(x => TECH[x].name).join(', ')}</span>`
+            : '';
     }
     if (sig !== techSig) {
       techSig = sig;
       for (const p of techEls.line) {
-        const cls = (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') + (p.classList.contains('hl') ? ' hl' : '');
+        const cls =
+          (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') +
+          (p.dataset.far ? ' far' : '') +
+          (p.classList.contains('hl') ? ' hl' : '') +
+          (p.classList.contains('out') ? ' out' : '');
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
@@ -3735,6 +4677,10 @@
   }
   // Right-angled connectors: out of the parent's right edge, along to a trunk in the gap just before the child's column, and into the child's left edge.
   // A line that has to pass other columns on the way runs behind their cards.
+  // Connectors. A project is joined by a line to each thing it stands on in the column just before it: a short curve across
+  // one gap, which crosses nothing. What it stands on further back is not drawn at rest (those were the lines that ran
+  // behind other cards and tangled); a locked card names what it still needs instead, and pointing at a project draws its
+  // whole chain, long lines included, with everything else faded.
   function drawTechLines(L) {
     let h = '';
     for (const [k, t] of Object.entries(TECH)) {
@@ -3744,15 +4690,10 @@
         const x1 = L.pos[p].x + TT.w,
           y1 = L.pos[p].y + TT.h / 2,
           x2 = c.x,
-          y2 = c.y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 16 : 0),
-          tx = x2 - TT.gapX / 2 + (c.r - (c.n - 1) / 2) * 7 + (i - (pre.length - 1) / 2) * 4; // each child has its own trunk, so trunks do not lie on top of each other
-        const r = Math.min(7, Math.abs(y2 - y1) / 2),
-          dir = y2 > y1 ? 1 : -1;
-        const d =
-          Math.abs(y2 - y1) < 1
-            ? `M${x1} ${y1}H${x2}`
-            : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
-        h += `<path class="shut" data-a="${p}" data-b="${k}" d="${d}"/>`;
+          y2 = c.y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 14 : 0),
+          far = x2 - x1 > TT.gapX * 1.5, // more than one gap away
+          bend = Math.min(140, (x2 - x1) / 2);
+        h += `<path class="shut${far ? ' far' : ''}" data-far="${far ? 1 : ''}" data-a="${p}" data-b="${k}" d="M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}"/>`;
       });
     }
     const svg = $('techLines');
@@ -3774,10 +4715,14 @@
     if (techHover) visit(techHover);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
+    for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('hov', k === techHover);
     for (const p of techEls.line) {
-      const lit = on.has(p.dataset.b) && on.has(p.dataset.a);
+      const lit = on.has(p.dataset.b) && on.has(p.dataset.a),
+        out = !!techHover && p.dataset.a === techHover; // what it leads to, one step on
       if (p.classList.contains('hl') !== lit) p.classList.toggle('hl', lit);
+      if (p.classList.contains('out') !== out) p.classList.toggle('out', out);
     }
+    for (const [k, n] of Object.entries(techEls.node)) n.el.classList.toggle('next', !!techHover && TECH[k].pre.includes(techHover));
     techLit = on;
   }
   function techDetail() {
@@ -3796,38 +4741,52 @@
       kind = techKind(k),
       un = techUnlocks(k),
       path = S.techPath(st, k).filter(x => x !== k);
-    const costs = Object.entries(t.cost)
-      .map(
-        ([r, q]) =>
-          `<span class="tc${kind !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}">${q} ${RES[r].name.toLowerCase()}</span>${kind === 'known' ? '' : ` <small class="${st.res[r] < q ? 'bad' : 'faint'}">(you have ${Math.floor(st.res[r])})</small>`}`,
-      )
-      .join(' &nbsp; ');
-    const what =
+    // Three things, in three columns, each said once: what it is, what you get, and what it costs with the one thing to do.
+    const lack = Object.entries(t.cost).filter(([r, q]) => st.res[r] < q),
+      costs = Object.entries(t.cost)
+        .map(
+          ([r, q]) =>
+            `<span class="tcost${kind !== 'known' && st.res[r] < q ? ' short' : ''}" title="${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
+        )
+        .join(''),
+      unmet = t.pre.filter(x => !st.tech[x]).map(x => TECH[x].name),
+      dry = lack.filter(([r]) => !(st.rates[r] && st.rates[r].made > 0)).map(([r]) => RES[r].name.toLowerCase());
+    const state =
       kind === 'known'
-        ? '<span class="good">Known.</span>'
+        ? ['good', 'Known', '']
         : kind === 'active'
-          ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
+          ? ['amber', `In progress · ${fmtT(st.research.left)} left`, '']
           : kind === 'queued'
-            ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
+            ? ['amber', `Queued, number ${st.queue.indexOf(k) + 1}`, 'Click to take it off the queue, with anything waiting on it.']
             : kind === 'can'
-              ? st.research
-                ? 'Click to queue it next.'
-                : '<span class="good">Ready.</span> Click to begin.'
+              ? ['good', st.research ? 'Ready · click to queue it next' : 'Ready · click to begin', '']
               : kind === 'short'
-                ? `<span class="bad">Ready, but you cannot pay for it yet.${Object.entries(t.cost)
-                    .filter(([r, q]) => st.res[r] < q && !(st.rates[r] && st.rates[r].made > 0))
-                    .map(([r]) => ` You make no ${RES[r].name.toLowerCase()} yet.`)
-                    .join('')}</span> Click to queue it; it starts when you can, and does not hold up the rest of the queue.`
-                : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path
-                    .slice(0, 3)
-                    .map(x => TECH[x].name)
-                    .join(', then ')}${path.length > 3 ? `, then ${path.length - 3} more` : ''}, then this.`;
-    const sig = k + kind + costs + what;
+                ? [
+                    'bad',
+                    `Short of ${lack.map(([r, q]) => `${Math.ceil(q - st.res[r])} ${RES[r].name.toLowerCase()}`).join(' and ')}`,
+                    `${dry.length ? `You make no ${dry.join(' or ')} yet. ` : ''}Click to queue it: it starts when you can pay.`,
+                  ]
+                : [
+                    'dim',
+                    `Needs ${unmet.join(' and ')} first`,
+                    path.length ? `Click to queue the whole chain: ${path.length} project${path.length > 1 ? 's' : ''}, then this.` : '',
+                  ];
+    const sig = k + kind + costs + state.join();
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
     el.innerHTML =
-      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>` +
-      `<div class="td2">${un.length ? `<p><span class="faint">Unlocks</span> ${un.map(u => `<span class="tu"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg>${LW[u] ? LW[u].name : DEFS[u].name}</span>`).join(' ')}</p>` : ''}<p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
+      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3>${t.name}</h3><p>${t.blurb}</p></div>` +
+      `<div class="td2"><span class="caps">${kind === 'known' ? 'It gave you' : 'You get'}</span><div class="gets">${
+        un.length
+          ? un
+              .map(
+                u =>
+                  `<span class="get"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg><b>${LW[u] ? LW[u].name : DEFS[u].name}</b></span>`,
+              )
+              .join('')
+          : '<span class="get fx"><b>A lasting improvement</b></span>'
+      }</div></div>` +
+      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>`;
   }
   {
     const sc = $('techScroll');
@@ -3916,63 +4875,197 @@
   }
   $('techClose').onclick = () => veil('techVeil', false);
   // ---------- the guide: families, their clusters, and who likes whom ----------
+  let guideTab = 'how';
+  const an = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+  // a few hexes with pictures on them, for showing a rule at a glance: [[q, r, building, colour, ringed]]
+  function hexFig(cells, w, hgt) {
+    const R = 24,
+      pts = (cx, cy, k) =>
+        Array.from(
+          { length: 6 },
+          (_, i) => `${(cx + R * k * Math.cos((i * Math.PI) / 3)).toFixed(1)},${(cy + R * k * Math.sin((i * Math.PI) / 3)).toFixed(1)}`,
+        ).join(' ');
+    return `<svg class="hexfig" viewBox="0 0 ${w} ${hgt}" aria-hidden="true">${cells
+      .map(([q, r, ty, col, ring]) => {
+        const cx = w / 2 + R * 1.5 * q,
+          cy = hgt / 2 + R * Math.sqrt(3) * (r + q / 2);
+        return (
+          `<polygon points="${pts(cx, cy, 0.96)}" fill="${col}" />` +
+          (ring ? `<polygon points="${pts(cx, cy, 0.8)}" fill="none" stroke="${ring}" stroke-width="3" />` : '') +
+          (ty
+            ? `<path d="${ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
+            : '')
+        );
+      })
+      .join('')}</svg>`;
+  }
   function renderGuide() {
     const ico = ty =>
       `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
     const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
-    let h =
-      '<div class="caps">Clusters</div><p class="dim">Three or more touching sites of one family make a cluster. Touching through a storehouse counts. Inside a cluster every member counts every other as a neighbour, at half strength if they do not touch. At five the cluster grows and gains a second gift.</p><table class="guide"><tbody>';
-    for (const [k, F] of Object.entries(S.FAMILIES)) {
-      const have = st.clusters.filter(c => c.fam === k),
-        best = Math.max(0, ...have.map(c => c.tier));
+    const hex = k => '#' + FAMCOL[k].toString(16).padStart(6, '0');
+    const tab = (k, name) =>
+      `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
+    let h = `<div class="gtabs" role="tablist">${tab('how', 'How it works')}${tab('fam', 'Families')}${tab('pairs', 'Good neighbours')}</div>`;
+    if (guideTab === 'how') {
+      const G = '#8fb04a',
+        M = '#b89858',
+        T = '#c9b037';
       h +=
-        `<tr><td><b style="color:#${FAMCOL[k].toString(16).padStart(6, '0')}">${F.name}</b><br><span class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</span></td>` +
-        F.tiers
-          .map(
-            (t, i) =>
-              `<td class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} sites · ${t.name}${best > i ? ' ✓' : ''}</span><br>${t.perk}</td>`,
-          )
-          .join('') +
-        '</tr>';
-    }
-    h +=
-      '</tbody></table><div class="caps" style="margin-top:14px">Chains</div><p class="dim">A line of production, each step on a tile touching the one before. Every site in the chain makes +' +
-      S.CHAIN_PCT +
-      '% for each other step it is joined to: +50% for two steps, +100% for all three. The steps need not all touch each other, only the next one along. A storehouse does not stand in for a step.</p><table class="gtab"><tbody>' +
-      S.CHAINS.map(
-        c => `<tr><td>${c.name}</td><td>${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</td></tr>`,
-      ).join('') +
-      '</tbody></table>';
-    h +=
-      '<div class="caps" style="margin-top:14px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
-    const seen = new Set();
-    for (const [a, b, pct, ta, tb] of S.PAIRS) {
-      if (!open(a) || !open(b)) continue;
-      const key = a + '|' + ta;
-      if (seen.has(key) && !tb) {
-        continue;
+        '<div class="ghow">' +
+        `<section>${hexFig(
+          [
+            [-1, 0, 'farm', G],
+            [0, 0, 'farm', G],
+            [1, -1, 'pasture', G],
+          ],
+          150,
+          110,
+        )}<h3>1. Neighbours add up</h3><p>A site makes more for what stands beside it. Each pairing has a figure, and they add together.</p></section>` +
+        `<section>${hexFig(
+          [
+            [0, 0, 'storehouse', T],
+            [-1, 0, 'mine', M],
+            [1, -1, 'smelter', M],
+            [0, 1, 'kiln', M],
+          ],
+          150,
+          130,
+        )}<h3>2. A hub joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes.</p></section>` +
+        `<section>${hexFig(
+          [
+            [-1, 0, 'mine', M, hex('metal')],
+            [0, 0, 'smelter', M, hex('metal')],
+            [1, -1, 'quarry', M, hex('metal')],
+          ],
+          150,
+          110,
+        )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
+        '</div>' +
+        `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and lift every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
+    } else if (guideTab === 'fam') {
+      h += '<div class="gfams">';
+      for (const [k, F] of Object.entries(S.FAMILIES)) {
+        const have = st.clusters.filter(c => c.fam === k),
+          best = Math.max(0, ...have.map(c => c.tier)),
+          size = Math.max(0, ...have.map(c => c.tiles.length)),
+          next = best < 2 ? S.CLUSTER_AT[best] : 0;
+        h +=
+          `<section style="--c:${hex(k)}"><h3>${F.name}</h3><div class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
+          F.tiers
+            .map(
+              (t, i) =>
+                `<p class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} together · ${t.name}${best > i ? ' ✓' : ''}</span><span class="num">×${S.CLUSTER_X[i]}</span><br>${t.perk}</p>`,
+            )
+            .join('') +
+          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
       }
-      seen.add(key);
-      h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
+      h +=
+        '</div><div class="caps" style="margin-top:14px">Chains</div><p class="dim">Each step on a tile touching the one before. Every site in the chain makes +' +
+        S.CHAIN_PCT +
+        '% for each other step joined.</p><div class="gchains">' +
+        S.CHAINS.map(
+          c => `<div><b>${c.name}</b> ${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</div>`,
+        ).join('') +
+        '</div>';
+    } else {
+      h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
+      h +=
+        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
+      const seen = new Set();
+      for (const [a, b, pct, ta, tb] of S.PAIRS) {
+        if (!open(a) || !open(b)) continue;
+        const key = a + '|' + ta;
+        if (seen.has(key) && !tb) {
+          continue;
+        }
+        seen.add(key);
+        h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
+      }
+      h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     }
-    h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     $('guideBody').innerHTML = h;
   }
   $('guideBtn').onclick = () => {
     renderGuide();
     veil('guideVeil', true);
   };
+  $('guideBody').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-tab]');
+    if (!b) return;
+    guideTab = b.dataset.tab;
+    renderGuide();
+  });
+  $('guideBody').addEventListener('input', ev => {
+    if (ev.target.id !== 'pairQ') return;
+    const q = ev.target.value.trim().toLowerCase();
+    for (const row of $('guideBody').querySelectorAll('.pairs > div')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
+  });
   $('guideClose').onclick = () => veil('guideVeil', false);
-  $('helpBtn').onclick = () => {
-    $('beginBtn').textContent = started ? 'Back to the island' : 'Begin';
-    veil('intro', true);
-  };
+  $('helpBtn').onclick = () => veil('helpVeil', true);
+  $('card').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-show]');
+    if (b && st.list[+b.dataset.show]) fly(st.list[+b.dataset.show]);
+  });
   $('beginBtn').onclick = () => {
     if (started) veil('intro', false);
     else openMaps(true);
     snd('tick');
   };
   $('newBtn').onclick = () => openMaps();
+  // The world panel and the ship panel fold to their heading on a click of it, and stay that way.
+  const FOLDS = { tide: 'tidefall-fold-world', ship: 'tidefall-fold-ship' };
+  for (const [id, key] of Object.entries(FOLDS)) {
+    const el = $(id),
+      head = el.querySelector('.ghead');
+    const set = on => {
+      el.classList.toggle('min', on);
+      head.setAttribute('aria-expanded', !on);
+      try {
+        localStorage.setItem(key, on ? '1' : '');
+      } catch (e) {
+        /* no storage */
+      }
+    };
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.title = 'Click to fold this away, or open it again';
+    head.insertAdjacentHTML('beforeend', '<svg class="foldi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>');
+    head.addEventListener('click', ev => {
+      ev.stopPropagation();
+      set(!el.classList.contains('min'));
+    });
+    head.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        set(!el.classList.contains('min'));
+      }
+    });
+    try {
+      if (localStorage.getItem(key)) set(true);
+    } catch (e) {
+      /* no storage */
+    }
+  }
+  $('tide').addEventListener('click', ev => {
+    if (!ev.target.closest('button') && !$('tide').classList.contains('min')) $('tide').classList.toggle('open');
+  });
+  // every [data-ico] in the page is drawn from the same icons as the build tray
+  const EXTRA_ICON = {
+    sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500 19 19M5 19l1.500-1.500M17.500 6.500 19 5',
+    hexes:
+      'M12 3l4 2.300v4.600L12 12.200 8 9.900V5.300ZM7 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600ZM17 12.500l4 2.300v4.600l-4 2.300-4-2.300v-4.600Z',
+    people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    waves: 'M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+    axe: 'M5 21 15 8M13 4l7 7-3 2-6-6Z',
+    cursor: 'M5 3l14 8-6 2-2 6Z',
+  };
+  for (const el of document.querySelectorAll('[data-ico]'))
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[el.dataset.ico] || EXTRA_ICON[el.dataset.ico] || ''}"/></svg>`;
+  $('howBtn').onclick = () => veil('helpVeil', true);
+  $('helpClose').onclick = () => veil('helpVeil', false);
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
   const SIZES = [
     ['small', 0.85],
@@ -3997,7 +5090,7 @@
   }
   function syncGfx() {
     const g = GFX[gfxAt];
-    sun.castShadow = g[2];
+    sun.castShadow = g[2] && !SKETCH;
     shadowDirty = true;
     document.body.classList.toggle('soft', g[3]);
     $('gfxBtn').textContent = `Graphics: ${g[0]}`;
@@ -4337,24 +5430,71 @@
       ? `<ul class="pips" style="margin:2px 0 0">${e.pips.map(p => `<li class="${p.sum ? 'sum' : p.cluster ? 'clu' : p.hint ? 'hint' : p.good ? 'good' : 'bad'}">${p.text}</li>`).join('')}</ul>`
       : '';
   };
+  // What a site would make here, as a sum you can read: its plain figure, times each thing that multiplies it, each in the
+  // colour of the lines drawn on the map for it. Then the cluster it would join or how far it is from one.
+  function tipChips(type, e) {
+    const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1 }, e.x),
+      all = x.neighbours * x.hub * x.cluster,
+      y = yieldText(type, e.val),
+      plain = y && all > 0 && !e.unplugged ? yieldText(type, e.val / all) : '',
+      f = v => +v.toFixed(2),
+      parts = [];
+    if (Math.abs(x.neighbours - 1) > 0.004)
+      parts.push(`<span class="fq n" title="What stands beside it, added up">×${f(x.neighbours)}<small>beside it</small></span>`);
+    if (Math.abs(x.hub - 1) > 0.004) parts.push(`<span class="fq h" title="A storehouse in reach">×${f(x.hub)}<small>store</small></span>`);
+    if (Math.abs(x.cluster - 1) > 0.004) parts.push(`<span class="fq c" title="Its cluster">×${f(x.cluster)}<small>cluster</small></span>`);
+    const club = S.FAM_OF[type] && hover ? S.clusterAt(st, hover, type) : null,
+      F = club ? S.FAMILIES[club.fam] : null,
+      col = club ? '#' + FAMCOL[club.fam].toString(16).padStart(6, '0') : '',
+      next = club && club.tier < 2 ? S.CLUSTER_AT[club.tier] : 0;
+    const c = [],
+      foul = e.pips.find(p => p.foul);
+    if (e.unplugged) c.push('<span class="chip bad">ϟ no power here</span>');
+    if (foul) c.push(`<span class="chip bad">fouls ${S.FOULS[type] ? S.FOULS[type][1] : ''} around</span>`);
+    return (
+      (plain && parts.length
+        ? `<div class="eq"><span class="fq p">${plain}<small>alone</small></span>${parts.join('')}<span class="fq t">= ${y}</span></div>`
+        : '') +
+      (club
+        ? `<div class="cl" style="--c:${col}">${club.tier ? '◆' : '◇'} ${club.tier ? `<b>${club.name}</b> ×${S.CLUSTER_X[club.tier - 1]} · ${club.size} together` : `${club.size} of ${S.CLUSTER_AT[0]} for ${/^[AEIOU]/.test(F.tiers[0].name) ? 'an' : 'a'} <b>${F.tiers[0].name}</b> (×${S.CLUSTER_X[0]})`}${club.tier && next ? `<small> · ${next - club.size} more for ×${S.CLUSTER_X[club.tier]}</small>` : ''}</div>`
+        : '') +
+      (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
+      (e.pips.length ? '<small class="faint">Hold Shift for every line of it</small>' : '')
+    );
+  }
+  let tipEv = null;
+  for (const k of ['keydown', 'keyup'])
+    addEventListener(k, e => {
+      if (e.key === 'Shift' && tipEv && tool && hover)
+        showTip({ clientX: tipEv.clientX, clientY: tipEv.clientY, shiftKey: k === 'keydown' });
+    });
   function showTip(ev) {
+    tipEv = ev;
     const tip = $('tip');
-    const trouble = !tool && hover && hover.b && BADGE[hover.b.status] && started;
+    const cz = !tool && hover && hover.b && started ? causesOf(hover.b) : [],
+      trouble = cz.length > 0;
     if (!hover || (!tool && !trouble)) {
       tip.style.display = 'none';
       return;
     }
     let h;
-    if (trouble) h = `<b>${DEFS[hover.b.type].name}: ${BADGE[hover.b.status][1].toLowerCase()}</b><br><small>${describe(hover.b)}</small>`;
+    if (trouble)
+      h =
+        `<b>${S.nameOf(hover.b)}</b>` +
+        cz
+          .map(
+            c => `<div class="cz ${c.stop ? 'bad' : 'warn'}">${c.ico || ''}<span><b>${c.text}</b><br><small>${c.fix}</small></span></div>`,
+          )
+          .join('');
     else if (LW[tool]) {
       const ok = S.canWork(st, tool, hover);
       h =
-        `<b>${LW[tool].name}</b> ${costHtml(LW[tool].cost)}<br>` +
+        `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
         (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
     } else if (hover.b && hover.b.type === tool) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
-        ? `<b>${DEFS[tool].name}: add level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
+        ? `<b>${DEFS[tool].name}: upgrade to level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
         : `<span class="bad">${ok.why}</span>`;
     } else {
       const ok = S.canPlace(st, tool, hover),
@@ -4362,7 +5502,9 @@
         y = yieldText(tool, e.val);
       h =
         ok.ok || /^Need \d/.test(ok.why || '')
-          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${pipsList(tool, hover)}${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
+          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${
+              ev.shiftKey ? pipsList(tool, hover) : tipChips(tool, e)
+            }${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
           : `<span class="bad">${ok.why}</span>`;
     }
     tip.innerHTML = h;
@@ -4372,6 +5514,24 @@
     tip.style.left = x / UI + 'px';
     tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
+  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a middle-button drag both use it.
+  function slide(fwd, side) {
+    const sn = Math.sin(cam.theta),
+      cs = Math.cos(cam.theta);
+    let x = cam.target.x + (-sn * fwd + cs * side),
+      z = cam.target.z + (-cs * fwd - sn * side);
+    const lim = 12 * WIDE,
+      r = Math.hypot(x, z);
+    if (r > lim) {
+      x *= lim / r;
+      z *= lim / r;
+    }
+    cam.target.x = x;
+    cam.target.z = z;
+  }
+  canvas.addEventListener('mousedown', ev => {
+    if (ev.button === 1) ev.preventDefault(); // no browser auto-scroll: the middle button drags the map
+  });
   canvas.addEventListener('pointerdown', ev => {
     down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button };
     try {
@@ -4385,6 +5545,14 @@
       const dx = ev.clientX - down.x,
         dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
+      if (down.btn === 1) {
+        // middle button: take hold of the ground and pull it
+        const k = (cam.dist * 1.1) / innerHeight;
+        down.moved = true;
+        slide((ev.movementY || 0) * k, -(ev.movementX || 0) * k);
+        $('tip').style.display = 'none';
+        return;
+      }
       if (down.moved) {
         cam.theta -= (ev.movementX || 0) * 0.006;
         cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - (ev.movementY || 0) * 0.005));
@@ -4399,7 +5567,7 @@
   canvas.addEventListener('pointerup', ev => {
     const d = down;
     down = null;
-    if (!d || d.moved || launching || st.over) return;
+    if (!d || d.moved || d.btn === 1 || launching || st.over) return; // the middle button only ever moves the view
     if (d.btn === 2) {
       setTool(null);
       return;
@@ -4449,21 +5617,90 @@
   );
 
   // ---------- frame ----------
+  // What is wrong with a site that is not working: [mark, in words, how bad]. Power has its own badge.
   const BADGE = {
-    unplugged: ['ϟ', 'No power beside it'],
-    nopower: ['½ϟ', 'Short of power'],
-    spent: ['✕', 'Worked out'],
-    idle: ['zz', 'No workers'],
-    storm: ['!', 'Out of action'],
-    awash: ['≈', 'Awash'],
-    nofuel: ['F', 'Out of fuel'],
-    nowater: ['!', 'No water: running hot'],
-    noinput: ['IN', 'Short of inputs'],
-    nothing: ['0', 'Nothing left in reach'],
-    still: ['–', 'Standing still'],
+    unplugged: ['ϟ', 'No power beside it', 'bad'],
+    nopower: ['½ϟ', 'Short of power', 'bad'],
+    spent: ['worked out', 'Worked out', 'bad'],
+    idle: ['no crew', 'No crew', 'bad'],
+    storm: ['out of action', 'Out of action', 'bad'],
+    awash: ['awash', 'Awash', 'bad'],
+    nofuel: ['needs', 'Out of fuel', 'bad'],
+    nowater: ['no water', 'No water: running hot', 'bad'],
+    noinput: ['needs', 'Short of inputs', 'bad'],
+    nothing: ['nothing in reach', 'Nothing left in reach', 'bad'],
+    still: ['standing still', 'Standing still', 'warn'],
+    full: ['store full', 'The store is full: the crew is stood down', 'warn'],
   };
+  const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
+  function causesOf(b) {
+    const d = DEFS[b.type],
+      out = [],
+      s0 = b.status,
+      need = S.powerNeed(b.type, b.level);
+    if (s0 === 'storm' || s0 === 'awash')
+      return [
+        {
+          word: BADGE[s0][0],
+          text: BADGE[s0][1],
+          fix: s0 === 'awash' ? 'The sea is over it. Raise the ground, wall it, or move.' : 'It comes back when the weather passes.',
+          stop: true,
+        },
+      ];
+    if (s0 === 'spent' || s0 === 'nothing')
+      out.push({
+        word: BADGE[s0][0],
+        text: BADGE[s0][1],
+        fix: s0 === 'spent' ? 'Remove it and dig elsewhere.' : 'Move it, or replant.',
+        stop: true,
+      });
+    const dark = s0 === 'unplugged' || (need > 0 && !S.has(st, 'grid') && !(d.hand && b.level < 2) && !S.sourcesFor(st, b).length);
+    if (dark || s0 === 'nopower')
+      out.push({
+        k: 'power',
+        ico: rico('power', '#fff'),
+        text: dark ? `No power: it needs ${need}` : `Short of power: ${Math.floor(b.pgot || 0)} of ${need}`,
+        fix: dark ? 'Put a power source or a substation beside it.' : 'The sources in reach are spent: add power.',
+        stop: dark && !d.hand,
+      });
+    if (d.jobs && !(b.workers > 0) && !(b.machines > 0) && s0 !== 'full' && s0 !== 'spent' && s0 !== 'nothing')
+      out.push({
+        ico: rico('people', '#fff'),
+        text: 'No crew',
+        fix:
+          b.cap === 0
+            ? 'Its crew is set to none. Raise it on the card.'
+            : st.pop < 1
+              ? 'Nobody lives here yet. Raise a habitat.'
+              : 'Everyone is busy. Build homes, or raise its priority in Colony.',
+        stop: true,
+      });
+    const short = Object.keys(d.inp || {}).filter(r => S.spare(st, r) < 1), // what is kept back is not there for it to use
+      kept = short.filter(r => st.res[r] >= 1);
+    if (short.length)
+      out.push({
+        ico: short.map(r => rico(r, '#fff')).join(''),
+        text: `Out of ${short.map(r => RES[r].name.toLowerCase()).join(' and ')}${kept.length ? ` beyond the ${kept.map(r => st.keep[r]).join(' and ')} kept back` : ''}`,
+        fix: kept.length
+          ? 'It starts again when there is more than you keep back. Change that in Colony.'
+          : 'It starts again when there is some in the stores.',
+        stop: true,
+      });
+    if (s0 === 'nofuel') {
+      const r = BURNS[b.type] || 'fuel';
+      out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
+    }
+    for (const k of ['nowater', 'still'])
+      // a full store is ordinary: the stock in the top bar says so, and nothing else does
+      if (s0 === k) out.push({ word: BADGE[k][0], text: BADGE[k][1], fix: describe(b), stop: k === 'nowater' });
+    return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));
+  }
+  const badgeHtml = cz => cz.map(c => c.ico || '').join('') + (cz.find(c => c.word) ? `<span>${cz.find(c => c.word).word}</span>` : '');
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
+    WHITE = new THREE.Color(0xffffff),
+    SCORCH = new THREE.Color(0xb8763a),
     TIRED = new THREE.Color(0xcdbb8c),
     proj = new THREE.Vector3();
   const W2 = () => canvas.clientWidth,
@@ -4486,6 +5723,16 @@
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
     el.classList.toggle('lft', left < x);
+  }
+  // Put a marker over a tile. If the tile is off the screen the marker waits at the edge nearest it and points the way.
+  function placeAt(el, t, lift) {
+    proj.set(t.x, Math.max(topY(t), t.flooded ? st.sea * H : -9) + lift, t.z).project(camera);
+    const off = proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.9,
+      m = off ? Math.max(Math.abs(proj.x) / 0.92, Math.abs(proj.y) / 0.84, 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
+      x = off ? proj.x / m : proj.x,
+      y = off ? proj.y / m : proj.y;
+    el.classList.toggle('edge', off);
+    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off ? ` rotate(${Math.atan2(-y, x) + Math.PI / 2}rad)` : ''}`;
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
@@ -4587,13 +5834,24 @@
     }
     if (droughtOn !== !!st.fx.drought) {
       droughtOn = !!st.fx.drought;
-      riverMat.color.setHex(droughtOn ? 0x9c8a66 : 0x58b4e0);
       fallMat.opacity = droughtOn ? 0 : 0.8;
     }
 
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
+    if (swellTex) {
+      swellTex.repeat.set(3.5, 3.5);
+      swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
+      if (gfxAt > 0 && time - seaAt > 0.12) {
+        // about eight frames a second: enough to read as moving water, and cheap. On low graphics the picture is still.
+        seaAt = time;
+        paintSea(time);
+      }
+    }
+    // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
+    if (flowTex.out) flowTex.out.offset.y += dt * (droughtOn ? 0.05 : 0.55);
+    if (flowTex.in) flowTex.in.offset.y -= dt * (droughtOn ? 0.05 : 0.55);
     water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
     water.position.y = (wy + BOT) / 2;
 
@@ -4609,9 +5867,27 @@
     if (!markEl.isConnected) $('labels').appendChild(markEl);
     markEl.style.display = dm ? '' : 'none';
     placeInsp();
-    if (dm) place2d(markEl, dm.x, Math.max(topY(dm), wy) + 1.5 + Math.sin(time * 3) * 0.08, dm.z);
+    if (dm) placeAt(markEl, dm, 1.5 + Math.sin(time * 3) * 0.08);
+    beacons = beacons.filter(b => {
+      if (time > b.until || !b.el.isConnected) {
+        b.el.remove();
+        return false;
+      }
+      placeAt(b.el, b.t, 1.35 + Math.abs(Math.sin(time * 4)) * 0.18);
+      return true;
+    });
+    if (camGo) {
+      // a glide, not a jump: you can see where you are being taken
+      const k = Math.min(1, dt * 5);
+      cam.target.x += (camGo.x - cam.target.x) * k;
+      cam.target.z += (camGo.z - cam.target.z) * k;
+      if (Math.hypot(camGo.x - cam.target.x, camGo.z - cam.target.z) < 0.05) camGo = null;
+    }
     syncClusters();
     animRail(time);
+    bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
+    syncFolk(now);
+    animFolk(time);
     placePower();
     for (const el of cluLabels) {
       let x = 0,
@@ -4623,8 +5899,13 @@
         z += t.z;
         y = Math.max(y, topY(t));
       }
-      const n = el.c.tiles.length;
-      place2d(el, x / n, Math.max(y, wy) + 1.25, z / n);
+      const n = el.c.tiles.length,
+        on =
+          (hover && el.c.tiles.includes(hover.i)) ||
+          (sel && el.c.tiles.includes(sel.i)) ||
+          (!!tool && !LW[tool] && S.FAM_OF[tool] === el.c.fam); // reference, not news: shown when you are looking at it
+      el.style.display = on ? '' : 'none';
+      if (on) place2d(el, x / n, Math.max(y, wy) + 1.25, z / n);
     }
     if (tool !== fitsFor || time - fitsAt > 0.25) {
       fitsFor = tool;
@@ -4638,11 +5919,12 @@
           )
             fits.add(t);
     }
+    const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       const v = t.v,
         m = v.mesh.material;
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
-      m.color.copy(v.base).lerp(WET, v.wet * 0.75);
+      m.color.copy(v.base).lerp(WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.75)); // drowned land goes dark; the sea floor keeps its own colour
       if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
         m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) {
@@ -4654,13 +5936,38 @@
         }
       }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
+      if (heatK > 0.03 && !t.flooded && (t.terrain === 'meadow' || t.terrain === 'forest' || t.terrain === 'marsh'))
+        m.color.lerp(SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
       if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.85, t.poll * 1.5));
+      if ((t.scar || t.waste) && !t.flooded) {
+        if (!v.crack) {
+          v.crack = new THREE.Mesh(crackGeo, crackMat());
+          v.crack.rotation.x = -Math.PI / 2;
+          v.crack.rotation.z = hash(t, 9) * 6.28;
+          v.crack.renderOrder = 3;
+          world.add(v.crack);
+        }
+        v.crack.visible = true;
+        v.crack.position.set(t.x, topY(t) + 0.012, t.z);
+      } else if (v.crack) v.crack.visible = false;
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
-          lvl = t.poll > 0.5 ? 2 : t.poll > 0.25 ? 1 : 0,
+          lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
-        f.visible = t.poll > 0.08;
+        f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
+        if (v.fresh) {
+          // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
+          const foul = v.fresh.lake ? t.poll : Math.min(1, Math.max(t.poll, (t.carry || 0) / (S.POLLUTE.rise * 1.667)));
+          for (const m of v.fresh.m) {
+            m.color.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
+            if (foul > 0.02) m.color.lerp(FRESH.murk, Math.min(0.92, foul * 1.6));
+            if (m.userData.fall) m.color.lerp(WHITE, 0.35);
+            if (m.map) m.color.multiplyScalar(255 / SEA_TONE.base);
+            m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : (v.fresh.lake ? 0.74 : 0.86) + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
+          }
+          if (v.fresh.mesh) v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
+        }
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
@@ -4676,25 +5983,19 @@
       }
       if (v.seep) {
         v.seep.position.y = wy - topY(t) + 0.02;
+        // The rings are a signal, not scenery: they run for a short while after the field is found, and again
+        // whenever you are looking for somewhere to drill. The dark upwelling itself stays.
+        const calling = !t.b && (time - v.seep.userData.born < 20 || tool === 'rig' || tool === 'platform' || hover === t);
         v.seep.userData.rings.forEach((r, i) => {
           const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
           r.scale.setScalar(0.22 + p * 0.55);
-          r.visible = p < 0.92;
+          r.visible = calling && p < 0.92;
         });
       }
       if (v.cap) {
         v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t);
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
-      if (v.flow)
-        v.flow.m.forEach((s, i) => {
-          const k = (time * 0.3 + i / 3 + hash(t, i) * 0.3) % 1,
-            off = (i - 1) * 0.26,
-            a = (k - 0.5) * 1.5;
-          s.visible = !droughtOn;
-          s.position.set(v.flow.ux * a - v.flow.uz * off, 0.076, v.flow.uz * a + v.flow.ux * off);
-          s.scale.x = 0.05 + 0.22 * Math.sin(Math.PI * k);
-        });
       if (v.shoal) {
         v.shoal.position.y = wy - topY(t) + 0.03;
         v.shoal.rotation.y = time * 0.5 + t.q;
@@ -4820,19 +6121,24 @@
           f.position.y = 0.32;
         });
       }
-      const bd = BADGE[b.status];
-      if (bd && started) {
+      if (!(time - (v.czAt || -9) < 0.5)) {
+        v.czAt = time + (b.id % 10) * 0.01;
+        v.cz = started ? causesOf(b) : [];
+      }
+      const cz = powerView ? v.cz.filter(c => c.k !== 'power') : v.cz; // while power is being planned, every site already wears its power figure
+      if (cz.length) {
         if (!v.badge) {
           v.badge = document.createElement('div');
-          v.badge.className = 'badge';
           $('badges').appendChild(v.badge);
         }
-        if (v.badge.textContent !== bd[0]) {
-          v.badge.textContent = bd[0];
-          v.badge.title = bd[1];
+        const bh = badgeHtml(cz) + (cz.some(c => c.stop) ? '|bad' : '|warn');
+        if (v.badge._h !== bh) {
+          v.badge.innerHTML = badgeHtml(cz);
+          v.badge._h = bh;
+          v.badge.className = 'badge ' + (cz.some(c => c.stop) ? 'bad' : 'warn');
         }
         proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
-        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px)`;
+        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px) translate(-50%,-50%)`;
       } else if (v.badge) {
         v.badge.remove();
         v.badge = null;
@@ -4879,19 +6185,7 @@
     if (held.size && !document.querySelector('.veil.show')) {
       const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0),
         side = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
-      const step = dt * cam.dist * 0.16,
-        sn = Math.sin(cam.theta),
-        cs = Math.cos(cam.theta);
-      let x = cam.target.x + (-sn * fwd + cs * side) * step,
-        z = cam.target.z + (-cs * fwd - sn * side) * step;
-      const lim = 12 * WIDE,
-        r = Math.hypot(x, z);
-      if (r > lim) {
-        x *= lim / r;
-        z *= lim / r;
-      }
-      cam.target.x = x;
-      cam.target.z = z;
+      slide(fwd * dt * cam.dist * 0.16, side * dt * cam.dist * 0.16);
     }
 
     placeCam();
@@ -4986,6 +6280,23 @@
       });
       if (reset) for (const k of Object.keys(PERF)) PERF[k] = 0;
       return o;
+    },
+    pick(t) {
+      sel = t;
+      renderInsp();
+    },
+    look(t, dist, phi) {
+      cam.target.x = t.x;
+      cam.target.z = t.z;
+      if (dist) cam.dist = dist;
+      if (phi) cam.phi = phi;
+    },
+    paintSea,
+    get view() {
+      return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
+    },
+    get live() {
+      return { trains: trains.length, folk: folk.length, walking: folk.filter(f => !f.stand).length };
     },
     settle() {
       S.settle(st);
