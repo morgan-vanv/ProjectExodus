@@ -1,0 +1,482 @@
+// Ground: every tile of the island, drawn as two instanced meshes. One is the bodies (soil and rock, with their layers
+// down the sides); the other is the lids (the painted top of each tile, a little wider than its body, so grass overhangs
+// cut earth). Both are a single draw call however many tiles there are.
+//
+// A kind of ground is one entry in KINDS: the colour of its top, the colour of the earth under it, and a function that
+// paints its top. Each kind is painted three times from different seeds into one sheet (the atlas), and a tile shows one
+// of the three, turned one of six ways. To add or restyle a kind of ground, edit its entry here and nothing else.
+//
+// The view tells Ground where each tile is (place), what it is (paint), and how it is lit (tint, glow), then calls
+// flush once a frame. Only what changed is sent to the graphics card.
+const Ground = (() => {
+  const CELL = 256, // one painted top, in pixels
+    GRID = 8, // the sheet is GRID × GRID tops: a power of two, so it can be mip-mapped everywhere
+    VARIANTS = 3,
+    PAD = 0.02, // a top is drawn a little inside its cell, so neighbours on the sheet never bleed in
+    LID = 0.09, // how thick a lid is
+    LID_R = 1.03, // a lid is wider than
+    BODY_R = 0.955; // its body
+
+  // ---- painting ----
+  // Everything is drawn with a seeded random number, so a kind looks the same on every machine and every run.
+  function brush(g, seed) {
+    let s = seed | 0;
+    const r = () => ((s = (s * 1664525 + 1013904223) | 0), ((s >>> 8) & 0xffff) / 65536),
+      Z = CELL;
+    const B = {
+      r,
+      Z,
+      // a soft-edged patch of colour with a wobbly outline
+      blob(x, y, rad, col, a = 1, pts = 10) {
+        g.globalAlpha = a;
+        g.fillStyle = col;
+        g.beginPath();
+        for (let i = 0; i <= pts; i++) {
+          const an = (i / pts) * 6.2832,
+            rr = rad * (0.72 + 0.56 * r());
+          g[i ? 'lineTo' : 'moveTo'](x + Math.cos(an) * rr, y + Math.sin(an) * rr);
+        }
+        g.closePath();
+        g.fill();
+        g.globalAlpha = 1;
+      },
+      patches(n, lo, hi, cols, a) {
+        for (let i = 0; i < n; i++) B.blob(r() * Z, r() * Z, lo + r() * (hi - lo), cols[i % cols.length], a);
+      },
+      dot(x, y, rad, col) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(x, y, rad, 0, 6.2832);
+        g.fill();
+      },
+      // a few blades of grass, fanned out from one root. They point any way: a tile's top may be turned any of six ways
+      tuft(x, y, col, h = 6, w = 2) {
+        const a = r() * 6.2832;
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.lineCap = 'round';
+        g.beginPath();
+        for (const d of [-0.55, 0, 0.55]) {
+          const len = h * (0.7 + 0.6 * r());
+          g.moveTo(x, y);
+          g.lineTo(x + Math.cos(a + d) * len, y + Math.sin(a + d) * len);
+        }
+        g.stroke();
+      },
+      tufts(n, col, h, w) {
+        for (let i = 0; i < n; i++) B.tuft(r() * Z, r() * Z, col, h, w);
+      },
+      // a stone: its shadow, itself, and the light on its top
+      stone(x, y, q, dark, mid, light) {
+        g.fillStyle = dark;
+        g.beginPath();
+        g.ellipse(x + 1, y + q * 0.45, q * 1.05, q * 0.7, 0, 0, 6.2832);
+        g.fill();
+        g.fillStyle = mid;
+        g.beginPath();
+        g.ellipse(x, y, q, q * 0.72, 0, 0, 6.2832);
+        g.fill();
+        g.fillStyle = light;
+        g.beginPath();
+        g.ellipse(x - q * 0.2, y - q * 0.22, q * 0.55, q * 0.32, 0, 0, 6.2832);
+        g.fill();
+      },
+      stones(n, lo, hi, dark, mid, light) {
+        for (let i = 0; i < n; i++) B.stone(r() * Z, r() * Z, lo + r() * (hi - lo), dark, mid, light);
+      },
+      // a wandering line: a crack, a root, a ripple
+      line(x, y, a, step, turns, col, w, bend, alpha = 1) {
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.lineCap = g.lineJoin = 'round';
+        g.globalAlpha = alpha;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let k = 0; k < turns; k++) {
+          a += (r() - 0.5) * bend;
+          x += Math.cos(a) * step;
+          y += Math.sin(a) * step;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+        g.globalAlpha = 1;
+      },
+      // a cluster of small flowers
+      flowers(n, cols) {
+        for (let i = 0; i < n; i++) {
+          const x = r() * Z,
+            y = r() * Z,
+            col = cols[(r() * cols.length) | 0];
+          for (let k = 0; k < 3 + ((r() * 4) | 0); k++) B.dot(x + (r() - 0.5) * 16, y + (r() - 0.5) * 16, 1.6 + r() * 1.2, col);
+        }
+      },
+      // sand around the edge of the tile, with a wobbly inner line: the beach of a tile that touches the sea
+      beach(sand, wet, pale) {
+        const c = Z / 2,
+          ring = (rad, col, a) => {
+            g.globalAlpha = a;
+            g.fillStyle = col;
+            g.beginPath();
+            g.rect(0, 0, Z, Z);
+            for (let i = 0; i <= 28; i++) {
+              const an = (i / 28) * 6.2832,
+                rr = rad * (0.9 + 0.2 * r());
+              g[i ? 'lineTo' : 'moveTo'](c + Math.cos(an) * rr, c + Math.sin(an) * rr);
+            }
+            g.closePath();
+            g.fill('evenodd');
+            g.globalAlpha = 1;
+          };
+        ring(Z * 0.33, sand, 0.55);
+        ring(Z * 0.37, sand, 1);
+        ring(Z * 0.455, wet, 0.8);
+        for (let i = 0; i < 46; i++) {
+          const an = r() * 6.2832,
+            rr = Z * (0.39 + 0.07 * r());
+          B.dot(c + Math.cos(an) * rr, c + Math.sin(an) * rr, 1 + r() * 1.6, i % 3 ? pale : wet);
+        }
+      },
+    };
+    return B;
+  }
+
+  const KINDS = {
+    meadow: {
+      top: 0x86ab5c,
+      soil: 0x7b5f41,
+      lip: '#6f9a4c',
+      paint(g, B) {
+        B.patches(12, 22, 52, ['#93b867', '#7a9f52', '#8fb35f'], 0.55);
+        B.patches(5, 10, 20, ['#6f9a4c'], 0.5); // clover
+        B.tufts(70, '#6c9148', 6, 2);
+        B.tufts(26, '#a3c574', 5, 1.6);
+        B.flowers(5, ['#f1e6a8', '#f4f1ea', '#f1e6a8', '#e9b9c9']);
+        B.stones(4, 2.5, 4.5, '#6b8a4c', '#a9a48c', '#c9c5ae');
+      },
+    },
+    forest: {
+      top: 0x557f49,
+      soil: 0x64503a,
+      lip: '#476d3c',
+      paint(g, B) {
+        B.patches(12, 22, 50, ['#5f8a50', '#4b7340', '#527b46'], 0.6);
+        B.patches(5, 12, 24, ['#6b5a3c'], 0.35); // bare earth under the trees
+        for (let i = 0; i < 90; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 1, i % 2 ? '#7d6a45' : '#6e5a3a', 1.6, 0); // needles
+        B.tufts(40, '#3f6537', 6, 2);
+        for (let i = 0; i < 9; i++) {
+          // ferns
+          const x = B.r() * B.Z,
+            y = B.r() * B.Z;
+          for (let k = 0; k < 6; k++) B.line(x, y, k * 1.05 + B.r(), 4.5, 2, '#7fae62', 1.5, 0.5);
+        }
+        for (let i = 0; i < 3; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 13, 5, '#4a3a28', 2.6, 0.9, 0.7); // roots
+        for (let i = 0; i < 5; i++) {
+          const x = B.r() * B.Z,
+            y = B.r() * B.Z;
+          B.dot(x, y, 2.6, '#c8553d');
+          B.dot(x - 0.8, y - 0.8, 0.8, '#f4ead8');
+        }
+      },
+    },
+    hill: {
+      top: 0xa3956c,
+      soil: 0x86775a,
+      lip: '#8f8160',
+      paint(g, B) {
+        B.patches(10, 22, 52, ['#b0a278', '#94865f', '#a99b71'], 0.6);
+        for (let i = 0; i < 8; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 20, 7, '#857753', 2, 0.5, 0.75); // layers of rock showing through
+        for (let i = 0; i < 70; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.8 + B.r(), i % 2 ? '#8a7c58' : '#bcae84'); // gravel
+        B.stones(20, 2.5, 7, '#7b6d4c', '#9c9278', '#c4baa0');
+        B.tufts(24, '#b9a865', 5, 1.6); // dry grass
+        B.patches(6, 4, 8, ['#9aa873'], 0.6); // lichen
+      },
+    },
+    barren: {
+      top: 0xc0a56f,
+      soil: 0xa48a5c,
+      lip: '#a88d5b',
+      paint(g, B) {
+        B.patches(10, 22, 52, ['#cbb17c', '#b39862', '#c6aa72'], 0.6);
+        for (let i = 0; i < 26; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 13, 4, '#9d8352', 1.6, 1.7, 0.8); // cracked earth
+        for (let i = 0; i < 50; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.8 + B.r(), '#a98f5d');
+        B.stones(12, 2, 5, '#98804f', '#b7a47c', '#d9c9a2');
+        B.tufts(10, '#a89a58', 5, 1.5);
+        for (let i = 0; i < 4; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 3, '#e6dcc0', 1.4, 1.2); // bleached twigs
+      },
+    },
+    peak: {
+      top: 0x8b8a91,
+      soil: 0x77767d,
+      lip: '#7b7a82',
+      paint(g, B) {
+        B.patches(12, 20, 46, ['#98979e', '#7d7c84', '#919097'], 0.7, 6);
+        for (let i = 0; i < 12; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 16, 5, '#6a6971', 1.8, 1.1, 0.8);
+        B.stones(16, 3, 8, '#66656d', '#8f8e96', '#b3b2b8');
+        B.patches(4, 8, 18, ['#eeeef0'], 0.8, 7); // old snow
+        for (let i = 0; i < 60; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.8 + B.r(), '#a4a3aa');
+      },
+    },
+    marsh: {
+      top: 0x6f8f5a,
+      soil: 0x5d6b4a,
+      lip: '#5e7d4c',
+      paint(g, B) {
+        B.patches(10, 22, 50, ['#7b9a64', '#628250', '#6a8a57'], 0.6);
+        for (let i = 0; i < 6; i++) {
+          // standing water: a dark rim, the pool, and the light on it
+          const x = B.r() * B.Z,
+            y = B.r() * B.Z,
+            q = 12 + B.r() * 14;
+          B.blob(x, y, q + 3, '#4d6b45', 0.9);
+          B.blob(x, y, q, '#5c8f93', 1);
+          B.blob(x - q * 0.2, y - q * 0.25, q * 0.4, '#8cbcbd', 0.7, 6);
+        }
+        B.tufts(60, '#4f7242', 8, 2);
+        B.tufts(20, '#93ae6c', 7, 1.6);
+        for (let i = 0; i < 9; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 3.4, '#86b06a'); // lily pads
+        for (let i = 0; i < 10; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 1.6, '#6e4f33'); // cattails
+      },
+    },
+    lakebed: {
+      top: 0x6d6753,
+      soil: 0x5f5a49,
+      lip: '#5f5a49',
+      paint(g, B) {
+        B.patches(10, 22, 50, ['#787159', '#615c4a', '#6f6a55'], 0.6);
+        for (let i = 0; i < 9; i++) B.line(B.r() * B.Z, B.r() * B.Z, 0.3, 18, 6, '#847d63', 1.6, 0.6, 0.6);
+        B.stones(22, 2.5, 6, '#4f4b3c', '#8a856f', '#aaa58f');
+        B.tufts(14, '#566b45', 7, 1.8);
+      },
+    },
+  };
+  // The beaches: the same ground, with sand around its edge.
+  for (const k of ['meadow', 'forest', 'barren'])
+    KINDS[k + 'Shore'] = {
+      ...KINDS[k],
+      paint(g, B) {
+        KINDS[k].paint(g, B);
+        B.beach('#d9c58f', '#b9a371', '#f0e6c8');
+      },
+    };
+  // The sea floor, by how far it is from land: sand and shells in the shallows, dark rock in the deep.
+  [
+    [0x6f9c8c, '#7ba897', '#63907f', '#9cc2ad', 14, 9],
+    [0x4f8078, '#5a8b82', '#44746c', '#6f9d93', 8, 5],
+    [0x2c5560, '#346069', '#254a54', '#3f6d76', 3, 2],
+  ].forEach(([top, light, dark, pale, ripples, life], d) => {
+    KINDS['sea' + (d + 1)] = {
+      top,
+      soil: top,
+      lip: '#' + top.toString(16).padStart(6, '0'),
+      paint(g, B) {
+        B.patches(10, 22, 52, [light, dark], 0.55);
+        for (let i = 0; i < ripples; i++) B.line(B.r() * B.Z, B.r() * B.Z, 0.2 + B.r() * 0.4, 16, 7, pale, 1.8, 0.7, 0.55); // ripples in the sand
+        B.stones(4 + life, 2.5, 7, dark, light, pale);
+        B.tufts(life * 2, dark, 9, 2.2); // weed
+        for (let i = 0; i < life; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 1.8, i % 2 ? '#e8dcc0' : '#d98f6a'); // shells
+      },
+    };
+  });
+  const ORDER = Object.keys(KINDS);
+
+  let sheet = null; // the atlas, painted once and shared by every island
+  function atlas(THREE) {
+    if (sheet) return sheet;
+    const c = document.createElement('canvas');
+    c.width = c.height = CELL * GRID;
+    const g = c.getContext('2d');
+    ORDER.forEach((name, k) => {
+      const K = KINDS[name];
+      for (let n = 0; n < VARIANTS; n++) {
+        const i = k * VARIANTS + n,
+          x = (i % GRID) * CELL,
+          y = Math.floor(i / GRID) * CELL;
+        g.save();
+        g.beginPath();
+        g.rect(x, y, CELL, CELL);
+        g.clip();
+        g.translate(x, y);
+        g.fillStyle = '#' + K.top.toString(16).padStart(6, '0');
+        g.fillRect(0, 0, CELL, CELL);
+        K.paint(g, brush(g, 7919 * (k + 1) + 104729 * (n + 1)));
+        // the strip along the bottom is never under the hexagon: the side of the lid takes its colour from here
+        g.fillStyle = K.lip;
+        g.fillRect(0, CELL - 14, CELL, 14);
+        g.restore();
+      }
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    return (sheet = t);
+  }
+  // Layers of earth for the sides of a body. Grey, so it takes the colour of the soil it is drawn on.
+  let layers = null;
+  function strata(THREE) {
+    if (layers) return layers;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d'),
+      B = brush(g, 4242);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 6; i++) {
+      const y = 8 + i * 21 + B.r() * 6;
+      g.fillStyle = i % 2 ? '#d6d6d6' : '#e6e6e6';
+      g.fillRect(0, y, 128, 7 + B.r() * 6);
+      g.fillStyle = '#bdbdbd';
+      g.fillRect(0, y, 128, 1.5);
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = B.r() * 128,
+        y = B.r() * 128,
+        q = 2 + B.r() * 3;
+      g.fillStyle = '#b4b4b4';
+      g.beginPath();
+      g.ellipse(x, y + 1, q, q * 0.7, 0, 0, 6.2832);
+      g.fill();
+      g.fillStyle = '#f2f2f2';
+      g.beginPath();
+      g.ellipse(x, y, q, q * 0.7, 0, 0, 6.2832);
+      g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(6, 1); // once for each of the six sides
+    return (layers = t);
+  }
+
+  // A standard material that also reads, for each tile, a glow and (for lids) which painted top to show.
+  function material(THREE, map, lid) {
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, flatShading: true });
+    // three.js shares a compiled program between materials whose settings match, and cannot see that the two
+    // changes below differ: without a key of its own, the lids would be drawn with the bodies' program
+    m.customProgramCacheKey = () => (lid ? 'ground-lid' : 'ground-body');
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', `attribute vec3 aGlow;\nvarying vec3 vGlow;\n${lid ? 'attribute vec2 aCell;\n' : ''}void main() {`)
+        .replace(
+          '#include <uv_vertex>',
+          '#include <uv_vertex>\n\tvGlow = aGlow;\n\t' +
+            (lid
+              ? `vUv = (vUv * ${(1 - 2 * PAD).toFixed(3)} + ${PAD.toFixed(3)}) * ${(1 / GRID).toFixed(6)} + aCell;`
+              : 'vUv.y *= length(vec3(instanceMatrix[1])) * 0.55;'), // a tall body shows more layers, not stretched ones
+        );
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'varying vec3 vGlow;\nvoid main() {')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vGlow;');
+    };
+    return m;
+  }
+
+  function create(THREE, n) {
+    const hex = () => new THREE.CylinderGeometry(0.965, 0.965, 1, 6);
+    const bodyGeo = hex(),
+      lidGeo = hex();
+    {
+      // The lid's top face keeps its round mapping onto the painted top. Its sides and underside are all sent to one
+      // point in the strip of lip colour at the bottom of the cell.
+      const uv = lidGeo.attributes.uv,
+        nor = lidGeo.attributes.normal;
+      for (let i = 0; i < uv.count; i++) if (nor.getY(i) < 0.5) uv.setXY(i, 0.5, 0.015);
+    }
+    const attr = (geo, name, size) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
+      geo.setAttribute(name, a);
+      return a;
+    };
+    const glowB = attr(bodyGeo, 'aGlow', 3),
+      glowL = attr(lidGeo, 'aGlow', 3),
+      cell = attr(lidGeo, 'aCell', 2);
+    const bodies = new THREE.InstancedMesh(bodyGeo, material(THREE, strata(THREE), false), n),
+      lids = new THREE.InstancedMesh(lidGeo, material(THREE, atlas(THREE), true), n);
+    for (const m of [bodies, lids]) {
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false; // the instances are spread over the whole island
+    }
+    const group = new THREE.Group();
+    group.add(bodies, lids);
+    const M = new THREE.Matrix4(),
+      Q = new THREE.Quaternion(),
+      P = new THREE.Vector3(),
+      SC = new THREE.Vector3(),
+      UP = new THREE.Vector3(0, 1, 0),
+      C = new THREE.Color(),
+      soil = new Float32Array(n * 3), // the colour of each body before any tint
+      seen = new Float32Array(n * 6), // the last tint and glow sent for each tile
+      dirty = { matrix: false, color: false, glow: false, cell: false };
+    seen.fill(-1);
+    const white = new THREE.Color(1, 1, 1);
+    for (let i = 0; i < n; i++) {
+      bodies.setColorAt(i, white);
+      lids.setColorAt(i, white);
+    }
+    return {
+      group,
+      meshes: [lids, bodies],
+      // where a tile stands: its centre, the height of its top and of its foot, and which of six ways its top is turned
+      place(i, x, z, top, bot, turn) {
+        const h = Math.max(0.02, top - LID - bot);
+        Q.setFromAxisAngle(UP, 0);
+        M.compose(P.set(x, bot + h / 2, z), Q, SC.set(BODY_R, h, BODY_R));
+        bodies.setMatrixAt(i, M);
+        Q.setFromAxisAngle(UP, (turn % 6) * (Math.PI / 3));
+        M.compose(P.set(x, top - LID / 2 + 0.002, z), Q, SC.set(LID_R, LID, LID_R));
+        lids.setMatrixAt(i, M);
+        dirty.matrix = true;
+      },
+      // what a tile is: its kind of ground, and which of the three paintings of it
+      paint(i, kind, variant) {
+        const k = ORDER.indexOf(KINDS[kind] ? kind : 'meadow'),
+          at = k * VARIANTS + (variant % VARIANTS);
+        cell.setXY(i, (at % GRID) / GRID, 1 - (Math.floor(at / GRID) + 1) / GRID);
+        C.setHex(KINDS[ORDER[k]].soil);
+        soil[i * 3] = C.r;
+        soil[i * 3 + 1] = C.g;
+        soil[i * 3 + 2] = C.b;
+        seen[i * 6] = -1; // its tint must be sent again
+        dirty.cell = true;
+      },
+      // how a tile is lit: a colour its top is multiplied by, and a glow added over it. Nothing is sent if neither changed.
+      light(i, tint, glow) {
+        const o = i * 6;
+        if (Math.abs(seen[o] - tint.r) + Math.abs(seen[o + 1] - tint.g) + Math.abs(seen[o + 2] - tint.b) > 0.004 || seen[o] < 0) {
+          seen[o] = tint.r;
+          seen[o + 1] = tint.g;
+          seen[o + 2] = tint.b;
+          lids.setColorAt(i, tint);
+          bodies.setColorAt(i, C.setRGB(soil[i * 3] * tint.r, soil[i * 3 + 1] * tint.g, soil[i * 3 + 2] * tint.b));
+          dirty.color = true;
+        }
+        if (Math.abs(seen[o + 3] - glow.r) + Math.abs(seen[o + 4] - glow.g) + Math.abs(seen[o + 5] - glow.b) > 0.002) {
+          seen[o + 3] = glow.r;
+          seen[o + 4] = glow.g;
+          seen[o + 5] = glow.b;
+          glowB.setXYZ(i, glow.r, glow.g, glow.b);
+          glowL.setXYZ(i, glow.r, glow.g, glow.b);
+          dirty.glow = true;
+        }
+      },
+      flush() {
+        if (dirty.matrix) bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
+        if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
+        if (dirty.glow) glowB.needsUpdate = glowL.needsUpdate = true;
+        if (dirty.cell) cell.needsUpdate = true;
+        dirty.matrix = dirty.color = dirty.glow = dirty.cell = false;
+      },
+      // which tile a ray strikes first, or -1
+      pick(ray) {
+        const hits = ray.intersectObjects([lids, bodies], false);
+        return hits.length ? hits[0].instanceId : -1;
+      },
+      dispose() {
+        bodyGeo.dispose();
+        lidGeo.dispose();
+        bodies.material.dispose();
+        lids.material.dispose();
+      },
+    };
+  }
+  // the colour of a kind's top, for working out tints
+  const top = kind => (KINDS[kind] || KINDS.meadow).top;
+  return { create, top, KINDS, LID };
+})();

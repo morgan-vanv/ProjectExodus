@@ -385,7 +385,7 @@
   let world,
     water,
     st,
-    tileMeshes = [],
+    ground = null, // every tile's body and painted top: see ground.js
     views = new Map(),
     seaVis = 0.5,
     seaPrev = 0.5,
@@ -651,6 +651,14 @@
       group.add(m);
     }
   }
+  // Which painted top a tile wears. The sea floor goes by how far it is from land; low ground that touches the sea has a beach.
+  const BEACH = ['meadow', 'forest', 'barren'];
+  function groundKind(t) {
+    if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
+    if (t.terrain === 'lake') return 'lakebed';
+    if (BEACH.includes(t.terrain) && t.elev <= 1 && S.nbrs(st, t).some(n => n && n.terrain === 'sea')) return t.terrain + 'Shore';
+    return t.terrain;
+  }
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) {
@@ -664,9 +672,8 @@
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
-    t.v.base
-      .setHex(t.terrain === 'sea' ? SEABED[Math.min(2, shoreDist(t) - 1)] : wetT && t.terrain === 'lake' ? 0x6d6753 : COLOR[t.terrain])
-      .offsetHSL(0, 0, (hash(t, 3) - 0.5) * 0.05);
+    t.v.kind = groundKind(t);
+    ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -981,8 +988,7 @@
   function reshape(t) {
     const top = topY(t),
       v = t.v;
-    v.mesh.scale.y = top - BOT;
-    v.mesh.position.y = (top + BOT) / 2;
+    ground.place(v.gi, t.x, t.z, top, BOT, v.turn);
     v.decor.position.y = top;
     if (t.b) {
       const bv = views.get(t.b.id);
@@ -1657,21 +1663,17 @@
       if (v.badge) v.badge.remove();
     });
     views = new Map();
-    tileMeshes = [];
+    if (ground) ground.dispose();
+    ground = Ground.create(THREE, st.list.length);
+    world.add(ground.group);
+    let gi = 0;
     for (const t of st.list) {
       const top = topY(t);
-      const m = new THREE.Mesh(
-        GEO.hex,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true }),
-      );
-      m.scale.y = top - BOT;
-      m.position.set(t.x, (top + BOT) / 2, t.z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.userData.tile = t;
       const decor = new THREE.Group();
       decor.position.set(t.x, top, t.z);
-      t.v = { mesh: m, decor, wet: t.flooded ? 1 : 0, base: new THREE.Color() };
+      // gi: which instance of the ground this tile is; turn: which of six ways its painted top faces
+      t.v = { gi: gi++, turn: Math.floor(hash(t, 43) * 6), decor, wet: t.flooded ? 1 : 0, tint: new THREE.Color(1, 1, 1), kind: 'meadow' };
+      ground.place(t.v.gi, t.x, t.z, top, BOT, t.v.turn);
       {
         const k = new THREE.Mesh(GEO.hex, stainMat[0]);
         k.scale.set(1.03, 0.004, 1.03);
@@ -1720,9 +1722,7 @@
         world.add(c);
         t.v.cap = c;
       }
-      world.add(m);
       world.add(decor);
-      tileMeshes.push(m);
     }
     for (const t of st.list) {
       decorate(t);
@@ -5488,8 +5488,8 @@
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, (-(ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(tileMeshes, false);
-    return hits.length ? hits[0].object.userData.tile : null;
+    const i = ground ? ground.pick(ray) : -1;
+    return i < 0 ? null : st.list[i];
   }
   const pipsList = (type, t) => {
     const e = S.effect(st, type, t, 1);
@@ -5764,6 +5764,15 @@
     return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));
   }
   const badgeHtml = cz => cz.map(c => c.ico || '').join('') + (cz.find(c => c.word) ? `<span>${cz.find(c => c.word).word}</span>` : '');
+  // Move a tile's tint toward the colour the plain ground would have turned, measured against the colour of its kind.
+  function tintToward(T, base, c, k) {
+    T.r += (Math.min(2.4, c.r / base.r) - T.r) * k;
+    T.g += (Math.min(2.4, c.g / base.g) - T.g) * k;
+    T.b += (Math.min(2.4, c.b / base.b) - T.b) * k;
+  }
+  const GLOW = new THREE.Color(),
+    kindCols = {},
+    kindCol = k => kindCols[k] || (kindCols[k] = new THREE.Color(Ground.top(k)));
   const WET = new THREE.Color(0x2a4652),
     FOUL = new THREE.Color(0x4a4038),
     WHITE = new THREE.Color(0xffffff),
@@ -5988,12 +5997,16 @@
     }
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
+      // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
+      // the colour the old flat tile would have turned, measured against the colour of this kind of ground.
       const v = t.v,
-        m = v.mesh.material;
+        base = kindCol(v.kind),
+        tone = 1 + (hash(t, 3) - 0.5) * 0.09, // no two tiles quite the same
+        T = v.tint.setRGB(tone, tone, tone);
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
-      m.color.copy(v.base).lerp(WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.75)); // drowned land goes dark; the sea floor keeps its own colour
+      if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.6)); // drowned land goes dark; the sea floor keeps its own colour
       if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
-        m.color.lerp(PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
+        tintToward(T, base, PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) {
         const eta = reach.get(t);
         v.tide.visible = eta !== undefined && !t.flooded;
@@ -6002,10 +6015,10 @@
           v.tide.position.y = topY(t) + 0.03;
         }
       }
-      if (t.b && t.b.type === 'farm' && t.soil < 0.95) m.color.lerp(TIRED, (1 - t.soil) * 0.55);
+      if (t.b && t.b.type === 'farm' && t.soil < 0.95) tintToward(T, base, TIRED, (1 - t.soil) * 0.55);
       if (heatK > 0.03 && !t.flooded && (t.terrain === 'meadow' || t.terrain === 'forest' || t.terrain === 'marsh'))
-        m.color.lerp(SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
-      if (t.poll > 0.05) m.color.lerp(FOUL, Math.min(0.85, t.poll * 1.5));
+        tintToward(T, base, SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
+      if (t.poll > 0.05) tintToward(T, base, FOUL, Math.min(0.85, t.poll * 1.5));
       if ((t.scar || t.waste) && !t.flooded) {
         if (!v.crack) {
           v.crack = new THREE.Mesh(crackGeo, crackMat());
@@ -6114,9 +6127,11 @@
         e = 0x33240a;
         flick = 1;
       }
-      m.emissive.setHex(e);
-      if (flick !== 1) m.emissive.multiplyScalar(flick);
+      GLOW.setHex(e);
+      if (flick !== 1) GLOW.multiplyScalar(flick);
+      ground.light(v.gi, T, GLOW);
     }
+    ground.flush();
 
     // buildings
     for (const b of st.bld) if (!views.has(b.id)) views.set(b.id, model(b));
@@ -6309,7 +6324,7 @@
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
         let kind = 'other';
-        if (tileMeshes.includes(x)) kind = 'tile';
+        if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
             if (viewRoots.has(y)) {
@@ -6328,7 +6343,7 @@
     perf(reset) {
       const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
       o.seen = 0;
-      o.tiles = tileMeshes.length;
+      o.tiles = st.list.length;
       o.casters = 0;
       scene.traverse(x => {
         if (x.isMesh) {

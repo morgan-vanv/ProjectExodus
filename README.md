@@ -42,8 +42,9 @@ npm run perf                      # frame cost of a 90-site colony
 
 ```
 src/sim.js      every rule. Never touches the page, so it runs under Node. One global, Sim.
+src/ground.js   every tile's body and painted top, as two instanced meshes. One table, KINDS, describes each kind of ground.
 src/view.js     draws the island with three.js and runs the interface. It shows what the rules say and decides nothing.
-src/page.html   markup and styles. build.js splices the two scripts into it.
+src/page.html   markup and styles. build.js splices the scripts into it.
 tools/smoke.js  the rules test
 tools/check-*.mjs   browser checks, one subject each; shot.mjs runs one, checks.mjs runs them all
 tools/fuzz.js   random play from a seed
