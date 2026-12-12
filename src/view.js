@@ -4475,35 +4475,77 @@
   // An era is as many columns as it needs; each column keeps one row free, so that neighbouring columns sit half a row apart.
   // How many rows there is room for depends only on the window. Everything above and below the tree is a fixed height, so nothing here moves when you point at a project.
   const techRows = () => Math.max(TT.rowsMin, Math.min(TT.rowsMax, Math.floor((innerHeight / UI - TT.chrome - TT.top) / TT.pitch)));
+  // Which column of its era each project sits in. Nearly every project stands on the era before it, and an era is several
+  // columns wide, so a connector is only short when the two ends land in columns side by side. The columns are chosen to
+  // make as many connectors short as can be: start from the projects dealt out in turn, then keep moving or swapping
+  // projects within an era for as long as that makes another connector short.
+  const techColsMemo = {};
+  function techCols(per) {
+    if (techColsMemo[per]) return techColsMemo[per];
+    const col = {},
+      base = [],
+      wide = [],
+      ks = Object.keys(TECH),
+      lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row;
+    let c0 = 0;
+    for (let e = 0; e < S.ERAS.length; e++) {
+      const ids = ks.filter(k => TECH[k].era === e).sort((a, b) => lane(a) - lane(b));
+      wide[e] = Math.max(1, Math.ceil(ids.length / per));
+      base[e] = c0;
+      ids.forEach((k, i) => (col[k] = c0 + (i % wide[e])));
+      c0 += wide[e];
+    }
+    const edges = ks.flatMap(k => TECH[k].pre.map(p => [p, k])),
+      short = () => edges.reduce((n, [p, k]) => n + (col[k] - col[p] === 1 ? 1 : 0), 0),
+      held = c => ks.filter(k => col[k] === c).length;
+    for (let again = true, turns = 0; again && turns < 40; turns++) {
+      again = false;
+      for (const a of ks) {
+        const e = TECH[a].era;
+        for (let c = base[e]; c < base[e] + wide[e]; c++) {
+          if (c === col[a] || held(c) >= per) continue;
+          const was = col[a],
+            n = short();
+          col[a] = c;
+          if (short() > n) again = true;
+          else col[a] = was;
+        }
+        for (const b of ks) {
+          if (TECH[b].era !== e || col[a] === col[b]) continue;
+          const n = short();
+          [col[a], col[b]] = [col[b], col[a]];
+          if (short() > n) again = true;
+          else [col[a], col[b]] = [col[b], col[a]];
+        }
+      }
+    }
+    return (techColsMemo[per] = { col, base, wide });
+  }
   function techLayout() {
     const rows = techRows(),
       per = rows - 1,
-      step = TT.w + TT.gapX;
+      step = TT.w + TT.gapX,
+      C = techCols(per);
     const pos = {},
       eraX = [],
       eraW = [];
-    let x = TT.left,
-      col = 0;
+    let x = TT.left;
     for (let e = 0; e < S.ERAS.length; e++) {
-      // order a column by where each project's prerequisites sit, so the lines cross as little as they can
+      // within a column, order by where each project's prerequisites sit, so the lines cross as little as they can
       const lane = k => S.LANES.indexOf(TECH[k].side) * 10 + TECH[k].row,
         pull = k => (TECH[k].pre.length ? TECH[k].pre.reduce((a, p) => a + pos[p].y, 0) / TECH[k].pre.length : -1);
-      const ids = Object.keys(TECH)
-        .filter(k => TECH[k].era === e)
-        .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
-      const cols = Math.max(1, Math.ceil(ids.length / per)),
-        groups = Array.from({ length: cols }, () => []);
-      ids.forEach((k, i) => groups[i % cols].push(k)); // dealt out in turn, so every column runs from the top of the tree to the bottom
       eraX[e] = x;
-      groups.forEach((part, c) => {
-        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((col + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the half-row stagger is never lost
+      for (let c = 0; c < C.wide[e]; c++) {
+        const part = Object.keys(TECH)
+          .filter(k => C.col[k] === C.base[e] + c)
+          .sort((a, b) => (e ? pull(a) - pull(b) : 0) || lane(a) - lane(b));
+        const off = TT.top + Math.floor((per - part.length) / 2) * TT.pitch + ((C.base[e] + c) % 2 ? TT.pitch / 2 : 0); // a short column is centred by whole rows, so the stagger holds
         part.forEach((k, r) => {
           pos[k] = { x: x + c * step, y: Math.round(off + r * TT.pitch), r, n: part.length };
         });
-      });
-      x += cols * step;
-      col += cols;
-      eraW[e] = cols * step - TT.gapX;
+      }
+      x += C.wide[e] * step;
+      eraW[e] = C.wide[e] * step - TT.gapX;
     }
     return { pos, eraX, eraW, rows, width: x - TT.gapX + TT.left, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
   }
@@ -4579,17 +4621,27 @@
             : Object.entries(t.cost)
                 .map(([r, q]) => (st.res[r] < q ? 0 : 1))
                 .join('');
-      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '');
+      const unmet = kind === 'locked' || kind === 'queued' ? t.pre.filter(x => !st.tech[x]) : [];
+      const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '') + unmet.join();
       if (s === n.sig) continue; // nothing about this card has changed
       n.sig = s;
       n.el.className = 'tnode ' + kind + (techLit.has(k) ? ' hl' : '');
       n.mark.textContent = kind === 'known' ? '✓' : kind === 'queued' ? String(st.queue.indexOf(k) + 1) : '';
-      n.chips.innerHTML = costs === '' ? '' : techChips(k);
+      n.chips.innerHTML =
+        costs !== ''
+          ? techChips(k)
+          : kind === 'locked' && unmet.length
+            ? `<span class="tneed" title="Research these first">needs ${unmet.map(x => TECH[x].name).join(', ')}</span>`
+            : '';
     }
     if (sig !== techSig) {
       techSig = sig;
       for (const p of techEls.line) {
-        const cls = (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') + (p.classList.contains('hl') ? ' hl' : '');
+        const cls =
+          (st.tech[p.dataset.b] ? 'known' : st.tech[p.dataset.a] ? 'open' : 'shut') +
+          (p.dataset.far ? ' far' : '') +
+          (p.classList.contains('hl') ? ' hl' : '') +
+          (p.classList.contains('out') ? ' out' : '');
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
@@ -4621,6 +4673,10 @@
   }
   // Right-angled connectors: out of the parent's right edge, along to a trunk in the gap just before the child's column, and into the child's left edge.
   // A line that has to pass other columns on the way runs behind their cards.
+  // Connectors. A project is joined by a line to each thing it stands on in the column just before it: a short curve across
+  // one gap, which crosses nothing. What it stands on further back is not drawn at rest (those were the lines that ran
+  // behind other cards and tangled); a locked card names what it still needs instead, and pointing at a project draws its
+  // whole chain, long lines included, with everything else faded.
   function drawTechLines(L) {
     let h = '';
     for (const [k, t] of Object.entries(TECH)) {
@@ -4630,15 +4686,10 @@
         const x1 = L.pos[p].x + TT.w,
           y1 = L.pos[p].y + TT.h / 2,
           x2 = c.x,
-          y2 = c.y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 16 : 0),
-          tx = x2 - TT.gapX / 2 + (c.r - (c.n - 1) / 2) * 7 + (i - (pre.length - 1) / 2) * 4; // each child has its own trunk, so trunks do not lie on top of each other
-        const r = Math.min(7, Math.abs(y2 - y1) / 2),
-          dir = y2 > y1 ? 1 : -1;
-        const d =
-          Math.abs(y2 - y1) < 1
-            ? `M${x1} ${y1}H${x2}`
-            : `M${x1} ${y1}H${tx - r}Q${tx} ${y1} ${tx} ${y1 + dir * r}V${y2 - dir * r}Q${tx} ${y2} ${tx + r} ${y2}H${x2}`;
-        h += `<path class="shut" data-a="${p}" data-b="${k}" d="${d}"/>`;
+          y2 = c.y + TT.h / 2 + (pre.length > 1 ? (i - (pre.length - 1) / 2) * 14 : 0),
+          far = x2 - x1 > TT.gapX * 1.5, // more than one gap away
+          bend = Math.min(140, (x2 - x1) / 2);
+        h += `<path class="shut${far ? ' far' : ''}" data-far="${far ? 1 : ''}" data-a="${p}" data-b="${k}" d="M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}"/>`;
       });
     }
     const svg = $('techLines');
@@ -4662,9 +4713,12 @@
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
     for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('hov', k === techHover);
     for (const p of techEls.line) {
-      const lit = on.has(p.dataset.b) && on.has(p.dataset.a);
+      const lit = on.has(p.dataset.b) && on.has(p.dataset.a),
+        out = !!techHover && p.dataset.a === techHover; // what it leads to, one step on
       if (p.classList.contains('hl') !== lit) p.classList.toggle('hl', lit);
+      if (p.classList.contains('out') !== out) p.classList.toggle('out', out);
     }
+    for (const [k, n] of Object.entries(techEls.node)) n.el.classList.toggle('next', !!techHover && TECH[k].pre.includes(techHover));
     techLit = on;
   }
   function techDetail() {
@@ -4683,38 +4737,42 @@
       kind = techKind(k),
       un = techUnlocks(k),
       path = S.techPath(st, k).filter(x => x !== k);
-    const costs = Object.entries(t.cost)
-      .map(
-        ([r, q]) =>
-          `<span class="tc${kind !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}">${q} ${RES[r].name.toLowerCase()}</span>${kind === 'known' ? '' : ` <small class="${st.res[r] < q ? 'bad' : 'faint'}">(you have ${Math.floor(st.res[r])})</small>`}`,
-      )
-      .join(' &nbsp; ');
-    const what =
+    // Three things, in three columns, each said once: what it is, what you get, and what it costs with the one thing to do.
+    const lack = Object.entries(t.cost).filter(([r, q]) => st.res[r] < q),
+      costs = Object.entries(t.cost)
+        .map(
+          ([r, q]) =>
+            `<span class="tcost${kind !== 'known' && st.res[r] < q ? ' short' : ''}" title="${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
+        )
+        .join(''),
+      unmet = t.pre.filter(x => !st.tech[x]).map(x => TECH[x].name),
+      dry = lack.filter(([r]) => !(st.rates[r] && st.rates[r].made > 0)).map(([r]) => RES[r].name.toLowerCase());
+    const state =
       kind === 'known'
-        ? '<span class="good">Known.</span>'
+        ? ['good', 'Known', '']
         : kind === 'active'
-          ? `<span class="amber">In progress, ${fmtT(st.research.left)} left.</span>`
+          ? ['amber', `In progress · ${fmtT(st.research.left)} left`, '']
           : kind === 'queued'
-            ? `<span class="amber">Queued, number ${st.queue.indexOf(k) + 1}.</span> Click to take it off the queue, with anything waiting on it.`
+            ? ['amber', `Queued, number ${st.queue.indexOf(k) + 1}`, 'Click to take it off the queue, with anything waiting on it.']
             : kind === 'can'
-              ? st.research
-                ? 'Click to queue it next.'
-                : '<span class="good">Ready.</span> Click to begin.'
+              ? ['good', st.research ? 'Ready · click to queue it next' : 'Ready · click to begin', '']
               : kind === 'short'
-                ? `<span class="bad">Ready, but you cannot pay for it yet.${Object.entries(t.cost)
-                    .filter(([r, q]) => st.res[r] < q && !(st.rates[r] && st.rates[r].made > 0))
-                    .map(([r]) => ` You make no ${RES[r].name.toLowerCase()} yet.`)
-                    .join('')}</span> Click to queue it; it starts when you can, and does not hold up the rest of the queue.`
-                : `<span class="dim">Locked.</span> Click to queue the whole chain: ${path
-                    .slice(0, 3)
-                    .map(x => TECH[x].name)
-                    .join(', then ')}${path.length > 3 ? `, then ${path.length - 3} more` : ''}, then this.`;
-    const sig = k + kind + costs + what;
+                ? [
+                    'bad',
+                    `Short of ${lack.map(([r, q]) => `${Math.ceil(q - st.res[r])} ${RES[r].name.toLowerCase()}`).join(' and ')}`,
+                    `${dry.length ? `You make no ${dry.join(' or ')} yet. ` : ''}Click to queue it: it starts when you can pay.`,
+                  ]
+                : [
+                    'dim',
+                    `Needs ${unmet.join(' and ')} first`,
+                    path.length ? `Click to queue the whole chain: ${path.length} project${path.length > 1 ? 's' : ''}, then this.` : '',
+                  ];
+    const sig = k + kind + costs + state.join();
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
     el.innerHTML =
-      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}</span><h3>${t.name}${S.SHIP_TECH.includes(k) ? ' <small class="faint">· the ship needs this</small>' : ''}</h3><p>${t.blurb}</p></div>` +
-      `<div class="td2"><div class="gets"><span class="caps">${kind === 'known' ? 'It gave you' : 'You get'}</span>${
+      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3>${t.name}</h3><p>${t.blurb}</p></div>` +
+      `<div class="td2"><span class="caps">${kind === 'known' ? 'It gave you' : 'You get'}</span><div class="gets">${
         un.length
           ? un
               .map(
@@ -4722,8 +4780,9 @@
                   `<span class="get"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg><b>${LW[u] ? LW[u].name : DEFS[u].name}</b></span>`,
               )
               .join('')
-          : `<span class="get fx"><svg viewBox="0 0 24 24"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700Z"/></svg><b>${(/^.*?[.!?:](?=\s|$)/.exec(t.blurb) || [t.blurb])[0].replace(/[.:]$/, '')}</b></span>`
-      }</div><p><span class="faint">Costs</span> ${costs} <span class="faint">· takes ${t.time}s</span></p><p>${what}</p></div>`;
+          : '<span class="get fx"><b>A lasting improvement</b></span>'
+      }</div></div>` +
+      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>`;
   }
   {
     const sc = $('techScroll');
