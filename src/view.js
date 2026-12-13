@@ -2209,18 +2209,43 @@
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
       part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
-      part(g, 'box', 0x77736d, 0.7, 0.14, 0.7, 0, 0.07, 0);
-      part(g, 'box', 0x3b3632, 0.3, 0.2, 0.26, -0.12, 0.2, -0.1);
-      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.3, 0.38, 0.28);
-      part(g, 'box', 0xd0a23a, 0.05, 0.62, 0.05, 0.1, 0.38, 0.28);
-      part(g, 'box', 0xd0a23a, 0.3, 0.05, 0.05, 0.2, 0.68, 0.28);
-      part(g, 'cone', 0x7a6a58, 0.16, 0.16, 0.16, 0.32, 0.22, -0.26);
+      // a mine: a timbered way into the ground, a headframe over the shaft with its wheel, a cart on rails coming
+      // out, the spoil tipped behind and a lamp at the door
+      part(g, 'box', 0x77736d, 0.76, 0.1, 0.72, 0, 0.05, 0);
+      part(g, 'rock', 0x6f675c, 0.24, 0.17, 0.2, -0.2, 0.19, -0.02); // the rock it goes into
+      part(g, 'box', 0x15120f, 0.16, 0.18, 0.04, -0.2, 0.19, 0.12); // the dark of the way in
+      for (const x of [-0.3, -0.1]) part(g, 'box', 0x8a6238, 0.035, 0.22, 0.05, x, 0.21, 0.13);
+      part(g, 'box', 0x8a6238, 0.26, 0.035, 0.05, -0.2, 0.32, 0.13);
+      part(g, 'box', glow(0xffe07a), 0.03, 0.04, 0.03, -0.06, 0.3, 0.15).castShadow = false;
+      for (const z of [0.2, 0.36]) {
+        beam(g, 0xd0a23a, 0.14, 0.1, z, 0.22, 0.74, 0.28, 0.035); // the headframe: four legs to a point
+        beam(g, 0xd0a23a, 0.34, 0.1, z, 0.26, 0.74, 0.28, 0.035);
+      }
+      beam(g, 0xd0a23a, 0.16, 0.4, 0.28, 0.32, 0.4, 0.28, 0.02);
+      part(g, 'cyl', 0x3f3a36, 0.08, 0.02, 0.08, 0.24, 0.76, 0.28).rotation.x = Math.PI / 2; // the wheel
+      beam(g, 0x2f2b28, 0.24, 0.72, 0.28, 0.24, 0.12, 0.28, 0.008);
+      for (const z of [0.2, 0.26]) beam(g, 0x2f2b28, -0.3, 0.105, z + 0.02, 0.1, 0.105, z + 0.02, 0.012); // rails
+      part(g, 'box', 0x5d6a72, 0.13, 0.08, 0.1, -0.02, 0.17, 0.25); // the cart, loaded
+      part(g, 'rock', 0xd98a5f, 0.05, 0.035, 0.04, -0.02, 0.215, 0.25);
+      part(g, 'cone', 0x7a6a58, 0.17, 0.17, 0.17, 0.3, 0.18, -0.24);
+      part(g, 'cone', 0x857563, 0.11, 0.11, 0.11, 0.12, 0.15, -0.3);
     } else if (ty === 'smelter') {
-      part(g, 'box', 0x6a5f58, 0.6, 0.38, 0.5, -0.05, 0.19, 0);
-      part(g, 'box', glow(0xff8a3a), 0.3, 0.1, 0.02, -0.05, 0.14, 0.26);
-      part(g, 'cyl', 0x3f3a36, 0.1, 0.8, 0.1, 0.22, 0.4, -0.1);
-      part(g, 'roof', 0x4b443f, 0.44, 0.16, 0.38, -0.12, 0.46, 0).rotation.y = Math.PI / 4;
-      addSmoke(v, g, 0.22, 0.86, -0.1);
+      // a blast furnace of brick: a round stack that narrows upward, banded with iron, a glowing mouth, a ramp for
+      // charging it, a tall chimney, slag tipped beside it and the day's ingots stacked by the door
+      part(g, 'box', 0x77736d, 0.82, 0.05, 0.7, 0, 0.025, 0);
+      part(g, 'cyl', 0x8a5a44, 0.27, 0.3, 0.27, -0.12, 0.2, 0);
+      part(g, 'cyl', 0x9c6a4c, 0.22, 0.26, 0.22, -0.12, 0.48, 0);
+      part(g, 'cyl', 0x8a5a44, 0.16, 0.14, 0.16, -0.12, 0.68, 0);
+      for (const y of [0.34, 0.6]) part(g, 'cyl', 0x3f3a36, y < 0.5 ? 0.275 : 0.225, 0.025, y < 0.5 ? 0.275 : 0.225, -0.12, y, 0);
+      part(g, 'box', glow(0xff8a3a), 0.16, 0.1, 0.02, -0.12, 0.13, 0.265).castShadow = false; // the mouth
+      part(g, 'box', glow(0xffb44a), 0.2, 0.012, 0.16, -0.12, 0.056, 0.36).castShadow = false; // the run of hot metal
+      beam(g, 0x6b4a2e, -0.62, 0.05, -0.2, -0.2, 0.7, -0.08, 0.05); // the charging ramp
+      part(g, 'box', 0x7a4a38, 0.13, 0.95, 0.13, 0.26, 0.5, -0.18); // chimney
+      part(g, 'box', 0x5d3a2c, 0.16, 0.04, 0.16, 0.26, 0.99, -0.18);
+      for (let i = 0; i < 3; i++) part(g, 'rock', 0x4a433c, 0.1 - i * 0.02, 0.07, 0.09, 0.34 - i * 0.07, 0.07 + i * 0.03, 0.26); // slag
+      for (let i = 0; i < 5; i++)
+        part(g, 'box', 0xd98a5f, 0.11, 0.035, 0.05, 0.1 + (i % 2) * 0.03, 0.07 + Math.floor(i / 2) * 0.04, 0.38 - (i % 2) * 0.06); // ingots, the colour of ore
+      addSmoke(v, g, 0.26, 1.02, -0.18);
     } else if (ty === 'factory') {
       part(g, 'box', 0xb9c2c4, 0.74, 0.24, 0.5, 0, 0.12, 0);
       for (let i = -1; i <= 1; i++) {
@@ -2236,24 +2261,86 @@
       part(g, 'box', 0x4b443f, 0.24, 0.2, 0.02, 0, 0.1, 0.235);
       part(g, 'box', 0xa87440, 0.14, 0.14, 0.14, 0.5, 0.07, 0.1);
     } else if (ty === 'kiln') {
-      part(g, 'dome', 0x8a5a44, 0.34, 0.4, 0.34, 0, 0, 0);
-      part(g, 'box', glow(0xff8a3a), 0.12, 0.1, 0.02, 0, 0.1, 0.33);
-      for (let i = 0; i < 3; i++)
-        part(g, 'cyl', 0xa87440, 0.05, 0.4, 0.05, 0.52, 0.05 + (i === 2 ? 0.09 : 0), -0.1 + (i === 2 ? 0.05 : i * 0.1)).rotation.x =
-          Math.PI / 2;
-      addSmoke(v, g, 0, 0.42, 0);
+      // charcoal burning: two mounds of turf over smouldering wood, the bigger one smoking, cordwood stacked ready
+      // and the charcoal raked out in a black heap
+      part(g, 'dome', 0x8a5a44, 0.34, 0.38, 0.34, -0.1, 0, -0.05);
+      part(g, 'cyl', 0x6f8a4a, 0.4, 0.07, 0.4, -0.1, 0.035, -0.05); // turf banked round its foot
+      part(g, 'box', glow(0xff8a3a), 0.11, 0.08, 0.02, -0.1, 0.09, 0.28).castShadow = false;
+      part(g, 'dome', 0x7a4e3b, 0.2, 0.22, 0.2, 0.36, 0, -0.3);
+      for (let i = 0; i < 6; i++)
+        part(
+          g,
+          'cyl',
+          i % 2 ? 0xa87440 : 0x9a6a3a,
+          0.04,
+          0.34,
+          0.04,
+          0.45,
+          0.04 + Math.floor(i / 3) * 0.075,
+          0.1 + (i % 3) * 0.085,
+        ).rotation.x = Math.PI / 2; // cordwood
+      for (let i = 0; i < 5; i++)
+        part(
+          g,
+          'rock',
+          i % 2 ? 0x17161c : 0x2b2a33,
+          0.07,
+          0.05,
+          0.07,
+          -0.42 + (i % 3) * 0.08,
+          0.04 + (i > 2 ? 0.05 : 0),
+          0.34 + (i % 2) * 0.07,
+        ); // charcoal
+      beam(g, 0x6b4a2e, -0.2, 0.02, 0.5, -0.05, 0.3, 0.42, 0.014); // a rake
+      addSmoke(v, g, -0.1, 0.4, -0.05);
     } else if (ty === 'pit') {
-      part(g, 'box', 0x3a3632, 0.72, 0.12, 0.72, 0, 0.06, 0);
-      part(g, 'cone', 0x1f1d22, 0.3, 0.3, 0.3, -0.25, 0.25, -0.2);
-      part(g, 'cone', 0x25232a, 0.2, 0.2, 0.2, 0.05, 0.2, -0.32);
-      part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.3, 0.42, 0.28);
-      part(g, 'box', 0x6b4a2e, 0.05, 0.7, 0.05, 0.08, 0.42, 0.28);
-      part(g, 'box', 0x6b4a2e, 0.32, 0.05, 0.05, 0.19, 0.76, 0.28);
+      // a coal pit: a round shaft with a headframe over it, a winding house, and coal in black heaps all round
+      part(g, 'box', 0x3a3632, 0.78, 0.1, 0.74, 0, 0.05, 0);
+      part(g, 'cyl', 0x55524c, 0.13, 0.05, 0.13, 0.2, 0.12, 0.26);
+      part(g, 'cyl', 0x0f0d0c, 0.1, 0.052, 0.1, 0.2, 0.121, 0.26).castShadow = false;
+      for (const z of [0.16, 0.36]) {
+        beam(g, 0x6b4a2e, 0.08, 0.1, z, 0.18, 0.8, 0.26, 0.04);
+        beam(g, 0x6b4a2e, 0.32, 0.1, z, 0.22, 0.8, 0.26, 0.04);
+      }
+      beam(g, 0x6b4a2e, 0.1, 0.45, 0.26, 0.3, 0.45, 0.26, 0.022);
+      part(g, 'cyl', 0x2f2b28, 0.09, 0.02, 0.09, 0.2, 0.82, 0.26).rotation.x = Math.PI / 2;
+      beam(g, 0x2f2b28, 0.2, 0.78, 0.26, 0.2, 0.14, 0.26, 0.008);
+      beam(g, 0x2f2b28, 0.2, 0.82, 0.26, -0.2, 0.3, 0.1, 0.008); // the rope to the winding house
+      cottage(g, -0.24, 0.1, 0.24, 0.26, 0.18, Math.PI / 2, 0x8a5a44, 0x3a3531, false);
+      for (let i = 0; i < 3; i++)
+        part(
+          g,
+          'cone',
+          i % 2 ? 0x25232a : 0x1b1a20,
+          0.26 - i * 0.07,
+          0.26 - i * 0.07,
+          0.26 - i * 0.07,
+          -0.26 + i * 0.26,
+          0.22 - i * 0.03,
+          -0.26 - (i % 2) * 0.06,
+        );
+      for (let i = 0; i < 4; i++) part(g, 'rock', 0x34333f, 0.045, 0.035, 0.045, -0.3 + i * 0.17, 0.12, -0.02 + (i % 2) * 0.05);
     } else if (ty === 'arc') {
-      part(g, 'box', 0x9aa6ad, 0.62, 0.36, 0.5, -0.02, 0.18, 0);
-      part(g, 'box', glow(0x7fe0d8), 0.32, 0.08, 0.02, -0.02, 0.2, 0.26);
-      for (const x of [-0.2, 0, 0.2]) part(g, 'cyl', 0x55524c, 0.03, 0.34, 0.03, x, 0.52, 0);
-      part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.68, 0);
+      // an electric furnace: a steel shed with a saw-tooth roof, three carbon rods standing in a crucible that glows
+      // blue-white, and a transformer with its insulators at the side
+      part(g, 'box', 0x8f979b, 0.84, 0.05, 0.72, 0, 0.025, 0);
+      part(g, 'box', 0xb7c0c5, 0.5, 0.3, 0.5, -0.14, 0.2, -0.04);
+      for (const x of [-0.265, -0.015]) {
+        const r = part(g, 'gable', 0x6f7a80, 0.25, 0.13, 0.52, x, 0.35, -0.04);
+        r.scale.x = 0.25;
+      }
+      part(g, 'box', glow(0x7fe0d8), 0.3, 0.07, 0.02, -0.14, 0.2, 0.215).castShadow = false; // a strip of window
+      part(g, 'cyl', 0x55524c, 0.16, 0.16, 0.16, 0.28, 0.13, 0.14); // the crucible
+      part(g, 'cyl', glow(0xbdf4ff), 0.13, 0.02, 0.13, 0.28, 0.215, 0.14).castShadow = false;
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0x2a2f33, 0.022, 0.36, 0.022, 0.28 + Math.cos(i * 2.09) * 0.06, 0.4, 0.14 + Math.sin(i * 2.09) * 0.06); // the rods
+      part(g, 'box', 0x55524c, 0.2, 0.03, 0.2, 0.28, 0.59, 0.14);
+      beam(g, 0x55524c, 0.28, 0.6, 0.14, 0.05, 0.42, 0.0, 0.03); // the arm that holds them
+      part(g, 'box', 0x6f7a80, 0.18, 0.18, 0.16, 0.26, 0.14, -0.24); // transformer
+      for (const x of [0.2, 0.26, 0.32]) {
+        part(g, 'cyl', 0xd8dfea, 0.016, 0.1, 0.016, x, 0.28, -0.24);
+        part(g, 'puff', glow(0x7fe0d8), 0.014, 0.014, 0.014, x, 0.34, -0.24).castShadow = false;
+      }
     } else if (ty === 'plantation' || ty === 'grove') {
       const big = ty === 'grove';
       for (let r = 0; r < 3; r++)
@@ -2297,14 +2384,21 @@
         part(g, 'cyl', 0x8a7350, 0.5, 0.03, 0.5, 0.05, 0.015, 0.3);
       }
     } else if (ty === 'sawmill') {
-      part(g, 'box', 0x8a6238, 0.62, 0.26, 0.44, 0, 0.13, 0);
-      part(g, 'roof', 0x6b4a2e, 0.5, 0.22, 0.36, 0, 0.37, 0);
-      part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.1, 0.05, 0.36);
-      part(g, 'box', 0xd0a079, 0.5, 0.07, 0.1, 0.06, 0.12, 0.36);
+      // a sawmill: an open shed on posts, a log on the bench under it running into the blade, planks stacked to one
+      // side, logs waiting on the other and sawdust underfoot
+      part(g, 'cyl', 0xd9c08a, 0.5, 0.012, 0.42, 0, 0.006, 0.05).castShadow = false; // sawdust
+      for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) part(g, 'box', 0x6b4a2e, 0.04, 0.34, 0.04, x, 0.17, z);
+      part(g, 'gable', 0x7a5236, 0.72, 0.18, 0.56, 0, 0.34, 0);
+      part(g, 'box', 0x8a6238, 0.5, 0.04, 0.14, 0.02, 0.12, 0.0); // the bench
+      part(g, 'cyl', 0xa87440, 0.055, 0.36, 0.055, 0.1, 0.19, 0.0).rotation.z = Math.PI / 2; // the log on it
+      for (let i = 0; i < 4; i++) part(g, 'box', i % 2 ? 0xe2c79a : 0xd0a079, 0.4, 0.025, 0.11, 0.08, 0.02 + i * 0.027, 0.42); // planks
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0x9a6a3a, 0.05, 0.4, 0.05, -0.05, 0.05 + (i === 2 ? 0.085 : 0), -0.44 + (i === 2 ? 0.05 : i * 0.1)).rotation.z =
+          Math.PI / 2; // logs
       v.spin = new THREE.Group();
-      v.spin.position.set(-0.36, 0.2, 0.1);
+      v.spin.position.set(-0.14, 0.2, 0.0);
       g.add(v.spin);
-      part(v.spin, 'cyl', 0xcfd6d8, 0.16, 0.02, 0.16, 0, 0, 0).rotation.x = Math.PI / 2;
+      part(v.spin, 'cyl', 0xcfd6d8, 0.13, 0.015, 0.13, 0, 0, 0).rotation.x = Math.PI / 2;
     } else if (ty === 'crane') {
       // a mast on a footing, a long jib, and a load hanging from it
       part(g, 'box', 0x77736d, 0.36, 0.1, 0.36, -0.2, 0.05, 0);
@@ -2416,11 +2510,24 @@
       for (const x of [-0.26, 0, 0.26]) part(g, 'box', 0x4f8fa6, 0.1, 0.3, 0.03, x, 0.2, 0.12);
       part(g, 'box', glow(0x9fd8ff), 0.12, 0.08, 0.02, 0.34, 0.6, 0);
     } else if (ty === 'oilplant') {
-      part(g, 'box', 0x4f4a46, 0.66, 0.4, 0.5, -0.04, 0.2, 0);
-      part(g, 'box', 0x8f8496, 0.68, 0.06, 0.52, -0.04, 0.38, 0);
-      part(g, 'cyl', 0x2f2b28, 0.1, 0.9, 0.1, 0.24, 0.45, -0.1);
-      part(g, 'cyl', 0x2f2b28, 0.08, 0.7, 0.08, 0.06, 0.35, -0.14);
-      addSmoke(v, g, 0.24, 0.98, -0.1);
+      // an oil-fired power station: a long turbine hall, two tall stacks banded red and white, a wide fuel tank,
+      // and the pipe that feeds it
+      part(g, 'box', 0x8f979b, 0.88, 0.04, 0.76, 0, 0.02, 0);
+      part(g, 'box', 0x5f5a56, 0.6, 0.32, 0.38, -0.1, 0.2, -0.08);
+      part(g, 'box', 0x8f8496, 0.62, 0.05, 0.4, -0.1, 0.385, -0.08);
+      for (let i = 0; i < 4; i++) part(g, 'box', glow(0xffe07a), 0.07, 0.1, 0.02, -0.31 + i * 0.14, 0.2, 0.115).castShadow = false; // the hall's windows
+      for (const [x, h] of [
+        [0.3, 1.0],
+        [0.3, 0.8],
+      ].map((q, i) => [q[0], q[1], i])) {
+        const z = h === 1.0 ? -0.16 : 0.0;
+        part(g, 'cyl', 0xd8d2c4, 0.06, h, 0.06, x, 0.04 + h / 2, z);
+        for (const f of [0.62, 0.86]) part(g, 'cyl', 0xc9553a, 0.064, h * 0.09, 0.064, x, 0.04 + h * f, z);
+      }
+      part(g, 'cyl', 0x3f4448, 0.2, 0.2, 0.2, 0.2, 0.14, 0.3); // the tank
+      part(g, 'cyl', 0x55524c, 0.21, 0.02, 0.21, 0.2, 0.25, 0.3);
+      beam(g, 0x2a2f33, 0.0, 0.1, 0.3, -0.1, 0.1, 0.12, 0.03);
+      addSmoke(v, g, 0.3, 1.06, -0.16);
     } else if (ty === 'reactor') {
       part(g, 'box', 0x8f979b, 0.82, 0.08, 0.7, 0, 0.04, 0);
       part(g, 'cyl', 0xe9edee, 0.26, 0.5, 0.26, -0.14, 0.33, 0);
@@ -2433,18 +2540,47 @@
       part(g, 'box', 0x55524c, 0.3, 0.05, 0.05, 0, 0.68, 0);
       part(g, 'box', glow(0xb6f06a), 0.1, 0.08, 0.02, -0.08, 0.14, 0.18);
     } else if (ty === 'burner') {
-      part(g, 'box', 0x5f5852, 0.56, 0.34, 0.46, -0.05, 0.17, 0);
-      part(g, 'box', 0xc9553a, 0.58, 0.06, 0.48, -0.05, 0.3, 0);
-      part(g, 'cyl', 0x3f3a36, 0.09, 0.72, 0.09, 0.2, 0.36, -0.08);
-      addSmoke(v, g, 0.2, 0.8, -0.08);
+      // a steam engine: a brick engine house, a boiler lying beside it, a flywheel that turns while it runs, and a
+      // chimney at the back
+      part(g, 'box', 0x77736d, 0.8, 0.04, 0.68, 0, 0.02, 0);
+      cottage(g, -0.18, -0.08, 0.36, 0.42, 0.26, 0, 0x9c5a44, 0x4b443f, false);
+      part(g, 'box', 0xc9553a, 0.37, 0.03, 0.43, -0.18, 0.2, -0.08); // a red band round it
+      part(g, 'cyl', 0x3a3531, 0.1, 0.4, 0.1, 0.2, 0.16, 0.14).rotation.x = Math.PI / 2; // the boiler
+      for (const z of [0.0, 0.28]) part(g, 'cyl', 0xd0a23a, 0.103, 0.02, 0.103, 0.2, 0.16, z).rotation.x = Math.PI / 2; // brass bands
+      part(g, 'box', glow(0xff8a3a), 0.08, 0.06, 0.02, 0.2, 0.13, 0.345).castShadow = false; // the firebox door
+      part(g, 'box', 0x7a4a38, 0.11, 0.8, 0.11, 0.26, 0.44, -0.22);
+      part(g, 'box', 0x5d3a2c, 0.14, 0.035, 0.14, 0.26, 0.85, -0.22);
+      v.spin = new THREE.Group(); // the flywheel
+      v.spin.position.set(0.04, 0.22, 0.3);
+      g.add(v.spin);
+      part(v.spin, 'cyl', 0x2a2420, 0.17, 0.03, 0.17, 0, 0, 0).rotation.x = Math.PI / 2;
+      part(v.spin, 'cyl', 0x77736d, 0.13, 0.034, 0.13, 0, 0, 0).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 3; i++) part(v.spin, 'box', 0xc9553a, 0.3, 0.025, 0.04, 0, 0, 0).rotation.z = (i * Math.PI) / 3;
+      addSmoke(v, g, 0.26, 0.88, -0.22);
     } else if (ty === 'refinery') {
-      part(g, 'cyl', 0xaab0b3, 0.2, 0.42, 0.2, -0.3, 0.21, 0.15);
-      part(g, 'cyl', 0x9aa0a3, 0.17, 0.34, 0.17, 0.1, 0.17, 0.32);
-      part(g, 'box', 0x5f5852, 0.4, 0.2, 0.3, 0.1, 0.1, -0.25);
-      part(g, 'cyl', 0x3f3a36, 0.07, 1.05, 0.07, 0.38, 0.52, -0.2);
-      part(g, 'box', 0xc9553a, 0.5, 0.04, 0.04, -0.05, 0.36, 0.2);
-      v.flame = part(g, 'cone', glow(0xffb44a), 0.07, 0.2, 0.07, 0.38, 1.14, -0.2);
-      addSmoke(v, g, 0.38, 1.2, -0.2);
+      // a refinery: tall banded columns with a walkway round each, a tank on its side, pipes between them, and a
+      // flare stack that burns off what is left
+      part(g, 'box', 0x8f979b, 0.86, 0.04, 0.78, 0, 0.02, 0);
+      [
+        [-0.3, 0.14, 0.085, 0.86],
+        [-0.12, 0.26, 0.07, 0.66],
+      ].forEach(([x, z, r, h]) => {
+        part(g, 'cyl', 0xc3cbd0, r, h, r, x, 0.04 + h / 2, z);
+        part(g, 'dome', 0xaab0b3, r, r * 0.7, r, x, 0.04 + h, z);
+        for (const f of [0.3, 0.6]) part(g, 'cyl', 0x6f7a80, r + 0.03, 0.015, r + 0.03, x, 0.04 + h * f, z); // walkways
+        for (const f of [0.15, 0.45, 0.8]) part(g, 'cyl', 0x9aa0a3, r + 0.006, 0.02, r + 0.006, x, 0.04 + h * f, z); // bands
+      });
+      part(g, 'cyl', 0xaab0b3, 0.12, 0.42, 0.12, 0.16, 0.2, 0.3).rotation.z = Math.PI / 2; // the tank
+      for (const x of [0.02, 0.3]) part(g, 'box', 0x55524c, 0.03, 0.09, 0.2, x, 0.065, 0.3);
+      part(g, 'box', 0x5f5852, 0.34, 0.18, 0.26, 0.12, 0.13, -0.24); // pump house
+      part(g, 'gable', 0x3f4448, 0.38, 0.08, 0.3, 0.12, 0.22, -0.24);
+      beam(g, 0xc9553a, -0.3, 0.4, 0.14, -0.12, 0.4, 0.26, 0.025); // pipes, in red
+      beam(g, 0xc9553a, -0.12, 0.3, 0.26, 0.1, 0.3, 0.3, 0.025);
+      beam(g, 0xc9553a, 0.1, 0.3, 0.3, 0.1, 0.2, -0.12, 0.025);
+      part(g, 'cyl', 0x3f3a36, 0.035, 1.1, 0.035, 0.38, 0.59, -0.26); // the flare
+      for (const y of [0.4, 0.75]) beam(g, 0x55524c, 0.38, y, -0.26, 0.26, y - 0.3, -0.26, 0.012);
+      v.flame = part(g, 'cone', glow(0xffb44a), 0.06, 0.2, 0.06, 0.38, 1.24, -0.26);
+      addSmoke(v, g, 0.38, 1.3, -0.26);
     } else if (ty === 'still') {
       part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0);
       part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
@@ -2523,12 +2659,21 @@
       part(g, 'cyl', 0x2b2927, 0.035, 0.3, 0.035, 0.3, 0.2, 0);
       part(g, 'cyl', 0x3a3632, 0.12, 0.22, 0.12, -0.34, 0.14, 0);
     } else if (ty === 'quarry') {
-      part(g, 'box', 0x9a968c, 0.7, 0.14, 0.6, 0, 0.07, 0);
-      part(g, 'box', 0xb0aca0, 0.46, 0.14, 0.4, 0.1, 0.21, 0.06);
-      part(g, 'box', 0xc4c0b4, 0.22, 0.12, 0.2, 0.18, 0.34, 0.1);
-      part(g, 'box', 0x6b4a2e, 0.04, 0.5, 0.04, -0.4, 0.25, -0.3);
-      part(g, 'box', 0x6b4a2e, 0.5, 0.035, 0.035, -0.2, 0.5, -0.3).rotation.z = 0.25;
-      part(g, 'box', 0xdcd8cc, 0.12, 0.1, 0.12, -0.42, 0.05, 0.36);
+      // a quarry: the rock cut back in benches, a timber derrick with a block hanging from it, cut stone stacked
+      // square and a cart on the way out
+      part(g, 'box', 0x9a968c, 0.78, 0.12, 0.66, 0, 0.06, 0);
+      part(g, 'box', 0xb0aca0, 0.56, 0.14, 0.46, 0.1, 0.19, -0.08);
+      part(g, 'box', 0xc4c0b4, 0.32, 0.14, 0.28, 0.2, 0.33, -0.14);
+      part(g, 'box', 0xd6d2c6, 0.14, 0.1, 0.14, 0.27, 0.45, -0.18);
+      beam(g, 0x6b4a2e, -0.38, 0.12, -0.26, -0.38, 0.8, -0.26, 0.045); // the derrick's mast
+      beam(g, 0x6b4a2e, -0.38, 0.76, -0.26, 0.0, 0.62, 0.06, 0.035); // and its jib
+      beam(g, 0x8a6238, -0.38, 0.4, -0.26, -0.18, 0.12, -0.26, 0.025);
+      beam(g, 0x2f2b28, 0.0, 0.62, 0.06, 0.0, 0.36, 0.06, 0.008);
+      part(g, 'box', 0xdcd8cc, 0.12, 0.1, 0.12, 0.0, 0.31, 0.06); // the block in the sling
+      for (let i = 0; i < 5; i++)
+        part(g, 'box', i % 2 ? 0xdcd8cc : 0xcbc7ba, 0.11, 0.08, 0.11, -0.3 + (i % 3) * 0.12, 0.16 + Math.floor(i / 3) * 0.085, 0.24); // cut stone
+      part(g, 'box', 0x8a6238, 0.18, 0.07, 0.12, 0.26, 0.19, 0.3); // a cart
+      for (const x of [0.2, 0.32]) part(g, 'cyl', 0x4a433c, 0.035, 0.02, 0.035, x, 0.155, 0.365).rotation.x = Math.PI / 2;
     } else if (ty === 'bore') {
       turn = 0;
       const y0 = 0.36;
