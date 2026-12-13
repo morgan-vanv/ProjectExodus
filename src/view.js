@@ -212,7 +212,13 @@
     return m;
   };
   const PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true }); // one material for every plain-coloured part, with the colour carried by the mesh
-  const glow = c => new THREE.MeshBasicMaterial({ color: c });
+  // A lit thing: a window, a lamp, a hot mouth. There is one material for each colour, shared by everything lit in it,
+  // so all the lit parts of a building weld into one piece. Nothing may change one of these for a single building.
+  const glowMats = new Map();
+  const glow = c => {
+    if (!glowMats.has(c)) glowMats.set(c, new THREE.MeshBasicMaterial({ color: c }));
+    return glowMats.get(c);
+  };
   const lakeMat = new THREE.MeshStandardMaterial({ color: 0x4fa6d8, roughness: 0.3, metalness: 0, flatShading: true });
   const fallMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf7, transparent: true, opacity: 0.8 });
   const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
@@ -1155,47 +1161,64 @@
   // ---- the edge of the map ----
   // The sea does not stop at a line. A wide ring of mist lies over the last of it: clear toward the island, thick over
   // the edge of the board, and thinning away again beyond, so nothing ends anywhere you can point to.
-  // The sea floor does not stop at the last tile either. It runs on level for a little way, in the colour of the deep
-  // tiles, and then falls away into the dark: a shelf, with the island's waters on top of it and the ocean beyond.
-  const SHELF = { under: 0.9, drop: 5, rings: 10, sides: 48 };
-  function shelf(R) {
+  // The sea floor does not stop at the last tile either. Beyond the board it goes on in the same six-sided columns, but
+  // each ring of them stands far lower than the last, and darker: the shelf the island sits on ends, and the floor
+  // falls away in steps into the deep. These columns are scenery. They are no part of the game's ground, so they
+  // cannot be pointed at, picked or built on.
+  const SHELF = {
+    falls: [0.9, 2.0, 3.4, 5.0, 6.8, 8.8], // how far below the sea floor each ring stands
+    shade: [0.38, 0.62, 0.8, 0.9, 0.97, 1], // and how far toward the colour of the deep it has gone
+    floor: 11, // where the columns stand, far below
+    deep: 0x071a26,
+  };
+  function shelf() {
     const sea = st.list.filter(t => t.terrain === 'sea'),
-      top = sea.length ? Math.min(...sea.map(topY)) - 0.02 : BOT + 1, // just under the deepest tiles, so they sit on it
+      top = sea.length ? Math.min(...sea.map(topY)) : BOT + 1,
       near = new THREE.Color(Ground.top('sea3')),
-      far = new THREE.Color(0x1c1815),
+      deep = new THREE.Color(SHELF.deep),
       C = new THREE.Color(),
-      pos = [],
-      col = [],
-      idx = [],
-      N = SHELF.sides,
-      // how far out the edge of the board is in a given direction: it is a hexagon
-      edge = a => (R * Math.cos(Math.PI / 6)) / Math.cos(((a + Math.PI / 6) % (Math.PI / 3)) - Math.PI / 6); // corners at 30 degrees, like the board
-    // Rings outward from under the edge of the board. The floor leaves the level so gently, and its points are shared
-    // from ring to ring, that there is no line where the fall begins: only water that gets darker.
-    for (let i = 0; i <= SHELF.rings; i++) {
-      const u = i / SHELF.rings,
-        fall = u * u * u * (u * (6 * u - 15) + 10), // level at both ends, steepest in the middle
-        shade = u * u * (3 - 2 * u);
-      for (let k = 0; k < N; k++) {
-        const a = (k / N) * Math.PI * 2,
-          r = edge(a) * SHELF.under + (edge(a) * (1 - SHELF.under) + SHELF.drop) * u;
-        pos.push(Math.sin(a) * r, top - (top - BOT - 0.02) * fall, Math.cos(a) * r);
-        C.copy(near).lerp(far, shade);
-        col.push(C.r, C.g, C.b);
-        if (i < SHELF.rings) {
-          const p = i * N + k,
-            q = i * N + ((k + 1) % N);
-          idx.push(p, p + N, q + N, p, q + N, q);
-        }
-      }
+      at = [];
+    for (let k = 1; k <= SHELF.falls.length; k++) {
+      const n = NN + k;
+      for (let q = -n; q <= n; q++)
+        for (let r = Math.max(-n, -q - n); r <= Math.min(n, -q + n); r++)
+          if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === n) at.push({ q, r, k });
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); // unlit: the water above it does the shading
-    return m;
+    const mesh = new THREE.InstancedMesh(GEO.hex, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), at.length),
+      M = new THREE.Matrix4(),
+      P = new THREE.Vector3(),
+      Q = new THREE.Quaternion(),
+      Sc = new THREE.Vector3();
+    at.forEach(({ q, r, k }, i) => {
+      const rough = Math.sin(q * 127.1 + r * 311.7) * 43758.5453,
+        jit = rough - Math.floor(rough), // no two columns quite level
+        y = top - SHELF.falls[k - 1] - jit * 0.18 * k,
+        h = y + SHELF.floor;
+      M.compose(P.set(Math.sqrt(3) * (q + r / 2), y - h / 2, 1.5 * r), Q, Sc.set(1, h, 1));
+      mesh.setMatrixAt(i, M);
+      mesh.setColorAt(i, C.copy(near).lerp(deep, Math.min(1, SHELF.shade[k - 1] + (jit - 0.5) * 0.06)));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    const g = new THREE.Group();
+    g.add(mesh);
+    // and under it all, the floor of the ocean
+    const floor = part(
+      g,
+      'hex',
+      new THREE.MeshBasicMaterial({ color: SHELF.deep }),
+      14.1 * WIDE * FAR_SEA * 1.3,
+      0.2,
+      14.1 * WIDE * FAR_SEA * 1.3,
+      0,
+      -SHELF.floor,
+      0,
+    );
+    floor.rotation.y = Math.PI / 6;
+    floor.castShadow = false;
+    return g;
   }
   const FAR_SEA = 2; // the sea runs on this many times past the board before the mist takes it
   function mistRing(R) {
@@ -2451,16 +2474,53 @@
         part(g, 'puff', glow(0x7fe0d8), 0.014, 0.014, 0.014, x, 0.34, -0.24).castShadow = false;
       }
     } else if (ty === 'plantation' || ty === 'grove') {
-      const big = ty === 'grove';
-      for (let r = 0; r < 3; r++)
-        for (let c = 0; c < 3; c++) {
-          const x = (c - 1) * 0.34,
-            z = (r - 1) * 0.34,
-            hh = (big ? 0.5 : 0.34) + ((r * 3 + c) % 3) * 0.04;
-          part(g, 'cyl', 0x6b4a2e, 0.03, 0.14, 0.03, x, 0.07, z);
-          part(g, 'cone', big ? 0x4fb07a : 0x5f9950, big ? 0.15 : 0.12, hh, big ? 0.15 : 0.12, x, 0.14 + hh / 2, z);
+      // Trees grown as a crop. A plantation is pines of one age in straight rows on tilled strips, with the last row
+      // felled to stumps, the trunks stacked and a tool shed. An engineered grove is taller, a bluer green, each tree
+      // staked and watered by a pipe along its row, with an instrument post that glows.
+      const big = ty === 'grove',
+        rows = [-0.42, -0.14, 0.14, 0.42],
+        tones = big ? [0x2f8a6a, 0x3fa580, 0x5fc49a] : [0x24663a, 0x2f7d40, 0x45994a];
+      rows.forEach((z, r) => {
+        const len = r === 0 || r === 3 ? 0.9 : 1.2;
+        part(g, 'box', 0x7a5c3e, len, 0.02, 0.16, 0, 0.012, z).castShadow = false; // the tilled strip
+        if (big) part(g, 'box', 0x49b4c6, len, 0.014, 0.014, 0, 0.03, z + 0.07).castShadow = false; // its water
+        const n = Math.round(len / 0.27);
+        for (let c = 0; c < n; c++) {
+          const x = -len / 2 + 0.14 + c * ((len - 0.28) / Math.max(1, n - 1)),
+            sz = (big ? 1.25 : 0.95) * (0.94 + ((r * 5 + c * 3) % 4) * 0.04);
+          if (!big && r === 3) {
+            // the row that has been cut
+            part(g, 'cyl', 0x7a5a38, 0.04, 0.05, 0.04, x, 0.035, z);
+            part(g, 'cyl', 0xd8b98a, 0.036, 0.006, 0.036, x, 0.063, z);
+            continue;
+          }
+          part(g, 'cyl', 0x6b4a2e, 0.028, 0.16 * sz, 0.028, x, 0.08 * sz, z);
+          part(g, 'cone', tones[0], 0.15 * sz, 0.2 * sz, 0.15 * sz, x, 0.2 * sz, z);
+          part(g, 'cone', tones[1], 0.115 * sz, 0.18 * sz, 0.115 * sz, x, 0.32 * sz, z).rotation.y = 0.5;
+          part(g, 'cone', tones[2], 0.075 * sz, 0.17 * sz, 0.075 * sz, x, 0.44 * sz, z).rotation.y = 1;
+          if (big) beam(g, 0xd9c7a3, x + 0.07, 0.01, z, x + 0.03, 0.2, z, 0.01); // a stake
         }
-      if (big) part(g, 'box', glow(0x9fe8c8), 0.06, 0.06, 0.06, 0.5, 0.1, 0.5);
+      });
+      if (big) {
+        part(g, 'cyl', 0x6f7a80, 0.012, 0.3, 0.012, 0.62, 0.15, 0.3);
+        part(g, 'box', 0xdfe6e4, 0.06, 0.07, 0.05, 0.62, 0.3, 0.3);
+        part(g, 'box', glow(0x9fe8c8), 0.035, 0.035, 0.02, 0.62, 0.31, 0.327).castShadow = false;
+        part(g, 'cyl', 0x6f8a8f, 0.06, 0.14, 0.06, -0.62, 0.07, -0.3); // the water tank
+      } else {
+        for (let i = 0; i < 5; i++)
+          part(
+            g,
+            'cyl',
+            i % 2 ? 0xa87440 : 0x9a6a3a,
+            0.045,
+            0.42,
+            0.045,
+            0.18,
+            0.05 + Math.floor(i / 3) * 0.08,
+            0.6 + (i % 3) * 0.085 + Math.floor(i / 3) * 0.04,
+          ).rotation.z = Math.PI / 2;
+        cottage(g, -0.6, 0.34, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
+      }
     } else if (ty === 'fusion') {
       // a fusion plant: the ring of the machine itself, bound with magnet coils and glowing from inside, a column
       // through its middle, and the hall that feeds it
@@ -3285,7 +3345,7 @@
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE * FAR_SEA, 0.5, 14.1 * WIDE * FAR_SEA, 0, BOT - 0.25, 0);
+    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); // the board's own base: the sea floor beyond it goes deeper
     slab.rotation.y = Math.PI / 6;
     slab.castShadow = false;
     water = new THREE.Mesh(
@@ -3309,7 +3369,7 @@
     water.renderOrder = 2;
     world.add(water);
     world.add(mistRing(14.1 * WIDE));
-    world.add(shelf(14.1 * WIDE * 0.965));
+    world.add(shelf());
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
