@@ -57,7 +57,7 @@ export default async function (p, expect) {
   const fx = await p.evaluate(() => [...document.querySelectorAll('#labels .floatf')].map(e => e.textContent));
   console.log('floaters:', fx.join(' | '));
   expect(
-    fx.some(x => /Line open: 2 stations/.test(x)),
+    fx.some(x => /Rail line open: 2 stations/.test(x)),
     'opening a line is announced on the map: ' + fx.join(' | '),
   );
   await p.screenshot({ path: 'commute-0.png' });

@@ -37,6 +37,7 @@
     irrigate: 'M3 20h18M12 3c3 4 5 6.500 5 9a5 5 0 0 1-10 0c0-2.500 2-5 5-9ZM7 20v-2M17 20v-2',
     pond: 'M3 15c0-3 4-5 9-5s9 2 9 5-4 5-9 5-9-2-9-5ZM7 15c1.500-1 3-1 4.500 0M13 16c1.500-1 3-1 4.500 0',
     capture: 'M4 20h16M7 20V9h10v11M9 9V5h6v4M10 13h4M10 16h4M12 5V2',
+    hole: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M3 14c3 4 15 2 18-4M3 14c1-4 13-8 18-4',
     pump: 'M3 20h18M6 20v-7h6v7M12 16h5v-6M17 10h3M9 13V9M7 9h4',
     seed: 'M7 15a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1A3.500 3.500 0 0 1 17 15ZM9 18v2M12 18v3M15 18v2',
     tidal: 'M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 6v8M8 10h8',
@@ -372,6 +373,8 @@
     cone: new THREE.ConeGeometry(1, 1, 6),
     roof: new THREE.ConeGeometry(1, 1, 4),
     ring: new THREE.TorusGeometry(1, 0.3, 6, 16).rotateX(Math.PI / 2), // a fat ring lying flat
+    ball: new THREE.IcosahedronGeometry(1, 1),
+    hoop: new THREE.TorusGeometry(1, 0.07, 6, 28).rotateX(Math.PI / 2), // a thin ring lying flat
     // a cooling tower: a unit high and a unit across at the foot, drawn in to a waist two thirds of the way up
     // and opening a little again at the lip
     tower: new THREE.LatheGeometry(
@@ -3339,6 +3342,24 @@
       part(g, 'box', glow(0x9be08a), 0.05, 0.05, 0.02, 0.2, 0.15, -0.165).castShadow = false;
       beam(g, 0x6f8a8f, -0.2, 0.08, 0.1, -0.2, 0.08, 0.42, 0.04); // the outfall
       part(g, 'box', 0x49b4c6, 0.05, 0.012, 0.06, -0.2, 0.056, 0.44).castShadow = false;
+    } else if (ty === 'hole') {
+      // a miniature black hole: a dark ball that takes the light, held in the air over a steel cradle by three leaning
+      // pylons, with a tilted ring of hot gold turning round it
+      part(g, 'cyl', 0x55524c, 0.5, 0.06, 0.5, 0, 0.03, 0);
+      part(g, 'cyl', 0x8f979b, 0.34, 0.05, 0.34, 0, 0.085, 0);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.5;
+        beam(g, 0xaab0b3, Math.cos(a) * 0.42, 0.06, Math.sin(a) * 0.42, Math.cos(a) * 0.24, 0.62, Math.sin(a) * 0.24, 0.03);
+        part(g, 'box', glow(0xb9a3ff), 0.05, 0.05, 0.05, Math.cos(a) * 0.24, 0.63, Math.sin(a) * 0.24);
+      }
+      part(g, 'ball', 0x07060c, 0.18, 0.18, 0.18, 0, 0.45, 0);
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.45, 0);
+      v.spin.rotation.z = 0.35;
+      g.add(v.spin);
+      part(v.spin, 'hoop', glow(0xffcf86), 0.28, 0.28, 0.28, 0, 0, 0);
+      part(v.spin, 'hoop', glow(0xffe9b8), 0.22, 0.12, 0.22, 0, 0, 0);
+      part(v.spin, 'hoop', glow(0xb9a3ff), 0.37, 0.2, 0.37, 0, 0, 0).rotation.x = 0.5;
     } else if (ty === 'capture') {
       // carbon capture: a wall of great fans drawing the air through, the tower that scrubs it, and the tank that
       // holds what is taken out
@@ -3479,7 +3500,7 @@
     food: ['mill', 'dock', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
     industry: ['smelter', 'arc', 'refinery', 'kiln', 'quarry', 'mine', 'pit', 'drill', 'umine', 'factory', 'sawmill', 'crane', 'well'],
     power: ['burner', 'oilplant', 'reactor', 'fusion', 'dam', 'substation'],
-    science: ['lab', 'cryo', 'capture', 'treat', 'pump', 'bore', 'station'],
+    science: ['hole', 'lab', 'cryo', 'capture', 'treat', 'pump', 'bore', 'station'],
   }))
     for (const ty of types) FAMILY[ty] = fam;
   const GROW_AT = [
@@ -4133,7 +4154,7 @@
               pond: 'A pond is dug. Fresh water for what stands beside it.',
               reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
               rail: 'A tile of track goes down.',
-              remediate: 'Crews begin digging out the fouled ground. Five minutes.',
+              remediate: 'Crews begin digging out the polluted ground. Five minutes.',
               reef: 'A reef is sunk. Fish will find it.',
               platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.',
               kelp: 'Kelp goes in.',
@@ -4197,10 +4218,10 @@
         logLine('A forest is cut to the last tree.');
       } else if (e.type === 'dieback') {
         decorate(e.tile);
-        note('A forest dies in foul air.', 'bad');
+        note('A forest dies in polluted air.', 'bad');
       } else if (e.type === 'herdSick') {
         decorate(e.tile);
-        note('A herd dies on fouled ground.', 'bad');
+        note('A herd dies on polluted ground.', 'bad');
       } else if (e.type === 'herdGone') {
         decorate(e.tile);
         note('The last of a herd is slaughtered.', 'warn');
@@ -4213,10 +4234,10 @@
         note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
       } else if (e.type === 'kelpDied') {
         decorate(e.tile);
-        note('A kelp forest dies in the fouled sea.', 'bad');
+        note('A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
         decorate(e.tile);
-        note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in fouled water.', 'bad');
+        note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in polluted water.', 'bad');
       } else if (e.type === 'spill') {
         pulse(e.tile, 0x2b2420);
         pulse(e.tile, 0x2b2420, 0.3);
@@ -4483,7 +4504,7 @@
         l.stations.forEach((b, n) => {
           pulse(b.tile, 0xffcf86, far + 0.1);
           pulse(b.tile, 0xffcf86, far + 0.3);
-          floater(b.tile, n ? 'Joined' : `Line open: ${l.stations.length} stations`, 'good', far + 0.1 + n * 0.12);
+          floater(b.tile, n ? 'Joined' : `Rail line open: ${l.stations.length} stations`, 'good', far + 0.1 + n * 0.12);
         });
         l.wares.forEach((w, n) => {
           pulse(w, 0xffcf86, far + 0.1);
@@ -4937,7 +4958,7 @@
       n = made - used,
       left = n < -0.001 ? st.res[r] / -n : n > 0.001 && cap ? (cap - st.res[r]) / n : 0;
     return (
-      `<div class="fh">${rico(r)}<b>${RES[r].name}</b><span class="num">${Math.floor(st.res[r])}${cap ? `<small> of ${cap}</small>` : ''}</span></div>` +
+      `<div class="fh">${rico(r)}<b>${RES[r].name}</b><span class="num">${Math.floor(st.res[r])}${cap ? `<small> of ${cap >= S.UNLIMITED ? 'no limit' : cap}</small>` : ''}</span></div>` +
       `<div class="fs"><span class="caps">In</span><b class="good">+${per(made)}</b></div>${rows('made') || '<div class="fr faint">Nothing makes it yet.</div>'}` +
       `<div class="fs"><span class="caps">Out</span><b class="bad">−${per(used)}</b></div>${rows('used') || '<div class="fr faint">Nothing uses it steadily.</div>'}` +
       `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.001 ? 'bad' : n > 0.001 ? 'good' : ''}">${n >= 0 ? '+' : '−'}${per(Math.abs(n))} a minute</b></div>` +
@@ -5219,17 +5240,30 @@
       const sea =
         oc < 0.005
           ? ''
-          : `The ocean is ${Math.round(oc * 100)}% fouled${oc < L[0] ? ', and still clearing on its own' : peak >= L[2] ? ', past saving' : peak >= L[1] ? ', and will never be clean again' : ', and no longer clears on its own'}.`;
+          : `The ocean is ${Math.round(oc * 100)}% polluted${oc < L[0] ? ', and still clearing on its own' : peak >= L[2] ? ', past saving' : peak >= L[1] ? ', and will never be clean again' : ', and no longer clears on its own'}.`;
       $('seaWords').textContent = (
         fishWords.trim() +
-        (ground ? ` ${ground} tile${ground > 1 ? 's' : ''} of ground fouled.` : '') +
+        (ground ? ` ${ground} tile${ground > 1 ? 's' : ''} of ground polluted.` : '') +
         (sea ? ' ' + sea : '')
       ).trim();
     }
     // the ship
-    const showShip = !!st.pad || S.has(st, 'rocketry');
+    // The ship is the goal from the first minute: the panel is always there, and always names the one next step toward it.
+    const showShip = true;
     $('ship').classList.toggle('bare', !st.pad);
-    $('ship').hidden = !showShip;
+    $('ship').hidden = false;
+    {
+      const step = shipStep(),
+        pop = Math.floor(st.pop),
+        short = pop - st.ship.seats;
+      const html =
+        `<b class="snext">Next</b> ${step}` +
+        `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`;
+      if ($('shipGoal').dataset.sig !== html) {
+        $('shipGoal').dataset.sig = html;
+        $('shipGoal').innerHTML = html;
+      }
+    }
     if (showShip) {
       $('shipBar').firstElementChild.style.transform = `scaleX(${S.readiness(st)})`;
       $('shipPct').textContent = `${Math.round(S.readiness(st) * 100)}%`;
@@ -5259,7 +5293,7 @@
         $('shipList').innerHTML = rows;
       }
       $('shipWords').textContent = !st.pad
-        ? 'Build a launch pad on high ground.'
+        ? ''
         : S.shipReady(st)
           ? `Ready, with ${st.ship.seats} seats.`
           : COMP_ORDER.some(c => !st.ship.comp[c].done && !st.ship.comp[c].on && S.has(st, COMPONENTS[c].req)) &&
@@ -5308,6 +5342,12 @@
         const b = st.bld.find(b => b.status === status);
         return b ? 't' + b.tile.i : '';
       };
+    if (st.warm >= S.TIP1 && !S.shipReady(st))
+      al.push([
+        'warn',
+        `The world is past its first tipping point. The ship is ${Math.round(S.readiness(st) * 100)}% built: see The ship for the next step.`,
+        '',
+      ]);
     if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kT']);
     if (st.mood < 0.3)
       al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
@@ -5432,10 +5472,10 @@
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   const CATS = {
     Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'storehouse', 'pub', 'rail', 'tunnel', 'station'],
+    Town: ['habitat', 'lab', 'storehouse', 'hole', 'pub', 'rail', 'tunnel', 'station'],
     Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'drill'],
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
-    Fuel: ['kiln', 'pit', 'well', 'refinery', 'still', 'platform', 'rig'],
+    Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc'],
     Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
@@ -5531,9 +5571,10 @@
     camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
     sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
-    mine: () => 'Ore from a hill, for as long as the mine stands. A vein gives more. Level 1 is dug by hand; above that it needs power.',
+    mine: () =>
+      `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
     crane: () =>
-      `Boosts the mines, quarries, coal pits and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+      `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
     plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
     grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
     umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
@@ -5555,7 +5596,7 @@
     kiln: () =>
       `Burns ${pm(S.DEFS.kiln.inp.timber)} timber into ${pm(S.FUEL.kiln)} fuel a minute, and more of both the better it is placed. Cheap and early; it is the forest that pays.`,
     pit: () => `Digs ${pm(S.FUEL.pit)} fuel a minute a level from a coal seam, with nothing to feed it, until the seam is gone. Dirty.`,
-    well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It fouls the ground.`,
+    well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It pollutes the ground.`,
     platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
     rig: () =>
       `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
@@ -5563,7 +5604,7 @@
       `Turns ${pm(S.DEFS.refinery.inp.oil)} crude into ${pm(S.OIL.fuel)} fuel a minute a level: the richest fuel there is, and the dirtiest.`,
     still: () =>
       `Turns ${pm(S.DEFS.still.inp.food)} food into ${pm(S.FUEL.still)} fuel a minute a level, and more of both the better it is placed. Clean, anywhere, and hungry.`,
-    smelter: () => 'Burns fuel to turn ore into steel. Best beside a mine and a fuel maker. It fouls the ground around it.',
+    smelter: () => 'Burns fuel to turn ore into steel. Best beside a mine and a fuel maker. It pollutes the ground around it.',
     arc: () => 'Turns ore into steel with power alone: no fuel, no smoke.',
     factory: () => 'Turns steel and ore into electronics. Best beside a smelter and a lab.',
     fill: () => 'Raises an empty tile by one, up to height 4, so the sea reaches it later.',
@@ -5578,7 +5619,7 @@
     marsh: () => 'Reeds on the shore. Grown, they hold the sea back, cool the world, and help docks and boats beside them.',
     kelp: () => 'A kelp forest on open sea. It cleans the water around it and the ocean as a whole.',
     treat: () => 'Catches part of the pollution from the sites around it before it reaches the ground.',
-    remediate: () => 'Digs out fouled ground on one empty tile. Slow and costly; scarred ground never fully heals.',
+    remediate: () => 'Digs out polluted ground on one empty tile. Slow and costly; scarred ground never fully heals.',
     capture: () => 'Pulls heat out of the sky: the only cooling strong enough to turn a runaway world. Needs a great deal of power.',
     pad: () => 'Where the ship is built, part by part. High ground only, and only one.',
     bore: () => 'Drills a peak for the helium under it. Propellant and fusion both need helium.',
@@ -5614,7 +5655,15 @@
           `<span class="tcc pw" title="Power it needs, by level${d.hand ? '. It works by hand at level 1' : ''}">${rico('power', '#ffe07a')}${d.needBy ? d.needBy.join('/') : d.need}</span>`,
         );
       if (d.warm) facts.push(`<span class="tcc bad" title="Running it warms the world">warms</span>`);
-      if (S.FOULS[ty]) facts.push(`<span class="tcc bad" title="It fouls the ground around it">fouls ${S.FOULS[ty][1]}</span>`);
+      if (S.FOULS[ty]) facts.push(`<span class="tcc bad" title="It pollutes the ground around it">pollutes ${S.FOULS[ty][1]}</span>`);
+      {
+        // a cost no store could hold yet: more storage is the way to it, not waiting
+        const over = Object.entries(S.placeCost(st, ty)).filter(([r, q]) => q > S.capOf(st, r));
+        if (over.length)
+          facts.push(
+            `<span class="tcc bad" title="Your stores cannot hold this much yet. Build storehouses, or upgrade them.">needs room for ${over.map(([r, q]) => `${Math.ceil(q)} ${RES[r].name.toLowerCase()}`).join(', ')}</span>`,
+          );
+      }
       for (const x of (S.LIKES[ty] || [])
         .filter(x => open(x.of))
         .sort((a, b) => b.pct - a.pct)
@@ -5729,7 +5778,7 @@
       now = performance.now();
     if (sig === ovSig && now - ovAt < 2000) {
       for (const d of ovCache) {
-        const same = d.t.b && d.t.b.type === tool;
+        const same = d.t.b && d.t.b.type === S.siteFor(tool, d.t);
         d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
       }
       return ovCache;
@@ -5740,9 +5789,9 @@
       isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
       if (wrongSide(tool, t) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
-      const same = !!(t.b && t.b.type === tool);
+      const same = !!(t.b && t.b.type === S.siteFor(tool, t));
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
-      if (!ok.ok && !/^Need \d/.test(ok.why || '')) continue;
+      if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
       const lvl = same ? t.b.level + 1 : 1,
         ef = S.effect(st, tool, t, lvl);
       const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
@@ -5783,7 +5832,7 @@
                 ? own
                   ? `+${own}`
                   : '·'
-                : yieldText(tool, own) || '·',
+                : yieldText(S.siteFor(tool, t), own) || '·',
       });
     }
     // rank: what the site makes, as a share of the best, plus what it does for the others
@@ -5890,8 +5939,8 @@
     clearLinks();
     lastHoverKey = key;
     if (!t || !tool || LW[tool]) return;
-    const same = t.b && t.b.type === tool;
-    if (!same && !S.canPlace(st, tool, t).ok && !/^Need \d/.test(S.canPlace(st, tool, t).why || '')) return;
+    const same = t.b && t.b.type === S.siteFor(tool, t);
+    if (!same && !S.canPlace(st, tool, t).ok && !/^Need (\d|room)/.test(S.canPlace(st, tool, t).why || '')) return;
     const lvl = same ? t.b.level + 1 : 1,
       e = S.effect(st, tool, t, lvl);
     // the cluster this would join, or begin: every tile of it ringed in its family's colour, this one included
@@ -6046,7 +6095,7 @@
     sitesOf = types => types.map(t => SITES[t] || DEFS[t].name.toLowerCase() + 's').join(' and '),
     signed = n => (n > 0 ? '+' : '−') + Math.abs(n),
     LAND = {
-      foul: n => [`${n}`, `tile${n > 1 ? 's' : ''} fouled`, 0],
+      foul: n => [`${n}`, `tile${n > 1 ? 's' : ''} polluted`, 0],
       waste: n => [`${n}`, `tile${n > 1 ? 's' : ''} poisoned`, 0, 'for good'],
       forest: n => [signed(n), `forest tile${Math.abs(n) > 1 ? 's' : ''}`, n > 0],
       shoal: n => [signed(n), 'shoal', 1],
@@ -6451,7 +6500,7 @@
           `Habitats within ${r} tile${r > 1 ? 's' : ''} hold ×${S.STN.rooms[tier - 1]} their own rooms, count as beside each other, and share any pub in range.` +
           (tier < b.level ? ` It has no power, so it works as a ${S.STN.names[0].toLowerCase()}.` : '') +
           (n > 1
-            ? ` On a line of ${n} stations: people who can walk to any of them can work in range of any other stop.`
+            ? ` On a rail line of ${n} stations: people who can walk to any of them can work in range of any other stop.`
             : ' No other stop on its track yet: lay track to a station or a warehouse and its people can ride to work there.')
         );
       }
@@ -6521,11 +6570,11 @@
   }
   function consumeRow(t) {
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Foul air is killing it.' : ''}</p>`;
+      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>`;
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
-    if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal pit digs it straight into fuel.</p>`;
+    if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal mine digs it straight into fuel.</p>`;
     if (kf === 'herd' || kf === 'shoal')
       return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
@@ -6548,9 +6597,10 @@
   function landRow(t) {
     let h = '';
     if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
-    if (t.slick > 0.06) h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and fouls what is under it.</p>`;
+    if (t.slick > 0.06)
+      h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and pollutes what is under it.</p>`;
     if (t.poll > 0.08)
-      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Fouled water' : 'Fouled ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
+      h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Polluted water' : 'Polluted ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred, which is ground polluted past full recovery: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
     if (t.terrain === 'marsh' && !t.flooded)
       h +=
         t.settle > 0
@@ -6563,7 +6613,7 @@
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
     if (t.spring && !t.flooded)
-      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.needs(st, 'waterworks')}</p>`;
+      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.techNeeds(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
       h += `<p class="good">${t.terrain === 'peak' ? 'A tunnel.' : 'Track.'} It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
@@ -6684,7 +6734,7 @@
           b.xp >= 1 ? ['good', `+${Math.round((vb - 1) * 100)}% experienced crew`] : ['dim', `crew experience ${Math.round(b.xp * 100)}%`],
         );
       if (e.x && S.commutes(b.type) && e.x.housed < 0.999) chipList.push(['dim', `⌂ ${Math.round(e.x.housed * 100)}% housed near`]); // not a penalty: a bonus not yet earned in full
-      if (t.poll > 0.08) chipList.push(['bad', `fouled ${Math.round(t.poll * 100)}%`]);
+      if (t.poll > 0.08) chipList.push(['bad', `polluted ${Math.round(t.poll * 100)}%`]);
       if (b.status === 'unplugged') chipList.push(['bad', 'ϟ no power']);
       else if (b.status === 'nopower') chipList.push(['bad', `ϟ ${Math.floor(b.pgot || 0)} of ${want}`]);
       const pips = e.pips.filter(p => !/clears/.test(p.text));
@@ -6750,11 +6800,11 @@
         kf === 'herd'
           ? 'A pasture here keeps them for milk and wool.'
           : kf === 'vein'
-            ? 'A mine here cuts 60% more ore, and it does not run out.'
+            ? 'A mine here digs ore for as long as it stands: a vein does not run out.'
             : kf === 'helium'
               ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
               : kf === 'coal'
-                ? 'A coal pit here digs fuel straight out of the ground.'
+                ? 'A mine here digs fuel straight out of the ground.'
                 : kf === 'oil'
                   ? t.flooded
                     ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
@@ -7068,7 +7118,7 @@
         .map(u => `<svg viewBox="0 0 24 24"><title>${LW[u] ? LW[u].name : DEFS[u].name}</title><path d="${ICON[u]}"/></svg>`)
         .join('');
       h +=
-        `<button class="tnode locked" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">` +
+        `<button class="tnode locked${S.SHIP_TECH.includes(k) ? ' shipneed' : ''}" data-k="${k}" style="left:${p.x}px;top:${p.y}px;width:${TT.w}px;height:${TT.h}px;--side:${SIDE[t.side]}">` +
         `<span class="tbadge"><svg viewBox="0 0 24 24"><path d="${un[0] ? ICON[un[0]] : LANE_ICON[t.side]}"/></svg></span><span class="tbody">` +
         `<span class="tn"><b${t.name.length > 16 ? ' class="long"' : ''} title="${t.name}">${t.name}</b>${S.SHIP_TECH.includes(k) ? `<svg class="ship" viewBox="0 0 24 24"><title>The ship needs this</title><path d="${ICON.pad}"/></svg>` : ''}<i class="tm"></i></span>` +
         `<span class="tr"><span class="ti">${icons}</span><span class="tcs"></span></span></span><span class="tb"><i></i></span></button>`;
@@ -7192,7 +7242,7 @@
     if (techHover) visit(techHover, true);
     // Looking back only: what the project stands on. Gold is what is known or can be started now; blue is what
     // would have to be queued behind it.
-    const ready = k => TECH[k].pre.every(x => st.tech[x]);
+    const ready = k => S.techNeeds(k).every(x => st.tech[x]);
     $('techCanvas').classList.toggle('focus', !!techHover);
     for (const k of new Set([...techLit, ...on])) if (techLit.has(k) !== on.has(k)) techEls.node[k].el.classList.toggle('hl', on.has(k));
     for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('hov', k === techHover);
@@ -7204,6 +7254,35 @@
     }
     for (const k of new Set([...techLit, ...on])) techEls.node[k].el.classList.toggle('wait', on.has(k) && !ready(k));
     techLit = on;
+  }
+  // The single next thing to do toward the ship, in the order it has to happen: the research, the pad, each part, the launch.
+  function shipStep() {
+    const left = S.SHIP_TECH.filter(k => !st.tech[k]).length,
+      toPad = S.techPath(st, DEFS.pad.tech);
+    if (S.shipReady(st)) return 'Board and launch when you are ready.';
+    if (!st.pad) {
+      if (toPad.length)
+        return `Research <b>${TECH[toPad[0]].name}</b>. ${toPad.length} project${toPad.length > 1 ? 's' : ''} to the launch pad, ${left} to the whole ship.`;
+      return `Build the <b>launch pad</b> on high ground: ${S.costText(S.placeCost(st, 'pad'))}.`;
+    }
+    for (const c of COMP_ORDER) {
+      const cs = st.ship.comp[c],
+        C = COMPONENTS[c];
+      if (cs.done) continue;
+      if (cs.on) {
+        const need = Object.entries(C.cost)
+          .map(([r, q]) => [r, Math.ceil(q - (cs.got[r] || 0))])
+          .filter(x => x[1] > 0);
+        return `Building the <b>${C.name.toLowerCase()}</b>${need.length ? `: it still needs ${S.costText(Object.fromEntries(need))}` : ''}.`;
+      }
+      if (S.has(st, C.req)) return `Start the <b>${C.name.toLowerCase()}</b>: ${S.costText(C.cost)}.`;
+    }
+    const wait = COMP_ORDER.find(c => !st.ship.comp[c].done);
+    if (wait) {
+      const path = S.techPath(st, COMPONENTS[wait].req);
+      return `Research <b>${TECH[path[0] || COMPONENTS[wait].req].name}</b> for the ${COMPONENTS[wait].name.toLowerCase()}.`;
+    }
+    return 'Board and launch when you are ready.';
   }
   function techDetail() {
     const k =
@@ -7229,7 +7308,9 @@
             `<span class="tcost${kind !== 'known' && st.res[r] < q ? ' short' : ''}" title="${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
         )
         .join(''),
-      unmet = t.pre.filter(x => !st.tech[x]).map(x => TECH[x].name),
+      unmet = t.all
+        ? [`every other project (${S.techNeeds(k).filter(x => !st.tech[x]).length} to go)`]
+        : t.pre.filter(x => !st.tech[x]).map(x => TECH[x].name),
       dry = lack.filter(([r]) => !(st.rates[r] && st.rates[r].made > 0)).map(([r]) => RES[r].name.toLowerCase());
     const state =
       kind === 'known'
@@ -7468,7 +7549,7 @@
     } else {
       h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
       h +=
-        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each line is worth its figure for every level of the neighbour. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
+        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each neighbour listed adds its figure for every level it has. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
       const seen = new Set();
       for (const [a, b, pct, ta, tb] of S.PAIRS) {
         if (!open(a) || !open(b)) continue;
@@ -7953,7 +8034,7 @@
         ? `<div class="cl" style="--c:${col}">${club.tier ? '◆' : '◇'} ${club.tier ? `<b>${club.name}</b> ×${S.CLUSTER_X[club.tier - 1]} · ${club.size} together` : `${club.size} of ${S.CLUSTER_AT[0]} for ${/^[AEIOU]/.test(F.tiers[0].name) ? 'an' : 'a'} <b>${F.tiers[0].name}</b> (×${S.CLUSTER_X[0]})`}${club.tier && next ? `<small> · ${next - club.size} more for ×${S.CLUSTER_X[club.tier]}</small>` : ''}</div>`
         : '') +
       (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
-      (e.pips.length ? '<small class="faint">Hold Shift for every line of it</small>' : '')
+      (e.pips.length ? '<small class="faint">Hold Shift for the full breakdown</small>' : '')
     );
   }
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
@@ -8004,11 +8085,13 @@
             ? 'it reaches the sea'
             : '';
       out.push(
-        `<div class="cx bad"><b>Fouls</b> ${plume.length} tile${plume.length > 1 ? 's' : ''} around it${
+        `<div class="cx bad"><b>Pollutes</b> ${plume.length} tile${plume.length > 1 ? 's' : ''} around it${
           hit.length ? `, under your ${hit.slice(0, 3).join(', ')}` : ''
         }${water ? `; ${water}` : ''}</div>`,
       );
     }
+    if (rip.length || S.effect(st, type, t, 1).links.length)
+      out.push('<div class="cx key"><i class="good">━</i> helps <i class="bad">━</i> hurts: the links drawn on the map</div>');
     if (d && d.rank === 'best' && d.ok)
       out.push(`<div class="cx star">★ One of the ${BEST_PLACES} best places${d.why.length ? `: ${d.why.join(', ')}` : ''}</div>`);
     return out.join('');
@@ -8042,7 +8125,7 @@
       h =
         `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
         (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
-    } else if (hover.b && hover.b.type === tool) {
+    } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
         ? `<b>${DEFS[tool].name}: upgrade to level ${hover.b.level + 1}</b><br>${costHtml(S.upgradeCost(st, hover.b))}`
@@ -8050,11 +8133,12 @@
     } else {
       const ok = S.canPlace(st, tool, hover),
         e = S.effect(st, tool, hover, 1),
-        y = yieldText(tool, e.val);
+        site = S.siteFor(tool, hover), // the mine tool on a coal seam lays a coal mine
+        y = yieldText(site, e.val);
       h =
-        ok.ok || /^Need \d/.test(ok.why || '')
-          ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${
-              ev.shiftKey ? pipsList(tool, hover) : tipChips(tool, e) + tipContext(tool, hover)
+        ok.ok || /^Need (\d|room)/.test(ok.why || '')
+          ? `<b>${DEFS[site].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(site)}</small>` : ''}${
+              ev.shiftKey ? pipsList(site, hover) : tipChips(site, e) + tipContext(site, hover)
             }${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
           : `<span class="bad">${ok.why}</span>`;
     }
@@ -8131,7 +8215,7 @@
       return;
     }
     if (tool) {
-      const up = t.b && t.b.type === tool;
+      const up = t.b && t.b.type === S.siteFor(tool, t);
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
         drainEvents();
@@ -8485,7 +8569,11 @@
         for (const t of st.list)
           if (
             (LW[tool] || !wrongSide(tool, t)) &&
-            (LW[tool] ? S.canWork(st, tool, t).ok : t.b ? t.b.type === tool && S.canUpgrade(st, t).ok : S.canPlace(st, tool, t).ok)
+            (LW[tool]
+              ? S.canWork(st, tool, t).ok
+              : t.b
+                ? t.b.type === S.siteFor(tool, t) && S.canUpgrade(st, t).ok
+                : S.canPlace(st, tool, t).ok)
           )
             fits.add(t);
     }
