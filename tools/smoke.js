@@ -2271,14 +2271,17 @@ for (const id of Object.keys(S.EVENTS)) {
       check(S.MAPS[map].plenty && S.MAPS[map].scarce, `maps: ${map} says what is plentiful and what is scarce`);
     }
     const m = mean;
+    check(m.ridge.vein > m.island.vein + 1 && m.ridge.coal > m.island.coal + 1, 'maps: the Spine is rich in ore and coal');
+    check(m.ridge.herd > m.island.herd + 1 && m.ridge.shoal < m.island.shoal - 3, 'maps: the Spine has the herds and few fish');
     check(
-      m.ridge.vein > m.island.vein + 1 && m.ridge.coal > m.island.coal + 1 && m.ridge.herd < m.island.herd - 1,
-      'maps: the Spine is rich in ore and coal and poor in herds',
+      m.archipelago.shoal > m.island.shoal + 5 && m.archipelago.herd < m.island.herd - 1,
+      'maps: the Archipelago has the most fish and few herds',
     );
     check(
-      m.archipelago.shoal > m.island.shoal + 3 && m.archipelago.seaOil > m.island.seaOil + 1,
-      'maps: the Archipelago is rich in fish and oil under the sea',
+      m.crescent.shoal > m.island.shoal + 2 && m.crescent.herd < m.island.herd - 1,
+      'maps: the Crescent has more fish than the Lone island and few herds',
     );
+    check(m.archipelago.seaOil > m.island.seaOil + 1, 'maps: the Archipelago is rich in oil under the sea');
     check(m.crescent.marsh >= 4 && m.island.marsh === 0, 'maps: the Crescent has marsh on its lagoon');
     check(m.island.river > m.crescent.river + 2 && m.crescent.river > m.ridge.river, 'maps: the Lone island has the long river');
   }
