@@ -1202,12 +1202,45 @@ for (const id of Object.keys(S.EVENTS)) {
   const free = st.list.find(
     t =>
       S.canPlace(st, 'grove', t).ok &&
+      S.canPlace(st, 'plantation', t).ok &&
       t.terrain === 'meadow' &&
       !t.feat &&
       !S.nbrs(st, t).some(n => n && n.b) &&
       S.nbrs(st, t).some(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat),
   );
-  check(!S.canPlace(st, 'plantation', free).ok, 'plantation: it must stand beside a camp or a sawmill');
+  {
+    // a timber farm wants water, not a camp: it stands alone by a river and is refused on dry meadow
+    const dry = st.list.find(
+      t =>
+        t.terrain === 'meadow' &&
+        !t.b &&
+        !t.feat &&
+        !t.flooded &&
+        !t.river &&
+        S.canPlace(st, 'farm', t).ok &&
+        !S.canPlace(st, 'plantation', t).ok,
+    );
+    check(!dry || /river or a pond/.test(S.canPlace(st, 'plantation', dry).why), 'plantation: it needs a river or a pond within reach');
+    check(S.canPlace(st, 'plantation', free).ok, 'plantation: it needs no camp or sawmill beside it');
+    const bare = st.list.find(
+      t => t.terrain === 'meadow' && !t.b && !t.feat && !t.flooded && !t.river && t !== free && !S.nbrs(st, free).includes(t),
+    );
+    bare.terrain = 'barren';
+    bare.scar = true;
+    bare.poll = 0.9;
+    const e = S.effect(st, 'grove', bare, 1);
+    check(
+      S.canPlace(st, 'grove', bare).ok &&
+        e.pips.some(p => /under glass/.test(p.text)) &&
+        e.pips.some(p => !p.good && /no power source/.test(p.text)) &&
+        !e.pips.some(p => !p.good && /pollut/.test(p.text)),
+      'grove: it goes on scarred, polluted ground, is not touched by it, and stands idle without power',
+    );
+    check(S.DEFS.grove.need > 0 && !S.SOIL_SITES.includes('grove'), 'grove: it needs power, and is not a crop of the open ground');
+    bare.terrain = 'meadow';
+    bare.scar = false;
+    bare.poll = 0;
+  }
   const camp = S.nbrs(st, free).find(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat);
   S.place(st, 'camp', camp);
   fill();
@@ -2230,6 +2263,57 @@ for (const id of Object.keys(S.EVENTS)) {
     'pollution: digging fouls and does not warm; burning warms; refining fouls most',
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
+  {
+    // the sea is a shelf: reeds take only in shallows beside firm land, a new marsh is not firm until it has taken hold,
+    // and deeper water has its bed raised a step at a time, each dearer than the last
+    const g = S.create(4);
+    S.settle(g); // nothing grows until the colony has landed
+    for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+    const fill = () => {
+      for (const k of Object.keys(g.res)) g.res[k] = 5000;
+    };
+    fill();
+    const sea = g.list.filter(t => t.terrain === 'sea' && !t.feat),
+      shore = t => S.nbrs(g, t).some(S.firmShore);
+    check(
+      sea.every(t => t.depth >= 1 && t.depth <= S.DEEP) && [1, 2, 3].every(d => sea.some(t => t.depth === d)),
+      'depth: every sea tile has a depth, and all three are found',
+    );
+    const mean = d => {
+      const of = sea.filter(t => (shore(t) ? 1 : 2) === d);
+      return of.reduce((a, t) => a + t.depth, 0) / of.length;
+    };
+    check(
+      mean(1) < 1.5 && mean(2) > 2,
+      `depth: the sea is shallow by the shore and deeper beyond (${mean(1).toFixed(2)}, ${mean(2).toFixed(2)})`,
+    );
+    const a = sea.find(t => t.depth === 1 && shore(t) && S.nbrs(g, t).some(n => n && n.terrain === 'sea' && !n.feat && !shore(n)));
+    const b = S.nbrs(g, a).find(n => n && n.terrain === 'sea' && !n.feat && !shore(n));
+    b.depth = 3;
+    check(S.work(g, 'marsh', a) && a.terrain === 'marsh', 'depth: reeds take in shallows beside land');
+    fill();
+    check(/too deep/.test(S.canWork(g, 'marsh', b).why), 'depth: deep water is too deep for reeds');
+    const c1 = S.workCost(g, 'fill', b).stone;
+    check(c1 === S.LANDWORK.fill.cost.stone * S.BED_COST[3], 'depth: raising the bed out of deep water costs four times raising ground');
+    S.nbrs(g, b)
+      .filter(n => n && n.terrain === 'sea')
+      .forEach(n => (n.depth = 3)); // nothing shallower beside it but the new marsh
+    check(
+      /Work out from the shore/.test(S.canWork(g, 'fill', b).why),
+      'depth: the bed is raised outward from firm land, and a marsh still taking hold is not firm',
+    );
+    for (let i = 0; i < 125; i++) S.tick(g, 1);
+    fill();
+    check(
+      S.work(g, 'fill', b) && b.depth === 2 && S.workCost(g, 'fill', b).stone === c1 / 2,
+      'depth: once the marsh has taken, the bed beside it comes up a step, and the next step is cheaper',
+    );
+    fill();
+    check(
+      S.work(g, 'fill', b) && b.depth === 1 && S.work(g, 'marsh', b) && b.terrain === 'marsh',
+      'depth: raised to shallows, it takes reeds',
+    );
+  }
   {
     // each map is its own larder, and every start on every one of them can still eat, mine and build the ship
     const N = 10,

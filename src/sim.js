@@ -275,19 +275,20 @@
       on: ['meadow'],
       tech: 'forestry',
       blurb:
-        'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest. It is a crop, not a forest: it does not cool the world.',
+        'A timber farm on open meadow: rows of trees grown for the saw, within reach of a river or a pond. Timber without touching the forest, and more for every plantation beside it. It is a crop, not a forest: it does not cool the world, and it dies with its soil.',
     },
     grove: {
       name: 'Engineered grove',
       short: 'Grove',
       cost: { timber: 80, elec: 40 },
       jobs: 2,
+      need: 4,
       out: 'timber',
       cool: 0.0018,
-      on: ['meadow'],
+      on: LAND,
       tech: 'biotech',
       blurb:
-        "Trees bred to grow fast and drink carbon. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest.",
+        "A greenhouse for trees, bred to grow fast and drink carbon. It goes on any ground, even bare or scarred, and pollution outside does not reach it, but it needs power. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest. A lab beside it tunes the growth.",
     },
     pub: {
       name: 'Pub',
@@ -868,7 +869,7 @@
     ['plantation', 'sawmill', 100, 'a working sawmill'],
     ['grove', 'sawmill', 100, 'a working sawmill'],
     ['plantation', 'plantation', 25, 'rows together'],
-    ['grove', 'grove', 25, 'groves together'],
+    ['grove', 'lab', 25, 'a lab tuning the growth'],
     ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'],
     ['mine', 'arc', 33, 'a furnace at the pithead', 'ore straight from the mine'],
     ['factory', 'smelter', 33, 'steel from next door', 'a works to take the steel'],
@@ -3062,6 +3063,20 @@
         st.tiles.set(key(q, r), t);
         st.list.push(t);
       }
+    {
+      // how deep the sea lies: by how far it is from the shore, with the odd shoal and hole so the bed is never level
+      const beside = (t, f) => nbrs(st, t).some(n => n && f(n)),
+        ashore = t => t.terrain !== 'sea',
+        one = st.list.filter(t => t.terrain === 'sea' && beside(t, ashore)),
+        first = new Set(one);
+      for (const t of st.list) {
+        if (t.terrain !== 'sea') continue;
+        const out = first.has(t) ? 1 : beside(t, n => first.has(n)) ? 2 : 3,
+          h = Math.sin(t.q * 127.1 + t.r * 311.7 + (seed % 9973) * 74.7) * 43758.5453,
+          r = h - Math.floor(h); // its own dice, so the sea bed does not change what the land draws
+        t.depth = out === 1 ? (r < 0.8 ? 1 : 2) : out === 2 ? (r < 0.15 ? 1 : r < 0.75 ? 2 : 3) : r < 0.3 ? 2 : 3;
+      }
+    }
     const land = st.list.filter(t => t.terrain !== 'sea');
     const crown = land.slice().sort((a, b) => b.elev - a.elev)[0],
       px = crown.x,
@@ -3282,6 +3297,15 @@
   const isWater = n => !n || n.flooded;
   const fresh = n => !!n && (n.river || n.terrain === 'lake');
   const groundLevel = t => (t.river || t.terrain === 'lake' ? t.elev - 0.4 : t.elev);
+  // The sea round the island is a shelf, not a flat floor. Every tile of open sea has a depth, 1 (shallows) to DEEP, set
+  // when the island is made: mostly deeper the further from shore, never quite evenly. Marsh takes only in the shallows;
+  // deeper water has its bed raised first, a step at a time, each step dearer than the last.
+  const DEEP = 3,
+    DEPTH_NAME = ['', 'Shallows', 'Shelf', 'Deep water'],
+    BED_COST = [0, 1, 2, 4]; // what raising the bed out of each depth costs, times the price of raising ground
+  const depthOf = t => (t.terrain === 'sea' ? t.depth || 1 : 0); // an island made before the sea had depth is all shallows
+  // dry land to work out from: not sea, not under water, and not a marsh still taking hold
+  const firmShore = n => n && !n.flooded && n.terrain !== 'sea' && (n.terrain !== 'marsh' || grownMarsh(n));
   const MARSH_GROW = 120,
     SETTLE = 300; // a marsh takes two minutes to take hold; reclaimed, it settles for five before it will carry a building
   const grownMarsh = t => t.terrain === 'marsh' && (t.marsh || 0) >= MARSH_GROW && !t.settle;
@@ -3301,7 +3325,7 @@
   // recovers at the same pace once it is cleaner. Forest has its own road there: its stand thins (see tickLand).
   // Bare ground grows nothing; it can be watered or planted back unless it is scarred, which is for good.
   const WITHER = { at: 0.6, takes: { meadow: 180, marsh: 300 } };
-  const SOIL_SITES = ['farm', 'pasture', 'plantation', 'grove']; // the sites that grow something out of the ground
+  const SOIL_SITES = ['farm', 'pasture', 'plantation']; // the sites that grow something out of the open ground (a grove grows under glass)
   const withering = t => !t.flooded && WITHER.takes[t.terrain] && t.poll > WITHER.at;
   // seconds until it turns bare at this rate, or 0 if it is not on the way
   const witherIn = t => (withering(t) ? (1 - (t.wither || 0)) * WITHER.takes[t.terrain] : 0);
@@ -3855,8 +3879,11 @@
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : 0.067) * LEVELUP[level - 1];
-      if (type === 'grove') pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
-      dirt();
+      if (type === 'grove') {
+        pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
+        dirtied = true; // under glass: what is in the ground and the air outside does not reach it
+        if (tile.poll > 0.08) pips.push({ good: true, text: 'under glass: the pollution here does not touch it' });
+      } else dirt();
     } else if (type === 'pub') {
       val = 0;
       const P = pubT(level),
@@ -4332,8 +4359,8 @@
       const short = missing(st, addCost(placeCost(st, type), cableCost(st, tile)));
       if (short) return { ok: false, why: short };
     }
-    if (type === 'plantation' && !nbrs(st, tile).some(n => n && n.b && !n.flooded && (n.b.type === 'camp' || n.b.type === 'sawmill')))
-      return { ok: false, why: 'Needs a foresters camp or a sawmill beside it' };
+    if (type === 'plantation' && !waterWithin(st, tile, WATER_REACH))
+      return { ok: false, why: `Needs a river or a pond within ${WATER_REACH} tiles` };
     if (type === 'umine') {
       if (kf !== 'uranium') return { ok: false, why: 'Needs a uranium seam' };
     }
@@ -4551,7 +4578,7 @@
       kind: 'living',
       cost: { timber: 60 },
       blurb:
-        'On an open shore tile, or in the shallows beside land to push the shoreline out. Once it takes hold, docks and boats beside it land half as much again, it holds the sea back half a level, and it cools the world like half a forest. Nothing can be built on it.',
+        'On an open shore tile, or in shallows beside firm land to push the shoreline out: a new marsh must take hold before the next can go beyond it, and deeper water needs its bed raised first. Once it takes hold, docks and boats beside it land half as much again, it holds the sea back half a level, and it cools the world like half a forest. Nothing can be built on it.',
     },
     reclaim: {
       name: 'Fill a marsh',
@@ -4620,7 +4647,8 @@
       tech: 'earthworks',
       kind: 'engineering',
       cost: { stone: 50, fuel: 10 },
-      blurb: 'Lifts an empty tile by one, up to height 4.',
+      blurb:
+        'Lifts an empty tile by one, up to height 4. In the sea it raises the bed a step toward shallows, where reeds will take: dearer the deeper the water.',
     },
     channel: {
       name: 'Dig a channel',
@@ -4667,7 +4695,12 @@
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
-  const workCost = (st, id, t) => (id === 'pond' && t && t.spring ? scale(LANDWORK.pond.cost, 1 / 3) : LANDWORK[id].cost);
+  const workCost = (st, id, t) =>
+    id === 'pond' && t && t.spring
+      ? scale(LANDWORK.pond.cost, 1 / 3)
+      : id === 'fill' && t && depthOf(t) > 1
+        ? scale(LANDWORK.fill.cost, BED_COST[depthOf(t)]) // raising the sea bed: dearer the deeper it lies
+        : LANDWORK[id].cost;
   function canWork(st, id, t) {
     const L = LANDWORK[id],
       no = why => ({ ok: false, why });
@@ -4676,7 +4709,22 @@
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
       if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
-      if (!nbrs(st, t).some(n => n && !n.flooded && n.terrain !== 'sea')) return no('Needs shallows beside dry land');
+      if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: too deep for reeds. Raise the sea bed first (Raise ground)`);
+      if (!nbrs(st, t).some(firmShore))
+        return no(
+          nbrs(st, t).some(n => n && n.terrain === 'marsh' && !n.flooded)
+            ? 'The marsh beside it has not taken hold yet'
+            : 'Needs shallows beside dry land',
+        );
+      const short = missing(st, cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'fill' && t && t.terrain === 'sea') {
+      const d = depthOf(t);
+      if (t.feat || t.b) return no('Something is here already');
+      if (d <= 1) return no('Shallows already: reeds will take here (Raise marsh)');
+      if (!nbrs(st, t).some(n => n && (firmShore(n) || (n.terrain === 'sea' && depthOf(n) < d))))
+        return no('Work out from the shore: needs land or shallower water beside it');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -4812,8 +4860,10 @@
       t.stock = 1;
       t.reef = true;
     } else if (id === 'levee') t.levee = 1;
-    else if (id === 'fill') t.elev++;
-    else if (id === 'channel') {
+    else if (id === 'fill') {
+      if (t.terrain === 'sea') t.depth = depthOf(t) - 1;
+      else t.elev++;
+    } else if (id === 'channel') {
       if (t.terrain === 'forest') {
         const wood = clearWood(t);
         gain(st, 'timber', wood);
@@ -6994,6 +7044,11 @@
     techNeeds,
     markSpring,
     workCost,
+    depthOf,
+    DEEP,
+    DEPTH_NAME,
+    BED_COST,
+    firmShore,
     CATALYST,
     OIL,
     plumeOf,

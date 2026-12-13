@@ -572,14 +572,11 @@
     acc = 0,
     saveAcc = 0,
     drawer = false;
-  const topY = t => S.groundLevel(t) * H;
+  // The sea bed steps down with the depth of the water, so the shelf round the island is seen and not only priced.
+  const BED_DROP = [0, 0, 0.55, 1.1]; // how far below the shallows the bed lies at each depth, in levels
+  const topY = t => (S.groundLevel(t) - BED_DROP[S.depthOf(t)]) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
   // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
-  const shoreDist = t => {
-    const ring = S.nbrs(st, t).filter(Boolean);
-    if (ring.some(n => n.terrain !== 'sea')) return 1;
-    return ring.some(n => S.nbrs(st, n).some(m => m && m.terrain !== 'sea')) ? 2 : 3;
-  };
   function railArms(t) {
     const arms = S.nbrs(st, t)
       .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
@@ -756,7 +753,7 @@
   const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
   const WILT = ['meadow', 'wilt1', 'wilt2']; // a meadow's ground as it withers: thirds of the way to bare
   function groundKind(t) {
-    if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
+    if (t.terrain === 'sea') return 'sea' + S.depthOf(t); // the water's colour is its depth: shallows, shelf, deep
     if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
@@ -4163,7 +4160,10 @@
             {
               marsh: 'Reeds go in along the shore. They take hold in two minutes.',
               levee: 'A sea wall goes up.',
-              fill: 'The ground is raised by one.',
+              fill:
+                e.tile.terrain === 'sea'
+                  ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
+                  : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
@@ -5608,8 +5608,10 @@
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
     crane: () =>
       `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
-    plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
-    grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
+    plantation: () =>
+      `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
+    grove: () =>
+      "A greenhouse for trees: it goes on any ground, even bare, and pollution does not touch it. Needs power. Three times a plantation's timber, and it cools the world.",
     umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
     drill: () => 'Ore from deep under any hill, stripped or not, and more of it than a mine. Wants a big crew and a lot of power.',
     wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
@@ -6630,6 +6632,14 @@
   }
   function landRow(t) {
     let h = '';
+    if (t.terrain === 'sea') {
+      const d = S.depthOf(t);
+      h += `<p class="dim">${S.DEPTH_NAME[d]}. ${
+        d === 1
+          ? 'Reeds will take here beside firm land (Raise marsh).'
+          : `Too deep for reeds: the sea bed must be raised ${d - 1} step${d > 2 ? 's' : ''} first (Raise ground), working out from the shore.`
+      }</p>`;
+    }
     if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
     if (t.slick > 0.06)
       h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and pollutes what is under it.</p>`;
@@ -8183,7 +8193,13 @@
       const ok = S.canWork(st, tool, hover);
       h =
         `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
-        (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
+        (ok.ok
+          ? `<small class="dim">${
+              tool === 'fill' && hover.terrain === 'sea'
+                ? `Raises the sea bed here from ${S.DEPTH_NAME[S.depthOf(hover)].toLowerCase()} to ${S.DEPTH_NAME[S.depthOf(hover) - 1].toLowerCase()}.${S.depthOf(hover) === 2 ? ' Reeds will take here then.' : ''}`
+                : LW[tool].blurb
+            }</small>`
+          : `<span class="bad">${ok.why}</span>`);
     } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
