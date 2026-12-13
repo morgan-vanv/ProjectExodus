@@ -2018,6 +2018,7 @@
       v.smoke.push(p);
     }
   }
+  const GLASS = new THREE.MeshStandardMaterial({ color: 0xcfeee4, transparent: true, opacity: 0.42, roughness: 0.2, depthWrite: false });
   const COOLING = new THREE.MeshStandardMaterial({ color: 0xe3e7e7, roughness: 0.9, side: THREE.DoubleSide }); // a shell, seen from both sides
   const YARD = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 }),
     YARD_WORN = new THREE.MeshStandardMaterial({ color: 0xa3885f, roughness: 1 });
@@ -2519,11 +2520,26 @@
       part(g, 'gable', 0x3f4448, 0.19, 0.06, 0.17, 0.2, 0.18, 0.2);
       part(g, 'box', glow(0xffe07a), 0.04, 0.04, 0.02, 0.2, 0.12, 0.275);
     } else if (ty === 'greenhouse') {
-      part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0);
-      part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0);
-      part(g, 'box', 0xdff5ee, 0.72, 0.05, 0.3, 0, 0.36, 0);
-      part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0);
-      part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
+      // industrial greenhouses: two long houses of glass on low walls, with the crop in rows inside under lamps, and
+      // a water tank at the end
+      part(g, 'box', 0x8f979b, 0.86, 0.04, 0.74, 0, 0.02, 0);
+      for (const x of [-0.2, 0.2]) {
+        part(g, 'box', 0xd8dcdc, 0.34, 0.07, 0.62, x, 0.075, -0.02);
+        for (let i = 0; i < 3; i++) part(g, 'box', i % 2 ? 0x8fc24a : 0x6fae5a, 0.07, 0.05, 0.56, x - 0.1 + i * 0.1, 0.11, -0.02); // the crop
+        part(g, 'box', glow(0xffd0e8), 0.02, 0.012, 0.56, x, 0.24, -0.02).castShadow = false; // grow lamps
+        const walls = part(g, 'box', GLASS, 0.34, 0.14, 0.62, x, 0.18, -0.02),
+          roof = part(g, 'gable', GLASS, 0.34, 0.1, 0.62, x, 0.25, -0.02);
+        walls.castShadow = roof.castShadow = false;
+        for (let i = 0; i < 5; i++) {
+          const z = -0.33 + i * 0.155;
+          part(g, 'box', 0xf5f7f7, 0.345, 0.012, 0.014, x, 0.25, z); // glazing bars
+          for (const sx of [-1, 1]) part(g, 'box', 0xf5f7f7, 0.012, 0.14, 0.014, x + sx * 0.17, 0.18, z);
+          for (const sx of [-1, 1]) beam(g, 0xf5f7f7, x + sx * 0.17, 0.25, z, x, 0.35, z, 0.012);
+        }
+        beam(g, 0xf5f7f7, x, 0.35, -0.33, x, 0.35, 0.29, 0.014); // the ridge
+      }
+      part(g, 'cyl', 0x6f8a8f, 0.07, 0.2, 0.07, 0, 0.14, 0.32);
+      part(g, 'cyl', 0x49b4c6, 0.06, 0.01, 0.06, 0, 0.245, 0.32).castShadow = false;
     } else if (ty === 'tidal') {
       // a tide mill: a timber stage on piles, a paddle wheel under it that the tide turns, a hut on top and a lamp
       for (const x of [-0.26, 0.26]) for (const z of [-0.14, 0.14]) part(g, 'cyl', 0x5d4129, 0.035, 0.6, 0.035, x, 0.14, z);
@@ -2702,10 +2718,21 @@
         v.spin.add(h);
       }
     } else if (ty === 'lab') {
-      part(g, 'cyl', 0xb9c2c4, 0.36, 0.1, 0.36, 0, 0.05, 0);
-      part(g, 'dome', 0xe9f0f1, 0.32, 0.32, 0.32, 0, 0.1, 0);
-      part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.2, 0.45, 0.1);
-      part(g, 'box', glow(0x7fe0d8), 0.16, 0.08, 0.02, 0, 0.2, 0.31);
+      // an observatory: a white dome on a brick drum with a slot cut in it and a telescope looking out, a study built
+      // on at the side, and a mast for the instruments
+      part(g, 'cyl', 0x9a968c, 0.38, 0.05, 0.38, -0.06, 0.025, 0);
+      part(g, 'cyl', 0xb08a72, 0.3, 0.2, 0.3, -0.06, 0.15, 0);
+      part(g, 'cyl', 0x8a8479, 0.31, 0.025, 0.31, -0.06, 0.255, 0);
+      part(g, 'dome', 0xeef3f4, 0.29, 0.29, 0.29, -0.06, 0.26, 0);
+      const slot = part(g, 'box', 0x2a2f33, 0.07, 0.3, 0.3, -0.06, 0.41, 0.12); // the slot, running up over the top
+      slot.rotation.x = -0.75;
+      beam(g, 0xaab0b3, -0.06, 0.36, 0.06, -0.06, 0.6, 0.34, 0.05); // the telescope
+      part(g, 'cyl', glow(0x7fe0d8), 0.027, 0.01, 0.027, -0.06, 0.605, 0.345).castShadow = false;
+      part(g, 'box', glow(0x7fe0d8), 0.1, 0.07, 0.02, -0.06, 0.15, 0.295).castShadow = false;
+      cottage(g, 0.36, -0.1, 0.24, 0.3, 0.18, Math.PI / 2, 0xe9dcc0, 0x55606a, false);
+      beam(g, 0x55524c, 0.4, 0.3, -0.3, 0.4, 0.78, -0.3, 0.016);
+      for (const y of [0.6, 0.7]) part(g, 'box', 0x55524c, 0.12, 0.01, 0.01, 0.4, y, -0.3);
+      part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, 0.4, 0.79, -0.3).castShadow = false;
     } else if (ty === 'boat') {
       // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
       // drying at the stern and a lamp at the masthead
@@ -2791,48 +2818,109 @@
       part(g, 'cyl', 0xe9f0f1, 0.11, 0.22, 0.11, 0.36, y0 + 0.02, 0.12);
       part(g, 'box', glow(0xbfe8ff), 0.06, 0.06, 0.06, 0, y0 + 1.0, 0);
     } else if (ty === 'treat') {
-      part(g, 'box', 0x8f979b, 0.9, 0.08, 0.9, 0, 0.04, 0);
-      for (const [x, z] of [
-        [-0.22, -0.2],
-        [0.24, 0.18],
+      // a treatment works: two round settling tanks, each with a bridge across it and a scraper arm, a pump house,
+      // and the pipe the clean water leaves by
+      part(g, 'box', 0x8f979b, 0.9, 0.05, 0.86, 0, 0.025, 0);
+      for (const [x, z, a] of [
+        [-0.2, -0.16, 0.5],
+        [0.2, 0.2, 2.2],
       ]) {
-        part(g, 'cyl', 0x6f8a8f, 0.26, 0.16, 0.26, x, 0.16, z);
-        part(g, 'cyl', 0x3f6b78, 0.22, 0.02, 0.22, x, 0.25, z);
+        part(g, 'cyl', 0x9aa0a3, 0.27, 0.14, 0.27, x, 0.12, z);
+        part(g, 'cyl', 0x3f8a96, 0.24, 0.01, 0.24, x, 0.192, z).castShadow = false; // the water in it
+        part(g, 'cyl', 0x2f6b78, 0.1, 0.012, 0.1, x, 0.194, z).castShadow = false; // darker toward the middle
+        beam(
+          g,
+          0x55524c,
+          x - Math.cos(a) * 0.28,
+          0.215,
+          z - Math.sin(a) * 0.28,
+          x + Math.cos(a) * 0.28,
+          0.215,
+          z + Math.sin(a) * 0.28,
+          0.022,
+        ); // the bridge
+        part(g, 'cyl', 0x6f7a80, 0.03, 0.06, 0.03, x, 0.23, z);
       }
-      part(g, 'box', 0xd9c9a3, 0.3, 0.26, 0.24, 0.26, 0.21, -0.26);
-      part(g, 'box', 0x55524c, 0.5, 0.04, 0.04, 0, 0.3, 0);
-      part(g, 'box', glow(0x9be08a), 0.07, 0.07, 0.02, 0.26, 0.24, -0.135);
+      cottage(g, 0.27, -0.28, 0.24, 0.22, 0.17, 0, 0xd9c9a3, 0x55606a, false);
+      part(g, 'box', glow(0x9be08a), 0.05, 0.05, 0.02, 0.2, 0.15, -0.165).castShadow = false;
+      beam(g, 0x6f8a8f, -0.2, 0.08, 0.1, -0.2, 0.08, 0.42, 0.04); // the outfall
+      part(g, 'box', 0x49b4c6, 0.05, 0.012, 0.06, -0.2, 0.056, 0.44).castShadow = false;
     } else if (ty === 'capture') {
-      part(g, 'box', 0x8f979b, 0.78, 0.08, 0.66, 0, 0.04, 0);
-      part(g, 'box', 0xdfe6e4, 0.62, 0.34, 0.46, 0, 0.25, 0);
-      for (const x of [-0.2, 0, 0.2]) {
-        part(g, 'cyl', 0x55524c, 0.085, 0.05, 0.085, x, 0.44, 0);
-        part(g, 'cyl', glow(0x9fe8c8), 0.07, 0.02, 0.07, x, 0.47, 0);
+      // carbon capture: a wall of great fans drawing the air through, the tower that scrubs it, and the tank that
+      // holds what is taken out
+      part(g, 'box', 0x8f979b, 0.86, 0.05, 0.72, 0, 0.025, 0);
+      part(g, 'box', 0xdfe6e4, 0.7, 0.34, 0.2, -0.04, 0.22, -0.06);
+      for (const x of [-0.26, -0.04, 0.18]) {
+        part(g, 'cyl', 0x3f4448, 0.1, 0.03, 0.1, x, 0.24, 0.045).rotation.x = Math.PI / 2; // a fan's mouth
+        part(g, 'cyl', glow(0x9fe8c8), 0.035, 0.035, 0.035, x, 0.24, 0.05).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 3; i++) part(g, 'box', 0xaab0b3, 0.17, 0.02, 0.008, x, 0.24, 0.062).rotation.z = (i * Math.PI) / 3;
       }
-      part(g, 'cyl', 0xf1f4f5, 0.07, 0.5, 0.07, 0.32, 0.33, -0.2);
+      part(g, 'box', 0x6f7a80, 0.72, 0.03, 0.22, -0.04, 0.4, -0.06);
+      part(g, 'cyl', 0xf1f4f5, 0.07, 0.6, 0.07, 0.36, 0.35, -0.22); // the scrubber
+      for (const y of [0.3, 0.5]) part(g, 'cyl', 0x9fe8c8, 0.074, 0.02, 0.074, 0.36, y, -0.22);
+      part(g, 'cyl', 0xaab0b3, 0.1, 0.4, 0.1, -0.1, 0.15, 0.26).rotation.z = Math.PI / 2; // the tank
+      for (const x of [-0.24, 0.04]) part(g, 'box', 0x55524c, 0.03, 0.07, 0.16, x, 0.06, 0.26);
+      beam(g, 0x7fbf9f, 0.12, 0.15, 0.26, 0.36, 0.15, 0.26, 0.025); // green pipes
+      beam(g, 0x7fbf9f, 0.36, 0.15, 0.26, 0.36, 0.15, -0.14, 0.025);
     } else if (ty === 'pump') {
       part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
       part(g, 'box', 0x3f6f78, 0.3, 0.26, 0.3, 0, 0.19, 0);
       part(g, 'cyl', 0x55524c, 0.05, 0.4, 0.05, 0.2, 0.26, 0.2);
       part(g, 'box', glow(0x9fd8ff), 0.1, 0.06, 0.02, 0, 0.24, 0.16);
     } else if (ty === 'cryo') {
-      part(g, 'box', 0x8f979b, 0.74, 0.08, 0.62, 0, 0.04, 0);
+      // a propellant plant: tall white tanks ringed with frost, a ladder up each, a rack of pipes between them and
+      // a vent stack that breathes
+      part(g, 'box', 0x8f979b, 0.82, 0.05, 0.7, 0, 0.025, 0);
       for (const [x, z, h] of [
-        [-0.24, -0.1, 0.5],
-        [0.06, 0.14, 0.62],
+        [-0.26, -0.1, 0.5],
+        [0.04, 0.16, 0.64],
         [0.3, -0.16, 0.42],
       ]) {
-        part(g, 'cyl', 0xf1f4f5, 0.13, h, 0.13, x, 0.08 + h / 2, z);
-        part(g, 'dome', 0xf1f4f5, 0.13, 0.13, 0.13, x, 0.08 + h, z);
-        part(g, 'cyl', glow(0x9fd8ff), 0.134, 0.03, 0.134, x, 0.2, z);
+        part(g, 'cyl', 0xf1f4f5, 0.125, h, 0.125, x, 0.05 + h / 2, z);
+        part(g, 'dome', 0xf1f4f5, 0.125, 0.11, 0.125, x, 0.05 + h, z);
+        for (const f of [0.22, 0.5]) part(g, 'cyl', glow(0x9fd8ff), 0.129, 0.022, 0.129, x, 0.05 + h * f, z).castShadow = false; // frost
+        part(g, 'cyl', 0xaab0b3, 0.135, 0.03, 0.135, x, 0.065, z);
+        part(g, 'box', 0x55524c, 0.03, h, 0.012, x, 0.05 + h / 2, z + 0.128); // ladder
+        part(g, 'cyl', 0x55524c, 0.012, 0.07, 0.012, x, 0.05 + h + 0.13, z); // a valve on top
       }
-      part(g, 'box', 0x55524c, 0.56, 0.03, 0.03, 0.03, 0.36, 0);
+      beam(g, 0xaab0b3, -0.26, 0.36, -0.1, 0.04, 0.36, 0.16, 0.03);
+      beam(g, 0xaab0b3, 0.04, 0.3, 0.16, 0.3, 0.3, -0.16, 0.03);
+      part(g, 'box', 0xd0a23a, 0.2, 0.1, 0.14, -0.26, 0.1, 0.26); // the pump, in warning yellow
+      part(g, 'box', 0x2a2f33, 0.2, 0.02, 0.14, -0.26, 0.16, 0.26);
+      part(g, 'cyl', 0x6f7a80, 0.022, 0.5, 0.022, 0.36, 0.3, 0.26);
+      addSmoke(v, g, 0.36, 0.56, 0.26);
     } else if (ty === 'pad') {
       turn = 0;
+      // a launch pad: a concrete apron marked in rings, a lattice service tower with arms out to the rocket, three
+      // lightning masts round it and a propellant tank at the edge
       part(g, 'cyl', 0x3b3e45, 0.86, 0.08, 0.86, 0, 0.04, 0);
-      part(g, 'box', 0xb8862e, 0.07, 1.3, 0.07, 0.52, 0.7, 0);
-      part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 1.0, 0);
-      part(g, 'box', 0xb8862e, 0.3, 0.05, 0.05, 0.38, 0.55, 0);
+      part(g, 'cyl', 0xd0a23a, 0.5, 0.004, 0.5, 0, 0.083, 0).castShadow = false;
+      part(g, 'cyl', 0x3b3e45, 0.46, 0.005, 0.46, 0, 0.084, 0).castShadow = false;
+      part(g, 'cyl', 0x24262b, 0.24, 0.006, 0.24, 0, 0.085, 0).castShadow = false; // where the flame goes
+      for (const [lx, lz] of [
+        [0.44, -0.08],
+        [0.6, -0.08],
+        [0.6, 0.08],
+        [0.44, 0.08],
+      ])
+        beam(g, 0xb8862e, lx, 0.08, lz, lx, 1.4, lz, 0.025);
+      for (let i = 0; i < 6; i++) {
+        const y = 0.08 + i * 0.22;
+        for (const z of [-0.08, 0.08]) beam(g, 0x9c7226, 0.44, y, z, 0.6, y + 0.22, z, 0.014);
+        for (const x of [0.44, 0.6]) beam(g, 0x9c7226, x, y + 0.22, -0.08, x, y, 0.08, 0.014);
+        part(g, 'box', 0xb8862e, 0.18, 0.012, 0.18, 0.52, y + 0.22, 0);
+      }
+      for (const y of [0.55, 1.0]) {
+        part(g, 'box', 0xb8862e, 0.26, 0.04, 0.06, 0.32, y, 0); // arms out to the rocket
+        part(g, 'box', 0x55524c, 0.03, 0.06, 0.08, 0.2, y, 0);
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = 1.2 + i * 2.09;
+        beam(g, 0xaab0b3, Math.cos(a) * 0.72, 0.08, Math.sin(a) * 0.72, Math.cos(a) * 0.72, 1.5, Math.sin(a) * 0.72, 0.016);
+      }
+      part(g, 'cyl', 0xf1f4f5, 0.09, 0.26, 0.09, -0.56, 0.21, 0.3);
+      part(g, 'dome', 0xf1f4f5, 0.09, 0.07, 0.09, -0.56, 0.34, 0.3);
+      part(g, 'cyl', glow(0x9fd8ff), 0.093, 0.02, 0.093, -0.56, 0.18, 0.3).castShadow = false;
       const r = (v.rocket = new THREE.Group());
       g.add(r);
       v.body = part(r, 'cyl', 0xf0ece2, 0.17, 1, 0.17, 0, 0.5, 0);
