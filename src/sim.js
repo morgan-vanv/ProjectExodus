@@ -188,7 +188,7 @@
       out: 'timber',
       on: LAND,
       blurb:
-        'Takes only what the forest around it grows back, for as long as the forest is there. For a lot of timber at once, fell a forest tile by hand.',
+        'Takes only what the forest around it grows back, for as long as the forest is there. For a lot of timber at once, fell a forest tile by hand. With Forestry it grows into a plantation, and keeps working the forest.',
     },
     tidal: {
       name: 'Tidal mill',
@@ -3466,6 +3466,20 @@
 
   // What a site does, or would do, on this tile at this level, fully staffed and worked carefully.
   // Most of it comes from what stands beside it. val is the main number; pips explain it; links are the neighbours that count.
+  // What a foresters camp takes from the forest around it: every stand in reach is worked; the three best count in full
+  // and the rest for half. More crews work them all harder.
+  function fellWood(ns, level, pips, links, still) {
+    const f = ns.filter(liveForest).sort((a, b) => b.stand - a.stand);
+    pips.push(
+      f.length
+        ? { good: true, text: `${still}works the ${f.length} forest tile${f.length > 1 ? 's' : ''} in reach` }
+        : { good: false, hint: !!still, text: 'no forest in reach' },
+    );
+    for (const n of f) links.push({ i: n.i, good: true });
+    return 0.025 * level * f.reduce((a, n, i) => a + n.stand * (i < 3 ? 1 : 0.5), 0);
+  }
+  // a site that was a foresters camp, or is one now: it works the forest around it
+  const keepsForest = tile => !!(tile && tile.b && (tile.b.type === 'camp' || tile.b.camp));
   function effect(st, type, tile, level) {
     type = siteFor(type, tile);
     level = level || 1;
@@ -3644,16 +3658,7 @@
       val = tile.feat === 'oil' && tile.ore > 0 ? (type === 'rig' ? OIL.rig : OIL.well) * level : 0;
       pips.push(val ? { good: tile.ore > 200, text: `${Math.round(tile.ore)} crude left here` } : { good: false, text: 'no oil here' });
     } else if (type === 'camp') {
-      // every stand in reach is worked; the three best count in full and the rest for half. More crews work them all harder.
-      const f = ns.filter(liveForest).sort((a, b) => b.stand - a.stand),
-        worked = f;
-      val = 0.025 * level * f.reduce((a, n, i) => a + n.stand * (i < 3 ? 1 : 0.5), 0);
-      pips.push(
-        f.length
-          ? { good: true, text: `works the ${f.length} forest tile${f.length > 1 ? 's' : ''} in reach` }
-          : { good: false, text: 'no forest in reach' },
-      );
-      for (const n of worked) links.push({ i: n.i, good: true });
+      val = fellWood(ns, level, pips, links, '');
     } else if (type === 'mine') {
       val = tile.ore > 0 ? (tile.feat === 'vein' ? MINE_ORE : 0.2) * level : 0; // off a vein only for a mine that was there before the rule
       if (tile.feat !== 'vein') pips.push({ good: false, text: 'no vein under it: it digs poor rock and cannot grow' });
@@ -3856,13 +3861,9 @@
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : 0.067) * LEVELUP[level - 1];
-      pips.push({
-        good: true,
-        text:
-          type === 'grove'
-            ? 'cools the world nearly twice as much as a tile of old forest, a level'
-            : 'cools the world like half a tile of forest, a level',
-      });
+      if (type === 'grove') pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
+      // grown from a foresters camp: it still works the forest around it, on top of its own trees
+      if (keepsForest(tile)) val += fellWood(ns, level, pips, links, 'still ');
       dirt();
     } else if (type === 'pub') {
       val = 0;
@@ -4461,6 +4462,40 @@
     const why = missing(st, upgradeCost(st, b));
     if (why) return { ok: false, why };
     return { ok: true };
+  }
+  // A foresters camp grows into a plantation, and a plantation into a grove. It keeps its level and its crew, and a camp
+  // keeps working the forest around it. Pay what the new site costs, once for each level.
+  const GROWS = { camp: 'plantation', plantation: 'grove' };
+  const growCost = (st, b) => scale(DEFS[GROWS[b.type]].cost, b.level);
+  function canGrow(st, tile) {
+    const b = tile && tile.b,
+      to = b && GROWS[b.type];
+    if (!to) return { ok: false, why: 'Only a foresters camp or a plantation can grow' };
+    const name = DEFS[to].name.toLowerCase();
+    if (tile.flooded) return { ok: false, why: 'Under water' };
+    if (!has(st, DEFS[to].tech)) return { ok: false, why: `A ${name} needs research: ${TECH[DEFS[to].tech].name}` };
+    if (tile.terrain === 'barren')
+      return {
+        ok: false,
+        why: tile.scar ? 'Nothing will grow here again: the ground is scarred' : 'Nothing grows on bare ground. Water it first',
+      };
+    if (!DEFS[to].on.includes(tile.terrain)) return { ok: false, why: `A ${name} needs open meadow` };
+    const why = missing(st, growCost(st, b));
+    return why ? { ok: false, why } : { ok: true };
+  }
+  function grow(st, tile) {
+    if (!canGrow(st, tile).ok) return false;
+    const b = tile.b;
+    pay(st, growCost(st, b));
+    if (b.type === 'camp') b.camp = true;
+    const was = jobsAt(b.type, b.level);
+    b.type = GROWS[b.type];
+    b.cap += jobsAt(b.type, b.level) - was;
+    b.status = 'ok';
+    st.netMemo = null;
+    st.events.push({ type: 'upgraded', b });
+    recompute(st);
+    return true;
   }
   function upgrade(st, tile) {
     if (!canUpgrade(st, tile).ok) return false;
@@ -7061,6 +7096,11 @@
     afford,
     placeCost,
     upgradeCost,
+    GROWS,
+    growCost,
+    canGrow,
+    grow,
+    keepsForest,
     maxLevel,
     canPlace,
     place,

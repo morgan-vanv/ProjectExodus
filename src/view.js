@@ -5506,14 +5506,16 @@
   const CATS = {
     Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
     Town: ['habitat', 'lab', 'storehouse', 'hole', 'pub', 'rail', 'tunnel', 'station'],
-    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'drill'],
+    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'bore'],
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
-    Industry: ['smelter', 'factory', 'arc'],
+    Industry: ['smelter', 'factory', 'arc', 'drill'],
     Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
-    Ship: ['bore', 'cryo', 'pad'],
+    Ship: ['cryo', 'pad'],
   };
+  // the plantation tool on a foresters camp, or the grove tool on a plantation, grows the site in place
+  const growsTo = (tool, t) => !!(tool && t && t.b && S.GROWS[t.b.type] === tool);
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
@@ -5813,7 +5815,7 @@
     if (sig === ovSig && now - ovAt < 2000) {
       for (const d of ovCache) {
         const same = d.t.b && d.t.b.type === S.siteFor(tool, d.t);
-        d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
+        d.ok = (growsTo(tool, d.t) ? S.canGrow(st, d.t) : same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
       }
       return ovCache;
     }
@@ -5824,9 +5826,9 @@
     for (const t of st.list) {
       if (wrongSide(tool, t) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
       const same = !!(t.b && t.b.type === S.siteFor(tool, t));
-      const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
+      const ok = growsTo(tool, t) ? S.canGrow(st, t) : same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
-      const lvl = same ? t.b.level + 1 : 1,
+      const lvl = same ? t.b.level + 1 : growsTo(tool, t) ? t.b.level : 1,
         ef = S.effect(st, tool, t, lvl);
       const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
       const rip = busy ? S.ripple(st, tool, t, lvl) : [];
@@ -6475,7 +6477,7 @@
           .map(r => RES[r].name.toLowerCase())
           .join(' or ')}.`;
       case 'nothing':
-        return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
+        return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Replant, or grow it into a plantation.';
       case 'still':
         return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
     }
@@ -6832,6 +6834,11 @@
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
               })()}</span></button>`;
       }
+      if (S.GROWS[b.type] && S.has(st, DEFS[S.GROWS[b.type]].tech)) {
+        const to = DEFS[S.GROWS[b.type]],
+          g = S.canGrow(st, t);
+        h += `<button class="build up${g.ok ? '' : ' no'}" data-a="grow" title="${esc(g.why || '')}">${svg('up')}<span>Grow into a ${to.name.toLowerCase()} ${g.ok || /Need/.test(g.why) ? costHtml(S.growCost(st, b)) : `<small class="faint">${esc(g.why)}</small>`}${S.keepsForest(t) ? '<br><small class="dim">keeps working the forest around it</small>' : ''}</span></button>`;
+      }
       const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
       h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button></div><div class="row"><button class="rm wide" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove<span class="back">${costHtml(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, '+' + Math.floor(q)])))}</span></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
       if (groundOpen)
@@ -6961,6 +6968,7 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
+      else if (act === 'grow') act2(sel, () => S.grow(st, sel), true);
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
@@ -8184,6 +8192,11 @@
       h =
         `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
         (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
+    } else if (growsTo(tool, hover)) {
+      const ok = S.canGrow(st, hover);
+      h = ok.ok
+        ? `<b>Grow the ${DEFS[hover.b.type].name.toLowerCase()} into a ${DEFS[tool].name.toLowerCase()}</b><br>${costHtml(S.growCost(st, hover.b))}${S.keepsForest(hover) ? '<br><small class="dim">It keeps working the forest around it.</small>' : ''}`
+        : `<span class="bad">${ok.why}</span>`;
     } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
@@ -8326,8 +8339,11 @@
       return;
     }
     if (tool) {
-      const up = t.b && t.b.type === S.siteFor(tool, t);
-      const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
+      const up = t.b && t.b.type === S.siteFor(tool, t),
+        gr = growsTo(tool, t);
+      const done = LW[tool]
+        ? S.work(st, tool, t)
+        : act(t, () => (gr ? S.grow(st, t) : up ? S.upgrade(st, t) : S.place(st, tool, t)), up || gr);
       if (done) {
         drainEvents();
         lastHoverKey = '';
@@ -8400,7 +8416,12 @@
       out.push({
         word: BADGE[s0][0],
         text: BADGE[s0][1],
-        fix: s0 === 'spent' ? 'Remove it and dig elsewhere.' : 'Move it, or replant.',
+        fix:
+          s0 === 'spent'
+            ? 'Remove it and dig elsewhere.'
+            : b.type === 'camp'
+              ? 'Replant, or grow it into a plantation.'
+              : 'Move it, or replant.',
         stop: true,
       });
     const dark = s0 === 'unplugged' || (need > 0 && !S.has(st, 'grid') && !(d.hand && b.level < 2) && !S.sourcesFor(st, b).length);
@@ -8684,7 +8705,9 @@
             (LW[tool]
               ? S.canWork(st, tool, t).ok
               : t.b
-                ? t.b.type === S.siteFor(tool, t) && S.canUpgrade(st, t).ok
+                ? growsTo(tool, t)
+                  ? S.canGrow(st, t).ok
+                  : t.b.type === S.siteFor(tool, t) && S.canUpgrade(st, t).ok
                 : S.canPlace(st, tool, t).ok)
           )
             fits.add(t);
@@ -8820,7 +8843,19 @@
     ground.flush();
 
     // buildings
-    for (const b of st.bld) if (!views.has(b.id)) views.set(b.id, model(b));
+    for (const b of st.bld) {
+      const old = views.get(b.id);
+      if (old && old.kind === b.type) continue;
+      if (old) {
+        // it grew into another kind of site: the old model gives way to the new
+        world.remove(old.g);
+        if (old.badge) old.badge.remove();
+        if (old.pips.parent) world.remove(old.pips);
+      }
+      const v = model(b);
+      v.kind = b.type;
+      views.set(b.id, v);
+    }
     views.forEach((v, id) => {
       const b = v.b,
         g = v.g;

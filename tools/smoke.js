@@ -3304,12 +3304,13 @@ for (const id of Object.keys(S.EVENTS)) {
       .join(', ')})`,
   );
   check(
-    groups.Ship.join() === 'bore,cryo,pad' &&
+    groups.Ship.join() === 'cryo,pad' &&
+      groups.Materials.includes('bore') &&
       groups.Land.includes('pump') &&
       groups.Food.includes('reef') &&
       groups.Ecology.includes('capture') &&
       groups.Ecology.includes('kelp'),
-    'tray: the bore is with the ship, the sea pump with the land, the reef with food, capture and kelp with ecology',
+    'tray: the bore is with materials, the sea pump with the land, the reef with food, capture and kelp with ecology',
   );
   const lab = k => (S.DEFS[k] || S.LANDWORK[k]).short || (S.DEFS[k] || S.LANDWORK[k]).name;
   check(
@@ -3865,6 +3866,52 @@ for (const id of Object.keys(S.EVENTS)) {
     'cards: teaching is +50% from labs for three minutes',
   );
   console.log(`event cards checked: ${shown} effects shown`);
+}
+// A foresters camp grows into a plantation and then a grove, in place, and keeps working the forest around it
+{
+  const st = S.create(4, Object.keys(S.MAPS)[0]);
+  S.settle(st);
+  const fill = () => {
+    for (const k in st.res) st.res[k] = 290;
+  };
+  fill();
+  st.pop = 20;
+  const t = st.list.find(t => S.canPlace(st, 'camp', t).ok && t.terrain === 'meadow' && S.effect(st, 'camp', t, 1).val > 0);
+  const b = S.place(st, 'camp', t);
+  const camp = S.effect(st, 'camp', t, 1).val;
+  check(!S.canGrow(st, t).ok && /Forestry/.test(S.canGrow(st, t).why), 'grow: a camp needs Forestry to become a plantation');
+  st.tech.forestry = true;
+  fill();
+  check(S.grow(st, t) && b.type === 'plantation' && b.camp && t.b === b, 'grow: the camp becomes a plantation in place');
+  // what the same site makes with and without the camp it grew from
+  const withWood = ty => {
+    const on = S.effect(st, ty, t, 1).val;
+    b.camp = false;
+    const off = S.effect(st, ty, t, 1).val;
+    b.camp = true;
+    return [on, off];
+  };
+  const [plant, bare0] = withWood('plantation');
+  check(
+    plant > bare0 && camp > 0,
+    `grow: the plantation still works the forest on top of its own trees (${bare0.toFixed(3)} to ${plant.toFixed(3)})`,
+  );
+  check(!S.canGrow(st, t).ok && /Biotechnology/.test(S.canGrow(st, t).why), 'grow: a grove needs Biotechnology');
+  st.tech.biotech = true;
+  fill();
+  check(S.grow(st, t) && b.type === 'grove', 'grow: then into a grove');
+  const [grove, bare1] = withWood('grove');
+  check(grove > bare1 && grove > plant, `grow: the grove keeps the forest too (${bare1.toFixed(3)} to ${grove.toFixed(3)})`);
+  check(!S.canGrow(st, t).ok, 'grow: a grove grows no further');
+  const s2 = S.deserialize(S.serialize(st));
+  check(s2 && s2.list[t.i].b.type === 'grove' && s2.list[t.i].b.camp, 'grow: a grown camp survives a save');
+  const bare = st.list.find(x => S.canPlace(st, 'camp', x).ok && x.terrain === 'barren');
+  if (bare) {
+    fill();
+    S.place(st, 'camp', bare);
+    check(!S.canGrow(st, bare).ok && /bare|scarred/.test(S.canGrow(st, bare).why), 'grow: a camp on bare ground cannot grow');
+  }
+  console.log('growing camps checked');
 }
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);
