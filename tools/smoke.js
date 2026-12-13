@@ -2274,45 +2274,47 @@ for (const id of Object.keys(S.EVENTS)) {
     };
     fill();
     const sea = g.list.filter(t => t.terrain === 'sea' && !t.feat),
-      shore = t => S.nbrs(g, t).some(S.firmShore);
+      shore = t => S.nbrs(g, t).some(S.firmShore),
+      edge = Math.max(...g.list.map(t => t.ring));
     check(
-      sea.every(t => t.depth >= 1 && t.depth <= S.DEEP) && [1, 2, 3].every(d => sea.some(t => t.depth === d)),
-      'depth: every sea tile has a depth, and all three are found',
+      sea.every(t => t.depth === 1 || t.depth === S.DEEP),
+      'depth: open sea is shallows or deep water',
     );
-    const mean = d => {
-      const of = sea.filter(t => (shore(t) ? 1 : 2) === d);
-      return of.reduce((a, t) => a + t.depth, 0) / of.length;
-    };
     check(
-      mean(1) < 1.5 && mean(2) > 2,
-      `depth: the sea is shallow by the shore and deeper beyond (${mean(1).toFixed(2)}, ${mean(2).toFixed(2)})`,
+      sea.filter(t => t.ring === edge).every(t => t.depth === S.DEEP),
+      'depth: the ring at the edge of the board is all deep',
     );
+    check(
+      sea.filter(shore).every(t => t.depth === 1),
+      'depth: the sea beside the shore is all shallows',
+    );
+    const mid = sea.filter(t => t.ring < edge && !shore(t)),
+      holes = mid.filter(t => t.depth === S.DEEP).length;
+    check(holes > 0 && holes < mid.length / 3, `depth: between them there is the odd deep hole (${holes} of ${mid.length})`);
     const a = sea.find(t => t.depth === 1 && shore(t) && S.nbrs(g, t).some(n => n && n.terrain === 'sea' && !n.feat && !shore(n)));
     const b = S.nbrs(g, a).find(n => n && n.terrain === 'sea' && !n.feat && !shore(n));
-    b.depth = 3;
+    b.depth = S.DEEP;
     check(S.work(g, 'marsh', a) && a.terrain === 'marsh', 'depth: reeds take in shallows beside land');
     fill();
     check(/too deep/.test(S.canWork(g, 'marsh', b).why), 'depth: deep water is too deep for reeds');
-    const c1 = S.workCost(g, 'fill', b).stone;
-    check(c1 === S.LANDWORK.fill.cost.stone * S.BED_COST[3], 'depth: raising the bed out of deep water costs four times raising ground');
+    check(
+      S.workCost(g, 'fill', b).stone === S.LANDWORK.fill.cost.stone * 2,
+      'depth: raising the bed of deep water costs twice raising ground',
+    );
     S.nbrs(g, b)
       .filter(n => n && n.terrain === 'sea')
-      .forEach(n => (n.depth = 3)); // nothing shallower beside it but the new marsh
+      .forEach(n => (n.depth = S.DEEP)); // nothing shallower beside it but the new marsh
     check(
       /Work out from the shore/.test(S.canWork(g, 'fill', b).why),
       'depth: the bed is raised outward from firm land, and a marsh still taking hold is not firm',
     );
     for (let i = 0; i < 125; i++) S.tick(g, 1);
     fill();
-    check(
-      S.work(g, 'fill', b) && b.depth === 2 && S.workCost(g, 'fill', b).stone === c1 / 2,
-      'depth: once the marsh has taken, the bed beside it comes up a step, and the next step is cheaper',
-    );
+    check(S.work(g, 'fill', b) && b.depth === 1, 'depth: once the marsh has taken, the bed beside it comes up to shallows');
     fill();
-    check(
-      S.work(g, 'fill', b) && b.depth === 1 && S.work(g, 'marsh', b) && b.terrain === 'marsh',
-      'depth: raised to shallows, it takes reeds',
-    );
+    check(S.work(g, 'marsh', b) && b.terrain === 'marsh', 'depth: raised to shallows, it takes reeds');
+    const old = { terrain: 'sea', depth: 3 };
+    check(S.depthOf(old) === S.DEEP && S.depthOf({ terrain: 'sea' }) === 1, 'depth: a sea from an older island reads as deep or shallows');
   }
   {
     // each map is its own larder, and every start on every one of them can still eat, mine and build the ship

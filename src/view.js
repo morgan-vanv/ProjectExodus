@@ -573,7 +573,7 @@
     saveAcc = 0,
     drawer = false;
   // The sea bed steps down with the depth of the water, so the shelf round the island is seen and not only priced.
-  const BED_DROP = [0, 0, 0.55, 1.1]; // how far below the shallows the bed lies at each depth, in levels
+  const BED_DROP = [0, 0, 1.3]; // how far below the shallows the bed of deep water lies, in levels: a step you can see
   const topY = t => (S.groundLevel(t) - BED_DROP[S.depthOf(t)]) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
   // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
@@ -753,7 +753,7 @@
   const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
   const WILT = ['meadow', 'wilt1', 'wilt2']; // a meadow's ground as it withers: thirds of the way to bare
   function groundKind(t) {
-    if (t.terrain === 'sea') return 'sea' + S.depthOf(t); // the water's colour is its depth: shallows, shelf, deep
+    if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
     if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
@@ -3688,9 +3688,6 @@
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); // the board's own base: the sea floor beyond it goes deeper
-    slab.rotation.y = Math.PI / 6;
-    slab.castShadow = false;
     water = new THREE.Mesh(
       GEO.hex,
       // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
@@ -6679,7 +6676,7 @@
       h += `<p class="dim">${S.DEPTH_NAME[d]}. ${
         d === 1
           ? 'Reeds will take here beside firm land (Raise marsh).'
-          : `Too deep for reeds: the sea bed must be raised ${d - 1} step${d > 2 ? 's' : ''} first (Raise ground), working out from the shore.`
+          : 'Too deep for reeds: the sea bed must be raised first (Raise ground), working out from the shore.'
       }</p>`;
     }
     if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
@@ -8539,7 +8536,7 @@
         (ok.ok
           ? `<small class="dim">${
               tool === 'fill' && hover.terrain === 'sea'
-                ? `Raises the sea bed here from ${S.DEPTH_NAME[S.depthOf(hover)].toLowerCase()} to ${S.DEPTH_NAME[S.depthOf(hover) - 1].toLowerCase()}.${S.depthOf(hover) === 2 ? ' Reeds will take here then.' : ''}`
+                ? 'Raises the sea bed here from deep water to shallows. Reeds will take here then.'
                 : LW[tool].blurb
             }</small>`
           : `<span class="bad">${ok.why}</span>`);

@@ -3068,17 +3068,13 @@
         st.list.push(t);
       }
     {
-      // how deep the sea lies: by how far it is from the shore, with the odd shoal and hole so the bed is never level
-      const beside = (t, f) => nbrs(st, t).some(n => n && f(n)),
-        ashore = t => t.terrain !== 'sea',
-        one = st.list.filter(t => t.terrain === 'sea' && beside(t, ashore)),
-        first = new Set(one);
+      // how deep the sea lies: deep all round the edge of the board, shallow by the shore, and the odd hole between
       for (const t of st.list) {
         if (t.terrain !== 'sea') continue;
-        const out = first.has(t) ? 1 : beside(t, n => first.has(n)) ? 2 : 3,
-          h = Math.sin(t.q * 127.1 + t.r * 311.7 + (seed % 9973) * 74.7) * 43758.5453,
-          r = h - Math.floor(h); // its own dice, so the sea bed does not change what the land draws
-        t.depth = out === 1 ? (r < 0.8 ? 1 : 2) : out === 2 ? (r < 0.15 ? 1 : r < 0.75 ? 2 : 3) : r < 0.3 ? 2 : 3;
+        const h = Math.sin(t.q * 127.1 + t.r * 311.7 + (seed % 9973) * 74.7) * 43758.5453,
+          r = h - Math.floor(h), // its own dice, so the sea bed does not change what the land draws
+          byShore = nbrs(st, t).some(n => n && n.terrain !== 'sea');
+        t.depth = t.ring >= R + SEA ? DEEP : !byShore && r < DEEP_HOLES ? DEEP : 1;
       }
     }
     const land = st.list.filter(t => t.terrain !== 'sea');
@@ -3301,13 +3297,14 @@
   const isWater = n => !n || n.flooded;
   const fresh = n => !!n && (n.river || n.terrain === 'lake');
   const groundLevel = t => (t.river || t.terrain === 'lake' ? t.elev - 0.4 : t.elev);
-  // The sea round the island is a shelf, not a flat floor. Every tile of open sea has a depth, 1 (shallows) to DEEP, set
-  // when the island is made: mostly deeper the further from shore, never quite evenly. Marsh takes only in the shallows;
-  // deeper water has its bed raised first, a step at a time, each step dearer than the last.
-  const DEEP = 3,
-    DEPTH_NAME = ['', 'Shallows', 'Shelf', 'Deep water'],
-    BED_COST = [0, 1, 2, 4]; // what raising the bed out of each depth costs, times the price of raising ground
-  const depthOf = t => (t.terrain === 'sea' ? t.depth || 1 : 0); // an island made before the sea had depth is all shallows
+  // The sea round the island is a shelf. Open sea is shallows or deep water: the ring at the edge of the board is always
+  // deep, the first step of the drop-off, and there is the odd deep hole nearer in. Reeds take only in shallows; deep
+  // water has its bed raised first, at BED_COST times the price of raising ground.
+  const DEEP = 2,
+    DEPTH_NAME = ['', 'Shallows', 'Deep water'],
+    BED_COST = [0, 1, 2],
+    DEEP_HOLES = 0.15; // the share of sea, neither by the shore nor at the edge, that is a deep hole
+  const depthOf = t => (t.terrain === 'sea' ? Math.min(DEEP, t.depth || 1) : 0); // an island made before the sea had depth is all shallows
   // dry land to work out from: not sea, not under water, and not a marsh still taking hold
   const firmShore = n => n && !n.flooded && n.terrain !== 'sea' && (n.terrain !== 'marsh' || grownMarsh(n));
   const MARSH_GROW = 120,
