@@ -951,6 +951,9 @@
         0.03 * k,
       ); // horns or ears
     g.userData.neck = neck;
+    // an animal is two pieces to draw, not fifteen: its body, and its head and neck
+    bake(neck, []);
+    bake(g, []);
   }
   const _g0 = { x: 0, z: 0 },
     _g1 = { x: 0, z: 0 };
@@ -1154,49 +1157,44 @@
   // the edge of the board, and thinning away again beyond, so nothing ends anywhere you can point to.
   // The sea floor does not stop at the last tile either. It runs on level for a little way, in the colour of the deep
   // tiles, and then falls away into the dark: a shelf, with the island's waters on top of it and the ocean beyond.
-  const SHELF = { under: 0.9, flat: 1.03, drop: 4.2, tones: [0, 0.45, 0.8, 1] };
+  const SHELF = { under: 0.9, drop: 5, rings: 10, sides: 48 };
   function shelf(R) {
     const sea = st.list.filter(t => t.terrain === 'sea'),
       top = sea.length ? Math.min(...sea.map(topY)) - 0.02 : BOT + 1, // just under the deepest tiles, so they sit on it
       near = new THREE.Color(Ground.top('sea3')),
       far = new THREE.Color(0x1c1815),
       C = new THREE.Color(),
-      // rings outward from under the edge of the board: level, level, then three steps down to the floor of the ocean
-      rings = [
-        [R * SHELF.under, top, 0],
-        [R * SHELF.flat, top, 0],
-        [R * SHELF.flat + SHELF.drop * 0.3, top - (top - BOT) * 0.3, SHELF.tones[1]],
-        [R * SHELF.flat + SHELF.drop * 0.65, top - (top - BOT) * 0.72, SHELF.tones[2]],
-        [R * SHELF.flat + SHELF.drop, BOT + 0.02, SHELF.tones[3]],
-      ],
-      at = (ring, k) => {
-        const a = (k * Math.PI) / 3 + Math.PI / 6; // the board is a hexagon, and so is its shelf
-        return [Math.sin(a) * ring[0], ring[1], Math.cos(a) * ring[0]];
-      },
       pos = [],
-      col = [];
-    for (let i = 0; i < rings.length - 1; i++)
-      for (let k = 0; k < 6; k++) {
-        const quad = [
-          [i, k],
-          [i + 1, k],
-          [i + 1, k + 1],
-          [i, k],
-          [i + 1, k + 1],
-          [i, k + 1],
-        ];
-        for (const [ri, kk] of quad) {
-          pos.push(...at(rings[ri], kk));
-          C.copy(near).lerp(far, rings[ri][2]);
-          col.push(C.r, C.g, C.b);
+      col = [],
+      idx = [],
+      N = SHELF.sides,
+      // how far out the edge of the board is in a given direction: it is a hexagon
+      edge = a => (R * Math.cos(Math.PI / 6)) / Math.cos(((a + Math.PI / 6) % (Math.PI / 3)) - Math.PI / 6); // corners at 30 degrees, like the board
+    // Rings outward from under the edge of the board. The floor leaves the level so gently, and its points are shared
+    // from ring to ring, that there is no line where the fall begins: only water that gets darker.
+    for (let i = 0; i <= SHELF.rings; i++) {
+      const u = i / SHELF.rings,
+        fall = u * u * u * (u * (6 * u - 15) + 10), // level at both ends, steepest in the middle
+        shade = u * u * (3 - 2 * u);
+      for (let k = 0; k < N; k++) {
+        const a = (k / N) * Math.PI * 2,
+          r = edge(a) * SHELF.under + (edge(a) * (1 - SHELF.under) + SHELF.drop) * u;
+        pos.push(Math.sin(a) * r, top - (top - BOT - 0.02) * fall, Math.cos(a) * r);
+        C.copy(near).lerp(far, shade);
+        col.push(C.r, C.g, C.b);
+        if (i < SHELF.rings) {
+          const p = i * N + k,
+            q = i * N + ((k + 1) % N);
+          idx.push(p, p + N, q + N, p, q + N, q);
         }
       }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
-    m.receiveShadow = true;
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); // unlit: the water above it does the shading
     return m;
   }
   const FAR_SEA = 2; // the sea runs on this many times past the board before the mist takes it
@@ -4168,6 +4166,7 @@
         part(g, 'box', i === 1 ? 0x8a6238 : 0x5d6a72, 0.2, 0.08, 0.3, 0, 0.09, 0);
         part(g, 'box', i === 1 ? 0xd9c7a3 : 0x3d3936, 0.15, 0.06, 0.24, 0, 0.15, 0);
       }
+      bake(g, []); // one piece to draw for each car
       world.add(g);
       return g;
     });
