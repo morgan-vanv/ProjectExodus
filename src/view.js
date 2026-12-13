@@ -4587,39 +4587,110 @@
       rest: make(PERSON.rest, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true })),
     });
   }
-  // The way on foot from one tile to another: tile to tile over dry land, never through water or over a peak.
+  // ---- how people get about ----
+  // The way on foot from one tile to another is the easiest way, not the shortest: people keep to open ground and to
+  // lanes and track beds, go round buildings, fields and woods where they can, and avoid a climb. Never through water
+  // or over a peak.
+  const TREAD = { open: 1, lane: 0.6, wood: 2.4, site: 3.2, climb: 0.8, steep: 2 };
+  const treadCost = (t, from) =>
+    (t.rail || (t.b && t.b.type === 'habitat') ? TREAD.lane : t.b ? TREAD.site : t.terrain === 'forest' ? TREAD.wood : TREAD.open) +
+    Math.abs(t.elev - from.elev) * TREAD.climb;
   function footWay(from, to) {
-    const came = new Map([[from, null]]),
+    const cost = new Map([[from, 0]]),
+      came = new Map([[from, null]]),
       todo = [from],
       ok = n => n && !n.flooded && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
-    while (todo.length && !came.has(to)) {
+    while (todo.length) {
+      todo.sort((a, b) => cost.get(a) - cost.get(b));
       const t = todo.shift();
-      for (const n of S.nbrs(st, t))
-        if (ok(n) && !came.has(n) && Math.abs(n.elev - t.elev) <= 2) {
+      if (t === to) break;
+      for (const n of S.nbrs(st, t)) {
+        if (!ok(n) || Math.abs(n.elev - t.elev) > TREAD.steep) continue;
+        const c = cost.get(t) + (n === to ? TREAD.open : treadCost(n, t));
+        if (!cost.has(n) || c < cost.get(n)) {
+          cost.set(n, c);
           came.set(n, t);
-          todo.push(n);
+          if (!todo.includes(n)) todo.push(n);
         }
+      }
     }
     if (!came.has(to)) return null;
     const way = [];
     for (let t = to; t; t = came.get(t)) way.unshift(t);
     return way;
   }
-  // the points of a walk along that way, keeping to one side of the middle so people going each way pass
-  function walk(way, side) {
+  // The line of a walk along that way, in the world: a curve through each tile from the edge it is entered by to the
+  // edge it is left by, the same shape a river or a track takes, so a walk winds and has no corners.
+  function walkLine(way) {
     const pts = [];
     way.forEach((t, i) => {
-      const a = way[Math.max(0, i - 1)],
-        b = way[Math.min(way.length - 1, i + 1)],
-        dx = b.x - a.x,
-        dz = b.z - a.z,
-        L = Math.hypot(dx, dz) || 1,
-        // stop short of the door at either end
-        inset = i === 0 ? 0.42 : i === way.length - 1 ? -0.42 : 0;
-      pts.push({ x: t.x - (dz / L) * side + (dx / L) * inset, y: topY(t), z: t.z + (dx / L) * side + (dz / L) * inset, s: 0 });
+      const prev = way[i - 1],
+        next = way[i + 1],
+        edge = n => ({ x: (n.x - t.x) / 2, z: (n.z - t.z) / 2 }),
+        door = n => ({ x: (n.x - t.x) * 0.22, z: (n.z - t.z) * 0.22 }), // people come out a little way toward where they are going
+        a = prev ? edge(prev) : door(next),
+        b = next ? edge(next) : door(prev),
+        curve = prev && next ? pathCurve(a, TILE_MID, TILE_MID, b) : [a, b],
+        top = topY(t),
+        yIn = prev ? (topY(prev) + top) / 2 : top,
+        yOut = next ? (topY(next) + top) / 2 : top;
+      curve.forEach((p, k) => {
+        if (i && !k) return;
+        const u = k / (curve.length - 1);
+        pts.push({ x: t.x + p.x, y: u < 0.5 ? yIn + (top - yIn) * u * 2 : top + (yOut - top) * (u - 0.5) * 2, z: t.z + p.z, s: 0, t });
+      });
     });
     for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     return pts;
+  }
+  // Where people walk, the ground wears: a path of bare earth along every walk that is in use. All of them are one mesh.
+  const WORN = new THREE.MeshStandardMaterial({ color: 0xa88f68, roughness: 1 });
+  let wornMesh = null;
+  function wearPaths(lines) {
+    if (wornMesh && wornMesh.parent) wornMesh.parent.remove(wornMesh);
+    if (wornMesh) wornMesh.geometry.dispose();
+    wornMesh = null;
+    const pos = [];
+    for (const pts of lines)
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i],
+          b = pts[i + 1];
+        if (a.t.rail && b.t.rail) continue; // a track bed is a path already
+        const dx = b.x - a.x,
+          dz = b.z - a.z,
+          L = Math.hypot(dx, dz) || 1,
+          wx = (-dz / L) * 0.055,
+          wz = (dx / L) * 0.055,
+          y0 = a.y + 0.012,
+          y1 = b.y + 0.012;
+        pos.push(
+          a.x - wx,
+          y0,
+          a.z - wz,
+          b.x + wx,
+          y1,
+          b.z + wz,
+          b.x - wx,
+          y1,
+          b.z - wz,
+          a.x - wx,
+          y0,
+          a.z - wz,
+          a.x + wx,
+          y0,
+          a.z + wz,
+          b.x + wx,
+          y1,
+          b.z + wz,
+        );
+      }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    wornMesh = new THREE.Mesh(g, WORN);
+    wornMesh.receiveShadow = true;
+    world.add(wornMesh);
   }
   function syncFolk(now) {
     if (!world || !started || now - folkAt < 1500) return;
@@ -4636,24 +4707,29 @@
     folkSig = sig;
     folkWorld = world;
     folk = [];
-    if (gfxAt === 0) return; // low graphics: nobody is drawn
+    const lines = [];
+    if (gfxAt === 0) {
+      wearPaths(lines);
+      return; // low graphics: nobody is drawn
+    }
     for (const b of st.bld) {
       if (folk.length >= FOLK.max) break;
       if (!DEFS[b.type].jobs || !(b.workers > 0) || b.tile.flooded || !S.commutes(b.type)) continue;
       const t = b.tile,
-        homes = S.commute(st, b.type, t, b.level).homes.filter(o => !o.h.tile.flooded),
-        home = homes
-          .filter(o => o.by === 'foot')
+        home = S.commute(st, b.type, t, b.level)
+          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded)
           .map(o => o.h.tile)
           .sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
       if (!home) continue;
       const way = footWay(home, t);
       if (!way || way.length < 2) continue;
-      for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++) {
-        const pts = walk(way, 0.1 + i * 0.09);
+      const pts = walkLine(way);
+      lines.push(pts);
+      // each goes at their own time, so there is always someone on the path
+      for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++)
         folk.push({ pts, len: pts[pts.length - 1].s, ph: ((b.id * 37 + i * 91) % 100) / 7, tone: b.id + i, at: 0 });
-      }
     }
+    wearPaths(lines);
     // people waiting on the platform of every working station
     for (const b of st.bld) {
       if (b.type !== 'station' || b.down || b.tile.flooded) continue;
@@ -4670,11 +4746,29 @@
         });
       }
     }
-    const homes = st.bld.filter(b => b.type === 'habitat' && !b.tile.flooded);
-    for (let j = 0, n = homes.length ? Math.min(FOLK.idle, st.idle | 0) : 0; j < n; j++) {
-      const h = homes[j % homes.length].tile,
-        a = j * 2.4 + h.i;
-      folk.push({ stand: true, x: h.x + Math.cos(a) * 0.66, y: topY(h), z: h.z + Math.sin(a) * 0.66, ph: j, tone: j, turn: a + 1.6 });
+    // people with nothing to do gather in twos and threes about the homes and the pub, facing one another
+    const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.tile.flooded);
+    let left = spots.length ? Math.min(FOLK.idle, st.idle | 0) : 0;
+    for (let k = 0; left > 0; k++) {
+      const h = spots[k % spots.length].tile,
+        a = k * 2.4 + h.i,
+        cx = h.x + Math.cos(a) * 0.62,
+        cz = h.z + Math.sin(a) * 0.62,
+        n = Math.min(left, 2 + (k % 2));
+      for (let j = 0; j < n; j++) {
+        const q = a + (j / n) * 6.2832;
+        folk.push({
+          stand: true,
+          x: cx + Math.cos(q) * 0.09,
+          y: topY(h),
+          z: cz + Math.sin(q) * 0.09,
+          ph: k * 3 + j,
+          tone: k + j * 2,
+          turn: Math.atan2(-Math.cos(q), -Math.sin(q)),
+          talk: true,
+        });
+      }
+      left -= n;
     }
     const M = folkMeshes(),
       C = new THREE.Color();
@@ -4685,21 +4779,28 @@
   const _fm = new THREE.Matrix4(),
     _fp = new THREE.Vector3(),
     _fq = new THREE.Quaternion(),
-    _fs = new THREE.Vector3(0.85, 0.85, 0.85),
+    _fs = new THREE.Vector3(),
     _fe = new THREE.Euler();
   function animFolk(time) {
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
     folk.forEach((f, i) => {
+      let size = 0.85;
       if (f.stand) {
-        // waiting: a shift of the weight now and then
+        // standing: a shift of the weight now and then, and a nod when in talk
         _fp.set(f.x, f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
-        _fq.setFromEuler(_fe.set(0, f.turn + Math.sin(time * 0.4 + f.ph) * 0.4, 0));
+        _fq.setFromEuler(
+          _fe.set(
+            f.talk ? Math.max(0, Math.sin(time * 2.1 + f.ph * 1.9)) * 0.12 : 0,
+            f.turn + Math.sin(time * 0.4 + f.ph) * (f.talk ? 0.12 : 0.4),
+            0,
+          ),
+        );
       } else {
-        // out to work, a rest there, back home, a rest there
+        // out to work, a short rest at the door, back home, a short rest there: over and over, like ants on a trail
         const span = f.len / FOLK.speed + FOLK.rest * 2,
-          ph = (time + f.ph) % (2 * span),
-          back = ph >= span,
-          one = back ? 2 * span - ph : ph,
+          at = (time + f.ph) % (2 * span),
+          back = at >= span,
+          one = back ? 2 * span - at : at,
           s = Math.max(0, Math.min(f.len, (one - FOLK.rest) * FOLK.speed)),
           moving = s > 0 && s < f.len,
           P = f.pts;
@@ -4710,12 +4811,15 @@
         const a = P[k],
           b = P[k + 1],
           u = (s - a.s) / (b.s - a.s || 1),
-          step = moving ? Math.sin(time * 10 + f.ph) : 0;
-        _fp.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + Math.abs(step) * 0.018, a.z + (b.z - a.z) * u);
-        // facing the way they are going, rocking from foot to foot as they walk
-        _fq.setFromEuler(_fe.set(0, Math.atan2(b.x - a.x, b.z - a.z) + (back ? Math.PI : 0), step * 0.12));
+          step = moving ? Math.sin(time * 10 + f.ph) : 0,
+          side = 0.05 * (back ? -1 : 1), // keep to one side, so those coming and going pass
+          dx = b.x - a.x,
+          dz = b.z - a.z,
+          L = Math.hypot(dx, dz) || 1;
+        _fp.set(a.x + dx * u - (dz / L) * side, a.y + (b.y - a.y) * u + Math.abs(step) * 0.018, a.z + dz * u + (dx / L) * side);
+        _fq.setFromEuler(_fe.set(0, Math.atan2(dx, dz) + (back ? Math.PI : 0), step * 0.12));
       }
-      _fm.compose(_fp, _fq, _fs);
+      _fm.compose(_fp, _fq, _fs.setScalar(size));
       folkMesh.tunic.setMatrixAt(i, _fm);
       folkMesh.rest.setMatrixAt(i, _fm);
     });
