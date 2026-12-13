@@ -7855,8 +7855,131 @@
     hud(true);
     renderInsp();
   }
-  const DEV_SNAP = 'tidefall-dev-snapshot',
-    DEV_SIZE = 'tidefall-dev-width';
+  const DEV_SNAP = 'tidefall-dev-snapshot', // the one snapshot from before there were many: it joins the list
+    DEV_SIZE = 'tidefall-dev-width',
+    DEV_INDEX = 'tidefall-dev-saves', // the list: [{ id, name, t, map, at }]; each run is kept under its own key
+    devKey = id => `tidefall-dev-save-${id}`;
+  // ---- dev saves: as many named runs as storage holds, to set up a scenario once and come back to it ----
+  const devIndex = () => {
+    try {
+      return JSON.parse((store && store.getItem(DEV_INDEX)) || '[]');
+    } catch (err) {
+      return [];
+    }
+  };
+  const devWriteIndex = list => store && store.setItem(DEV_INDEX, JSON.stringify(list));
+  function devPut(name, data, t, map) {
+    const list = devIndex(),
+      old = list.find(x => x.name === name),
+      id = old ? old.id : Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    try {
+      store.setItem(devKey(id), data);
+      const row = { id, name, t, map, at: Date.now() };
+      devWriteIndex(old ? list.map(x => (x.id === id ? row : x)) : [row, ...list]);
+      return old ? 'over' : 'new';
+    } catch (err) {
+      return null; // storage is full, or there is none
+    }
+  }
+  function devSave(name) {
+    name = (name || '').trim() || `Save ${devIndex().length + 1}`;
+    const r = devPut(name, S.serialize(st), st.t, S.MAPS[st.map].name);
+    devNote(
+      r ? `${r === 'over' ? 'Overwrote' : 'Saved'} “${name}” at ${fmtT(st.t)}.` : 'Could not save: storage is full. Delete a save or two.',
+    );
+    $('devName').value = '';
+    devList();
+  }
+  function devAdopt(s, name) {
+    st = s;
+    seed = st.seed;
+    sel = null;
+    buildWorld();
+    S.devMode(st, $('devPanel').querySelector('[data-dev="free"]').checked);
+    devNote(`Loaded “${name}” at ${fmtT(st.t)}.`);
+  }
+  function devLoad(id) {
+    const row = devIndex().find(x => x.id === id);
+    let s = null;
+    try {
+      s = S.deserialize(store.getItem(devKey(id)));
+    } catch (err) {
+      s = null;
+    }
+    if (!row || !s) return devNote('That save will not load: it may be from an older version of the game.');
+    devAdopt(s, row.name);
+  }
+  function devDelete(id) {
+    const row = devIndex().find(x => x.id === id);
+    if (!row || !confirm(`Delete the save “${row.name}”?`)) return;
+    try {
+      store.removeItem(devKey(id));
+      devWriteIndex(devIndex().filter(x => x.id !== id));
+    } catch (err) {
+      /* it stays */
+    }
+    devNote(`Deleted “${row.name}”.`);
+    devList();
+  }
+  // a save as a file, to keep or to hand to someone else
+  function devExport(id) {
+    const row = devIndex().find(x => x.id === id),
+      data = row && store.getItem(devKey(id));
+    if (!data) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ tidefallDevSave: 1, name: row.name, data })], { type: 'application/json' }));
+    a.download = `tidefall-${row.name.replace(/[^\w-]+/g, '-').toLowerCase()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function devList() {
+    const list = devIndex();
+    $('devList').innerHTML = list.length
+      ? list
+          .map(
+            x =>
+              `<div class="devSave"><span class="devSaveName" title="${esc(x.name)}">${esc(x.name)}<small>${fmtT(x.t)} · ${esc(x.map || '')}</small></span><button data-dev="load" data-id="${x.id}">Load</button><button data-dev="export" data-id="${x.id}" title="Download as a file">⇩</button><button data-dev="del" data-id="${x.id}" title="Delete">✕</button></div>`,
+          )
+          .join('')
+      : '<small class="faint">No saves yet.</small>';
+  }
+  $('devFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const o = JSON.parse(await f.text()),
+        data = o && o.tidefallDevSave ? o.data : JSON.stringify(o),
+        s = S.deserialize(data);
+      if (!s) return devNote('That file is not a save this version can load.');
+      const name = (o && o.name) || f.name.replace(/\.json$/, '');
+      devPut(name, data, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
+      devList();
+      devAdopt(s, name);
+      hud(true);
+      renderInsp();
+    } catch (err) {
+      devNote('That file is not a save.');
+    }
+  });
+  $('devName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.stopPropagation();
+      devSave(e.target.value);
+    }
+  });
+  // the single snapshot from before joins the list once
+  try {
+    const old = store && store.getItem(DEV_SNAP);
+    if (old) {
+      const s = S.deserialize(old);
+      if (s) devPut('Snapshot', old, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
+      store.removeItem(DEV_SNAP);
+    }
+  } catch (err) {
+    /* it is only a snapshot */
+  }
+  devList();
   // The panel sits in the bottom-right corner, so its grip is the top-left one: drag it out to make the panel bigger.
   // The text grows with it, and the size is remembered.
   {
@@ -7945,28 +8068,11 @@
       const why = S.devEvent(st, $('devEvent').value);
       drainEvents();
       devNote(why || `${S.EVENTS[$('devEvent').value].name}.`);
-    } else if (a === 'snap') {
-      try {
-        store.setItem(DEV_SNAP, S.serialize(st));
-        devNote(`Snapshot taken at ${fmtT(st.t)}.`);
-      } catch (err) {
-        devNote('Could not save the snapshot.');
-      }
-    } else if (a === 'restore') {
-      let s = null;
-      try {
-        s = S.deserialize(store.getItem(DEV_SNAP));
-      } catch (err) {
-        s = null;
-      }
-      if (!s) return devNote('No snapshot yet.');
-      st = s;
-      seed = st.seed;
-      sel = null;
-      buildWorld();
-      S.devMode(st, $('devPanel').querySelector('[data-dev="free"]').checked);
-      devNote(`Back to ${fmtT(st.t)}.`);
-    }
+    } else if (a === 'save') devSave($('devName').value);
+    else if (a === 'load') devLoad(b.dataset.id);
+    else if (a === 'export') devExport(b.dataset.id);
+    else if (a === 'del') devDelete(b.dataset.id);
+    else if (a === 'import') $('devFile').click();
     hud(true);
     renderInsp();
   });
