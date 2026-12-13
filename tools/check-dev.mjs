@@ -42,6 +42,21 @@ export default async function (p, expect) {
     return { all: Object.keys(S.TECH).every(id => st.tech[id]), timber: st.res.timber, run: !!st.devRun };
   });
   expect(after.all && after.timber > 0 && after.run, `dev: unlock and fill work, and the run is marked (${JSON.stringify(after)})`);
+  // stores always full: empty them, let the game run, and they are back
+  await p.check('[data-dev="full"]');
+  await p.evaluate(() => {
+    const { st } = window.__tidefall;
+    st.res.food = 0;
+    st.res.timber = 0;
+  });
+  await p.click('#pauseBtn').catch(() => {});
+  await p.evaluate(() => window.__tidefall.S.tick(window.__tidefall.st, 0.25));
+  const kept = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    return { food: st.res.food, cap: S.capOf(st, 'food'), timber: st.res.timber };
+  });
+  expect(kept.food >= kept.cap - 1 && kept.timber > 0, `dev: stores always full keeps them topped up (${JSON.stringify(kept)})`);
+  await p.uncheck('[data-dev="full"]');
   await p.selectOption('#devEvent', 'traders');
   await p.click('[data-dev="event"]');
   const ev = await p.evaluate(() => {

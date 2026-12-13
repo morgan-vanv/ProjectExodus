@@ -6420,7 +6420,12 @@
   }
 
   // ---------- one step of the world ----------
+  // Dev mode can keep every store full: it is topped up after each step, so nothing ever runs down.
   function tick(st, dt) {
+    step(st, dt);
+    if (st.dev && st.dev.full) devFill(st);
+  }
+  function step(st, dt) {
     if (st.over || !st.landed) return; // nothing moves until something is built
     st.t += dt;
     noteScore(st);

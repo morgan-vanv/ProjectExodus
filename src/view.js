@@ -3764,9 +3764,9 @@
   }
   // the dev panel follows the run: a saved run in dev mode comes back with it on
   function devSync() {
-    const on = !!(st.dev && st.dev.free);
     $('devPanel').classList.toggle('show', !!st.dev);
-    $('devPanel').querySelector('[data-dev="free"]').checked = on;
+    $('devPanel').querySelector('[data-dev="free"]').checked = !!(st.dev && st.dev.free);
+    $('devPanel').querySelector('[data-dev="full"]').checked = !!(st.dev && st.dev.full);
   }
   function loadGame() {
     const raw = store && store.getItem(SAVE_KEY),
@@ -7851,6 +7851,7 @@
     S.devMode(st, on);
     $('devPanel').classList.toggle('show', on);
     $('devPanel').querySelector('[data-dev="free"]').checked = on;
+    $('devPanel').querySelector('[data-dev="full"]').checked = false;
     toast(on ? 'Dev mode on. This run no longer counts as a score.' : 'Dev mode off.');
     hud(true);
     renderInsp();
@@ -7895,7 +7896,7 @@
     seed = st.seed;
     sel = null;
     buildWorld();
-    S.devMode(st, $('devPanel').querySelector('[data-dev="free"]').checked);
+    devFlags();
     devNote(`Loaded “${name}” at ${fmtT(st.t)}.`);
   }
   function devLoad(id) {
@@ -8076,13 +8077,21 @@
     hud(true);
     renderInsp();
   });
-  $('devPanel')
-    .querySelector('[data-dev="free"]')
-    .addEventListener('change', e => {
-      st.dev = { free: e.target.checked };
-      hud(true);
-      renderInsp();
-    });
+  // the run takes the panel's switches: free build, and stores kept full
+  function devFlags() {
+    st.dev = {
+      free: $('devPanel').querySelector('[data-dev="free"]').checked,
+      full: $('devPanel').querySelector('[data-dev="full"]').checked,
+    };
+    st.devRun = true;
+    if (st.dev.full) S.devFill(st);
+  }
+  $('devPanel').addEventListener('change', e => {
+    if (!e.target.matches('input[type=checkbox]')) return;
+    devFlags();
+    hud(true);
+    renderInsp();
+  });
   addEventListener('keydown', e => {
     if (e.target.matches && e.target.matches('input, select')) {
       if (e.key === 'Enter') e.target.blur();
