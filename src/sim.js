@@ -920,7 +920,7 @@
   // Each project costs knowledge and some of what the era before it makes.
   // Research is laid out like a map: `era` is the column, `side` the lane, `row` the place within the lane.
   // Every prerequisite sits in an earlier column. Goods costs do the rest of the gating, so few projects need two parents.
-  // What a project changes besides what it unlocks, said once: `gives` is a list of [figure, what it applies to], and `now`
+  // What a project changes besides what it unlocks, said once: `gives` is a list of [what you get, the detail]: a figure where there is one, otherwise the name of the thing gained, and `now`
   // works the same change out for the colony as it stands. The research panel shows both.
   const sitesOf = (st, ...types) => st.bld.filter(b => !types.length || types.includes(b.type));
   const howMany = (k, one, many) => `${k} ${k === 1 ? one : many || one + 's'}`;
@@ -978,7 +978,7 @@
       pre: [],
       cost: { know: 20, timber: 40 },
       time: 8,
-      gives: [['Shows', 'the ore veins and coal seams under the hills']],
+      gives: [['Ore veins and coal seams', 'shown under the hills']],
       blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal pit.',
     },
     boats: {
@@ -1085,7 +1085,7 @@
       pre: ['steam', 'smelting'],
       cost: { know: 100, steel: 20 },
       time: 16,
-      gives: [['Shows', 'the oil under the land']],
+      gives: [['Oil', 'shown under the land']],
       blurb: 'Finds the oil under the land, and unlocks the oil well and the refinery.',
     },
     earthworks: {
@@ -1127,8 +1127,8 @@
       cost: { know: 100, food: 60 },
       time: 16,
       gives: [
-        ['Sooner', 'children arrive, when there is room and food'],
-        ['No loss', 'for a crew working on ground its own site fouls'],
+        ['Faster births', 'children arrive sooner when there is room and food'],
+        ['Hardy crews', 'a crew works as well on ground its own site fouls'],
       ],
       blurb:
         'Children arrive sooner when there is room and food, and the crew of a site that fouls its own ground no longer works the worse for it.',
@@ -1151,7 +1151,7 @@
       pre: ['substations'],
       cost: { know: 300, elec: 30 },
       time: 26,
-      gives: [['Peaks', 'can be cut down, not only hills']],
+      gives: [['Peak cutting', 'peaks can be cut down, not only hills']],
       blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.',
     },
     offshore: {
@@ -1162,7 +1162,7 @@
       pre: ['oilpower', 'electronics'],
       cost: { know: 180, elec: 15, steel: 20 },
       time: 20,
-      gives: [['Shows', 'the oil under the sea bed']],
+      gives: [['Sea-bed oil', 'shown under the open water']],
       blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
     },
     propulsion: {
@@ -1183,7 +1183,7 @@
       pre: ['substations'],
       cost: { know: 180, elec: 10 },
       time: 20,
-      gives: [['Shows', 'the helium under the peaks']],
+      gives: [['Helium', 'shown under the peaks']],
       blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.',
     },
     lifesupport: {
@@ -1234,7 +1234,7 @@
       pre: ['climate', 'cryo'],
       cost: { know: 450, propellant: 20 },
       time: 32,
-      gives: [['5 min', 'the warming held still, each time you burn propellant']],
+      gives: [['Cloud seeding', 'burn propellant to hold the warming still for five minutes']],
       blurb: 'Burn propellant to hold the warming still for five minutes. The same propellant the ship needs.',
     },
     sawmills: {
@@ -1275,7 +1275,7 @@
       pre: ['automation', 'fission'],
       cost: { know: 450, steel: 150, elec: 100 },
       time: 32,
-      gives: [['Hub', 'a warehouse upgrade: two tiles of reach, and spare power becomes output']],
+      gives: [['Logistics hub', 'a warehouse upgrade: two tiles of reach, and spare power becomes output']],
       blurb:
         'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
     },
@@ -1343,7 +1343,7 @@
       pre: ['survey', 'substations'],
       cost: { know: 300, elec: 80, steel: 80 },
       time: 26,
-      gives: [['Shows', 'the uranium under the peaks']],
+      gives: [['Uranium', 'shown under the peaks']],
       blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
     },
     greenhouses: {
@@ -1437,7 +1437,7 @@
       cost: { know: 300, steel: 150 },
       time: 26,
       gives: [
-        ['Any distance', 'people ride a line of track'],
+        ['Long-distance travel', 'people ride a line of track any distance'],
         ['Terminus', 'a station upgrade: three tiles of range, and its habitats hold double'],
       ],
       now: st => {
@@ -1455,7 +1455,7 @@
       pre: ['hsr', 'automation'],
       cost: { know: 450, elec: 150, steel: 60 },
       time: 32,
-      gives: [['Anywhere', 'every site counts every home on the island as beside it']],
+      gives: [['Island-wide commute', 'every site counts every home on the island as beside it']],
       now: st => `Your ${Math.floor(st.pop)} people could work at any site.`,
       blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
     },
@@ -1498,7 +1498,7 @@
       pre: ['fission'],
       cost: { know: 450, elec: 40, steel: 40 },
       time: 32,
-      gives: [['Everywhere', 'power reaches every site on the island']],
+      gives: [['Island-wide power', 'it reaches every site, not only those beside a source']],
       blurb: 'Power reaches every site on the island, not only the ones beside a source.',
     },
     cryo: {
@@ -1521,7 +1521,7 @@
       time: 12,
       gives: [
         ['2 tiles', 'people will walk to work, not one'],
-        ['Mood', 'every idle colonist lifts it a little'],
+        ['Better mood', 'every idle colonist lifts it a little'],
       ],
       blurb:
         'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub: crews beside it work better and homes beside it are happier. People will walk two tiles to work, not one.',
@@ -1534,7 +1534,7 @@
       pre: ['medicine', 'waterworks'],
       cost: { know: 180, stone: 60 },
       time: 20,
-      gives: [['No loss', 'of rooms to foul ground or to industry next door']],
+      gives: [['Clean homes', 'habitats keep their rooms on foul ground and beside industry']],
       blurb: 'Habitats no longer lose rooms to foul ground or to industry next door.',
     },
     guilds: {
@@ -1576,7 +1576,7 @@
       time: 20,
       gives: [
         ['+50%', 'cooling from every forest'],
-        ['10 min', 'ahead: the gauge shows where the warming is going'],
+        ['Forecast', 'the gauge shows the warming ten minutes ahead'],
       ],
       now: st => {
         let f = 0;

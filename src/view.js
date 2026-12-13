@@ -6500,7 +6500,7 @@
     if (kf === 'herd' || kf === 'shoal')
       return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
-      return `<p class="dim">${Math.round(t.ore)} ore in the ground${kf === 'vein' ? ', and the only kind electronics can use' : ''}.</p>`;
+      return `<p class="dim">Ore that a mine can dig for as long as it stands${kf === 'vein' ? ': richer here, and the only kind electronics can use' : ''}.</p>`;
     return '';
   }
   function takeRow(t) {
@@ -6721,7 +6721,7 @@
         kf === 'herd'
           ? 'A pasture here keeps them for milk and wool.'
           : kf === 'vein'
-            ? 'A mine here cuts 60% more ore, and the vein lasts five times as long as plain hill.'
+            ? 'A mine here cuts 60% more ore, and it does not run out.'
             : kf === 'helium'
               ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
               : kf === 'coal'
@@ -7241,7 +7241,9 @@
               `<div class="get"><svg viewBox="0 0 24 24"><path d="${ICON.pad}"/></svg><b>${COMPONENTS[c].name}</b><span>A part of the ship, built at the launch pad.</span></div>`,
           )
           .join('') +
-        (t.gives || []).map(([fig, text]) => `<div class="get fx"><b>${fig}</b><span>${text}</span></div>`).join('');
+        (t.gives || [])
+          .map(([fig, text]) => `<div class="get fx${/^[\d×+−½]/.test(fig) ? '' : ' word'}"><b>${fig}</b><span>${text}</span></div>`)
+          .join('');
     const sig = k + kind + costs + state.join() + now;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
