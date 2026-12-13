@@ -2230,6 +2230,49 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
   {
+    // living ground dies of pollution: a meadow withers to bare ground, comes back if it is cleaned in time, and once
+    // bare grows nothing until it is watered or planted back, which scarred ground never is
+    const g = S.create(5);
+    for (const k of Object.keys(g.res)) g.res[k] = 3000;
+    for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+    const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.flooded,
+      m = g.list.find(t => free(t) && S.canPlace(g, 'farm', t).ok),
+      other = g.list.find(t => free(t) && t !== m && !S.nbrs(g, m).includes(t));
+    const farm = S.place(g, 'farm', m),
+      run = (t, poll, secs) => {
+        for (let i = 0; i < secs; i++) {
+          t.poll = poll;
+          S.tick(g, 1);
+        }
+      };
+    run(other, 0.7, 60); // below the level that scars
+    check(
+      other.terrain === 'meadow' && other.wither > 0.3 && S.withering(other) && S.witherIn(other) > 100,
+      'wither: polluted meadow is on its way, and says how long it has',
+    );
+    run(other, 0, 90);
+    check(other.terrain === 'meadow' && other.wither === 0, 'wither: cleaned in time, it comes back');
+    run(m, 0.7, S.WITHER.takes.meadow + 2);
+    check(m.terrain === 'barren' && g.stats.lost >= 1, 'wither: left polluted, a meadow turns to bare ground');
+    check(S.effect(g, 'farm', m, farm.level).val === 0, 'wither: a farm on ground that has died grows nothing');
+    run(other, 0.7, S.WITHER.takes.meadow + 2);
+    check(
+      other.terrain === 'barren' && !S.canPlace(g, 'farm', other).ok && /bare ground/.test(S.canPlace(g, 'farm', other).why),
+      'wither: nothing that grows can be placed on bare ground',
+    );
+    check(S.canPlace(g, 'smelter', other).ok, 'wither: industry still stands on bare ground');
+    other.poll = 0.7;
+    check(/too polluted/.test(S.canWork(g, 'plant', other).why || ''), 'wither: polluted bare ground will not take a planting');
+    other.poll = 0;
+    other.scar = false;
+    check(S.canWork(g, 'plant', other).ok, 'wither: clean bare ground can be planted back');
+    other.scar = true;
+    check(
+      /Scarred/.test(S.canWork(g, 'plant', other).why || '') && /Scarred/.test(S.canWork(g, 'irrigate', other).why || ''),
+      'wither: scarred bare ground is for good',
+    );
+  }
+  {
     // what storage is for: a landmark costs more of something than a colony with one storehouse can hold, everyday sites
     // and the whole ship path do not, and the black hole at the end takes the limit away
     const one = REAL_CAP.steel + S.STORE_BY[0], // the tests themselves run with roomier stores

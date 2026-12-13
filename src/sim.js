@@ -2976,6 +2976,7 @@
           burn: 0,
           stand: 0,
           soil: 1,
+          wither: 0, // how far living ground has gone toward bare, 0 to 1
           stock: 0,
           ore: 0,
           poll: 0,
@@ -3162,6 +3163,14 @@
   // A working site fouls the ground around it out to a fixed range, strongest on its own tile. Ground rises toward what its sources lay on it and never falls on its own:
   // only forest and marsh beside it soak it up, and ground fouled past the scar line will not come back that way at all.
   // Fresh water carries what falls in it downstream to the sea. The sea spreads it, and thins it into one level for the whole ocean, which comes back only while it is low.
+  // Living ground dies of pollution. Above `at`, a meadow or a marsh withers toward bare ground over `takes` seconds, and
+  // recovers at the same pace once it is cleaner. Forest has its own road there: its stand thins (see tickLand).
+  // Bare ground grows nothing; it can be watered or planted back unless it is scarred, which is for good.
+  const WITHER = { at: 0.6, takes: { meadow: 180, marsh: 300 } };
+  const SOIL_SITES = ['farm', 'pasture', 'plantation', 'grove']; // the sites that grow something out of the ground
+  const withering = t => !t.flooded && WITHER.takes[t.terrain] && t.poll > WITHER.at;
+  // seconds until it turns bare at this rate, or 0 if it is not on the way
+  const witherIn = t => (withering(t) ? (1 - (t.wither || 0)) * WITHER.takes[t.terrain] : 0);
   const POLLUTE = {
     rise: 0.03, // how fast ground climbs toward what is laid on it, a second
     half: 1.5, // how far out, in tiles, a plume has fallen to half its strength
@@ -3447,10 +3456,6 @@
         mult *= 0.8;
         pips.push({ good: true, text: 'terraced: a fifth less, but the soil never wears out' });
       }
-      if (tile.terrain === 'barren') {
-        mult *= 0.5;
-        pips.push({ good: false, text: 'half yield on parched ground' });
-      }
       if (tile.soil < 0.85) {
         mult *= 0.4 + 0.6 * tile.soil;
         pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% worn-out soil` });
@@ -3560,6 +3565,7 @@
       const ind = ns.filter(n => n && n.b && INDUSTRY.includes(n.b.type));
       const clean = has(st, 'sanitation'),
         foul = !clean && tile.poll > 0.3 ? 1 : 0,
+        bare = tile.terrain === 'barren' ? 1 : 0,
         village = tier ? 1 : 0;
       // homes beside it count in full, as do homes a station joins to it; homes joined only by a storehouse count for half
       const habW = hab.reduce((a, n) => a + (via.has(n) && via.get(n).b && via.get(n).b.type === 'storehouse' ? STN.store : wOf(n)), 0),
@@ -3569,7 +3575,7 @@
         byStop = stop ? (STN.rooms[stnTier(stop) - 1] - 1) * plain : 0;
       val = Math.round(
         LEVELUP[level - 1] *
-          Math.max(1, Math.round(plain + (fw.length ? 1 : 0) + 0.5 * near + village + byStop - (clean ? 0 : ind.length) - foul)),
+          Math.max(1, Math.round(plain + (fw.length ? 1 : 0) + 0.5 * near + village + byStop - (clean ? 0 : ind.length) - foul - bare)),
       );
       if (level > 1) pips.push({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the room of level 1` });
       if (fw.length) {
@@ -3600,6 +3606,7 @@
         for (const n of ind) links.push({ i: n.i, good: false });
       }
       if (foul) pips.push({ good: false, text: '−1 room a level on polluted ground' });
+      if (bare) pips.push({ good: false, text: '−1 room a level on bare ground' });
       clubPips();
       return { val, pips, links, potential: val };
     } else if (type === 'wheel') {
@@ -4060,6 +4067,15 @@
           text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}`,
         });
     }
+    if (SOIL_SITES.includes(type) && tile.terrain === 'barren') {
+      val = 0; // the ground under it has died
+      pips.push({
+        good: false,
+        text: tile.scar
+          ? 'the ground is scarred: nothing will grow here again'
+          : 'bare ground: nothing grows until it is watered or planted back',
+      });
+    }
     const total = val * mult * hubX * clubX * (producer ? BASE : 1);
     return {
       val: unplugged ? 0 : total,
@@ -4200,6 +4216,11 @@
     if (type === 'bore') {
       if (kf !== 'helium') return { ok: false, why: 'Needs a helium pocket under a peak' };
     }
+    if (SOIL_SITES.includes(type) && tile.terrain === 'barren')
+      return {
+        ok: false,
+        why: tile.scar ? 'Nothing will grow here again: the ground is scarred' : 'Nothing grows on bare ground. Water it or plant it first',
+      };
     if (type === 'pit' && kf !== 'coal') return { ok: false, why: NO_DEPOSIT };
     if (type === 'mine' && kf !== 'vein') return { ok: false, why: NO_DEPOSIT };
     if (type === 'pasture') {
@@ -4589,6 +4610,10 @@
     if (t.terrain === 'lake') return no('Open water');
     const open = t.terrain === 'meadow' || t.terrain === 'barren',
       kf = knownFeat(st, t);
+    if ((id === 'plant' || id === 'irrigate') && t.terrain === 'barren') {
+      if (t.scar) return no('Scarred ground will not come back');
+      if (t.poll > WITHER.at) return no('Still too polluted: nothing would take');
+    }
     if (id === 'plant') {
       if (t.b || t.sapling || t.river || kf || !open) return no(open ? 'Not here' : 'Needs open ground');
     } else if (id === 'marsh') {
@@ -5464,10 +5489,26 @@
           if (t.stand <= 0) {
             t.stand = 0;
             t.terrain = 'barren';
+            st.stats.lost = (st.stats.lost || 0) + 1;
             st.events.push({ type: 'dieback', tile: t });
           }
         } else if (!t.worked && t.burn <= 0 && t.stand < 1)
           t.stand = Math.min(1, t.stand + GROW * (t.stand < SAPLING ? 0.5 : 1) * (1 - t.poll) * dt); // saplings are slow to take
+      }
+      if (WITHER.takes[t.terrain] && !t.flooded) {
+        const step = dt / WITHER.takes[t.terrain];
+        if (t.poll > WITHER.at) {
+          t.wither = (t.wither || 0) + step;
+          if (t.wither >= 1) {
+            const was = t.terrain;
+            t.terrain = 'barren';
+            t.wither = 0;
+            t.marsh = 0;
+            t.settle = 0;
+            st.stats.lost = (st.stats.lost || 0) + 1;
+            st.events.push({ type: 'withered', tile: t, was });
+          }
+        } else if (t.wither > 0) t.wither = Math.max(0, t.wither - step);
       }
       if (t.terrain === 'marsh' && !t.flooded) {
         if (t.settle > 0) {
@@ -6828,6 +6869,10 @@
     CATALYST,
     OIL,
     plumeOf,
+    WITHER,
+    SOIL_SITES,
+    withering,
+    witherIn,
     siteFor,
     MINE_ORE,
     START_VEINS,

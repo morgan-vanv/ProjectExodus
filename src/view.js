@@ -754,9 +754,11 @@
   // Which painted top a tile wears. The sea floor goes by how far it is from land, and a pond has the same bed as the shallows.
   // A pond that touches another pond is part of a lake: open water from edge to edge. One on its own is a round pool.
   const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
+  const WILT = ['meadow', 'wilt1', 'wilt2']; // a meadow's ground as it withers: thirds of the way to bare
   function groundKind(t) {
     if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
     if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
+    if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
   // Which edges of a tile are shore: low ground beside the sea, or ground level with a lake or a marsh. Cliffs have none.
@@ -4230,6 +4232,11 @@
       } else if (e.type === 'felled') {
         decorate(e.tile);
         logLine('A forest is cut to the last tree.');
+      } else if (e.type === 'withered') {
+        decorate(e.tile);
+        for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their edges with it
+        pulse(e.tile, 0xc0a56f);
+        note(`A ${e.was} dies under pollution. Bare ground now: nothing grows on it.`, 'bad');
       } else if (e.type === 'dieback') {
         decorate(e.tile);
         note('A forest dies in polluted air.', 'bad');
@@ -5342,12 +5349,15 @@
         decorate(t);
       }
     // forests thin and thicken, and marshes grow in
-    for (const t of st.list)
-      if (!t.flooded && ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t)))) {
+    for (const t of st.list) {
+      if (t.flooded) continue;
+      if (t.terrain === 'meadow' && t.v.kind !== groundKind(t)) decorate(t); // a meadow yellowing, or coming back
+      if ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t))) {
         const was = t.v.spills;
         decorate(t);
         if (was !== t.v.spills) for (const n of S.nbrs(st, t)) if (n && n.v && n.terrain === 'meadow') decorate(n); // its edge of the open ground beside it
       }
+    }
     milestones();
     if (tool) refreshOverlay();
     // what needs attention
@@ -5362,6 +5372,15 @@
         `The world is past its first tipping point. The ship is ${Math.round(S.readiness(st) * 100)}% built: see The ship for the next step.`,
         '',
       ]);
+    {
+      const dying = st.list.filter(S.withering);
+      if (dying.length)
+        al.push([
+          'warn',
+          `${dying.length} tile${dying.length > 1 ? 's' : ''} of living ground ${dying.length > 1 ? 'are' : 'is'} dying of pollution: the first turns bare in ${fmtT(Math.min(...dying.map(S.witherIn)))}.`,
+          't' + dying.sort((a, b) => S.witherIn(a) - S.witherIn(b))[0].i,
+        ]);
+    }
     if (st.pop > st.house) al.push(['warn', `${Math.ceil(st.pop - st.house)} more people than rooms. Crowding makes them unhappy.`, 'kT']);
     if (st.mood < 0.3)
       al.push(['', st.mood < 0.2 ? 'People are miserable, and some are leaving.' : 'People are unhappy. Work is slow.', 'c']);
@@ -6616,6 +6635,15 @@
       h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and pollutes what is under it.</p>`;
     if (t.poll > 0.08)
       h += `<p class="bad">${t.flooded || t.terrain === 'sea' ? 'Polluted water' : 'Polluted ground'}: ${Math.round(t.poll * 100)}%. ${t.flooded || t.terrain === 'sea' ? (t.poll - (st.ocean || 0) > 0.03 ? 'It spreads through the water around it and thins into the whole ocean. It thins the shoals.' : 'This is the level of the whole ocean now. It thins every shoal.') : t.river || t.terrain === 'lake' ? 'Fresh water carries it downstream to the sea.' : t.waste ? 'A meltdown. This ground is lost.' : t.scar ? 'Scarred, which is ground polluted past full recovery: forest and marsh beside it can bring it part of the way back, and no further.' : 'It stays until forest or marsh beside it soaks it up.'}</p>`;
+    if (S.withering(t))
+      h += `<p class="bad">Dying: at this rate it turns to bare ground in about ${fmtT(S.witherIn(t))}. Clear the pollution to save it.</p>`;
+    else if (t.wither > 0.02 && !t.flooded) h += '<p class="good">Recovering: the pollution has eased and the ground is coming back.</p>';
+    if (t.terrain === 'barren' && !t.flooded)
+      h += `<p class="${t.scar ? 'bad' : 'dim'}">${
+        t.scar
+          ? 'Bare and scarred. Nothing will grow here again, and it cannot be watered or planted back. Industry can still stand on it.'
+          : 'Bare ground. Nothing grows on it and homes here hold fewer. Once it is clean it can be watered (Irrigate) or planted back.'
+      }</p>`;
     if (t.terrain === 'marsh' && !t.flooded)
       h +=
         t.settle > 0
@@ -7942,6 +7970,7 @@
       ['The sea stood at', `level ${st.sea.toFixed(1)} of 8`],
       ['Forest standing', `${forests} of ${s.startForests} tiles`],
       ['Used up for good', `${s.consumed} forests, herds and shoals`],
+      ['Ground lost to pollution', `${s.lost || 0} tile${s.lost === 1 ? '' : 's'}`],
       [
         'Lives lost',
         `${rt.deaths}` +

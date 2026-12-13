@@ -127,6 +127,8 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - **Events** scale with the colony. Each is a trade, a windfall or a blow, with costed options. A notice says which research it is waiting on (`needs(st, tech)`), and one about a place can be clicked to go there.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
 
+**Pollution changes what a tile is.** Living ground has one way down, to bare ground (`barren`). Forest thins and dies above 50% pollution, as before. A meadow above 60% withers to bare over three minutes, a marsh over five (`WITHER`), and comes back at the same pace if it is cleaned in time; the tile panel says how long it has and an alert counts the tiles that are dying. Bare ground grows nothing: no farm, pasture, plantation or grove can be placed on it, one already there makes nothing, and a habitat on it has one room fewer a level. Industry can still stand on it, which is a reason to keep dirty sites on ground already lost. Clean bare ground can be watered or planted back; scarred bare ground (pollution past 80%) never can, so scarring is now something you can see. The end summary counts ground lost to pollution.
+
 ## Rivers
 
 `RIVER` in `src/sim.js`.

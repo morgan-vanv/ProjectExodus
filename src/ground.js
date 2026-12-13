@@ -143,6 +143,31 @@ const Ground = (() => {
         B.stones(4, 2.5, 4.5, '#6b8a4c', '#a9a48c', '#c9c5ae');
       },
     },
+    // a meadow dying of pollution: the same grass, yellowing, then mostly straw with the earth showing
+    wilt1: {
+      top: 0x9aa65a,
+      soil: 0x7b5f41,
+      lip: '#8a9750',
+      paint(g, B) {
+        B.patches(12, 22, 52, ['#a3b064', '#8e9c52', '#9dab5c'], 0.6);
+        B.patches(8, 10, 22, ['#b9ae66', '#c2b36c'], 0.5); // straw
+        B.tufts(60, '#869148', 6, 2);
+        B.tufts(20, '#b3b56c', 5, 1.6);
+        B.stones(4, 2.5, 4.5, '#7c8a4c', '#a9a48c', '#c9c5ae');
+      },
+    },
+    wilt2: {
+      top: 0xb0a665,
+      soil: 0x8a704a,
+      lip: '#9c9156',
+      paint(g, B) {
+        B.patches(12, 22, 52, ['#b8ad6c', '#a59a5a', '#b2a764'], 0.6);
+        B.patches(7, 10, 24, ['#c6aa72', '#b39862'], 0.55); // bare earth coming through
+        B.tufts(34, '#9a9550', 5, 2);
+        for (let i = 0; i < 10; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 11, 3, '#9d8352', 1.4, 1.6, 0.6); // the first cracks
+        B.stones(4, 2.5, 4.5, '#8a8450', '#a9a48c', '#c9c5ae');
+      },
+    },
     forest: {
       top: 0x557f49,
       soil: 0x64503a,
