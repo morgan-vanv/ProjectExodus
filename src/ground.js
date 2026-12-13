@@ -194,11 +194,11 @@ const Ground = (() => {
       },
     },
     peak: {
-      top: 0x8b8a91,
-      soil: 0x77767d,
-      lip: '#7b7a82',
+      top: 0x8e7f84,
+      soil: 0x75686c,
+      lip: '#7d7078',
       paint(g, B) {
-        B.patches(12, 20, 46, ['#98979e', '#7d7c84', '#919097'], 0.7, 6);
+        B.patches(12, 20, 46, ['#9a8b8c', '#80737a', '#93858a'], 0.7, 6);
         for (let i = 0; i < 12; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 16, 5, '#6a6971', 1.8, 1.1, 0.8);
         B.stones(16, 3, 8, '#66656d', '#8f8e96', '#b3b2b8');
         B.patches(4, 8, 18, ['#eeeef0'], 0.8, 7); // old snow

@@ -751,10 +751,9 @@
     return pts;
   }
   // A ribbon along a curve. `across` is its cross-section: points [how far to the side, how high], joined in order, so
-  // two points make a flat strip and more make a bank or a rail. `tint` gives each strip of the section its colour, and
-  // `taper` is how many steps a path that begins in this tile takes to open out to its full width.
+  // two points make a flat strip and more make a bank or a rail. `tint` gives each strip of the section its colour.
   // The ribbon's texture runs along it: v counts distance from the start, u goes across.
-  function pathRibbon(pts, across, tint, taper) {
+  function pathRibbon(pts, across, tint) {
     const pos = [],
       uv = [],
       col = [],
@@ -773,12 +772,7 @@
     for (let i = 1; i < n; i++) at.push((run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)));
     for (let i = 0; i < n - 1; i++)
       for (let k = 0; k < across.length - 1; k++) {
-        const wide = ii => (taper ? Math.min(1, 0.12 + ii / taper) : 1), // a path that starts here opens out from a point
-          corner = (ii, kk) => [
-            pts[ii].x + side[ii].x * across[kk][0] * wide(ii),
-            across[kk][1],
-            pts[ii].z + side[ii].z * across[kk][0] * wide(ii),
-          ],
+        const corner = (ii, kk) => [pts[ii].x + side[ii].x * across[kk][0], across[kk][1], pts[ii].z + side[ii].z * across[kk][0]],
           quad = [
             [i, k],
             [i + 1, k + 1],
@@ -816,6 +810,19 @@
       tint: [0x7c9a55, 0x6d5f47, 0x5d5140, RIVER_BED, 0x5d5140, 0x6d5f47, 0x7c9a55],
     };
   })();
+  // A spring's pool: how wide, how far back from the middle of the tile it sits, where its mouth is, and its bank
+  // (from the grass outside to the water's edge).
+  const SPRING = {
+    r: 0.36,
+    back: 0.14,
+    mouth: 0.02,
+    bank: [
+      [-0.25, 0],
+      [-0.13, 0.085],
+      [-0.02, 0.085],
+      [0, 0.012],
+    ],
+  };
   const RIVER_WATER = [
     [-RIVER_W / 2, 0.04],
     [RIVER_W / 2, 0.04],
@@ -955,6 +962,142 @@
     g.rotateY(p2);
     return g;
   }
+  // ---- mountains ----
+  // Peaks are pieces of one range, not hills standing side by side. Each peak tile is a few large flat faces, and it
+  // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
+  // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
+  // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
+  const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
+    SUN = { x: 0.81, z: 0.59 }, // where the light comes from, along the ground
+    RANGE = {
+      tall: 1.2, // a summit above its tile
+      saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
+      knot: 0.4, // a corner where three peaks meet
+      snow: 0.7, // above this share of the summit, a face is snow
+      rockLit: [0xbf9d7c, 0xa98669], // faces toward the light: warm, like the hills below
+      rockMid: [0x8e7f84, 0x7a717d],
+      rockDark: [0x5a6388, 0x474e72], // faces away from it: cool
+      snowLit: 0xffffff,
+      snowDark: 0xcfdcf0,
+    };
+  const isPeak = n => !!n && n.terrain === 'peak' && !n.b && !n.flooded;
+  // a number from 0 to 1 that depends only on a place in the world
+  const placeHash = (x, z, n) => {
+    const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  function range(d, t) {
+    const near = S.nbrs(st, t),
+      some = near.find(Boolean),
+      D = Math.hypot(some.x - t.x, some.z - t.z),
+      turn = Math.atan2(some.z - t.z, some.x - t.x),
+      top = topY(t),
+      tall = RANGE.tall + (t.elev - 7) * 0.4,
+      // the six ways out of the tile, and the tile (if any) that lies each way
+      ways = Array.from({ length: 6 }, (_, k) => {
+        const a = turn + (k * Math.PI) / 3,
+          x = Math.cos(a) * D,
+          z = Math.sin(a) * D;
+        return { x, z, n: near.find(n => n && Math.hypot(n.x - t.x - x, n.z - t.z - z) < 0.01) };
+      }),
+      // heights along the edge are measured from the higher of the tiles that share the point, so neither is left short
+      shared = (x, z, tiles, share, seed) => {
+        const base = Math.max(...tiles.map(topY));
+        return base - top + RANGE.tall * share * (0.75 + 0.5 * placeHash(t.x + x, t.z + z, seed));
+      },
+      P = [],
+      add = (x, y, z) => P.push([x, Math.max(0, y), z]) - 1;
+    // the summit: off centre, so no two peaks are the same
+    const C = add((hash(t, 11) - 0.5) * 0.3, tall * (0.9 + hash(t, 13) * 0.2), (hash(t, 12) - 0.5) * 0.3);
+    const mid = [],
+      corner = [],
+      inner = [],
+      outer = [];
+    for (let k = 0; k < 6; k++) {
+      const w = ways[k],
+        v = ways[(k + 1) % 6],
+        up = isPeak(w.n);
+      // the middle of the edge
+      mid.push(add(w.x / 2, up ? shared(w.x / 2, w.z / 2, [t, w.n], RANGE.saddle, 1) : 0, w.z / 2));
+      // the corner between this edge and the next: high only if every tile that meets there is a peak
+      const cx = (w.x + v.x) / 3,
+        cz = (w.z + v.z) / 3;
+      const knot = isPeak(w.n) && isPeak(v.n);
+      corner.push(add(cx, knot ? shared(cx, cz, [t, w.n, v.n], RANGE.knot, 2) : 0, cz));
+      // a buttress between the summit and that corner: it breaks the long slope into two faces
+      const q = 0.6 + hash(t, 60 + k) * 0.12,
+        lean = (hash(t, 70 + k) - 0.5) * 0.12;
+      outer.push(
+        add(
+          cx * q + cz * lean,
+          tall *
+            (knot
+              ? 0.5 + hash(t, 80 + k) * 0.14
+              : isPeak(w.n) || isPeak(v.n)
+                ? 0.34 + hash(t, 80 + k) * 0.16
+                : 0.2 + hash(t, 80 + k) * 0.2),
+          cz * q - cx * lean,
+        ),
+      );
+      // a shoulder part way out: on the ridge toward a peak, or on the open flank, where it is lower and rougher
+      const r = 0.24 + hash(t, 30 + k) * 0.08,
+        a = Math.atan2(w.z, w.x) + (hash(t, 40 + k) - 0.5) * 0.5;
+      inner.push(
+        add(Math.cos(a) * r * D, tall * (up ? 0.74 + hash(t, 50 + k) * 0.12 : 0.42 + hash(t, 50 + k) * 0.26), Math.sin(a) * r * D),
+      );
+    }
+    const pos = [],
+      col = [],
+      Cc = new THREE.Color(),
+      face = (i, j, k, n) => {
+        let [a, b, c] = [P[i], P[j], P[k]];
+        let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+          ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+          nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (ny < 0) {
+          [b, c] = [c, b]; // the face must look up
+          nx = -nx;
+          nz = -nz;
+        }
+        const L = Math.hypot(nx, ny, nz) || 1,
+          lit = (nx * SUN.x + nz * SUN.z) / L,
+          high = (a[1] + b[1] + c[1]) / 3 / tall,
+          pick = hash(t, 200 + n) < 0.5 ? 0 : 1,
+          snow = high > RANGE.snow + (hash(t, 220 + n) - 0.5) * 0.14 - Math.max(0, lit) * 0.08;
+        Cc.setHex(
+          snow
+            ? lit < -0.2
+              ? RANGE.snowDark
+              : RANGE.snowLit
+            : (lit > 0.25 ? RANGE.rockLit : lit > -0.25 ? RANGE.rockMid : RANGE.rockDark)[pick],
+        );
+        for (const p of [a, b, c]) {
+          pos.push(p[0], p[1], p[2]);
+          col.push(Cc.r, Cc.g, Cc.b);
+        }
+      };
+    for (let k = 0; k < 6; k++) {
+      const j = (k + 1) % 6;
+      face(C, inner[k], inner[j], k * 6);
+      face(inner[k], outer[k], inner[j], k * 6 + 1);
+      face(inner[k], mid[k], outer[k], k * 6 + 2);
+      face(mid[k], corner[k], outer[k], k * 6 + 3);
+      face(outer[k], corner[k], mid[j], k * 6 + 4);
+      face(outer[k], mid[j], inner[j], k * 6 + 5);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, RANGE_MAT);
+    m.castShadow = m.receiveShadow = true;
+    m.userData.baked = true;
+    d.add(m);
+  }
+  // A peak that is built on, or cleared again, stops or starts being part of the range: the peaks beside it are redrawn.
+  function rangeAround(t) {
+    if (t.terrain === 'peak') for (const n of S.nbrs(st, t)) if (n && n.v && n.terrain === 'peak') decorate(n);
+  }
   // How grown a marsh looks: four steps from new to mature, or -1 while a filled one is drying out. A tile is redrawn
   // when this changes.
   const marshQ = t => (t.settle > 0 ? -1 : Math.min(3, Math.floor(((t.marsh || 0) / S.MARSH_GROW) * 3)));
@@ -983,8 +1126,7 @@
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       else {
-        part(d, 'cone', 0x7d7b84, 0.82, 1.0 + (t.elev - 7) * 0.5, 0.82, 0, 0.5 + (t.elev - 7) * 0.25, 0);
-        part(d, 'cone', 0xf2f1ec, 0.36, 0.44, 0.36, 0, 0.8 + (t.elev - 7) * 0.5, 0);
+        range(d, t);
       }
       if (feat === 'helium')
         // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
@@ -1106,15 +1248,34 @@
         const MID = { x: 0, z: 0 };
         const grass = Ground.top(t.v.kind), // the bank slopes up out of whatever the tile is
           tint = RIVER_BANK.tint.map(c => (c === 0x7c9a55 ? grass : c));
-        const stretch = (pts, spring) => {
-          const bank = new THREE.Mesh(pathRibbon(pts, RIVER_BANK.across, tint, spring ? 4 : 0), PAINT);
+        // A spring: a round pool where water comes out of the ground, banked all round but for the mouth the stream
+        // leaves by. Any water that starts on a tile starts in one of these.
+        const spring = (cx, cz, toward) => {
+          const gap = Math.asin((RIVER_W / 2 + 0.02) / SPRING.r),
+            ring = [];
+          for (let i = 0; i <= 20; i++) {
+            const a = toward + gap + ((6.2832 - 2 * gap) * i) / 20;
+            ring.push({ x: cx + Math.cos(a) * SPRING.r, z: cz + Math.sin(a) * SPRING.r });
+          }
+          const bank = new THREE.Mesh(pathRibbon(ring, SPRING.bank, [tint[0], tint[1], tint[2]]), PAINT);
+          bank.castShadow = bank.receiveShadow = true;
+          bank.userData.baked = true;
+          d.add(bank);
+          loose('cyl', RIVER_BED, SPRING.r, 0.01, SPRING.r, cx, 0.012, cz);
+          const m = wm.clone();
+          m.map = waterOf('pond');
+          t.v.fresh.m.push(m);
+          loose('cyl', m, SPRING.r, 0.004, SPRING.r, cx, 0.041, cz).renderOrder = 1;
+        };
+        const stretch = pts => {
+          const bank = new THREE.Mesh(pathRibbon(pts, RIVER_BANK.across, tint), PAINT);
           bank.castShadow = bank.receiveShadow = true;
           bank.userData.baked = true; // its shape is its own: it is not welded with the rest, and is thrown away with the tile
           d.add(bank);
           const m = wm.clone();
           m.map = FLOW.in(); // the pattern runs from the start of the ribbon to its end: downstream
           t.v.fresh.m.push(m);
-          const water = new THREE.Mesh(pathRibbon(pts, RIVER_WATER, null, spring ? 4 : 0), m);
+          const water = new THREE.Mesh(pathRibbon(pts, RIVER_WATER), m);
           water.castShadow = false;
           water.renderOrder = 1;
           water.userData.baked = true;
@@ -1132,12 +1293,14 @@
           end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 };
         // the main stream: the first water in, to the way out. With no water coming in, it rises in the middle of the tile.
         const lead = ins.length ? edge(ins[0]) : null,
+          // with no water coming in, the stream leaves a spring: it starts at the pool's mouth
           main = lead
             ? pathCurve(lead, MID, MID, end(lead))
             : out
-              ? pathCurve({ x: -out.ux * 0.3, z: -out.uz * 0.3 }, MID, MID, out)
+              ? pathCurve({ x: out.ux * SPRING.mouth, z: out.uz * SPRING.mouth }, MID, { x: out.ux * 0.3, z: out.uz * 0.3 }, out)
               : null;
-        if (main) stretch(main, !lead); // with nothing coming in, this is where the river rises
+        if (main) stretch(main);
+        if (!lead && out) spring(-out.ux * SPRING.back, -out.uz * SPRING.back, Math.atan2(out.uz, out.ux)); // nothing comes in: the river rises here
         // every other stream in joins the main one a little way down it, coming alongside before it meets it
         const join = main ? main[Math.round(PATH_STEPS * 0.6)] : MID,
           before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID;
@@ -2544,6 +2707,7 @@
         const v = views.get(e.b.id);
         if (v) v.dying = 1;
         decorate(e.b.tile);
+        rangeAround(e.b.tile);
       } else if (e.type === 'death')
         note(
           e.cause === 'starved'
@@ -2615,6 +2779,7 @@
       } else if (e.type === 'built') {
         if (e.wood) floater(e.b.tile, `+${e.wood} timber from the forest`, 'good');
         decorate(e.b.tile);
+        rangeAround(e.b.tile);
         if (e.b.type === 'station' || e.b.type === 'storehouse') for (const n of S.nbrs(st, e.b.tile)) if (n && n.v && n.rail) decorate(n); // track turns to meet it
       } else if (e.type === 'silted') {
         reshape(e.tile);
