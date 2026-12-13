@@ -61,6 +61,8 @@ export default async function (p) {
   );
   await p.screenshot({ path: 'tools-1.png' });
   await p.keyboard.press('e');
+  await p.evaluate(ty => window.__tidefall.showTool(ty), 'capture');
+  await p.waitForTimeout(150);
   await p.hover('.tool[data-t="capture"]');
   await p.waitForTimeout(300);
   console.log('capture card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));

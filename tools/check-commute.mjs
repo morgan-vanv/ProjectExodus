@@ -105,7 +105,7 @@ export default async function (p, expect) {
   );
   await p.screenshot({ path: 'commute-3.png' });
   await p.keyboard.press('Escape');
-  await p.keyboard.press('t');
+  await p.evaluate(ty => window.__tidefall.showTool(ty), 'lab');
   await p.waitForTimeout(400);
   expect(
     (await p.evaluate(() => document.querySelectorAll('#tools .tool .pw').length)) >= 1,

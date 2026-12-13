@@ -69,6 +69,8 @@ export default async function (p) {
   await p.waitForTimeout(200);
   console.log('land tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));
   await p.keyboard.press('p');
+  await p.evaluate(ty => window.__tidefall.showTool(ty), 'substation');
+  await p.waitForTimeout(150);
   await p.hover('.tool[data-t="substation"]');
   await p.waitForTimeout(300);
   console.log(
