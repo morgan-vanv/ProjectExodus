@@ -629,6 +629,17 @@
         part(d, 'cone', 0x45994a, 0.14 * s, 0.28 * s, 0.14 * s, x, 0.16 + 0.56 * s, z).rotation.y = a + 1;
       }
     }
+    // where a forest has been thinned, the stumps of what stood there are left
+    t.v.most = Math.max(t.v.most || 0, g);
+    if (!sap && t.v.most - g > 0.1) {
+      const was = Math.round(4 + 7 * t.v.most);
+      for (let i = n; i < was; i++) {
+        const a = i * 2.4 + hash(t, i) * 0.9,
+          r = 0.1 + 0.66 * Math.sqrt((i + 0.5) / was);
+        part(d, 'cyl', 0x7a5a38, 0.05, 0.07, 0.05, Math.cos(a) * r, 0.035, Math.sin(a) * r);
+        part(d, 'cyl', 0xd8b98a, 0.045, 0.006, 0.045, Math.cos(a) * r, 0.073, Math.sin(a) * r);
+      }
+    }
     if (g > 0.5)
       for (let i = 0; i < 4; i++) {
         const a = hash(t, i + 80) * 6.28;
@@ -707,12 +718,14 @@
     }
   }
   // Which painted top a tile wears. The sea floor goes by how far it is from land, and a pond has the same bed as the shallows.
+  // A pond that touches another pond is part of a lake: open water from edge to edge. One on its own is a round pool.
+  const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
   function groundKind(t) {
     if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
-    if (t.terrain === 'lake') return 'sea1';
+    if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
     return t.terrain;
   }
-  // Which edges of a tile are shore: low ground beside the sea, or ground level with a pond or a marsh. Cliffs have none.
+  // Which edges of a tile are shore: low ground beside the sea, or ground level with a lake or a marsh. Cliffs have none.
   const SANDY = ['meadow', 'forest', 'barren', 'hill'];
   function shoreOf(t) {
     if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
@@ -721,7 +734,7 @@
     for (const n of S.nbrs(st, t)) {
       if (!n) continue;
       const sea = n.terrain === 'sea' || n.flooded,
-        still = (n.terrain === 'lake' || n.terrain === 'marsh') && !n.flooded; // a pond or a marsh
+        still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
       if ((sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3))
         out.push(+Math.atan2(n.x - t.x, n.z - t.z).toFixed(4));
     }
@@ -962,6 +975,64 @@
     g.rotateY(p2);
     return g;
   }
+  // ---- what a tile shows of the tile beside it ----
+  // Open ground beside a forest has a few of its saplings and bushes along that edge; beside a marsh, a few reeds.
+  const SPILLS = n => n.terrain === 'forest' && n.stand > 0.5; // a forest grown enough to seed the ground beside it
+  function spill(d, t) {
+    for (const n of S.nbrs(st, t)) {
+      if (!n || n.flooded) continue;
+      const wood = SPILLS(n),
+        wet = n.terrain === 'marsh';
+      if (!wood && !wet) continue;
+      const a = Math.atan2(n.z - t.z, n.x - t.x),
+        seed = Math.round(a * 10) + 300;
+      for (let i = 0; i < 3; i++) {
+        const along = (hash(t, seed + i) - 0.5) * 0.8,
+          out = 0.74 - hash(t, seed + i + 10) * 0.16,
+          x = Math.cos(a) * out - Math.sin(a) * along,
+          z = Math.sin(a) * out + Math.cos(a) * along;
+        if (wood) {
+          if (i === 0) {
+            part(d, 'cyl', 0x7a5a38, 0.012, 0.16, 0.012, x, 0.08, z);
+            part(d, PINES(n.elev) > 0.5 ? 'cone' : 'rock', 0x5fb35a, 0.08, PINES(n.elev) > 0.5 ? 0.2 : 0.08, 0.08, x, 0.2, z);
+          } else part(d, 'rock', i === 1 ? 0x5aa648 : 0x6fb752, 0.07, 0.05, 0.07, x, 0.04, z);
+        } else {
+          const h = 0.14 + hash(t, seed + i + 20) * 0.12;
+          part(d, 'cyl', 0x9aa85a, 0.011, h, 0.011, x, h / 2, z);
+          if (i === 0) part(d, 'cyl', 0x6b4a2e, 0.02, 0.055, 0.02, x, h, z);
+        }
+      }
+    }
+  }
+  // ---- the edge of the map ----
+  // The sea does not stop at a line. A wide ring of mist lies over the last of it: clear toward the island, thick over
+  // the edge of the board, and thinning away again beyond, so nothing ends anywhere you can point to.
+  const FAR_SEA = 2; // the sea runs on this many times past the board before the mist takes it
+  function mistRing(R) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const g = c.getContext('2d'),
+      OUT = 2.5, // how far the mist reaches, in board radii
+      grad = g.createRadialGradient(256, 256, 0, 256, 256, 256),
+      at = r => r / OUT;
+    grad.addColorStop(0, 'rgba(20,30,44,0)');
+    grad.addColorStop(at(0.95), 'rgba(20,30,44,0)');
+    grad.addColorStop(at(1.25), 'rgba(16,24,36,0.7)');
+    grad.addColorStop(at(1.55), 'rgba(12,17,26,1)');
+    grad.addColorStop(at(2.05), 'rgba(11,15,23,1)');
+    grad.addColorStop(at(2.45), 'rgba(11,15,23,0)');
+    grad.addColorStop(1, 'rgba(11,15,23,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 512);
+    const m = new THREE.Mesh(
+      new THREE.CircleGeometry(R * OUT, 72),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.6;
+    m.renderOrder = 9;
+    return m;
+  }
   // ---- mountains ----
   // Peaks are pieces of one range, not hills standing side by side. Each peak tile is a few large flat faces, and it
   // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
@@ -1122,6 +1193,7 @@
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
+      t.v.spills = SPILLS(t);
       trees(d, t, Math.max(0.08, (t.v.q >> 1) / 8));
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
@@ -1225,14 +1297,44 @@
         k.castShadow = false;
         return k;
       };
-      if (lake) {
-        // a pond: clear water over the painted bed of the tile, with the sea's web of light on it
+      if (lake && openLake(t)) {
+        // a lake: clear water over the painted bed of the tile, with the sea's web of light on it
         wm.map = waterOf('pond');
         t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
         t.v.fresh.mesh.renderOrder = 1;
         for (let i = 0; i < 2; i++) {
           const a = hash(t, i + 2) * 6.28;
           loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
+        }
+      } else if (lake) {
+        // A pond: a round pool in the grass, banked like a spring but with no mouth, reeds and stones at its rim.
+        const R = 0.72,
+          ring = [];
+        for (let i = 0; i <= 28; i++) {
+          const a = (6.2832 * i) / 28,
+            rr = R * (1 + 0.05 * Math.sin(a * 3 + hash(t, 3) * 6)); // not quite a circle
+          ring.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr });
+        }
+        const bank = new THREE.Mesh(pathRibbon(ring, SPRING.bank, [Ground.top('meadow'), 0x6d5f47, 0x5d5140]), PAINT);
+        bank.castShadow = bank.receiveShadow = true;
+        bank.userData.baked = true;
+        d.add(bank);
+        loose('cyl', RIVER_BED, R * 1.04, 0.01, R * 1.04, 0, 0.012, 0);
+        wm.map = waterOf('pond');
+        t.v.fresh.mesh = loose('cyl', wm, R * 1.04, 0.004, R * 1.04, 0, 0.045, 0);
+        t.v.fresh.mesh.renderOrder = 1;
+        for (let i = 0; i < 3; i++) {
+          const a = hash(t, i + 2) * 6.28;
+          loose('cyl', i % 2 ? 0x6fa860 : 0x7fb86c, 0.08, 0.008, 0.08, Math.cos(a) * 0.35, 0.052, Math.sin(a) * 0.35);
+        }
+        for (let i = 0; i < 7; i++) {
+          const a = hash(t, i + 12) * 6.28,
+            r = R + 0.06,
+            h = 0.16 + hash(t, i + 20) * 0.16;
+          if (i < 5) {
+            part(d, 'cyl', 0x9aa85a, 0.012, h, 0.012, Math.cos(a) * r, 0.085 + h / 2, Math.sin(a) * r);
+            if (i % 2) part(d, 'cyl', 0x6b4a2e, 0.022, 0.06, 0.022, Math.cos(a) * r, 0.085 + h, Math.sin(a) * r);
+          } else part(d, 'rock', 0x8d8676, 0.07, 0.05, 0.06, Math.cos(a) * (r + 0.05), 0.09, Math.sin(a) * (r + 0.05));
         }
       } else {
         // A river is a channel, not a flooded tile. It comes in from each tile that drains into this one and leaves toward
@@ -1394,13 +1496,40 @@
         part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
       }
     }
-    if (t.levee)
-      for (let i = 0; i < 6; i++) {
-        const th = Math.PI / 6 + (i * Math.PI) / 3,
-          hgt = S.WALL * H;
-        const w = part(d, 'box', i % 2 ? 0x9a968c : 0xa8a498, 0.98, hgt, 0.12, Math.sin(th) * 0.79, hgt / 2, Math.cos(th) * 0.79);
-        w.rotation.y = th;
+    if (t.levee) {
+      // A sea wall stands along the edges that face the sea, so walls on neighbouring tiles join into one line along
+      // the coast. With no sea beside it yet, it faces the lower ground the sea will come by. Each stretch is three
+      // courses of stone block under a row of cap stones, with a post at either end.
+      const hgt = S.WALL * H,
+        open = S.nbrs(st, t).filter(n => n && !(n.levee && !n.flooded)),
+        wet = open.filter(n => n.terrain === 'sea' || n.flooded),
+        low = open.filter(n => S.groundLevel(n) < S.groundLevel(t)),
+        faces = wet.length ? wet : low.length ? low : open;
+      for (const n of faces) {
+        const a = Math.atan2(n.x - t.x, n.z - t.z),
+          ca = Math.cos(a),
+          sa = Math.sin(a),
+          // a block set out along the edge: x runs along it, z is how far out from the middle of the tile
+          block = (c, sx, sy, sz, x, y, z) => (part(d, 'box', c, sx, sy, sz, x * ca + z * sa, y, -x * sa + z * ca).rotation.y = a),
+          tone = k => [0xb3ada0, 0x9d978b, 0xa8a296, 0x8f897e][Math.floor(hash(t, k) * 4)];
+        for (let row = 0; row < 3; row++) {
+          const cnt = 3 + (row % 2),
+            w = 0.96 / cnt;
+          for (let b = 0; b < cnt; b++)
+            block(
+              tone(row * 9 + b + Math.round(a * 10)),
+              w - 0.015,
+              hgt / 3 - 0.012,
+              0.13,
+              -0.48 + w * (b + 0.5),
+              (hgt / 3) * (row + 0.5),
+              0.8,
+            );
+        }
+        block(0xc2bcae, 1.0, 0.035, 0.17, 0, hgt + 0.015, 0.8);
+        for (const sx of [-1, 1]) block(0x8a8479, 0.1, hgt + 0.07, 0.19, sx * 0.5, (hgt + 0.07) / 2, 0.8);
       }
+    }
     if (feat === 'herd') {
       // a herd: sheep and a cow or two, each a group of its own so it can wander and graze (see graze)
       t.v.herd = [];
@@ -1537,6 +1666,7 @@
       }
     }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
+    if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
@@ -2288,7 +2418,7 @@
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0);
+    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE * FAR_SEA, 0.5, 14.1 * WIDE * FAR_SEA, 0, BOT - 0.25, 0);
     slab.rotation.y = Math.PI / 6;
     slab.castShadow = false;
     water = new THREE.Mesh(
@@ -2311,6 +2441,7 @@
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
+    world.add(mistRing(14.1 * WIDE));
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -3606,7 +3737,11 @@
     renderCard();
     // forests thin and thicken, and marshes grow in
     for (const t of st.list)
-      if (!t.flooded && ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t)))) decorate(t);
+      if (!t.flooded && ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t)))) {
+        const was = t.v.spills;
+        decorate(t);
+        if (was !== t.v.spills) for (const n of S.nbrs(st, t)) if (n && n.v && n.terrain === 'meadow') decorate(n); // its edge of the open ground beside it
+      }
     milestones();
     if (tool) refreshOverlay();
     // what needs attention
@@ -6618,7 +6753,7 @@
     if (waterTex.out) waterTex.out.offset.y += dt * (droughtOn ? 0.02 : 0.16);
     if (waterTex.in) waterTex.in.offset.y -= dt * (droughtOn ? 0.02 : 0.16);
     if (waterTex.pond) waterTex.pond.offset.set(time * 0.004, 0);
-    water.scale.set(13.6 * WIDE, wy - BOT, 13.6 * WIDE);
+    water.scale.set(13.6 * WIDE * FAR_SEA, wy - BOT, 13.6 * WIDE * FAR_SEA);
     water.position.y = (wy + BOT) / 2;
 
     // tiles
