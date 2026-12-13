@@ -2104,15 +2104,36 @@
       part(g, 'rock', 0xe2c95a, 0.04, 0.04, 0.04, -0.5, 0.29, 0.5);
       part(g, 'box', 0xa8553a, 0.1, 0.08, 0.03, -0.5, 0.17, 0.5);
     } else if (ty === 'pasture') {
+      // a paddock: a post-and-rail fence with a gate, a byre, a trough and hay. The herd on the tile is the stock.
       turn = 0;
       for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + Math.PI / 6;
-        part(g, 'box', 0x8a6238, 0.05, 0.2, 0.05, Math.cos(a) * 0.78, 0.1, Math.sin(a) * 0.78);
-        const r = part(g, 'box', 0xa87440, 0.76, 0.03, 0.03, Math.cos(a + Math.PI / 6) * 0.675, 0.14, Math.sin(a + Math.PI / 6) * 0.675);
-        r.rotation.y = -(a + Math.PI / 6) + Math.PI / 2;
+        const a = (i * Math.PI) / 3 + Math.PI / 6,
+          m = a + Math.PI / 6;
+        part(g, 'box', 0x8a6238, 0.05, 0.22, 0.05, Math.cos(a) * 0.78, 0.11, Math.sin(a) * 0.78);
+        if (i === 1) continue; // the gate is here
+        for (const y of [0.09, 0.17])
+          part(g, 'box', 0xa87440, 0.76, 0.025, 0.025, Math.cos(m) * 0.675, y, Math.sin(m) * 0.675).rotation.y = -m + Math.PI / 2;
       }
-      part(g, 'box', 0x9a3b2e, 0.2, 0.16, 0.18, 0, 0.08, -0.5);
-      part(g, 'roof', 0x5b4638, 0.17, 0.12, 0.17, 0, 0.22, -0.5).rotation.y = Math.PI / 4;
+      {
+        const m = Math.PI / 3 + Math.PI / 6 + Math.PI / 6,
+          gate = part(g, 'box', 0xc9a56a, 0.4, 0.13, 0.02, Math.cos(m) * 0.6 - 0.14, 0.12, Math.sin(m) * 0.6);
+        gate.rotation.y = -m + Math.PI / 2 + 0.7; // standing open
+      }
+      cottage(g, 0, -0.46, 0.3, 0.24, 0.17, 0, 0xa8402f, 0x4f3d31, false);
+      part(g, 'box', 0x6b4a2e, 0.26, 0.05, 0.1, 0.36, 0.045, 0.1); // trough
+      part(g, 'box', 0x49b4c6, 0.22, 0.01, 0.07, 0.36, 0.073, 0.1).castShadow = false;
+      for (let i = 0; i < 3; i++)
+        part(
+          g,
+          'cyl',
+          i ? 0xe2c95a : 0xd3b84e,
+          0.07,
+          0.11,
+          0.07,
+          -0.42 + (i === 2 ? 0.06 : i * 0.13),
+          i === 2 ? 0.17 : 0.07,
+          -0.3,
+        ).rotation.x = Math.PI / 2; // hay
     } else if (ty === 'dock') {
       const n = S.nbrs(st, b.tile)
         .map((n, i) => ({ n, i }))
@@ -2122,10 +2143,24 @@
         dx = Math.sqrt(3) * (d[0] + d[1] / 2),
         dz = 1.5 * d[1];
       turn = Math.atan2(-dz, dx);
-      part(g, 'box', 0x8a6238, 0.3, 0.22, 0.3, -0.25, 0.11, 0);
-      part(g, 'roof', 0x3f6f8a, 0.28, 0.18, 0.28, -0.25, 0.31, 0).rotation.y = Math.PI / 4;
-      part(g, 'box', 0xa87440, 1.3, 0.04, 0.22, 0.75, 0.05, 0);
-      for (const x of [0.5, 1.0, 1.35]) part(g, 'box', 0x6b4a2e, 0.05, 0.5, 0.05, x, -0.2, 0.1);
+      // a boathouse, a pier of planks on piles running out over the water, and the gear of the trade about it
+      cottage(g, -0.3, -0.05, 0.3, 0.34, 0.2, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
+      for (let i = 0; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
+      for (const x of [0.45, 0.85, 1.25]) for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, x, -0.2, z); // piles
+      for (const x of [0.7, 1.3]) part(g, 'cyl', 0x5d4129, 0.03, 0.14, 0.03, x, 0.13, -0.11); // mooring posts
+      part(g, 'cyl', 0x4a433c, 0.012, 0.3, 0.012, 1.38, 0.2, 0.1); // a lamp at the end of the pier
+      part(g, 'box', glow(0xffe9a8), 0.04, 0.05, 0.04, 1.38, 0.36, 0.1).castShadow = false;
+      part(g, 'box', 0xc9a56a, 0.1, 0.09, 0.1, 0.02, 0.07, 0.3); // crates and a barrel
+      part(g, 'box', 0xb38f58, 0.08, 0.07, 0.08, 0.1, 0.06, 0.4);
+      part(g, 'cyl', 0x8a6238, 0.045, 0.1, 0.045, -0.06, 0.07, 0.42);
+      // a rack with the catch hung up to dry
+      beam(g, 0x6b4a2e, -0.1, 0.02, -0.42, -0.1, 0.26, -0.42, 0.02);
+      beam(g, 0x6b4a2e, 0.2, 0.02, -0.42, 0.2, 0.26, -0.42, 0.02);
+      beam(g, 0x6b4a2e, -0.12, 0.25, -0.42, 0.22, 0.25, -0.42, 0.016);
+      for (let i = 0; i < 4; i++) part(g, 'rock', 0xb9c4c9, 0.018, 0.05, 0.03, -0.05 + i * 0.07, 0.19, -0.42);
+      // a rowing boat tied up alongside
+      part(g, 'box', 0x7a5236, 0.3, 0.06, 0.13, 0.95, -0.02, 0.24);
+      part(g, 'box', 0x9a6a3a, 0.26, 0.02, 0.09, 0.95, 0.015, 0.24);
     } else if (ty === 'camp') {
       part(g, 'box', 0x8a6238, 0.32, 0.22, 0.3, -0.25, 0.11, -0.1);
       part(g, 'roof', 0x4f6b3a, 0.3, 0.2, 0.3, -0.25, 0.32, -0.1).rotation.y = Math.PI / 4;
@@ -2237,13 +2272,19 @@
       part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
       for (const a of [0.6, 2.7, 4.8]) part(g, 'box', 0xcfd6d8, 0.08, 0.34, 0.08, Math.cos(a) * 0.38, 0.25, Math.sin(a) * 0.38);
     } else if (ty === 'pub') {
-      part(g, 'box', 0xd9c9a3, 0.6, 0.3, 0.46, 0, 0.15, 0);
-      part(g, 'roof', 0x6f3f2a, 0.5, 0.26, 0.4, 0, 0.42, 0);
-      part(g, 'box', 0x4a3524, 0.12, 0.2, 0.02, 0, 0.1, 0.24);
-      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.18, 0.2, 0.24);
-      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, 0.18, 0.2, 0.24);
-      part(g, 'cyl', 0x8a6238, 0.07, 0.12, 0.07, 0.4, 0.06, 0.2);
-      part(g, 'box', 0x55524c, 0.05, 0.3, 0.05, 0.2, 0.5, -0.1);
+      // an inn: a broad house with a pitched roof and dark timbers, a sign hung over the door, and benches outside
+      cottage(g, 0, 0, 0.6, 0.46, 0.28, 0, 0xe9dcc0, 0x6f3f2a, true);
+      for (const x of [-0.3, 0, 0.3]) part(g, 'box', 0x4a3524, 0.025, 0.28, 0.012, x, 0.18, 0.236); // timbers
+      part(g, 'box', 0x4a3524, 0.62, 0.025, 0.012, 0, 0.3, 0.236);
+      beam(g, 0x4a3524, 0.34, 0.34, 0.24, 0.34, 0.34, 0.4, 0.016); // the sign and its bracket
+      part(g, 'box', 0xd9a441, 0.02, 0.1, 0.1, 0.34, 0.27, 0.36);
+      part(g, 'box', 0x6f3f2a, 0.024, 0.04, 0.04, 0.34, 0.27, 0.36);
+      part(g, 'box', 0x8a6238, 0.3, 0.02, 0.1, -0.2, 0.09, 0.42); // a table and two benches
+      for (const z of [0.33, 0.51]) part(g, 'box', 0x6b4a2e, 0.3, 0.015, 0.05, -0.2, 0.055, z);
+      for (const x of [-0.32, -0.08]) part(g, 'box', 0x6b4a2e, 0.02, 0.08, 0.1, x, 0.04, 0.42);
+      part(g, 'box', glow(0xffe9a8), 0.03, 0.04, 0.03, -0.2, 0.12, 0.42).castShadow = false; // a candle
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', i === 2 ? 0x9a6a3a : 0x8a6238, 0.055, 0.11, 0.055, 0.4 + (i === 2 ? 0.045 : i * 0.1), i === 2 ? 0.165 : 0.055, -0.1); // barrels
       if (b.level >= 2) {
         part(g, 'box', 0xd9c9a3, 0.44, 0.2, 0.36, -0.06, 0.4, 0);
         part(g, 'roof', 0x6f3f2a, 0.38, 0.2, 0.32, -0.06, 0.6, 0);
@@ -2274,17 +2315,38 @@
       part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.5, 0);
       part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, -0.2, 0.18, 0.3);
     } else if (ty === 'mill') {
-      // a round tower with a cap, and four sails that turn while it has a crew
-      part(g, 'cyl', 0xdccdb0, 0.24, 0.5, 0.24, 0, 0.25, 0);
-      part(g, 'cone', 0x94482f, 0.27, 0.2, 0.27, 0, 0.6, 0);
-      part(g, 'box', 0x6b4a2e, 0.1, 0.14, 0.04, 0, 0.09, 0.24);
+      // a windmill: a stone tower that narrows as it rises, a timber gallery round it, a cap, and four sails of
+      // cloth on spars that turn while it has a crew
+      part(g, 'cyl', 0x9a968c, 0.3, 0.06, 0.3, 0, 0.03, 0);
+      part(g, 'cyl', 0xe6dcc6, 0.26, 0.3, 0.26, 0, 0.2, 0);
+      part(g, 'cyl', 0x8a6238, 0.31, 0.025, 0.31, 0, 0.36, 0); // the gallery
+      for (let i = 0; i < 8; i++) part(g, 'box', 0x8a6238, 0.015, 0.07, 0.015, Math.cos(i * 0.785) * 0.3, 0.41, Math.sin(i * 0.785) * 0.3);
+      part(g, 'cyl', 0xdccdb0, 0.21, 0.28, 0.21, 0, 0.5, 0);
+      part(g, 'cone', 0x94482f, 0.25, 0.2, 0.25, 0, 0.74, 0);
+      part(g, 'box', 0x6b4a2e, 0.1, 0.15, 0.03, 0, 0.13, 0.255);
+      part(g, 'box', glow(0xffcf86), 0.06, 0.06, 0.02, 0, 0.5, 0.208).castShadow = false;
+      for (let i = 0; i < 3; i++)
+        part(
+          g,
+          'rock',
+          i ? 0xe9e2d3 : 0xd9cfba,
+          0.055,
+          0.045,
+          0.045,
+          0.34 + (i % 2) * 0.08,
+          0.04 + (i === 2 ? 0.06 : 0),
+          0.18 + (i === 2 ? 0.02 : i * 0.02),
+        ); // sacks of flour
       v.spin = new THREE.Group();
-      v.spin.position.set(0, 0.5, 0.27);
+      v.spin.position.set(0, 0.6, 0.25);
       g.add(v.spin);
+      part(v.spin, 'cyl', 0x4a433c, 0.035, 0.07, 0.035, 0, 0, -0.01).rotation.x = Math.PI / 2;
       for (let i = 0; i < 4; i++) {
         const h = new THREE.Group();
         h.rotation.z = (i * Math.PI) / 2;
-        part(h, 'box', 0xf2ede2, 0.09, 0.34, 0.015, 0, 0.2, 0);
+        part(h, 'box', 0x6b4a2e, 0.018, 0.44, 0.018, 0, 0.22, 0); // spar
+        part(h, 'box', 0xf2ede2, 0.085, 0.3, 0.008, 0.05, 0.27, 0.004); // cloth, to one side of it
+        for (const y of [0.16, 0.27, 0.38]) part(h, 'box', 0x8a6238, 0.09, 0.01, 0.012, 0.05, y, 0);
         v.spin.add(h);
       }
     } else if (ty === 'station') {
@@ -2406,15 +2468,27 @@
       part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.2, 0.45, 0.1);
       part(g, 'box', glow(0x7fe0d8), 0.16, 0.08, 0.02, 0, 0.2, 0.31);
     } else if (ty === 'boat') {
+      // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
+      // drying at the stern and a lamp at the masthead
       v.afloat = true;
-      part(g, 'box', 0x8a5a34, 0.62, 0.13, 0.24, 0, 0.05, 0);
-      part(g, 'box', 0x6b4a2e, 0.2, 0.1, 0.18, -0.36, 0.08, 0);
-      part(g, 'box', 0x6b4a2e, 0.16, 0.08, 0.14, 0.36, 0.07, 0);
-      part(g, 'box', 0xe8e2d2, 0.2, 0.14, 0.18, -0.16, 0.19, 0);
-      part(g, 'cyl', 0x55402a, 0.018, 0.7, 0.018, 0.08, 0.45, 0);
-      const sail = part(g, 'box', 0xf2ede2, 0.3, 0.42, 0.02, 0.24, 0.5, 0);
-      sail.rotation.y = 0.25;
-      part(g, 'box', 0xd9a441, 0.07, 0.05, 0.02, 0.08, 0.83, 0);
+      part(g, 'box', 0x7a4a2a, 0.5, 0.12, 0.24, -0.05, 0.05, 0);
+      const bow = part(g, 'gable', 0x7a4a2a, 0.24, 0.2, 0.12, 0.2, 0.05, 0);
+      bow.rotation.set(Math.PI / 2, 0, -Math.PI / 2); // the point of the roof shape, laid forward
+      part(g, 'box', 0xd9c7a3, 0.52, 0.025, 0.26, -0.05, 0.12, 0); // the rail
+      part(g, 'box', 0xa3885f, 0.44, 0.015, 0.18, -0.05, 0.115, 0).castShadow = false; // the deck
+      part(g, 'box', 0xe8e2d2, 0.14, 0.13, 0.14, -0.2, 0.185, 0); // wheelhouse
+      part(g, 'box', 0x3f6f8a, 0.17, 0.02, 0.17, -0.2, 0.26, 0);
+      part(g, 'box', glow(0xbfe6f5), 0.02, 0.05, 0.09, -0.125, 0.2, 0).castShadow = false;
+      part(g, 'cyl', 0x55402a, 0.016, 0.72, 0.016, 0.04, 0.47, 0); // mast
+      beam(g, 0x55402a, 0.04, 0.2, 0, 0.36, 0.22, 0, 0.014); // boom
+      const sail = part(g, 'gable', 0xf2ede2, 0.34, 0.56, 0.012, 0.21, 0.24, 0.01); // a three-cornered sail
+      sail.rotation.y = 0.12;
+      part(g, 'box', 0xc9553a, 0.09, 0.045, 0.01, 0.09, 0.8, 0); // pennant
+      part(g, 'box', glow(0xffe9a8), 0.03, 0.03, 0.03, 0.04, 0.85, 0).castShadow = false;
+      beam(g, 0x55402a, -0.3, 0.12, -0.1, -0.3, 0.3, -0.1, 0.012); // the net, hung between two posts
+      beam(g, 0x55402a, -0.3, 0.12, 0.1, -0.3, 0.3, 0.1, 0.012);
+      part(g, 'box', 0x8fa7a0, 0.008, 0.13, 0.2, -0.3, 0.22, 0);
+      for (let i = 0; i < 3; i++) part(g, 'puff', 0xd9a441, 0.018, 0.018, 0.018, -0.3, 0.29, -0.07 + i * 0.07); // floats
     } else if (ty === 'rig') {
       v.afloat = true;
       turn = 0;
