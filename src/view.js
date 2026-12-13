@@ -712,7 +712,7 @@
     if (t.terrain === 'lake') return 'sea1';
     return t.terrain;
   }
-  // Which edges of a tile are shore: low ground beside the sea, or ground level with a pond. Cliffs have none.
+  // Which edges of a tile are shore: low ground beside the sea, or ground level with a pond or a marsh. Cliffs have none.
   const SANDY = ['meadow', 'forest', 'barren', 'hill'];
   function shoreOf(t) {
     if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
@@ -721,8 +721,8 @@
     for (const n of S.nbrs(st, t)) {
       if (!n) continue;
       const sea = n.terrain === 'sea' || n.flooded,
-        pond = n.terrain === 'lake' && !n.flooded;
-      if ((sea && top - st.sea * H < 0.75) || (pond && Math.abs(top - topY(n)) < 0.3))
+        still = (n.terrain === 'lake' || n.terrain === 'marsh') && !n.flooded; // a pond or a marsh
+      if ((sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3))
         out.push(+Math.atan2(n.x - t.x, n.z - t.z).toFixed(4));
     }
     return out;
@@ -855,6 +855,38 @@
       f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
     });
   }
+  // Ore wears the colour of its icon.
+  const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
+  // A puddle: a flat shape with a wandering edge, different on every tile. Oil lies in these.
+  const OIL_STAIN = new THREE.MeshStandardMaterial({ color: 0x4b3a27, roughness: 1 }),
+    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x4a4658 });
+  function blob(t, seed, r) {
+    const N = 22,
+      p1 = hash(t, seed) * 6.28,
+      p2 = hash(t, seed + 1) * 6.28,
+      p3 = hash(t, seed + 2) * 6.28,
+      pos = [0, 0, 0],
+      idx = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * 6.2832,
+        // one long arm, a few bays, and a ripple: nothing like a circle
+        rr =
+          r *
+          (0.72 +
+            0.3 * Math.max(0, Math.cos(a - p1)) ** 3 +
+            0.2 * Math.sin(2 * a + p2) +
+            0.12 * Math.sin(3 * a + p3) +
+            0.05 * Math.sin(5 * a + p1));
+      pos.push(Math.cos(a) * rr * 1.25, 0, Math.sin(a) * rr * 0.85);
+      idx.push(0, 1 + ((i + 1) % N), 1 + i);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.rotateY(p2);
+    return g;
+  }
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) {
@@ -882,20 +914,25 @@
         part(d, 'cone', 0xf2f1ec, 0.36, 0.44, 0.36, 0, 0.8 + (t.elev - 7) * 0.5, 0);
       }
       if (feat === 'helium')
-        for (let i = 0; i < 4; i++) {
-          const a = i * 1.6 + hash(t, 6) * 2,
-            r = 0.62 + hash(t, i + 30) * 0.12;
-          part(
-            d,
-            'puff',
-            glow(i % 2 ? 0xdff4ff : 0xa9dcf5),
-            0.07,
-            0.07,
-            0.07,
-            Math.cos(a) * r,
-            0.16 + hash(t, i + 40) * 0.3,
-            Math.sin(a) * r,
-          ).castShadow = false;
+        // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.1 + hash(t, 6) * 2,
+            x = Math.cos(a) * 0.74,
+            z = Math.sin(a) * 0.74;
+          part(d, 'cyl', 0xd8dfea, 0.07, 0.1, 0.07, x, 0.05, z);
+          part(d, 'cyl', 0x5d6474, 0.045, 0.02, 0.045, x, 0.1, z);
+          for (let k = 0; k < 3; k++)
+            part(
+              d,
+              'puff',
+              glow(k % 2 ? 0xdff4ff : 0xa9dcf5),
+              0.06 - k * 0.013,
+              0.06 - k * 0.013,
+              0.06 - k * 0.013,
+              x + (hash(t, i * 3 + k) - 0.5) * 0.06,
+              0.2 + k * 0.13,
+              z,
+            ).castShadow = false;
         }
     } else if (t.terrain === 'hill' && !t.river && !t.b) {
       for (let i = 0; i < 2; i++) {
@@ -1106,23 +1143,42 @@
         part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, -0.08, 0.04, 0);
         part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, 0.08, 0.04, 0);
       }
-    if (feat === 'vein')
-      for (let i = 0; i < 4; i++) {
-        const a = i * 1.6 + hash(t, 6) * 2,
-          r = (t.b ? 0.62 : 0.2) + hash(t, i + 30) * (t.b ? 0.1 : 0.3);
-        const c = part(
-          d,
-          'cone',
-          i % 2 ? glow(0x9fe8f2) : 0x58b9cc,
-          0.08,
-          0.2 + hash(t, i + 40) * 0.16,
-          0.08,
-          Math.cos(a) * r,
-          0.1,
-          Math.sin(a) * r,
-        );
-        c.rotation.z = (hash(t, i + 50) - 0.5) * 0.6;
+    if (feat === 'vein') {
+      // ore: square-cut crystals the colour of its icon, standing out of dark rock
+      const R = t.b ? 0.64 : 0,
+        a0 = hash(t, 6) * 6.28,
+        ox = Math.cos(a0) * R,
+        oz = Math.sin(a0) * R,
+        k = R ? 0.7 : 1;
+      part(d, 'rock', 0x5e5450, 0.3 * k, 0.1 * k, 0.26 * k, ox, 0.04, oz).rotation.y = a0;
+      [
+        [0, 0, 0.2, ORE.mid],
+        [0.17, 0.05, 0.13, ORE.lit],
+        [-0.13, 0.1, 0.11, ORE.dark],
+        [-0.02, -0.16, 0.09, ORE.lit],
+      ].forEach(([x, z, sz, c], i) => {
+        const b = part(d, 'box', c, sz * k, sz * k, sz * k, ox + x * k, 0.07 + sz * k * 0.42, oz + z * k);
+        b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
+      });
+    }
+    if (feat === 'uranium') {
+      // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
+      // they stand at the edge of the tile.
+      const R = t.b || t.terrain === 'peak' ? 0.68 : 0,
+        a0 = hash(t, 6) * 6.28,
+        ox = Math.cos(a0) * R,
+        oz = Math.sin(a0) * R,
+        k = R ? 0.75 : 1;
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + a0,
+          r = i ? 0.19 * k : 0,
+          hh = ((i ? 0.14 : 0.3) + hash(t, i + 40) * 0.14) * k,
+          x = ox + Math.cos(a) * r,
+          z = oz + Math.sin(a) * r;
+        part(d, 'hex', 0x6c8748, 0.1 * k, hh, 0.1 * k, x, hh / 2, z);
+        part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
+    }
     if (feat === 'shoal') {
       // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
       const g = new THREE.Group();
@@ -1159,29 +1215,57 @@
           g.add(r);
           g.userData.rings.push(r);
         }
-      } else
-        for (let i = 0; i < 4; i++) {
-          const a = i * 1.7 + hash(t, 6) * 3,
-            r = t.b ? 0.66 : i ? 0.36 : 0;
-          part(
-            d,
-            'cyl',
-            oilMat,
-            0.1 + hash(t, i + 3) * 0.1,
-            0.012,
-            0.09 + hash(t, i + 8) * 0.08,
-            Math.cos(a) * r,
-            0.008,
-            Math.sin(a) * r,
-          ).castShadow = false;
+      } else {
+        // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
+        const a0 = hash(t, 6) * 6.28,
+          R = t.b ? 0.66 : 0,
+          k = t.b ? 0.5 : 1,
+          ox = Math.cos(a0) * R,
+          oz = Math.sin(a0) * R,
+          pool = (x, z, r, seed, y, m) => {
+            const g = new THREE.Mesh(blob(t, seed, r), m);
+            g.position.set(x, y, z);
+            g.castShadow = false;
+            g.userData.baked = true;
+            d.add(g);
+          };
+        pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
+        pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
+        pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
+        for (let i = 0; i < 3; i++) {
+          const a = a0 + 0.8 + i * 0.5,
+            r = (0.44 + i * 0.07) * k;
+          pool(ox + Math.cos(a) * r, oz + Math.sin(a) * r, (0.07 - i * 0.018) * k, 80 + i, 0.012, oilMat);
         }
-    }
-    if (feat === 'coal')
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.3 + hash(t, 6) * 2,
-          r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3);
-        part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r);
       }
+    }
+    if (feat === 'coal') {
+      // coal: a heap of black lumps, a few of them catching the light
+      const R = t.b ? 0.64 : 0,
+        a0 = hash(t, 6) * 6.28,
+        ox = Math.cos(a0) * R,
+        oz = Math.sin(a0) * R,
+        k = R ? 0.7 : 1;
+      part(d, 'cyl', 0x2b2622, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
+      for (let i = 0; i < 9; i++) {
+        const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
+          n = [5, 3, 1][tier],
+          a = (i / n) * 6.28 + a0 + tier,
+          r = [0.19, 0.09, 0][tier] * k,
+          sz = ([0.12, 0.105, 0.09][tier] + hash(t, i + 30) * 0.02) * k;
+        part(
+          d,
+          'rock',
+          i % 4 === 1 ? 0x3b3a48 : 0x17161c,
+          sz,
+          sz * 0.85,
+          sz,
+          ox + Math.cos(a) * r,
+          0.06 * k + tier * 0.1 * k,
+          oz + Math.sin(a) * r,
+        ).rotation.set(i, a, i * 2);
+      }
+    }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
