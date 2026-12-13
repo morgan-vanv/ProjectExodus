@@ -2223,6 +2223,15 @@ for (const id of Object.keys(S.EVENTS)) {
     'pollution: digging fouls and does not warm; burning warms; refining fouls most',
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
+  {
+    // every project says what you get: something to build, a part of the ship, or a change stated in figures
+    const gets = k =>
+      Object.values(S.DEFS).some(d => d.tech === k) ||
+      Object.values(S.LANDWORK).some(d => d.tech === k) ||
+      Object.values(S.COMPONENTS).some(c => c.req === k) ||
+      (S.TECH[k].gives || []).length > 0;
+    for (const k of Object.keys(S.TECH)) check(gets(k), `research: ${S.TECH[k].name} says what it gives`);
+  }
   console.log('pollution model checked');
 }
 // the score: points for what is made and stored, for people, and against what it cost the world; noted over time for the graph

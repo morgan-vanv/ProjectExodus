@@ -7222,22 +7222,36 @@
                     `Needs ${unmet.join(' and ')} first`,
                     path.length ? `Click to queue the whole chain: ${path.length} project${path.length > 1 ? 's' : ''}, then this.` : '',
                   ];
-    const sig = k + kind + costs + state.join();
+    // Three columns: what it is and the one thing to do; what it changes, in figures; what it costs and where it leads.
+    // The description is not shown: the name carries it as a tip, for anyone who wants the long form.
+    const parts = COMP_ORDER.filter(c => COMPONENTS[c].req === k),
+      next = Object.keys(TECH).filter(x => TECH[x].pre.includes(k)),
+      now = kind !== 'known' && t.now ? t.now(st) : '',
+      first = text => text.split(/(?<=\.)\s/)[0],
+      rows =
+        un
+          .map(u => {
+            const d = LW[u] || DEFS[u];
+            return `<div class="get" title="${d.blurb}"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg><b>${d.name}</b><span>${first(d.blurb)}</span></div>`;
+          })
+          .join('') +
+        parts
+          .map(
+            c =>
+              `<div class="get"><svg viewBox="0 0 24 24"><path d="${ICON.pad}"/></svg><b>${COMPONENTS[c].name}</b><span>A part of the ship, built at the launch pad.</span></div>`,
+          )
+          .join('') +
+        (t.gives || []).map(([fig, text]) => `<div class="get fx"><b>${fig}</b><span>${text}</span></div>`).join('');
+    const sig = k + kind + costs + state.join() + now;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
+    const head = kind === 'known' ? 'It gave you' : un.length || parts.length ? 'You can build' : 'What changes';
     el.innerHTML =
-      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3>${t.name}</h3><p>${t.blurb}</p></div>` +
-      `<div class="td2"><span class="caps">${kind === 'known' ? 'It gave you' : 'You get'}</span><div class="gets">${
-        un.length
-          ? un
-              .map(
-                u =>
-                  `<span class="get"><svg viewBox="0 0 24 24"><path d="${ICON[u]}"/></svg><b>${LW[u] ? LW[u].name : DEFS[u].name}</b></span>`,
-              )
-              .join('')
-          : '<span class="get fx"><b>A lasting improvement</b></span>'
-      }</div></div>` +
-      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>`;
+      `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3 title="${t.blurb}">${t.name}</h3><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>` +
+      `<div class="td2"><span class="caps">${head}</span><div class="gets${un.length + parts.length + (t.gives || []).length > 3 ? ' tight' : ''}">${rows}</div>${now ? `<small class="tnow">${now}</small>` : ''}</div>` +
+      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div>${
+        next.length ? `<small>Leads to ${next.map(x => TECH[x].name).join(', ')}</small>` : ''
+      }</div>`;
   }
   {
     const sc = $('techScroll');

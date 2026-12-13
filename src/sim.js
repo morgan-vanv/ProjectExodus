@@ -920,6 +920,10 @@
   // Each project costs knowledge and some of what the era before it makes.
   // Research is laid out like a map: `era` is the column, `side` the lane, `row` the place within the lane.
   // Every prerequisite sits in an earlier column. Goods costs do the rest of the gating, so few projects need two parents.
+  // What a project changes besides what it unlocks, said once: `gives` is a list of [figure, what it applies to], and `now`
+  // works the same change out for the colony as it stands. The research panel shows both.
+  const sitesOf = (st, ...types) => st.bld.filter(b => !types.length || types.includes(b.type));
+  const howMany = (k, one, many) => `${k} ${k === 1 ? one : many || one + 's'}`;
   const TECH = {
     carpentry: {
       name: 'Carpentry',
@@ -929,6 +933,16 @@
       pre: [],
       cost: { know: 20, timber: 30 },
       time: 8,
+      gives: [['+1', 'room in every habitat level']],
+      now: st => {
+        const h = sitesOf(st, 'habitat');
+        return h.length
+          ? `You have ${howMany(h.length, 'habitat')}: +${howMany(
+              h.reduce((a, b) => a + b.level, 0),
+              'room',
+            )} now.`
+          : 'You have no habitats yet.';
+      },
       blurb: 'Every habitat level shelters one more.',
     },
     rotation: {
@@ -939,6 +953,11 @@
       pre: [],
       cost: { know: 20 },
       time: 8,
+      gives: [['½', 'the wear on farm soil']],
+      now: st => {
+        const f = sitesOf(st, 'farm').length;
+        return f ? `It spares the soil under your ${howMany(f, 'farm')}.` : 'You have no farms yet.';
+      },
       blurb: 'Farm soil wears out half as fast.',
     },
     charcoal: {
@@ -959,6 +978,7 @@
       pre: [],
       cost: { know: 20, timber: 40 },
       time: 8,
+      gives: [['Shows', 'the ore veins and coal seams under the hills']],
       blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal pit.',
     },
     boats: {
@@ -1020,6 +1040,11 @@
       pre: ['smelting', 'masonry'],
       cost: { know: 100, steel: 20 },
       time: 16,
+      gives: [['Level 3', 'for every site']],
+      now: st => {
+        const k = sitesOf(st).filter(b => b.level === 2).length;
+        return k ? `${howMany(k, 'site')} at level 2 could go up now.` : 'None of your sites is at level 2 yet.';
+      },
       blurb: 'Sites can reach level 3.',
     },
     landcare: {
@@ -1060,6 +1085,7 @@
       pre: ['steam', 'smelting'],
       cost: { know: 100, steel: 20 },
       time: 16,
+      gives: [['Shows', 'the oil under the land']],
       blurb: 'Finds the oil under the land, and unlocks the oil well and the refinery.',
     },
     earthworks: {
@@ -1100,6 +1126,10 @@
       pre: ['commons'],
       cost: { know: 100, food: 60 },
       time: 16,
+      gives: [
+        ['Sooner', 'children arrive, when there is room and food'],
+        ['No loss', 'for a crew working on ground its own site fouls'],
+      ],
       blurb:
         'Children arrive sooner when there is room and food, and the crew of a site that fouls its own ground no longer works the worse for it.',
     },
@@ -1121,6 +1151,7 @@
       pre: ['substations'],
       cost: { know: 300, elec: 30 },
       time: 26,
+      gives: [['Peaks', 'can be cut down, not only hills']],
       blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.',
     },
     offshore: {
@@ -1131,6 +1162,7 @@
       pre: ['oilpower', 'electronics'],
       cost: { know: 180, elec: 15, steel: 20 },
       time: 20,
+      gives: [['Shows', 'the oil under the sea bed']],
       blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
     },
     propulsion: {
@@ -1151,6 +1183,7 @@
       pre: ['substations'],
       cost: { know: 180, elec: 10 },
       time: 20,
+      gives: [['Shows', 'the helium under the peaks']],
       blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.',
     },
     lifesupport: {
@@ -1201,6 +1234,7 @@
       pre: ['climate', 'cryo'],
       cost: { know: 450, propellant: 20 },
       time: 32,
+      gives: [['5 min', 'the warming held still, each time you burn propellant']],
       blurb: 'Burn propellant to hold the warming still for five minutes. The same propellant the ship needs.',
     },
     sawmills: {
@@ -1241,6 +1275,7 @@
       pre: ['automation', 'fission'],
       cost: { know: 450, steel: 150, elec: 100 },
       time: 32,
+      gives: [['Hub', 'a warehouse upgrade: two tiles of reach, and spare power becomes output']],
       blurb:
         'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
     },
@@ -1292,6 +1327,12 @@
       pre: ['dams', 'electronics'],
       cost: { know: 180, elec: 60, steel: 60 },
       time: 20,
+      gives: [['×2', 'power from dams, water wheels and tidal mills']],
+      now: st => {
+        const w = sitesOf(st, 'dam', 'wheel', 'tidal'),
+          p = Math.round(w.reduce((a, b) => a + (b.out || 0), 0));
+        return w.length ? `You have ${howMany(w.length, 'such site')}: +${p} power now.` : 'You have no such site yet.';
+      },
       blurb: 'Everything the water turns gives twice the power: dams, water wheels and tidal mills.',
     },
     fission: {
@@ -1302,6 +1343,7 @@
       pre: ['survey', 'substations'],
       cost: { know: 300, elec: 80, steel: 80 },
       time: 26,
+      gives: [['Shows', 'the uranium under the peaks']],
       blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
     },
     greenhouses: {
@@ -1323,6 +1365,14 @@
       pre: ['commons'],
       cost: { know: 100 },
       time: 16,
+      gives: [
+        ['×2', 'how fast crews gain experience'],
+        ['+25%', 'for every working site beside a lab'],
+      ],
+      now: st => {
+        const l = sitesOf(st, 'lab').length;
+        return l ? `You have ${howMany(l, 'lab')} to teach the sites around.` : 'You have no labs yet.';
+      },
       blurb:
         'Crews gain experience twice as fast, and an experienced crew makes more. A lab teaches its neighbours: every working site beside a lab makes a quarter more.',
     },
@@ -1334,6 +1384,11 @@
       pre: ['sanitation'],
       cost: { know: 300, steel: 60 },
       time: 26,
+      gives: [['Level 4', 'for habitats']],
+      now: st => {
+        const k = sitesOf(st, 'habitat').filter(b => b.level === 3).length;
+        return k ? `${howMany(k, 'habitat')} at level 3 could go up now.` : 'None of your habitats is at level 3 yet.';
+      },
       blurb: 'Habitats can be built to a fourth level.',
     },
     recycling: {
@@ -1344,6 +1399,10 @@
       pre: ['treatment'],
       cost: { know: 300, steel: 40 },
       time: 26,
+      gives: [
+        ['100%', 'of what a site cost comes back when you remove it'],
+        ['−25%', 'steel used by the electronics works'],
+      ],
       blurb: 'Removing a site returns everything it cost, and the electronics works uses a quarter less steel.',
     },
     rail: {
@@ -1354,6 +1413,7 @@
       pre: ['steam', 'smelting'],
       cost: { know: 100, steel: 80 },
       time: 16,
+      gives: [['Warehouse', 'a storehouse upgrade: joined by track, warehouses work as one']],
       blurb:
         'A storehouse can be upgraded to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the line the more everything on it makes. Also unlocks the station: the heart of a town, which joins the homes around it and carries their people to work along the same track.',
     },
@@ -1376,6 +1436,14 @@
       pre: ['rail', 'guilds'],
       cost: { know: 300, steel: 150 },
       time: 26,
+      gives: [
+        ['Any distance', 'people ride a line of track'],
+        ['Terminus', 'a station upgrade: three tiles of range, and its habitats hold double'],
+      ],
+      now: st => {
+        const k = sitesOf(st, 'station').length;
+        return k ? `You have ${howMany(k, 'station')} to upgrade.` : 'You have no stations yet.';
+      },
       blurb:
         'A line of track carries people any distance, and a station can be upgraded to a terminus: three tiles of range, and habitats in it hold twice their own rooms.',
     },
@@ -1387,6 +1455,8 @@
       pre: ['hsr', 'automation'],
       cost: { know: 450, elec: 150, steel: 60 },
       time: 32,
+      gives: [['Anywhere', 'every site counts every home on the island as beside it']],
+      now: st => `Your ${Math.floor(st.pop)} people could work at any site.`,
       blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
     },
     deepmine: {
@@ -1428,6 +1498,7 @@
       pre: ['fission'],
       cost: { know: 450, elec: 40, steel: 40 },
       time: 32,
+      gives: [['Everywhere', 'power reaches every site on the island']],
       blurb: 'Power reaches every site on the island, not only the ones beside a source.',
     },
     cryo: {
@@ -1448,6 +1519,10 @@
       pre: ['carpentry'],
       cost: { know: 50, timber: 40 },
       time: 12,
+      gives: [
+        ['2 tiles', 'people will walk to work, not one'],
+        ['Mood', 'every idle colonist lifts it a little'],
+      ],
       blurb:
         'People with time to spare lift everyone: each idle colonist raises the mood a little. Unlocks the pub: crews beside it work better and homes beside it are happier. People will walk two tiles to work, not one.',
     },
@@ -1459,6 +1534,7 @@
       pre: ['medicine', 'waterworks'],
       cost: { know: 180, stone: 60 },
       time: 20,
+      gives: [['No loss', 'of rooms to foul ground or to industry next door']],
       blurb: 'Habitats no longer lose rooms to foul ground or to industry next door.',
     },
     guilds: {
@@ -1469,6 +1545,10 @@
       pre: ['schooling'],
       cost: { know: 180, food: 80 },
       time: 20,
+      gives: [
+        ['×2', 'the bonus for an experienced crew'],
+        ['3 tiles', 'people will walk to work'],
+      ],
       blurb: 'The bonus for an experienced crew doubles. People will walk three tiles to work.',
     },
     arcology: {
@@ -1479,6 +1559,11 @@
       pre: ['apartments', 'greenhouses'],
       cost: { know: 450, steel: 120, elec: 80 },
       time: 32,
+      gives: [
+        ['½', 'the warming from each person'],
+        ['−20%', 'food eaten'],
+      ],
+      now: st => `You have ${Math.floor(st.pop)} people.`,
       blurb: 'A city that closes its own loops. Each person warms the world half as much and eats a fifth less.',
     },
     climate: {
@@ -1489,6 +1574,15 @@
       pre: ['wind', 'landcare'],
       cost: { know: 180, timber: 60, food: 40 },
       time: 20,
+      gives: [
+        ['+50%', 'cooling from every forest'],
+        ['10 min', 'ahead: the gauge shows where the warming is going'],
+      ],
+      now: st => {
+        let f = 0;
+        for (const t of st.tiles.values()) if (t.terrain === 'forest') f++;
+        return f ? `You have ${howMany(f, 'forest tile')}.` : 'You have no forest left.';
+      },
       blurb:
         'Every forest cools the world half as much again, and the gauge shows where the warming will stand in ten minutes. The way to carbon capture and cloud seeding.',
     },
