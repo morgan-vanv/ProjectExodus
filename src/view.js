@@ -6519,7 +6519,7 @@
           .map(r => RES[r].name.toLowerCase())
           .join(' or ')}.`;
       case 'nothing':
-        return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Replant, or grow it into a plantation.';
+        return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still':
         return b.type === 'wheel' ? 'The river is dry. The wheel stands still.' : 'No wind. The blades stand still.';
     }
@@ -6879,7 +6879,7 @@
       if (S.GROWS[b.type] && S.has(st, DEFS[S.GROWS[b.type]].tech)) {
         const to = DEFS[S.GROWS[b.type]],
           g = S.canGrow(st, t);
-        h += `<button class="build up${g.ok ? '' : ' no'}" data-a="grow" title="${esc(g.why || '')}">${svg('up')}<span>Grow into a ${to.name.toLowerCase()} ${g.ok || /Need/.test(g.why) ? costHtml(S.growCost(st, b)) : `<small class="faint">${esc(g.why)}</small>`}${S.keepsForest(t) ? '<br><small class="dim">keeps working the forest around it</small>' : ''}</span></button>`;
+        h += `<button class="build up${g.ok ? '' : ' no'}" data-a="grow" title="${esc(g.why || '')}">${svg('up')}<span>Grow into a ${to.name.toLowerCase()} ${g.ok || /Need/.test(g.why) ? costHtml(S.growCost(st, b)) : `<small class="faint">${esc(g.why)}</small>`}</span></button>`;
       }
       const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
       h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button></div><div class="row"><button class="rm wide" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove<span class="back">${costHtml(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, '+' + Math.floor(q)])))}</span></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
@@ -8335,7 +8335,7 @@
     } else if (growsTo(tool, hover)) {
       const ok = S.canGrow(st, hover);
       h = ok.ok
-        ? `<b>Grow the ${DEFS[hover.b.type].name.toLowerCase()} into a ${DEFS[tool].name.toLowerCase()}</b><br>${costHtml(S.growCost(st, hover.b))}${S.keepsForest(hover) ? '<br><small class="dim">It keeps working the forest around it.</small>' : ''}`
+        ? `<b>Grow the ${DEFS[hover.b.type].name.toLowerCase()} into a ${DEFS[tool].name.toLowerCase()}</b><br>${costHtml(S.growCost(st, hover.b))}`
         : `<span class="bad">${ok.why}</span>`;
     } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {
       const ok = S.canUpgrade(st, hover);
@@ -8556,12 +8556,7 @@
       out.push({
         word: BADGE[s0][0],
         text: BADGE[s0][1],
-        fix:
-          s0 === 'spent'
-            ? 'Remove it and dig elsewhere.'
-            : b.type === 'camp'
-              ? 'Replant, or grow it into a plantation.'
-              : 'Move it, or replant.',
+        fix: s0 === 'spent' ? 'Remove it and dig elsewhere.' : 'Move it, or replant.',
         stop: true,
       });
     const dark = s0 === 'unplugged' || (need > 0 && !S.has(st, 'grid') && !(d.hand && b.level < 2) && !S.sourcesFor(st, b).length);

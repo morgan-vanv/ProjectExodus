@@ -10,16 +10,15 @@ export default async function (p, expect) {
   await p.keyboard.type('uganda');
   await p.waitForTimeout(200);
   expect(await shown(), 'dev: typing uganda opens the panel');
-  // free build: with every store empty, a camp can still be placed and grown
+  // free build: with every store empty, a camp can still be placed
   const placed = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 0;
-    st.tech.forestry = true;
     const t = st.list.find(t => t.terrain === 'meadow' && S.canPlace(st, 'camp', t).ok);
     if (!t || !S.place(st, 'camp', t)) return null;
-    return { i: t.i, grow: S.canGrow(st, t).ok, timber: st.res.timber };
+    return { i: t.i, timber: st.res.timber };
   });
-  expect(placed && placed.grow && placed.timber === 0, `dev: building and growing cost nothing (${JSON.stringify(placed)})`);
+  expect(placed && placed.timber === 0, `dev: building costs nothing (${JSON.stringify(placed)})`);
   await p.click('[data-dev="unlock"]');
   await p.click('[data-dev="fill"]');
   const after = await p.evaluate(() => {
