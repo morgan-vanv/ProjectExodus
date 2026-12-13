@@ -1166,9 +1166,9 @@
   // falls away in steps into the deep. These columns are scenery. They are no part of the game's ground, so they
   // cannot be pointed at, picked or built on.
   const SHELF = {
-    falls: [0.9, 2.0, 3.4, 5.0, 6.8, 8.8], // how far below the sea floor each ring stands
-    shade: [0.38, 0.62, 0.8, 0.9, 0.97, 1], // and how far toward the colour of the deep it has gone
-    floor: 11, // where the columns stand, far below
+    falls: [2.6, 5.6, 8.4, 10.8, 12.8, 14.4], // a cliff first, then on down // how far below the sea floor each ring stands
+    shade: [0.62, 0.84, 0.94, 1, 1, 1], // and how far toward the colour of the deep it has gone
+    floor: 17, // where the columns stand, far below
     deep: 0x071a26,
   };
   function shelf() {
@@ -3219,6 +3219,88 @@
     world.add(v.pips);
     return v;
   }
+  // ---- upgrades ----
+  // Which family a building belongs to. A family shares what it gains at levels 2 and 3. Buildings whose own size tells
+  // the story (a farm, a pasture, a wheel), or that have nowhere to put it (a boat, a rig), are in none.
+  const FAMILY = {};
+  for (const [fam, types] of Object.entries({
+    home: ['habitat'],
+    food: ['mill', 'dock', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
+    industry: ['smelter', 'arc', 'refinery', 'kiln', 'quarry', 'mine', 'pit', 'drill', 'umine', 'factory', 'sawmill', 'crane', 'well'],
+    power: ['burner', 'oilplant', 'reactor', 'fusion', 'dam', 'substation'],
+    science: ['lab', 'cryo', 'capture', 'treat', 'pump', 'bore', 'station'],
+  }))
+    for (const ty of types) FAMILY[ty] = fam;
+  const GROW_AT = [
+    [-0.52, 0.42],
+    [0.54, -0.42],
+  ];
+  const GROWS = {
+    // homes: another cottage, then another and a well
+    home: [
+      (g, x, z) => cottage(g, x, z, 0.24, 0.24, 0.17, 0.4, 0xf2e6cc, 0xb5533a, true),
+      (g, x, z) => {
+        cottage(g, x, z, 0.24, 0.24, 0.17, -0.6, 0xe9dcc0, 0x9c4630, true);
+        part(g, 'cyl', 0x9a968c, 0.05, 0.07, 0.05, x - 0.24, 0.035, z + 0.06);
+        part(g, 'cyl', 0x49b4c6, 0.038, 0.01, 0.038, x - 0.24, 0.072, z + 0.06).castShadow = false;
+      },
+    ],
+    // food and timber: a thatched store, then a second with the harvest stacked by it
+    food: [
+      (g, x, z) => cottage(g, x, z, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false),
+      (g, x, z) => {
+        cottage(g, x, z, 0.2, 0.22, 0.14, -0.4, 0xc9b28a, 0xcdb26a, false);
+        for (let i = 0; i < 3; i++)
+          part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, x - 0.18 + (i % 2) * 0.07, 0.04 + (i === 2 ? 0.05 : 0), z + 0.12);
+      },
+    ],
+    // industry: a second stack, then a taller one with a shed at its foot
+    industry: [
+      (g, x, z) => {
+        part(g, 'box', 0x7a4a38, 0.1, 0.6, 0.1, x, 0.3, z);
+        part(g, 'box', 0x5d3a2c, 0.125, 0.03, 0.125, x, 0.61, z);
+      },
+      (g, x, z) => {
+        part(g, 'box', 0x7a4a38, 0.11, 0.85, 0.11, x, 0.425, z);
+        part(g, 'box', 0x5d3a2c, 0.135, 0.03, 0.135, x, 0.86, z);
+        part(g, 'box', 0xd8d2c4, 0.112, 0.06, 0.112, x, 0.7, z);
+        cottage(g, x - 0.2, z + 0.04, 0.16, 0.18, 0.12, 0, 0x9c5a44, 0x4b443f, false);
+      },
+    ],
+    // power: a transformer, then another and a short mast to carry the line off
+    power: [
+      (g, x, z) => transformer(g, x, z),
+      (g, x, z) => {
+        transformer(g, x, z);
+        beam(g, 0x8f979b, x - 0.2, 0, z, x - 0.2, 0.6, z, 0.022);
+        part(g, 'box', 0x8f979b, 0.22, 0.02, 0.025, x - 0.2, 0.52, z);
+        beam(g, 0x23282c, x - 0.2, 0.52, z, x, 0.26, z, 0.006);
+      },
+    ],
+    // science: an annex with a lit window, then a dish on a mast
+    science: [
+      (g, x, z) => {
+        part(g, 'box', 0xe3e9ea, 0.24, 0.16, 0.2, x, 0.08, z);
+        part(g, 'box', 0x6f7a80, 0.26, 0.02, 0.22, x, 0.17, z);
+        part(g, 'box', glow(0x7fe0d8), 0.16, 0.05, 0.02, x, 0.1, z + 0.101).castShadow = false;
+      },
+      (g, x, z) => {
+        beam(g, 0x55524c, x, 0, z, x, 0.5, z, 0.02);
+        const dish = part(g, 'dome', 0xf1f4f5, 0.11, 0.05, 0.11, x, 0.52, z);
+        dish.rotation.x = Math.PI + 0.7;
+        part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, x, 0.58, z).castShadow = false;
+      },
+    ],
+  };
+  function transformer(g, x, z) {
+    part(g, 'box', 0x9a968c, 0.26, 0.03, 0.22, x, 0.015, z);
+    part(g, 'box', 0x6f7a80, 0.2, 0.16, 0.16, x, 0.11, z);
+    for (let i = 0; i < 4; i++) part(g, 'box', 0x55524c, 0.012, 0.13, 0.17, x - 0.075 + i * 0.05, 0.11, z); // cooling fins
+    for (const dx of [-0.06, 0, 0.06]) {
+      part(g, 'cyl', 0xd8dfea, 0.016, 0.08, 0.016, x + dx, 0.23, z);
+      part(g, 'puff', glow(0xffe07a), 0.013, 0.013, 0.013, x + dx, 0.28, z).castShadow = false;
+    }
+  }
   function setPips(v) {
     const n = v.b.level;
     v.level = n;
@@ -3251,14 +3333,12 @@
         part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3);
         part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3);
       }
-    } else if (n >= 2 && !['farm', 'pasture', 'turbine', 'wheel', 'pad'].includes(v.b.type)) {
-      part(v.extras, 'box', 0xcfbf9f, 0.22, 0.2, 0.22, -0.5, 0.1, 0.42);
-      part(v.extras, 'roof', 0x94482f, 0.2, 0.14, 0.2, -0.5, 0.27, 0.42).rotation.y = Math.PI / 4;
-    }
-    if (n >= 3 && v.b.type !== 'storehouse') {
-      part(v.extras, 'cyl', 0x55524c, 0.02, 0.95, 0.02, 0.58, 0.47, -0.42);
-      part(v.extras, 'box', pipMat, 0.26, 0.13, 0.02, 0.72, 0.86, -0.42);
-      part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, 0.58, 0.97, -0.42);
+    } else {
+      // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
+      // one thing at level 2, another at level 3.
+      const grow = GROWS[FAMILY[v.b.type]];
+      if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
+      if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
     for (let i = 0; i < n; i++) {
       const a = 2.1 + (i - (n - 1) / 2) * 0.3;
