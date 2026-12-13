@@ -8757,6 +8757,10 @@
     get view() {
       return { x: cam.target.x, z: cam.target.z, theta: cam.theta };
     },
+    // how many patches of oil are drawn on the water
+    get oil() {
+      return slickMesh && slickMesh.oil.parent === world ? slickMesh.oil.count : 0;
+    },
     get live() {
       return { trains: trains.length, folk: folk.length, walking: folk.filter(f => !f.stand).length };
     },

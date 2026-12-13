@@ -57,7 +57,7 @@ export default async function (p, expect) {
     return {
       stain: a.v.foul.visible,
       murk: b.v.foul.visible,
-      slick: !!(c.v.slick && c.v.slick.visible),
+      slick: c.slick > 0.06 && window.__tidefall.oil > 0, // the slick is one mesh for the whole sea: it has patches when there is oil
       spread: window.__tidefall.S.nbrs(st, a).filter(n => n && n.v.foul.visible).length,
     };
   });
