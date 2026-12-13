@@ -1,5 +1,5 @@
-// Browser check: the tray's filters. Group chips on a crowded tab, a family folded into one slot with its others a click
-// away, "Here" for the selected tile, and "/" to search every tab.
+// Browser check: the tray's filters. Group chips on a crowded tab, remembered per tab; "Here" for the selected tile;
+// and "/" to search every tab.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -21,39 +21,22 @@ export default async function (p, expect) {
   const m = await tools(),
     mc = await chips();
   console.log('materials:', m.join(), '| chips:', mc.join());
-  expect(mc[0] === 'All*' && mc.includes('Wood') && mc.includes('Deep'), `groups: materials opens on All, with its groups (${mc.join()})`);
-  expect(
-    m.includes('grove') && !m.includes('camp') && !m.includes('plantation'),
-    `families: the wood chain is one slot, showing the grove (${m.join()})`,
-  );
-  await p.click('.subb[data-sub="Wood"]');
+  expect(mc.join() === 'Wood*,Stone & ore,Deep', `groups: materials opens on its first group, and there is no All (${mc.join()})`);
+  expect(m.join() === 'camp,sawmill,plantation,grove', `groups: Wood shows every wood building, each its own button (${m.join()})`);
+  expect(!(await p.evaluate(() => !!document.querySelector('.tool .alt, .fly'))), 'no family slots: nothing folded away');
+  // a tab remembers its group, across other tabs and a reload of the page's memory
+  await p.click('.subb[data-sub="Stone & ore"]');
   await p.waitForTimeout(150);
-  const wood = await tools();
-  expect(wood.join() === 'sawmill,grove' || wood.join() === 'grove,sawmill', `groups: Wood narrows the tab (${wood.join()})`);
-  await p.screenshot({ path: 'tray2-wood.png' });
-  await p.click('.tool[data-t="grove"] .alt');
-  await p.waitForTimeout(150);
-  const fly = await p.evaluate(() => [...document.querySelectorAll('.fly .tool')].map(b => b.dataset.t));
-  expect(fly.join() === 'camp,plantation,grove', `families: the others open above the slot (${fly.join()})`);
-  await p.screenshot({ path: 'tray2-fly.png' });
-  await p.click('.fly .tool[data-t="camp"]');
-  await p.waitForTimeout(150);
-  const picked = await p.evaluate(() => ({
-    on: (document.querySelector('.tool.on') || {}).dataset?.t,
-    slot: [...document.querySelectorAll('.trow .tool')].map(b => b.dataset.t),
-  }));
-  expect(
-    picked.on === 'camp' && picked.slot.includes('camp') && !picked.slot.includes('grove'),
-    `families: picking one puts it in hand and in the slot (${JSON.stringify(picked)})`,
-  );
-  await p.keyboard.press('Escape');
-  // another tab opens on All again
+  const stone = await tools();
+  expect(stone.join() === 'quarry,mine,crane', `groups: Stone & ore (${stone.join()})`);
   await p.keyboard.press('l');
   await p.keyboard.press('Escape');
   await p.keyboard.press('m');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(150);
-  expect((await chips())[0] === 'All*', 'groups: coming back to a tab, it opens on All');
+  expect((await chips()).includes('Stone & ore*'), `groups: coming back, the tab is still on Stone & ore (${(await chips()).join()})`);
+  const kept = await p.evaluate(() => localStorage.getItem('tidefall-tray-groups'));
+  expect(/Stone & ore/.test(kept || ''), `groups: the choice is kept for next time (${kept})`);
   // search
   await p.keyboard.press('/');
   await p.waitForTimeout(150);
@@ -89,7 +72,7 @@ export default async function (p, expect) {
     const h = await tools();
     console.log('here:', h.join());
     expect(
-      h.includes('farm') && !h.includes('dock') && !h.includes('quarry') && h.includes('camp') !== h.includes('grove'),
+      h.includes('farm') && !h.includes('dock') && !h.includes('quarry') && h.includes('grove'),
       `here: a meadow shows what fits it, from every tab (${h.join()})`,
     );
     await p.screenshot({ path: 'tray2-here.png' });
