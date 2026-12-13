@@ -975,6 +975,79 @@
     g.rotateY(p2);
     return g;
   }
+  // ---- worked ground ----
+  // Ground that has just been worked shows it: turned earth where it was raised or cut, with the spoil lying about;
+  // little ditches of water where it was irrigated; a bare footprint and a few stones where a building stood. The mark
+  // is only for the eye. It shrinks in steps as the grass comes back and is gone in two minutes; no rule knows of it,
+  // and it is not saved. (Not to be confused with scarred ground, which is a rule about fouling.)
+  const WORKED = { fill: 1, level: 1, irrigate: 1, site: 1 },
+    WORKED_LEFT = [1, 0.8, 0.58, 0.36], // how much of the mark is left at each step
+    WORKED_STEP = 30, // seconds a step lasts
+    EARTH = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 1 }),
+    EARTH_DARK = new THREE.MeshStandardMaterial({ color: 0x6f5438, roughness: 1 }),
+    DITCH = new THREE.MeshBasicMaterial({ color: 0x49b4c6 }),
+    worked = new Set(), // the tiles that carry a mark now
+    workedStep = t => Math.floor((time - t.v.worked.at) / WORKED_STEP);
+  function markWorked(t, id) {
+    t.v.worked = { id, at: time, step: 0 };
+    worked.add(t);
+  }
+  function workedGround(d, t) {
+    const id = t.v.worked.id,
+      k = WORKED_LEFT[(t.v.worked.step = workedStep(t))];
+    if (!k) return;
+    const lay = (seed, r, y, m, x = 0, z = 0) => {
+      const g = new THREE.Mesh(blob(t, seed, r), m);
+      g.position.set(x, y, z);
+      g.castShadow = false;
+      g.receiveShadow = true;
+      g.userData.baked = true;
+      d.add(g);
+    };
+    if (id === 'irrigate') {
+      // three ditches across the tile, each a thin run of water in turned earth
+      const a = hash(t, 90) * 3.14;
+      for (let i = -1; i <= 1; i++) {
+        const ox = Math.cos(a + 1.57) * i * 0.3,
+          oz = Math.sin(a + 1.57) * i * 0.3,
+          pts = [];
+        for (let j = 0; j <= 8; j++) {
+          const u = (j / 8 - 0.5) * (1.3 - Math.abs(i) * 0.35) * k,
+            wob = 0.04 * Math.sin(j * 1.3 + i);
+          pts.push({ x: ox + Math.cos(a) * u + Math.cos(a + 1.57) * wob, z: oz + Math.sin(a) * u + Math.sin(a + 1.57) * wob });
+        }
+        const e = new THREE.Mesh(
+            pathRibbon(pts, [
+              [-0.045, 0.012],
+              [0.045, 0.012],
+            ]),
+            EARTH_DARK,
+          ),
+          w = new THREE.Mesh(
+            pathRibbon(pts, [
+              [-0.016, 0.02],
+              [0.016, 0.02],
+            ]),
+            DITCH,
+          );
+        for (const m of [e, w]) {
+          m.castShadow = false;
+          m.userData.baked = true;
+          d.add(m);
+        }
+      }
+      return;
+    }
+    lay(95, (id === 'site' ? 0.62 : 0.7) * k, 0.008, EARTH);
+    lay(96, 0.32 * k, 0.012, EARTH_DARK, 0.12 * k, -0.08 * k);
+    for (let i = 0; i < 4; i++) {
+      const a = hash(t, 100 + i) * 6.28,
+        r = (0.25 + hash(t, 105 + i) * 0.38) * k;
+      if (id === 'site')
+        part(d, 'box', i % 2 ? 0xa39c8e : 0x8a8479, 0.09, 0.05, 0.06, Math.cos(a) * r, 0.03, Math.sin(a) * r).rotation.y = a; // stones left behind
+      else part(d, 'cone', i % 2 ? 0x8a6a48 : 0x7a5c3e, 0.11 * k, 0.1 * k, 0.11 * k, Math.cos(a) * r, 0.05 * k, Math.sin(a) * r); // spoil
+    }
+  }
   // ---- what a tile shows of the tile beside it ----
   // Open ground beside a forest has a few of its saplings and bushes along that edge; beside a marsh, a few reeds.
   const SPILLS = n => n.terrain === 'forest' && n.stand > 0.5; // a forest grown enough to seed the ground beside it
@@ -1026,7 +1099,7 @@
     g.fillRect(0, 0, 512, 512);
     const m = new THREE.Mesh(
       new THREE.CircleGeometry(R * OUT, 72),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), // hidden by whatever stands in front of it
     );
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.6;
@@ -1666,6 +1739,7 @@
       }
     }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
+    if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
     if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
@@ -2455,6 +2529,7 @@
     sigCard = '';
     clearOverlay();
     fxList = [];
+    worked.clear();
     lastNet = {};
     $('labels').innerHTML = '';
     cluSig = 'x';
@@ -2837,6 +2912,7 @@
       } else if (e.type === 'removed') {
         const v = views.get(e.b.id);
         if (v) v.dying = 1;
+        markWorked(e.b.tile, 'site');
         decorate(e.b.tile);
         rangeAround(e.b.tile);
       } else if (e.type === 'death')
@@ -2878,6 +2954,7 @@
         reshape(e.tile);
         if (e.pulse) pulse(e.tile, 0xffcf86);
       } else if (e.type === 'landwork') {
+        if (WORKED[e.id]) markWorked(e.tile, e.id);
         reshape(e.tile);
         snd('land');
         pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
@@ -3735,6 +3812,15 @@
       $('evTime').textContent = (ev.active ? '' : 'in ') + fmtT(cur.t);
     }
     renderCard();
+    // worked ground greens over
+    for (const t of worked)
+      if (workedStep(t) !== t.v.worked.step) {
+        if (workedStep(t) >= WORKED_LEFT.length) {
+          t.v.worked = null;
+          worked.delete(t);
+        }
+        decorate(t);
+      }
     // forests thin and thicken, and marshes grow in
     for (const t of st.list)
       if (!t.flooded && ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t)))) {
