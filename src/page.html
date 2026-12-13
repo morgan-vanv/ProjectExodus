@@ -275,6 +275,8 @@ body.phone .catb,body.phone .tool,body.phone .comp,body.phone .key{min-height:40
 .score tr.head td{color:var(--ink-dim);font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:10px;border-bottom-color:rgba(241,228,200,.25)}.score tr.head td.num{font-size:15px;letter-spacing:0}
 .graph{display:block;width:100%;height:auto;margin:6px 0 2px}.graph .area{fill:rgba(232,163,61,.16)}.graph .line{fill:none;stroke:var(--amber-hi);stroke-width:2;stroke-linejoin:round}.graph .zero{stroke:rgba(241,228,200,.35);stroke-dasharray:3 4}
 .graph .tick{stroke:rgba(241,228,200,.4)}.graph .lbl{font:500 10.5px var(--mono);fill:var(--ink-dim)}.graph .lbl.hi{fill:var(--amber-hi)}.graph .peak{fill:var(--amber-hi)}.graph .end{fill:var(--ink)}
+#devPanel{display:none;position:fixed;right:14px;bottom:14px;width:200px;padding:8px 10px;z-index:45;font-size:13px;background:#1b1712;border:1px solid #e8a23c}#devPanel.show{display:flex;flex-direction:column;gap:5px}#devPanel .devHead{display:flex;justify-content:space-between;align-items:center;color:#e8a23c;letter-spacing:.12em}#devPanel button{font:inherit;color:inherit;background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);border-radius:3px;padding:4px 6px;cursor:pointer;text-align:left}#devPanel button:hover{border-color:#e8a23c}#devPanel .devRow button{text-align:center;white-space:nowrap}#devPanel .devHead button{padding:0 6px;border:0;background:none}#devPanel .devRow{display:flex;gap:4px}#devPanel .devRow button{flex:1}#devPanel label{display:flex;gap:6px;align-items:center}#devNote{opacity:.7;min-height:1em}#devEvent{flex:1;min-width:0;font:inherit;color:inherit;background:#1b1712;border:1px solid rgba(241,228,200,.18)}
+.tform{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin:8px 0 4px}.tform label{display:flex;flex-direction:column;gap:3px}.tform label:last-child{grid-column:1/-1}.tform .caps{color:var(--ink-dim)}.tform select,.tform input{font:inherit;font-size:14px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.2);padding:5px 6px;min-width:0}.tform select:focus,.tform input:focus{outline:none;border-color:var(--amber)}.tform option{background:#1b1712}.tform .tqty input{flex:1;width:0}.tform input:disabled{opacity:.4}
 #scoreDebug{display:none;position:fixed;right:14px;top:120px;width:410px;max-height:70vh;overflow:auto;padding:12px 14px;z-index:40}#scoreDebug.show{display:block}#scoreDebug .score{font-size:13px;margin:4px 0 0}#scoreDebug .score td{padding:2px 6px 2px 0}
 .veil{align-items:safe center}
 #techCard{background:#14110e;max-width:min(1500px,calc(100vw / var(--ui,1) - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh / var(--ui,1) - 24px)}
@@ -680,6 +682,16 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <div class="row"><button class="cta" id="mapGo">Land here</button><button class="link" id="mapRoll">Show me other islands</button><button class="link" id="mapBack">Back</button></div>
 </div></div>
 <div id="scoreDebug" class="panel"></div>
+<div id="devPanel" class="panel"><div class="devHead"><b>DEV</b><button data-dev="off" title="Turn dev mode off">×</button></div>
+  <label><input type="checkbox" data-dev="free" checked> Free build</label>
+  <button data-dev="unlock">Unlock all research</button>
+  <button data-dev="finish">Finish research</button>
+  <button data-dev="fill">Fill resources</button>
+  <div class="devRow"><button data-dev="s10">10×</button><button data-dev="s50">50×</button><button data-dev="skip">Skip 5 min</button></div>
+  <div class="devRow"><select id="devEvent"></select><button data-dev="event">Fire</button></div>
+  <div class="devRow"><button data-dev="snap">Snapshot</button><button data-dev="restore">Restore</button></div>
+  <small id="devNote"></small>
+</div>
 <div class="veil" id="endVeil"><div class="card panel">
   <div class="caps" id="endCaps"></div>
   <h2 id="endTitle"></h2>

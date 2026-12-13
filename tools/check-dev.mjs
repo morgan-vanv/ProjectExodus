@@ -1,0 +1,54 @@
+// Browser check: typing "uganda" opens dev mode; building is free; the panel's buttons work; a grown camp shows on its card.
+export default async function (p, expect) {
+  await p.click('#beginBtn');
+  await p.waitForTimeout(300);
+  await p.click('#mapGo');
+  await p.evaluate(() => window.__tidefall.settle());
+  await p.waitForTimeout(600);
+  const shown = () => p.evaluate(() => document.getElementById('devPanel').classList.contains('show'));
+  expect(!(await shown()), 'dev: the panel starts hidden');
+  await p.keyboard.type('uganda');
+  await p.waitForTimeout(200);
+  expect(await shown(), 'dev: typing uganda opens the panel');
+  // free build: with every store empty, a camp can still be placed and grown
+  const placed = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(st.res)) st.res[k] = 0;
+    st.tech.forestry = true;
+    const t = st.list.find(t => t.terrain === 'meadow' && S.canPlace(st, 'camp', t).ok);
+    if (!t || !S.place(st, 'camp', t)) return null;
+    return { i: t.i, grow: S.canGrow(st, t).ok, timber: st.res.timber };
+  });
+  expect(placed && placed.grow && placed.timber === 0, `dev: building and growing cost nothing (${JSON.stringify(placed)})`);
+  await p.click('[data-dev="unlock"]');
+  await p.click('[data-dev="fill"]');
+  const after = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    return { all: Object.keys(S.TECH).every(id => st.tech[id]), timber: st.res.timber, run: !!st.devRun };
+  });
+  expect(after.all && after.timber > 0 && after.run, `dev: unlock and fill work, and the run is marked (${JSON.stringify(after)})`);
+  await p.selectOption('#devEvent', 'traders');
+  await p.click('[data-dev="event"]');
+  const ev = await p.evaluate(() => {
+    const d = window.__tidefall.st.dilemma;
+    return d && { id: d.id, secs: d.secs, form: !!document.getElementById('tWant') };
+  });
+  expect(ev && ev.id === 'traders' && ev.secs === 225, `dev: firing the trading ship brings it, for 225 seconds (${JSON.stringify(ev)})`);
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: 'dev-2.png' });
+  await p.evaluate(() => (window.__tidefall.st.dilemma = null));
+  await p.click('[data-dev="snap"]');
+  const t0 = await p.evaluate(() => window.__tidefall.st.t);
+  await p.click('[data-dev="skip"]');
+  const t1 = await p.evaluate(() => window.__tidefall.st.t);
+  expect(t1 > t0, `dev: skip moves time on (${t0} to ${t1})`);
+  await p.click('[data-dev="restore"]');
+  await p.waitForTimeout(300);
+  const t2 = await p.evaluate(() => window.__tidefall.st.t);
+  expect(Math.abs(t2 - t0) < 2, `dev: restore goes back to the snapshot (${t0}, now ${t2})`);
+  await p.screenshot({ path: 'dev-1.png' });
+  await p.keyboard.type('uganda');
+  await p.waitForTimeout(200);
+  expect(!(await shown()), 'dev: typing it again closes the panel');
+  expect(await p.evaluate(() => !window.__tidefall.st.dev), 'dev: and building costs again');
+}

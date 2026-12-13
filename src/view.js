@@ -3751,6 +3751,7 @@
         /* fine */
       }
     st = S.create(seed, mapId);
+    devSync();
     buildWorld();
     $('log').innerHTML = '';
     lastLog = '';
@@ -3761,12 +3762,19 @@
     hud(true);
     save();
   }
+  // the dev panel follows the run: a saved run in dev mode comes back with it on
+  function devSync() {
+    const on = !!(st.dev && st.dev.free);
+    $('devPanel').classList.toggle('show', !!st.dev);
+    $('devPanel').querySelector('[data-dev="free"]').checked = on;
+  }
   function loadGame() {
     const raw = store && store.getItem(SAVE_KEY),
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
     seed = st.seed;
+    devSync();
     buildWorld();
     $('log').innerHTML = '';
     lastLog = '';
@@ -6294,24 +6302,27 @@
     const goods = S.tradeable(st);
     if (!goods.includes(tWant)) tWant = null;
     if (!goods.includes(tPay) || tPay === tWant) tPay = null;
-    const max = tWant && tPay ? S.tradeMax(st, tWant, tPay) : 0;
-    if (tWant && tPay && !tQty) tQty = Math.min(max, tStep(tWant)) || tStep(tWant);
-    const q = tWant && tPay ? S.tradeQuote(st, tWant, tPay, tQty) : null,
-      hold = S.tradeHold(st);
-    const sig = ['T', d.id, tWant, tPay, tQty, q && q.why, q && q.cost, Math.round(hold), max].join('|');
+    // the form is drawn once for each choice of goods; what follows the stores (the price, the most, the hold) is
+    // refreshed in place, so the number you are typing is never swept away
+    const sig = ['T', d.id, goods.join(), tWant, tPay].join('|');
     if (sig !== sigCard) {
       sigCard = sig;
-      const chip = (r, attr, on, off) =>
-        `<button class="tchip${on ? ' on' : ''}${off ? ' no' : ''}" data-${attr}="${r}" style="--c:${RCOL[r]}"><span>${RES[r].name}</span><small>×${S.WORTH[r]}</small></button>`;
+      const typing = document.activeElement && document.activeElement.id === 'tQty';
+      const opts = (on, skip) =>
+        `<option value="">Choose…</option>` +
+        goods
+          .map(
+            r =>
+              `<option value="${r}"${r === on ? ' selected' : ''}${r === skip ? ' disabled' : ''}>${RES[r].name} · worth ${S.WORTH[r]}</option>`,
+          )
+          .join('');
       el.innerHTML =
-        `<div class="caps trade">Traders · choose what to buy${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
-        `<div class="tlab caps">You want</div><div class="tchips">${goods.map(r => chip(r, 'tw', r === tWant, false)).join('')}</div>` +
-        `<div class="tlab caps">You pay with</div><div class="tchips">${goods.map(r => chip(r, 'tp', r === tPay, r === tWant)).join('')}</div>` +
-        (q
-          ? `<div class="trow"><span class="trate">${rateText(tWant, tPay)}</span><span class="tqty"><button class="step" data-tq="-1" aria-label="Less">−</button><span class="num">${tQty}</span><button class="step" data-tq="1" aria-label="More">+</button><button class="link" data-tq="max">Max ${max}</button></span></div>` +
-            `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
-          : `<p class="faint">${tWant ? 'Now pick what you pay with.' : 'Pick something you want. The number is what it is worth: rarer goods cost more of commoner ones, and they take a cut.'}</p>`) +
-        `<div class="thold"><span class="caps">Left in their hold</span><span class="tbar"><b style="width:${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%"></b></span></div>` +
+        `<div class="caps trade">Traders${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="tform"><label><span class="caps">You want</span><select id="tWant">${opts(tWant)}</select></label>` +
+        `<label><span class="caps">You pay with</span><select id="tPay">${opts(tPay, tWant)}</select></label>` +
+        `<label><span class="caps">How many</span><span class="tqty"><input id="tQty" type="number" min="0" step="1" inputmode="numeric" value="${tQty || ''}"${tWant && tPay ? '' : ' disabled'}><button class="link" data-tq="max" id="tMax"></button></span></label></div>` +
+        `<p class="trate" id="tRate"></p><div id="tGo"></div>` +
+        `<div class="thold"><span class="caps">Left in their hold</span><span class="tbar"><b id="tHold"></b></span></div>` +
         E.options
           .map(
             (o, i) =>
@@ -6319,31 +6330,62 @@
           )
           .join('') +
         '<div id="cardBar"><i></i></div>';
+      if (typing) $('tQty').focus();
     }
+    const max = tWant && tPay ? S.tradeMax(st, tWant, tPay) : 0,
+      q = tWant && tPay ? S.tradeQuote(st, tWant, tPay, tQty) : null,
+      hold = S.tradeHold(st);
+    const set = (id, html) => {
+      const x = $(id);
+      if (x && x.innerHTML !== html) x.innerHTML = html;
+    };
+    set('tMax', tWant && tPay ? `Max ${max}` : '');
+    set(
+      'tRate',
+      q
+        ? rateText(tWant, tPay)
+        : tWant
+          ? 'Now pick what you pay with.'
+          : 'Pick what you want. Rarer goods cost more of commoner ones, and they take a cut.',
+    );
+    set(
+      'tGo',
+      q
+        ? `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
+        : '',
+    );
+    const hb = $('tHold');
+    if (hb) hb.style.width = `${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%`;
     el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
   }
+  // picking goods starts the amount at a sensible step; typing sets it outright
+  $('card').addEventListener('change', ev => {
+    const id = ev.target.id;
+    if (id !== 'tWant' && id !== 'tPay') return;
+    if (id === 'tWant') tWant = ev.target.value || null;
+    else tPay = ev.target.value || null;
+    if (tPay === tWant) tPay = null;
+    tQty = tWant && tPay ? Math.min(S.tradeMax(st, tWant, tPay), tStep(tWant)) || tStep(tWant) : 0;
+    renderCard();
+  });
+  $('card').addEventListener('input', ev => {
+    if (ev.target.id !== 'tQty') return;
+    tQty = Math.max(0, Math.floor(+ev.target.value || 0));
+    renderCard();
+  });
   $('card').addEventListener(
     'click',
     ev => {
-      const w = ev.target.closest('[data-tw]'),
-        p = ev.target.closest('[data-tp]'),
-        q = ev.target.closest('[data-tq]'),
+      const q = ev.target.closest('[data-tq]'),
         go = ev.target.closest('[data-trade]');
-      if (!(w || p || q || go)) return;
+      if (!(q || go)) return;
       ev.stopPropagation();
-      if (w) {
-        tWant = w.dataset.tw;
-        tQty = 0;
-        if (tPay === tWant) tPay = null;
-      } else if (p && !p.classList.contains('no')) {
-        tPay = p.dataset.tp;
-        tQty = 0;
-      } else if (q && tWant && tPay) {
-        const max = S.tradeMax(st, tWant, tPay),
-          k = tStep(tWant);
-        tQty = q.dataset.tq === 'max' ? max : Math.max(k, tQty + k * +q.dataset.tq);
+      if (q && tWant && tPay) {
+        tQty = S.tradeMax(st, tWant, tPay);
+        $('tQty').value = tQty;
       } else if (go && !go.classList.contains('no') && S.trade(st, tWant, tPay, tQty)) {
-        tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay)) || tStep(tWant);
+        tQty = Math.min(tQty, S.tradeMax(st, tWant, tPay));
+        $('tQty').value = tQty || '';
         drainEvents();
         hud(true);
       }
@@ -7802,12 +7844,109 @@
     held = new Set();
   addEventListener('keyup', e => held.delete(dir(e)));
   addEventListener('blur', () => held.clear());
+  // ---------- dev mode: type "uganda" in the game to turn it on or off ----------
+  let devKeys = '';
+  const devNote = text => ($('devNote').textContent = text);
+  function devShow(on) {
+    S.devMode(st, on);
+    $('devPanel').classList.toggle('show', on);
+    $('devPanel').querySelector('[data-dev="free"]').checked = on;
+    toast(on ? 'Dev mode on. This run no longer counts as a score.' : 'Dev mode off.');
+    hud(true);
+    renderInsp();
+  }
+  const DEV_SNAP = 'tidefall-dev-snapshot';
+  {
+    // every event, decisions first, by name
+    const evs = Object.entries(S.EVENTS).sort(
+      ([, a], [, b]) => (b.decision ? 1 : 0) - (a.decision ? 1 : 0) || a.name.localeCompare(b.name),
+    );
+    $('devEvent').innerHTML = ['Decisions', 'Weather']
+      .map(
+        (g, k) =>
+          `<optgroup label="${g}">${evs
+            .filter(([, E]) => !!E.decision === !k)
+            .map(([id, E]) => `<option value="${id}"${id === 'traders' ? ' selected' : ''}>${esc(E.name)}</option>`)
+            .join('')}</optgroup>`,
+      )
+      .join('');
+  }
+  $('devPanel').addEventListener('click', e => {
+    const b = e.target.closest('[data-dev]');
+    if (!b || b.tagName === 'INPUT') return;
+    const a = b.dataset.dev;
+    if (a === 'off') devShow(false);
+    else if (a === 'unlock') {
+      S.devUnlock(st);
+      devNote('Every project is known.');
+    } else if (a === 'finish') devNote(S.devFinish(st) ? 'Research finished.' : 'Nothing being researched.');
+    else if (a === 'fill') {
+      S.devFill(st);
+      devNote('Every store is full.');
+    } else if (a === 's10' || a === 's50') {
+      speed = a === 's10' ? 10 : 50;
+      paused = false;
+      syncCtl();
+      devNote(`Running at ${speed}×. Press 1 to go back.`);
+    } else if (a === 'skip') {
+      let n = 0;
+      for (; n < 1200 && !st.dilemma && !st.over; n++) {
+        S.tick(st, 0.25);
+        if (n % 40 === 39) drainEvents();
+      }
+      drainEvents();
+      devNote(
+        n < 1200 ? `Stopped after ${Math.round(n / 4)}s: ${st.over ? 'the run is over' : 'a decision is waiting'}.` : 'Five minutes on.',
+      );
+    } else if (a === 'event') {
+      const why = S.devEvent(st, $('devEvent').value);
+      drainEvents();
+      devNote(why || `${S.EVENTS[$('devEvent').value].name}.`);
+    } else if (a === 'snap') {
+      try {
+        store.setItem(DEV_SNAP, S.serialize(st));
+        devNote(`Snapshot taken at ${fmtT(st.t)}.`);
+      } catch (err) {
+        devNote('Could not save the snapshot.');
+      }
+    } else if (a === 'restore') {
+      let s = null;
+      try {
+        s = S.deserialize(store.getItem(DEV_SNAP));
+      } catch (err) {
+        s = null;
+      }
+      if (!s) return devNote('No snapshot yet.');
+      st = s;
+      seed = st.seed;
+      sel = null;
+      buildWorld();
+      S.devMode(st, $('devPanel').querySelector('[data-dev="free"]').checked);
+      devNote(`Back to ${fmtT(st.t)}.`);
+    }
+    hud(true);
+    renderInsp();
+  });
+  $('devPanel')
+    .querySelector('[data-dev="free"]')
+    .addEventListener('change', e => {
+      st.dev = { free: e.target.checked };
+      hud(true);
+      renderInsp();
+    });
   addEventListener('keydown', e => {
-    if (e.target.matches && e.target.matches('input')) {
+    if (e.target.matches && e.target.matches('input, select')) {
       if (e.key === 'Enter') e.target.blur();
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (started && e.key.length === 1) {
+      devKeys = (devKeys + e.key.toLowerCase()).slice(-6);
+      if (devKeys === 'uganda') {
+        devKeys = '';
+        devShow(!$('devPanel').classList.contains('show'));
+      }
+    }
     if (ARROWS.includes(dir(e)) && !document.querySelector('.veil.show')) {
       e.preventDefault();
       held.add(dir(e));
@@ -7924,6 +8063,7 @@
     save();
   };
   function showEnd() {
+    if (!st.over) return; // a dev restore can bring back a live run before the end card shows
     const o = st.over,
       s = st.stats,
       forests = st.list.filter(S.liveForest).length;
@@ -7952,7 +8092,7 @@
     } catch (e) {
       best = [];
     }
-    if (!st.scored) {
+    if (!st.scored && !st.devRun) {
       st.scored = true;
       best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
       best.sort((a, b) => b.s - a.s);

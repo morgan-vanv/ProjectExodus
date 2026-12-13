@@ -2481,7 +2481,7 @@
       tone: 'trade',
       decision: true,
       trade: true,
-      secs: 75,
+      secs: 225,
       text: 'A merchant ship has dropped anchor offshore. They will sell what they carry for what you have, at their price, and rarer goods come dear.',
       w: st => (st.pop >= 8 && st.t - (st.ev.traders ?? -Infinity) >= TRADE_GAP ? goodW(st) * 0.5 : 0),
       options: [{ label: 'Done trading', note: 'They weigh anchor and move on.', run() {} }],
@@ -2774,7 +2774,10 @@
   // ---------- costs ----------
   const scale = (cost, k) => Object.fromEntries(Object.entries(cost).map(([r, q]) => [r, Math.ceil(q * k - 1e-9)]));
   const afford = (st, cost) => Object.entries(cost).every(([r, q]) => st.res[r] + 1e-9 >= q);
+  // Dev mode: while it is on, nothing costs anything. A run that has used it is marked, and never counts as a score.
+  const devFree = st => !!(st.dev && st.dev.free);
   const pay = (st, cost) => {
+    if (devFree(st)) return;
     for (const [r, q] of Object.entries(cost)) st.res[r] = Math.max(0, st.res[r] - q);
   };
   const costText = cost =>
@@ -2787,6 +2790,7 @@
     return o;
   };
   function missing(st, cost) {
+    if (devFree(st)) return '';
     // a cost no store could hold yet is a different problem from being short, and is said first
     const room = Object.entries(cost).filter(([r, q]) => q > capOf(st, r) + 1e-9 && st.res[r] + 1e-9 < q);
     if (room.length)
@@ -4495,6 +4499,28 @@
     st.netMemo = null;
     st.events.push({ type: 'upgraded', b });
     recompute(st);
+    return true;
+  }
+  function devMode(st, on) {
+    if (on) {
+      st.dev = { free: true };
+      st.devRun = true;
+    } else delete st.dev;
+  }
+  function devUnlock(st) {
+    for (const id of Object.keys(TECH)) st.tech[id] = true;
+    st.research = null;
+    st.queue = [];
+    st.netMemo = null;
+    recompute(st);
+  }
+  function devFill(st) {
+    for (const r of Object.keys(st.res)) st.res[r] = Math.max(st.res[r], Math.min(capOf(st, r), 1e5));
+  }
+  function devFinish(st) {
+    if (!st.research) return false;
+    st.research.left = 0;
+    tick(st, 0.01);
     return true;
   }
   function upgrade(st, tile) {
@@ -6206,6 +6232,41 @@
     recompute(st);
     return true;
   }
+  // Start an event: a decision comes to the table at once, weather is forecast and arrives after its lead. False if it
+  // cannot happen here now (it found nowhere to fall).
+  function startEvent(st, id) {
+    const ev = st.ev,
+      E = EVENTS[id];
+    const t = E.setup ? E.setup(st) : null;
+    if (E.setup && t === false) return false;
+    ev.count++;
+    ev.last = id;
+    if (E.decision) {
+      st.dilemma = { id, expires: st.t + (E.secs || DECISION_SECS), secs: E.secs || DECISION_SECS, ti: t ? t.i : -1 };
+      if (E.trade) {
+        tradeHold(st);
+        ev.traders = st.t;
+      }
+      st.events.push({ type: 'decision', id, tile: t || null });
+    } else {
+      ev.pending = { id, t: E.lead };
+      st.events.push({ type: 'forecast', id });
+    }
+    return true;
+  }
+  // Dev mode: bring on any event now, clearing whatever is on the table. Weather skips its forecast.
+  function devEvent(st, id) {
+    if (!EVENTS[id]) return 'No such event';
+    st.dilemma = null;
+    st.ev.active = null;
+    st.ev.pending = null;
+    if (!startEvent(st, id)) return 'It cannot happen here right now';
+    if (st.ev.pending) {
+      st.ev.pending = null;
+      fireWeather(st, id);
+    }
+    return '';
+  }
   function tickEvents(st, dt) {
     const ev = st.ev;
     if (ev.queue.length && ev.queue.some(q => q.at <= st.t)) {
@@ -6236,25 +6297,9 @@
     } else {
       ev.next -= dt;
       if (ev.next <= 0) {
-        const id = pickEvent(st),
-          E = EVENTS[id];
-        const t = E.setup ? E.setup(st) : null;
-        if (E.setup && t === false) {
+        if (!startEvent(st, pickEvent(st))) {
           ev.next = 10;
           return;
-        }
-        ev.count++;
-        ev.last = id;
-        if (E.decision) {
-          st.dilemma = { id, expires: st.t + (E.secs || DECISION_SECS), secs: E.secs || DECISION_SECS, ti: t ? t.i : -1 };
-          if (E.trade) {
-            tradeHold(st);
-            ev.traders = st.t;
-          }
-          st.events.push({ type: 'decision', id, tile: t || null });
-        } else {
-          ev.pending = { id, t: E.lead };
-          st.events.push({ type: 'forecast', id });
         }
       }
     }
@@ -7097,6 +7142,11 @@
     placeCost,
     upgradeCost,
     GROWS,
+    devMode,
+    devUnlock,
+    devFill,
+    devFinish,
+    devEvent,
     growCost,
     canGrow,
     grow,
