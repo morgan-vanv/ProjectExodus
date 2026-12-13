@@ -4413,6 +4413,95 @@
     folkAt = 0,
     folkWorld = null;
   const FOLK = { max: 60, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
+  // A person: a tunic, a head and two legs. Everyone on the island is drawn in two pieces, however many there are:
+  // all the tunics as one mesh, each in its own colour, and all the heads and legs as another.
+  const PERSON = (() => {
+    const piece = list => {
+      const pos = [],
+        col = [],
+        C = new THREE.Color(),
+        V = new THREE.Vector3();
+      for (const [geo, sx, sy, sz, x, y, z, hex] of list) {
+        const g = geo.index ? geo.toNonIndexed() : geo,
+          a = g.attributes.position;
+        C.setHex(hex);
+        for (let i = 0; i < a.count; i++) {
+          V.fromBufferAttribute(a, i);
+          pos.push(V.x * sx + x, V.y * sy + y, V.z * sz + z);
+          col.push(C.r, C.g, C.b);
+        }
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      out.computeVertexNormals();
+      return out;
+    };
+    return {
+      tunic: piece([
+        [GEO.box, 0.075, 0.1, 0.05, 0, 0.115, 0, 0xffffff], // white, so each can be given a colour
+        [GEO.box, 0.022, 0.08, 0.03, -0.05, 0.12, 0, 0xffffff], // arms
+        [GEO.box, 0.022, 0.08, 0.03, 0.05, 0.12, 0, 0xffffff],
+      ]),
+      rest: piece([
+        [GEO.puff, 0.034, 0.036, 0.034, 0, 0.2, 0, 0xe8c39e], // head
+        [GEO.box, 0.07, 0.014, 0.07, 0, 0.228, 0, 0x8a6238], // a hat brim
+        [GEO.box, 0.028, 0.065, 0.032, -0.02, 0.033, 0, 0x4a3b2f], // legs
+        [GEO.box, 0.028, 0.065, 0.032, 0.02, 0.033, 0, 0x4a3b2f],
+      ]),
+    };
+  })();
+  let folkMesh = null;
+  function folkMeshes() {
+    if (folkMesh && folkMesh.tunic.parent === world) return folkMesh;
+    const make = (geo, m, tinted) => {
+      const im = new THREE.InstancedMesh(geo, m, FOLK.max + 12);
+      im.frustumCulled = false;
+      im.castShadow = true;
+      if (tinted) im.setColorAt(0, new THREE.Color(0xffffff)); // so it is drawn with a colour for each from the first frame
+      im.count = 0;
+      world.add(im);
+      return im;
+    };
+    return (folkMesh = {
+      tunic: make(PERSON.tunic, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), true),
+      rest: make(PERSON.rest, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true })),
+    });
+  }
+  // The way on foot from one tile to another: tile to tile over dry land, never through water or over a peak.
+  function footWay(from, to) {
+    const came = new Map([[from, null]]),
+      todo = [from],
+      ok = n => n && !n.flooded && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
+    while (todo.length && !came.has(to)) {
+      const t = todo.shift();
+      for (const n of S.nbrs(st, t))
+        if (ok(n) && !came.has(n) && Math.abs(n.elev - t.elev) <= 2) {
+          came.set(n, t);
+          todo.push(n);
+        }
+    }
+    if (!came.has(to)) return null;
+    const way = [];
+    for (let t = to; t; t = came.get(t)) way.unshift(t);
+    return way;
+  }
+  // the points of a walk along that way, keeping to one side of the middle so people going each way pass
+  function walk(way, side) {
+    const pts = [];
+    way.forEach((t, i) => {
+      const a = way[Math.max(0, i - 1)],
+        b = way[Math.min(way.length - 1, i + 1)],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        L = Math.hypot(dx, dz) || 1,
+        // stop short of the door at either end
+        inset = i === 0 ? 0.42 : i === way.length - 1 ? -0.42 : 0;
+      pts.push({ x: t.x - (dz / L) * side + (dx / L) * inset, y: topY(t), z: t.z + (dx / L) * side + (dz / L) * inset, s: 0 });
+    });
+    for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    return pts;
+  }
   function syncFolk(now) {
     if (!world || !started || now - folkAt < 1500) return;
     folkAt = now;
@@ -4427,41 +4516,38 @@
     if (sig === folkSig && folkWorld === world) return;
     folkSig = sig;
     folkWorld = world;
-    for (const f of folk) if (f.m.parent) f.m.parent.remove(f.m);
     folk = [];
     if (gfxAt === 0) return; // low graphics: nobody is drawn
-    const body = (tone, x, y, z) => {
-      const m = new THREE.Mesh(GEO.box, mat(FOLK.tones[tone % FOLK.tones.length]));
-      m.scale.set(0.07, 0.16, 0.07);
-      m.position.set(x, y, z);
-      world.add(m);
-      return m;
-    };
     for (const b of st.bld) {
       if (folk.length >= FOLK.max) break;
       if (!DEFS[b.type].jobs || !(b.workers > 0) || b.tile.flooded || !S.commutes(b.type)) continue;
       const t = b.tile,
-        home = S.commute(st, b.type, t, b.level)
-          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded)
+        homes = S.commute(st, b.type, t, b.level).homes.filter(o => !o.h.tile.flooded),
+        home = homes
+          .filter(o => o.by === 'foot')
           .map(o => o.h.tile)
           .sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
       if (!home) continue;
-      const dx = t.x - home.x,
-        dz = t.z - home.z,
-        len = Math.hypot(dx, dz);
-      if (len < 0.5) continue;
+      const way = footWay(home, t);
+      if (!way || way.length < 2) continue;
       for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++) {
-        const side = (i - (n - 1) / 2) * 0.13; // walk abreast, not in each other
+        const pts = walk(way, 0.1 + i * 0.09);
+        folk.push({ pts, len: pts[pts.length - 1].s, ph: ((b.id * 37 + i * 91) % 100) / 7, tone: b.id + i, at: 0 });
+      }
+    }
+    // people waiting on the platform of every working station
+    for (const b of st.bld) {
+      if (b.type !== 'station' || b.down || b.tile.flooded) continue;
+      for (let j = 0; j < 3 && folk.length < FOLK.max + 8; j++) {
+        const a = b.id + j * 0.9;
         folk.push({
-          m: body(b.id + i, home.x, topY(home) + 0.08, home.z),
-          ax: home.x + (dx / len) * 0.4 - (dz / len) * side,
-          az: home.z + (dz / len) * 0.4 + (dx / len) * side,
-          ay: topY(home),
-          bx: t.x - (dx / len) * 0.4 - (dz / len) * side,
-          bz: t.z - (dz / len) * 0.4 + (dx / len) * side,
-          by: topY(t),
-          len: Math.max(0.3, len - 0.8),
-          ph: ((b.id * 37 + i * 91) % 100) / 7,
+          stand: true,
+          x: b.tile.x + Math.cos(a) * 0.3,
+          y: topY(b.tile) + 0.07,
+          z: b.tile.z + Math.sin(a) * 0.3,
+          ph: j + b.id,
+          tone: b.id + j + 2,
+          turn: a,
         });
       }
     }
@@ -4469,26 +4555,52 @@
     for (let j = 0, n = homes.length ? Math.min(FOLK.idle, st.idle | 0) : 0; j < n; j++) {
       const h = homes[j % homes.length].tile,
         a = j * 2.4 + h.i;
-      folk.push({ m: body(j, h.x + Math.cos(a) * 0.62, topY(h) + 0.08, h.z + Math.sin(a) * 0.62), stand: true, y: topY(h) + 0.08, ph: j });
+      folk.push({ stand: true, x: h.x + Math.cos(a) * 0.66, y: topY(h), z: h.z + Math.sin(a) * 0.66, ph: j, tone: j, turn: a + 1.6 });
     }
+    const M = folkMeshes(),
+      C = new THREE.Color();
+    folk.forEach((f, i) => M.tunic.setColorAt(i, C.setHex(FOLK.tones[f.tone % FOLK.tones.length])));
+    if (M.tunic.instanceColor) M.tunic.instanceColor.needsUpdate = true;
+    M.tunic.count = M.rest.count = folk.length;
   }
+  const _fm = new THREE.Matrix4(),
+    _fp = new THREE.Vector3(),
+    _fq = new THREE.Quaternion(),
+    _fs = new THREE.Vector3(0.85, 0.85, 0.85),
+    _fe = new THREE.Euler();
   function animFolk(time) {
-    for (const f of folk) {
+    if (!folkMesh || folkMesh.tunic.parent !== world) return;
+    folk.forEach((f, i) => {
       if (f.stand) {
-        f.m.position.y = f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.012;
-        continue;
+        // waiting: a shift of the weight now and then
+        _fp.set(f.x, f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
+        _fq.setFromEuler(_fe.set(0, f.turn + Math.sin(time * 0.4 + f.ph) * 0.4, 0));
+      } else {
+        // out to work, a rest there, back home, a rest there
+        const span = f.len / FOLK.speed + FOLK.rest * 2,
+          ph = (time + f.ph) % (2 * span),
+          back = ph >= span,
+          one = back ? 2 * span - ph : ph,
+          s = Math.max(0, Math.min(f.len, (one - FOLK.rest) * FOLK.speed)),
+          moving = s > 0 && s < f.len,
+          P = f.pts;
+        let k = Math.min(P.length - 2, f.at);
+        while (k > 0 && P[k].s > s) k--;
+        while (k < P.length - 2 && P[k + 1].s < s) k++;
+        f.at = k;
+        const a = P[k],
+          b = P[k + 1],
+          u = (s - a.s) / (b.s - a.s || 1),
+          step = moving ? Math.sin(time * 10 + f.ph) : 0;
+        _fp.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + Math.abs(step) * 0.018, a.z + (b.z - a.z) * u);
+        // facing the way they are going, rocking from foot to foot as they walk
+        _fq.setFromEuler(_fe.set(0, Math.atan2(b.x - a.x, b.z - a.z) + (back ? Math.PI : 0), step * 0.12));
       }
-      const span = f.len / FOLK.speed + FOLK.rest * 2,
-        ph = (time + f.ph) % (2 * span),
-        one = ph < span ? ph : 2 * span - ph,
-        u = Math.max(0, Math.min(1, ((one - FOLK.rest) * FOLK.speed) / f.len)),
-        moving = u > 0 && u < 1;
-      f.m.position.set(
-        f.ax + (f.bx - f.ax) * u,
-        f.ay + (f.by - f.ay) * u + 0.08 + (moving ? Math.abs(Math.sin(time * 9 + f.ph)) * 0.025 : 0),
-        f.az + (f.bz - f.az) * u,
-      );
-    }
+      _fm.compose(_fp, _fq, _fs);
+      folkMesh.tunic.setMatrixAt(i, _fm);
+      folkMesh.rest.setMatrixAt(i, _fm);
+    });
+    folkMesh.tunic.instanceMatrix.needsUpdate = folkMesh.rest.instanceMatrix.needsUpdate = true;
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
