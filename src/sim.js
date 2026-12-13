@@ -6250,7 +6250,7 @@
     for (const b of st.bld)
       if (b.type === 'rig' && b.out > 0 && st.rnd() < (dt / 480) * b.level * (1 + st.warm / 40)) {
         slick(st, b.tile, 2.2, 0.45);
-        st.events.push({ type: 'note', kind: 'bad', text: 'The oil rig spills. A slick spreads over the water around it.' });
+        st.events.push({ type: 'spill', tile: b.tile, text: 'The oil rig spills. A slick spreads over the water around it.' });
       }
     tickMood(st, dt);
     T.birth += dt * (0.5 + st.mood);

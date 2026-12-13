@@ -360,9 +360,7 @@
   const FLOW = { in: () => waterOf('in'), out: () => waterOf('out') };
   const STAIN_STEPS = 6,
     stainMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x3d342c, o)),
-    murkMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x77742f, o)),
-    slickMat = [0.5, 0.8].map(o => sheet(0x0d0b0f, o));
-  const sheenMat = [sheet(0xb57bd6, 0.55), sheet(0x4fd0c0, 0.5), sheet(0xe6c35a, 0.45)];
+    murkMat = [0.14, 0.26, 0.38, 0.5, 0.62, 0.74].map(o => sheet(0x77742f, o));
   const seepMat = new THREE.MeshBasicMaterial({ color: 0x0d0b0f }),
     seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
   const SEEP_RING = new THREE.TorusGeometry(1, 0.035, 5, 28).rotateX(Math.PI / 2);
@@ -2106,6 +2104,78 @@
     world.add(m);
     return (plumes[kind] = m);
   }
+  // ---- oil on the water ----
+  // A slick is black patches of no fixed shape lying on the sea, bigger and more of them the more oil there is, with a
+  // thin sheen of colour moving over them. They turn and drift slowly, and where two tiles beside each other both
+  // carry oil a patch lies across the edge between them, so a spill reads as one stain and not as tiles. All the
+  // patches are one mesh, and all the sheen another.
+  const SLICK = { show: 0.06, patches: 4, most: 60, oil: [0x0d0b0f, 0.78], sheen: [0x8a6fc0, 0.2] };
+  let slickMesh = null;
+  const slickShape = () => blob({ q: 3, r: 7 }, 1, 1); // one wandering outline, turned and sized differently each time
+  function animSlick(time, wy) {
+    const oiled = st.list.filter(t => (t.slick || 0) > SLICK.show && (t.flooded || t.terrain === 'sea'));
+    if (!oiled.length && !slickMesh) return;
+    if (!slickMesh || slickMesh.oil.parent !== world) {
+      const make = ([color, opacity], order) => {
+        const m = new THREE.InstancedMesh(
+          slickShape(),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+          SLICK.most * (SLICK.patches + 6),
+        );
+        m.frustumCulled = false;
+        m.castShadow = false;
+        m.renderOrder = order;
+        world.add(m);
+        return m;
+      };
+      slickMesh = { oil: make(SLICK.oil, 3), sheen: make(SLICK.sheen, 4) };
+    }
+    let n = 0,
+      ns = 0;
+    const put = (mesh, i, x, z, y, turn, size) => {
+      _pm.compose(_pp.set(x, y, z), _pq.setFromEuler(_slickTurn.set(0, turn, 0)), _ps.set(size, 1, size));
+      mesh.setMatrixAt(i, _pm);
+    };
+    for (const t of oiled.slice(0, SLICK.most)) {
+      const k = Math.min(1, t.slick),
+        y = wy + 0.016;
+      for (let i = 0; i < SLICK.patches; i++) {
+        const a = hash(t, i + 9) * 6.28 + time * 0.04 * (i % 2 ? 1 : -1),
+          r = i ? 0.2 + hash(t, i + 12) * 0.3 : 0,
+          size = (0.22 + 0.5 * k) * (0.7 + hash(t, i + 15) * 0.5),
+          x = t.x + Math.cos(a) * r,
+          z = t.z + Math.sin(a) * r;
+        put(slickMesh.oil, n++, x, z, y + i * 0.0015, a * 1.7 + time * 0.05, size);
+        if (i < 2)
+          put(
+            slickMesh.sheen,
+            ns++,
+            x + Math.sin(time * 0.3 + i) * 0.06,
+            z + Math.cos(time * 0.24 + i) * 0.06,
+            y + 0.008,
+            -a + time * 0.09,
+            size * 0.55,
+          );
+      }
+      // a patch across each edge shared with another oiled tile (each pair once)
+      for (const o of S.nbrs(st, t))
+        if (o && o.i > t.i && (o.slick || 0) > SLICK.show && (o.flooded || o.terrain === 'sea'))
+          put(
+            slickMesh.oil,
+            n++,
+            (t.x + o.x) / 2,
+            (t.z + o.z) / 2,
+            y + 0.007,
+            hash(t, o.i % 50) * 6.28 + time * 0.03,
+            0.3 + 0.35 * Math.min(k, o.slick),
+          );
+    }
+    _pq.set(0, 0, 0, 1);
+    slickMesh.oil.count = n;
+    slickMesh.sheen.count = ns;
+    slickMesh.oil.instanceMatrix.needsUpdate = slickMesh.sheen.instanceMatrix.needsUpdate = true;
+  }
+  const _slickTurn = new THREE.Euler();
   // ---- fire ----
   // Ground that is burning shows flames: tongues of orange with yellow at the heart, never still. Every flame on the
   // island is one mesh.
@@ -3562,28 +3632,6 @@
         world.add(k);
         t.v.foul = k;
       }
-      if (t.terrain === 'sea' || t.elev <= 2) {
-        // only tiles the sea can reach ever carry oil
-        const k = new THREE.Group();
-        k.position.set(t.x, 0, t.z);
-        k.visible = false;
-        world.add(k);
-        t.v.slick = k;
-        const s = new THREE.Mesh(GEO.hex, slickMat[0]);
-        s.scale.set(0.98, 0.004, 0.98);
-        s.renderOrder = 3;
-        k.add(s);
-        k.userData.sheet = s;
-        for (let i = 0; i < 3; i++) {
-          const a = i * 2.1 + hash(t, 9) * 6,
-            g = new THREE.Mesh(GEO.cyl, sheenMat[i]);
-          g.scale.set(0.2 + hash(t, i + 11) * 0.12, 0.003, 0.09 + hash(t, i + 14) * 0.06);
-          g.position.set(Math.cos(a) * 0.4, 0.004, Math.sin(a) * 0.4);
-          g.rotation.y = a;
-          g.renderOrder = 4;
-          k.add(g);
-        }
-      }
       if (t.terrain !== 'sea') {
         const r = new THREE.Mesh(RING, tideMat[0]);
         r.position.set(t.x, top + 0.03, t.z);
@@ -4118,6 +4166,14 @@
         snd('combo');
       } else if (e.type === 'seeded') {
         note('The clouds are seeded. The warming holds still for five minutes.', 'good');
+      } else if (e.type === 'spill') {
+        // oil on the water: a dark ring runs out over every tile it has reached
+        for (const n of st.list)
+          if ((n.slick || 0) > SLICK.show && Math.hypot(n.x - e.tile.x, n.z - e.tile.z) < 6)
+            pulse(n, 0x2a2030, Math.hypot(n.x - e.tile.x, n.z - e.tile.z) * 0.12);
+        beacon(e.tile, 8);
+        snd('bad');
+        note(e.text, 'bad');
       } else if (e.type === 'meltdown') {
         for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
           if (n) {
@@ -8292,6 +8348,7 @@
     syncClusters();
     animRail(time);
     animCables(time);
+    animSlick(time, seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012);
     animFire(time);
     animStorm(time, dt);
     animPlumes(time);
@@ -8385,14 +8442,6 @@
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
-        }
-      }
-      if (v.slick) {
-        v.slick.visible = (t.slick || 0) > 0.06 && (t.flooded || t.terrain === 'sea');
-        if (v.slick.visible) {
-          v.slick.userData.sheet.material = slickMat[t.slick > 0.4 ? 1 : 0];
-          v.slick.position.y = wy + 0.016;
-          v.slick.rotation.y = time * 0.12 + t.q;
         }
       }
       if (v.seep) {
