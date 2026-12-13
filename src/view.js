@@ -821,6 +821,74 @@
     [RIVER_W / 2, 0.04],
   ];
 
+  // A herd. Each animal walks to a new spot on its tile every so often, then puts its head down and grazes until it
+  // is time to move again. They keep their own time, so the herd is never all walking or all still. A thinned herd
+  // shows fewer animals.
+  const HERD = { most: 6, least: 2, walk: 3.5, reach: 0.58 };
+  function animal(g, cow, k) {
+    const leg = (x, z) => part(g, 'cyl', cow ? 0x4a3323 : 0x3d3936, 0.016 * k, 0.11 * k, 0.016 * k, x * k, 0.055 * k, z * k);
+    if (cow) {
+      part(g, 'box', 0x7a5236, 0.13 * k, 0.12 * k, 0.26 * k, 0, 0.17 * k, 0);
+      part(g, 'box', 0xf2ede2, 0.135 * k, 0.07 * k, 0.1 * k, 0, 0.19 * k, -0.03 * k); // a white patch over its back
+      (leg(-0.045, 0.09), leg(0.045, 0.09), leg(-0.045, -0.09), leg(0.045, -0.09));
+      part(g, 'cyl', 0x4a3323, 0.008 * k, 0.1 * k, 0.008 * k, 0, 0.15 * k, -0.14 * k); // tail
+    } else {
+      // wool: three soft lumps, not a box
+      part(g, 'puff', 0xf4efe4, 0.105 * k, 0.095 * k, 0.11 * k, 0, 0.18 * k, 0.05 * k);
+      part(g, 'puff', 0xe9e2d3, 0.11 * k, 0.1 * k, 0.11 * k, 0, 0.175 * k, -0.05 * k);
+      part(g, 'puff', 0xf4efe4, 0.07 * k, 0.06 * k, 0.07 * k, 0, 0.25 * k, 0);
+      (leg(-0.04, 0.07), leg(0.04, 0.07), leg(-0.04, -0.07), leg(0.04, -0.07));
+    }
+    // the head and neck hang from a point at the shoulder, so the animal can put its head down
+    const neck = new THREE.Group();
+    neck.position.set(0, (cow ? 0.2 : 0.2) * k, (cow ? 0.13 : 0.11) * k);
+    g.add(neck);
+    const dark = cow ? 0x7a5236 : 0x3d3936;
+    part(neck, 'box', dark, (cow ? 0.07 : 0.055) * k, (cow ? 0.07 : 0.06) * k, (cow ? 0.11 : 0.09) * k, 0, 0.01 * k, 0.06 * k);
+    part(neck, 'box', cow ? 0xe8c9b0 : dark, (cow ? 0.055 : 0.04) * k, 0.035 * k, 0.03 * k, 0, -0.005 * k, 0.12 * k); // muzzle
+    for (const sx of [-1, 1])
+      part(
+        neck,
+        'box',
+        cow ? 0xf2ede2 : dark,
+        0.035 * k,
+        0.012 * k,
+        0.02 * k,
+        sx * (cow ? 0.05 : 0.04) * k,
+        (cow ? 0.05 : 0.03) * k,
+        0.03 * k,
+      ); // horns or ears
+    g.userData.neck = neck;
+  }
+  const _g0 = { x: 0, z: 0 },
+    _g1 = { x: 0, z: 0 };
+  function spot(t, i, k, out) {
+    // the k-th place animal i stands: anywhere on the tile but its very edge
+    const a = hash(t, 500 + i * 37 + (k % 97)) * 6.28,
+      r = HERD.reach * Math.sqrt(hash(t, 700 + i * 41 + (k % 89)));
+    out.x = Math.cos(a) * r;
+    out.z = Math.sin(a) * r;
+    return out;
+  }
+  function graze(t, herd, time) {
+    const n = HERD.least + Math.round((HERD.most - HERD.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock)));
+    herd.forEach((g, i) => {
+      g.visible = i < n;
+      if (!g.visible) return;
+      const every = 9 + hash(t, 40 + i) * 9, // how long between moves
+        s = time / every + hash(t, 60 + i),
+        k = Math.floor(s),
+        u = Math.min(1, ((s - k) * every) / HERD.walk), // 0 to 1 over the walk, then 1 while it grazes
+        e = u * u * (3 - 2 * u);
+      spot(t, i, k, _g0);
+      spot(t, i, k + 1, _g1);
+      g.position.set(_g0.x + (_g1.x - _g0.x) * e, u < 1 ? Math.abs(Math.sin(time * 9 + i)) * 0.012 : 0, _g0.z + (_g1.z - _g0.z) * e);
+      g.rotation.y = Math.atan2(_g1.x - _g0.x, _g1.z - _g0.z);
+      // head up to walk, down to graze, with a little tug at the grass
+      const down = u < 1 ? 0 : Math.min(1, ((s - k) * every - HERD.walk) / 0.8);
+      g.userData.neck.rotation.x = down * (0.75 + Math.sin(time * 5 + i * 2) * 0.08);
+    });
+  }
   // A school of fish. The school swims a wandering path about its tile, never the same loop twice running, and each
   // fish follows the one ahead along that path, a little to one side, so the school strings out on a straight and
   // bunches on a turn. Now and then the whole school darts.
@@ -887,6 +955,10 @@
     g.rotateY(p2);
     return g;
   }
+  // How grown a marsh looks: four steps from new to mature, or -1 while a filled one is drying out. A tile is redrawn
+  // when this changes.
+  const marshQ = t => (t.settle > 0 ? -1 : Math.min(3, Math.floor(((t.marsh || 0) / S.MARSH_GROW) * 3)));
+  let marshWater = null; // made on first use: the water pictures are not painted until the sea is
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) {
@@ -895,6 +967,7 @@
       d.remove(c);
     }
     t.v.shoal = null;
+    t.v.herd = null;
     t.v.flow = null;
     t.v.fresh = null;
     t.v.seep = null;
@@ -943,16 +1016,52 @@
       const a = hash(t, 1) * 6.28;
       part(d, 'cyl', 0x4d4034, 0.025, 0.3, 0.025, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5);
     } else if (t.terrain === 'marsh') {
-      for (let i = 0; i < 3; i++) {
-        const a = i * 2.1 + hash(t, 2) * 3;
-        part(d, 'cyl', lakeMat, 0.2, 0.012, 0.2, Math.cos(a) * 0.4, 0.006, Math.sin(a) * 0.4).castShadow = false;
+      // A marsh is water first: a shallow sheet of it over the whole tile, wearing the sea's web of light, with low
+      // green hummocks standing out of it and reeds on the hummocks. A new marsh is nearly bare water; it thickens as
+      // it grows, and only a mature one flowers. One that has been filled is mud, with what is left of its reeds.
+      t.v.q = marshQ(t);
+      const dry = t.v.q < 0,
+        age = dry ? 0.35 : t.v.q / 3;
+      if (!marshWater)
+        marshWater = new THREE.MeshPhongMaterial({
+          color: 0x5fb59a,
+          map: waterOf('pond'),
+          transparent: true,
+          opacity: 0.72,
+          shininess: 80,
+          specular: 0xbfe6f5,
+          flatShading: true,
+          depthWrite: false,
+        });
+      if (dry) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
+      else {
+        const w = part(d, 'hex', marshWater, 0.95, 0.03, 0.95, 0, 0.045, 0);
+        w.castShadow = false;
+        w.renderOrder = 1;
       }
-      for (let i = 0; i < 9; i++) {
-        const a = hash(t, i) * 6.28,
-          r = 0.2 + hash(t, i + 9) * 0.6,
-          h = 0.2 + hash(t, i + 5) * 0.18;
-        part(d, 'cyl', 0xb9b56c, 0.014, h, 0.014, Math.cos(a) * r, h / 2, Math.sin(a) * r);
-        part(d, 'cyl', 0x6b4a2e, 0.024, 0.07, 0.024, Math.cos(a) * r, h, Math.sin(a) * r);
+      const isles = 2 + Math.round(age * 4);
+      for (let i = 0; i < isles; i++) {
+        const a = i * 2.4 + hash(t, 2) * 6.28,
+          r = i ? 0.3 + hash(t, i + 9) * 0.38 : 0.1,
+          x = Math.cos(a) * r,
+          z = Math.sin(a) * r,
+          sz = (0.13 + hash(t, i + 14) * 0.1) * (0.6 + 0.4 * age);
+        part(d, 'rock', dry ? 0x9c8f66 : i % 2 ? 0x6e9c48 : 0x87b257, sz * 1.3, 0.05, sz, x, 0.05, z).rotation.y = a;
+        const reeds = Math.round((2 + hash(t, i + 20) * 3) * age);
+        for (let k = 0; k < reeds; k++) {
+          const b = hash(t, i * 7 + k) * 6.28,
+            q = sz * 0.6 * hash(t, i * 5 + k + 30),
+            h = (0.18 + hash(t, i * 3 + k + 40) * 0.2) * (0.5 + 0.5 * age),
+            reed = part(d, 'cyl', dry ? 0xb3a273 : 0x9aa85a, 0.012, h, 0.012, x + Math.cos(b) * q, 0.06 + h / 2, z + Math.sin(b) * q);
+          reed.rotation.z = (hash(t, i + k + 50) - 0.5) * 0.25;
+          if (k % 2 === 0) part(d, 'cyl', 0x6b4a2e, 0.022, 0.07, 0.022, x + Math.cos(b) * q, 0.06 + h, z + Math.sin(b) * q); // a cattail head
+        }
+      }
+      for (let i = 0; !dry && i < Math.round(1 + age * 3); i++) {
+        const a = hash(t, i + 60) * 6.28,
+          r = 0.25 + hash(t, i + 64) * 0.5;
+        part(d, 'cyl', i % 2 ? 0x5f9d55 : 0x76b565, 0.07, 0.008, 0.07, Math.cos(a) * r, 0.066, Math.sin(a) * r).castShadow = false; // lily pads
+        if (i < 2 && age === 1) part(d, 'puff', 0xf7d6e6, 0.03, 0.025, 0.03, Math.cos(a) * r, 0.085, Math.sin(a) * r).castShadow = false;
       }
     }
     if (wetT) {
@@ -1122,7 +1231,6 @@
         part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
       }
     }
-    if (t.terrain === 'marsh' && t.settle > 0) part(d, 'cyl', 0xb7a585, 0.7, 0.04, 0.7, 0, 0.02, 0);
     if (t.levee)
       for (let i = 0; i < 6; i++) {
         const th = Math.PI / 6 + (i * Math.PI) / 3,
@@ -1130,19 +1238,18 @@
         const w = part(d, 'box', i % 2 ? 0x9a968c : 0xa8a498, 0.98, hgt, 0.12, Math.sin(th) * 0.79, hgt / 2, Math.cos(th) * 0.79);
         w.rotation.y = th;
       }
-    if (feat === 'herd')
-      for (let i = 0; i < 3; i++) {
-        const a = i * 2.1 + hash(t, 4) * 3,
-          r = 0.42,
-          g = new THREE.Group();
-        g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        g.rotation.y = hash(t, i + 20) * 6.28;
+    if (feat === 'herd') {
+      // a herd: sheep and a cow or two, each a group of its own so it can wander and graze (see graze)
+      t.v.herd = [];
+      for (let i = 0; i < HERD.most; i++) {
+        const g = new THREE.Group(),
+          cow = i % 3 === 1,
+          k = i > 3 ? 0.65 : 1; // the last are this year's young
         d.add(g);
-        part(g, 'box', i === 1 ? 0x7a5236 : 0xf2ede2, 0.24, 0.13, 0.12, 0, 0.14, 0);
-        part(g, 'box', i === 1 ? 0x7a5236 : 0x3d3936, 0.09, 0.09, 0.09, 0.15, 0.2, 0);
-        part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, -0.08, 0.04, 0);
-        part(g, 'box', 0x3d3936, 0.03, 0.08, 0.1, 0.08, 0.04, 0);
+        animal(g, cow, k);
+        t.v.herd.push(g);
       }
+    }
     if (feat === 'vein') {
       // ore: square-cut crystals the colour of its icon, standing out of dark rock
       const R = t.b ? 0.64 : 0,
@@ -3332,8 +3439,9 @@
       $('evTime').textContent = (ev.active ? '' : 'in ') + fmtT(cur.t);
     }
     renderCard();
-    // trees thin and thicken with the stand
-    for (const t of st.list) if (t.terrain === 'forest' && !t.flooded && t.v.q !== standQ(t)) decorate(t);
+    // forests thin and thicken, and marshes grow in
+    for (const t of st.list)
+      if (!t.flooded && ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t)))) decorate(t);
     milestones();
     if (tool) refreshOverlay();
     // what needs attention
@@ -6493,6 +6601,7 @@
         v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t);
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
+      if (v.herd) graze(t, v.herd, time);
       if (v.shoal) {
         school(t, v.shoal, time, wy - topY(t) - SCHOOL.deep);
       }
