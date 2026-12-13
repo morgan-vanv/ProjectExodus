@@ -119,7 +119,7 @@
       cost: { timber: 40 },
       jobs: 2,
       out: 'food',
-      on: ['meadow', 'barren', 'forest'],
+      on: ['meadow', 'forest'],
       blurb: 'Feeds the colony. Wants fresh water, a pasture and other farms beside it, or its soil wears out.',
     },
     pasture: {
@@ -127,7 +127,7 @@
       cost: { timber: 30 },
       jobs: 1,
       out: 'food',
-      on: ['meadow', 'barren'],
+      on: ['meadow'],
       blurb: 'Goes on a herd. Milk and wool for as long as you keep them.',
     },
     dock: {
@@ -272,7 +272,7 @@
       jobs: 2,
       out: 'timber',
       cool: 0,
-      on: ['meadow', 'barren'],
+      on: ['meadow'],
       tech: 'forestry',
       blurb:
         'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest. It is a crop, not a forest: it does not cool the world.',
@@ -284,7 +284,7 @@
       jobs: 2,
       out: 'timber',
       cool: 0.0018,
-      on: ['meadow', 'barren'],
+      on: ['meadow'],
       tech: 'biotech',
       blurb:
         "Trees bred to grow fast and drink carbon. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest.",
@@ -867,7 +867,6 @@
     ['camp', 'sawmill', 100, 'a working sawmill'],
     ['plantation', 'sawmill', 100, 'a working sawmill'],
     ['grove', 'sawmill', 100, 'a working sawmill'],
-    ['plantation', 'camp', 25, 'cutters next door'],
     ['plantation', 'plantation', 25, 'rows together'],
     ['grove', 'grove', 25, 'groves together'],
     ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'],
@@ -3856,13 +3855,7 @@
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : 0.067) * LEVELUP[level - 1];
-      pips.push({
-        good: true,
-        text:
-          type === 'grove'
-            ? 'cools the world nearly twice as much as a tile of old forest, a level'
-            : 'cools the world like half a tile of forest, a level',
-      });
+      if (type === 'grove') pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
       dirt();
     } else if (type === 'pub') {
       val = 0;
