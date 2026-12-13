@@ -367,6 +367,22 @@
     box: new THREE.BoxGeometry(1, 1, 1),
     cone: new THREE.ConeGeometry(1, 1, 6),
     roof: new THREE.ConeGeometry(1, 1, 4),
+    // a pitched roof: a ridge along z, eaves a unit apart, a unit high and a unit long
+    gable: (() => {
+      const A = [-0.5, 0, -0.5],
+        B = [0.5, 0, -0.5],
+        C = [0, 1, -0.5],
+        D = [-0.5, 0, 0.5],
+        E = [0.5, 0, 0.5],
+        F = [0, 1, 0.5],
+        g = new THREE.BufferGeometry();
+      g.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute([D, E, F, B, A, C, A, D, F, A, F, C, E, B, C, E, C, F, A, B, E, A, E, D].flat(), 3),
+      );
+      g.computeVertexNormals();
+      return g;
+    })(),
     cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
     rock: new THREE.DodecahedronGeometry(1, 0),
     dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -821,6 +837,51 @@
     return {
       across: half.map(([x, y]) => [-x, y]).concat(half.slice().reverse()),
       tint: [0x7c9a55, 0x6d5f47, 0x5d5140, RIVER_BED, 0x5d5140, 0x6d5f47, 0x7c9a55],
+    };
+  })();
+  // Where track leaves a tile: the middle of each edge that has track, a station or a storehouse beyond it.
+  const trackEnds = t =>
+    S.nbrs(st, t)
+      .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
+      .map(n => ({ x: (n.x - t.x) / 2, z: (n.z - t.z) / 2, n }));
+  // where a line that ends on a tile stops: a little past the middle
+  const trackStop = e => {
+    const L = Math.hypot(e.x, e.z);
+    return { x: (-e.x / L) * 0.3, z: (-e.z / L) * 0.3 };
+  };
+  const TILE_MID = { x: 0, z: 0 };
+  // The curve track takes through a tile from one end to another (or to its buffer, with no second end).
+  const trackCurve = (a, b) => pathCurve(a, TILE_MID, TILE_MID, b || trackStop(a));
+  // Every stretch of track on a tile. Two ends make one curve; more make a curve between every pair, so a train can
+  // take any way through a junction; one makes a stub; none makes a short straight.
+  function trackCurves(t) {
+    const ends = trackEnds(t),
+      out = [];
+    if (!ends.length) out.push(trackCurve({ x: 0, z: -0.6 }, { x: 0, z: 0.6 }));
+    else if (ends.length === 1) out.push(trackCurve(ends[0]));
+    else for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) out.push(trackCurve(ends[i], ends[j]));
+    return out;
+  }
+  // Track's cross-section: ballast sloping up to a flat bed, and two rails standing on it.
+  const TRACK = (() => {
+    const B = 0x7a7166,
+      R = 0x2f2b28;
+    return {
+      across: [
+        [-0.27, 0],
+        [-0.2, 0.035],
+        [-0.15, 0.035],
+        [-0.15, 0.065],
+        [-0.11, 0.065],
+        [-0.11, 0.035],
+        [0.11, 0.035],
+        [0.11, 0.065],
+        [0.15, 0.065],
+        [0.15, 0.035],
+        [0.2, 0.035],
+        [0.27, 0],
+      ],
+      tint: [B, B, R, R, R, B, R, R, R, B, B],
     };
   })();
   // A spring's pool: how wide, how far back from the middle of the tile it sits, where its mouth is, and its bank
@@ -1546,20 +1607,39 @@
       part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
     }
     if (t.rail && !t.flooded) {
-      part(d, 'cyl', 0x6b6257, 0.62, 0.03, 0.62, 0, 0.015, 0);
-      for (const arm of railArms(t)) {
-        const g = new THREE.Group();
-        g.rotation.y = arm.a;
-        d.add(g);
-        for (const x of [-0.14, 0.14]) part(g, 'box', 0x2f2b28, 0.035, 0.035, arm.len, x, 0.05, arm.len / 2);
-        for (const z of [0.3, 0.62, 0.94]) part(g, 'box', 0x8a7350, 0.42, 0.025, 0.07, 0, 0.035, arm.len * z);
-        if (t.terrain === 'peak' && arm.len > 0.5) {
+      // Track is a path: it curves from edge to edge through the tile, on a bed of ballast, with a sleeper every so
+      // often (see trackCurves).
+      for (const pts of trackCurves(t)) {
+        const bed = new THREE.Mesh(pathRibbon(pts, TRACK.across, TRACK.tint), PAINT);
+        bed.castShadow = bed.receiveShadow = true;
+        bed.userData.baked = true;
+        d.add(bed);
+        for (let i = 1; i < pts.length - 1; i += 2)
+          part(d, 'box', 0x8a7350, 0.44, 0.02, 0.06, pts[i].x, 0.046, pts[i].z).rotation.y = Math.atan2(
+            pts[i + 1].x - pts[i - 1].x,
+            pts[i + 1].z - pts[i - 1].z,
+          );
+      }
+      const ends = trackEnds(t);
+      if (ends.length === 1) {
+        // a line that ends here stops at a buffer
+        const e = ends[0],
+          L = Math.hypot(e.x, e.z),
+          stop = trackStop(e);
+        part(d, 'box', 0x9a3b2e, 0.4, 0.1, 0.05, stop.x, 0.11, stop.z).rotation.y = Math.atan2(e.x, e.z);
+        for (const sx of [-1, 1])
+          part(d, 'box', 0x4a433c, 0.04, 0.14, 0.04, stop.x + (sx * 0.15 * e.z) / L, 0.09, stop.z - (sx * 0.15 * e.x) / L);
+      }
+      if (t.terrain === 'peak')
+        for (const arm of railArms(t).filter(a => a.len > 0.5)) {
           // a tunnel mouth where the track leaves the mountain: stone jambs, a lintel, and the dark behind them
+          const g = new THREE.Group();
+          g.rotation.y = arm.a;
+          d.add(g);
           for (const x of [-0.27, 0.27]) part(g, 'box', 0x8f8a78, 0.08, 0.4, 0.14, x, 0.2, arm.len - 0.1);
           part(g, 'box', 0x8f8a78, 0.62, 0.09, 0.14, 0, 0.44, arm.len - 0.1);
           part(g, 'box', 0x15120f, 0.46, 0.38, 0.06, 0, 0.2, arm.len - 0.16);
         }
-      }
     }
     if (t.spring && !t.b && !t.flooded) {
       part(d, 'cyl', 0x8f8a78, 0.2, 0.05, 0.2, 0.3, 0.025, 0.3).castShadow = false;
@@ -1927,23 +2007,102 @@
       v.smoke.push(p);
     }
   }
+  const YARD = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 }),
+    YARD_WORN = new THREE.MeshStandardMaterial({ color: 0xa3885f, roughness: 1 });
+  const PYLON = { top: 1.22, arms: [0.84, 1.0, 1.16] }; // a transmission tower: its height, and where its cross-arms are
+  // A straight bar between two points: a post, a brace, a rail.
+  const _up = new THREE.Vector3(0, 1, 0),
+    _dir = new THREE.Vector3();
+  function beam(parent, c, x0, y0, z0, x1, y1, z1, thick) {
+    _dir.set(x1 - x0, y1 - y0, z1 - z0);
+    const len = _dir.length(),
+      m = part(parent, 'box', c, thick, len, thick, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.quaternion.setFromUnitVectors(_up, _dir.normalize());
+    return m;
+  }
+  // A small house: walls, a pitched roof with eaves, a door, lit windows, and a chimney if it has a hearth.
+  function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c],
+      put = (geo, col, sx, sy, sz, lx, y, lz) => {
+        const [px, pz] = at(lx, lz),
+          m = part(g, geo, col, sx, sy, sz, px, y, pz);
+        m.rotation.y = yaw;
+        return m;
+      };
+    put('box', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
+    put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('gable', roof, w + 0.1, w * 0.62, l + 0.1, 0, 0.04 + h, 0);
+    put('box', 0x6b4a2e, 0.07, h * 0.62, 0.02, w * 0.18, 0.04 + h * 0.31, l / 2 + 0.005); // door
+    put('box', glow(0xffcf86), 0.07, 0.07, 0.02, -w * 0.22, 0.04 + h * 0.58, l / 2 + 0.005);
+    put('box', glow(0xffcf86), 0.02, 0.07, 0.08, w / 2 + 0.005, 0.04 + h * 0.58, 0);
+    if (chimney) {
+      put('box', 0x9a8f80, 0.07, w * 0.5, 0.07, -w * 0.24, 0.04 + h + w * 0.34, -l * 0.2);
+      put('box', 0x6f675c, 0.09, 0.025, 0.09, -w * 0.24, 0.04 + h + w * 0.6, -l * 0.2);
+    }
+  }
   function model(b) {
     const g = new THREE.Group(),
       v = { g, b, born: 0, level: 0 };
     const ty = b.type;
     let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
     if (ty === 'habitat') {
-      part(g, 'box', 0xdccdb0, 0.5, 0.3, 0.4, -0.16, 0.15, -0.08);
-      part(g, 'roof', 0xa8553a, 0.42, 0.22, 0.36, -0.16, 0.41, -0.08).rotation.y = Math.PI / 4;
-      part(g, 'box', 0xcfbf9f, 0.3, 0.24, 0.3, 0.32, 0.12, 0.26);
-      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0.32, 0.33, 0.26).rotation.y = Math.PI / 4;
-      part(g, 'box', glow(0xffcf86), 0.1, 0.1, 0.02, -0.16, 0.16, 0.125);
-      part(g, 'box', glow(0xffcf86), 0.08, 0.08, 0.02, 0.32, 0.13, 0.415);
+      // a hamlet: two cottages and a shed about a yard, with a vegetable patch, a woodpile and a path to the door
+      // a yard of trodden earth under it all, and a lane out to the edge of the tile
+      for (const [seed, r, y, m] of [
+        [130, 0.74, 0.006, YARD],
+        [131, 0.4, 0.01, YARD_WORN],
+      ]) {
+        const yard = new THREE.Mesh(blob(b.tile, seed, r), m);
+        yard.position.y = y;
+        yard.castShadow = false;
+        yard.receiveShadow = true;
+        yard.userData.baked = true;
+        g.add(yard);
+      }
+      for (let i = 0; i < 5; i++)
+        part(g, 'box', i % 2 ? 0xb39a72 : 0xa88f68, 0.16, 0.012, 0.13, 0.06 + i * 0.02, 0.012, 0.42 + i * 0.12).castShadow = false;
+      cottage(g, -0.2, -0.14, 0.42, 0.34, 0.24, 0, 0xf2e6cc, 0xb5533a, true);
+      cottage(g, 0.34, 0.2, 0.3, 0.3, 0.2, Math.PI / 2, 0xe9dcc0, 0x9c4630, true);
+      cottage(g, -0.36, 0.42, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false); // a thatched shed
+      for (let i = 0; i < 4; i++) part(g, 'cyl', 0xcbbf9f, 0.05, 0.012, 0.045, -0.1 + i * 0.07, 0.008, 0.14 + i * 0.1).castShadow = false; // the path
+      part(g, 'box', 0x7a5c3e, 0.26, 0.02, 0.2, 0.36, 0.012, -0.36); // the patch
+      for (let i = 0; i < 6; i++)
+        part(g, 'rock', i % 2 ? 0x6fb752 : 0x8fc24a, 0.035, 0.035, 0.035, 0.27 + (i % 3) * 0.09, 0.04, -0.41 + Math.floor(i / 3) * 0.1);
+      for (let i = 0; i < 5; i++) part(g, 'box', 0xa87440, 0.02, 0.09, 0.02, 0.2 + i * 0.08, 0.045, -0.5); // its fence
+      part(g, 'box', 0xa87440, 0.36, 0.015, 0.015, 0.36, 0.07, -0.5);
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0xa87440, 0.03, 0.16, 0.03, 0.02, 0.035 + (i === 2 ? 0.05 : 0), -0.44 + (i === 2 ? 0.03 : i * 0.06)).rotation.z =
+          Math.PI / 2; // woodpile
+      part(g, 'cyl', 0x8a6238, 0.045, 0.09, 0.045, 0.12, 0.045, 0.02); // a water butt
     } else if (ty === 'farm') {
+      // a field in strips, with the crop standing in rows, a red barn, a silo and a scarecrow
       part(g, 'cyl', 0x8a6a3a, 0.82, 0.04, 0.82, 0, 0.02, 0).rotation.y = 0.26;
-      for (let i = -2; i <= 2; i++) part(g, 'box', i % 2 ? 0xc9b64f : 0x7fae4a, 1.1 - Math.abs(i) * 0.22, 0.07, 0.13, 0, 0.06, i * 0.24);
-      part(g, 'box', 0x9a3b2e, 0.24, 0.2, 0.2, 0.42, 0.14, -0.42);
-      part(g, 'roof', 0x5b4638, 0.2, 0.14, 0.2, 0.42, 0.31, -0.42).rotation.y = Math.PI / 4;
+      for (let i = -2; i <= 2; i++) {
+        const len = 1.1 - Math.abs(i) * 0.22,
+          gold = i % 2 !== 0;
+        part(g, 'box', gold ? 0xb89f45 : 0x6f9a40, len, 0.05, 0.15, 0, 0.055, i * 0.24);
+        for (let k = 0; k < Math.round(len / 0.11); k++)
+          part(
+            g,
+            gold ? 'cyl' : 'cone',
+            gold ? 0xe2c95a : 0x8fc24a,
+            0.022,
+            gold ? 0.11 : 0.09,
+            0.022,
+            -len / 2 + 0.06 + k * 0.11,
+            0.12,
+            i * 0.24 + ((k % 2) - 0.5) * 0.05,
+          );
+      }
+      cottage(g, 0.46, -0.46, 0.24, 0.3, 0.2, 0.6, 0xa8402f, 0x4f3d31, false);
+      part(g, 'cyl', 0xd8d2c4, 0.08, 0.34, 0.08, 0.2, 0.17, -0.6);
+      part(g, 'dome', 0xb9b2a3, 0.085, 0.07, 0.085, 0.2, 0.34, -0.6);
+      beam(g, 0x8a6238, -0.5, 0, 0.5, -0.5, 0.26, 0.5, 0.02);
+      beam(g, 0x8a6238, -0.6, 0.19, 0.5, -0.4, 0.19, 0.5, 0.018);
+      part(g, 'rock', 0xe2c95a, 0.04, 0.04, 0.04, -0.5, 0.29, 0.5);
+      part(g, 'box', 0xa8553a, 0.1, 0.08, 0.03, -0.5, 0.17, 0.5);
     } else if (ty === 'pasture') {
       turn = 0;
       for (let i = 0; i < 6; i++) {
@@ -2138,11 +2297,44 @@
       part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.2);
       part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.34);
     } else if (ty === 'substation') {
-      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
-      part(g, 'box', 0x55524c, 0.3, 0.22, 0.24, 0, 0.17, 0);
-      part(g, 'box', 0x6b6257, 0.04, 0.6, 0.04, 0, 0.36, 0);
-      part(g, 'box', 0x6b6257, 0.34, 0.03, 0.03, 0, 0.6, 0);
-      part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.1, 0.2, 0.13);
+      // a transmission tower: four legs that lean in to a waist, a mast above it, three cross-arms with the wires
+      // hung from their ends, and a small switch house at its foot
+      const STEEL = 0x8f979b,
+        legs = [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ],
+        foot = 0.24,
+        waist = 0.07,
+        Hw = 0.78;
+      part(g, 'box', 0x9a968c, 0.62, 0.04, 0.62, 0, 0.02, 0);
+      legs.forEach(([lx, lz], i) => {
+        beam(g, STEEL, lx * foot, 0.04, lz * foot, lx * waist, Hw, lz * waist, 0.028);
+        beam(g, STEEL, lx * waist, Hw, lz * waist, lx * 0.04, PYLON.top, lz * 0.04, 0.022);
+        // braces: each face is crossed twice on the way up
+        const [nx, nz] = legs[(i + 1) % 4],
+          on = (l, f) => [l[0] * (foot + (waist - foot) * f), 0.04 + (Hw - 0.04) * f, l[1] * (foot + (waist - foot) * f)];
+        for (const [f0, f1] of [
+          [0, 0.45],
+          [0.45, 0.8],
+        ]) {
+          beam(g, 0x7d858a, ...on([lx, lz], f0), ...on([nx, nz], f1), 0.014);
+          beam(g, 0x7d858a, ...on([nx, nz], f0), ...on([lx, lz], f1), 0.014);
+        }
+      });
+      PYLON.arms.forEach((y, i) => {
+        const w = 0.34 - i * 0.05;
+        part(g, 'box', STEEL, w * 2, 0.035, 0.04, 0, y, 0);
+        for (const sx of [-1, 1]) {
+          beam(g, 0x7d858a, sx * w, y, 0, sx * 0.03, y + 0.1, 0, 0.012);
+          part(g, 'cyl', 0x2a2f33, 0.014, 0.07, 0.014, sx * (w - 0.01), y - 0.045, 0); // insulator
+        }
+      });
+      part(g, 'box', 0x55524c, 0.16, 0.14, 0.14, 0.2, 0.11, 0.2);
+      part(g, 'gable', 0x3f4448, 0.19, 0.06, 0.17, 0.2, 0.18, 0.2);
+      part(g, 'box', glow(0xffe07a), 0.04, 0.04, 0.02, 0.2, 0.12, 0.275);
     } else if (ty === 'greenhouse') {
       part(g, 'box', 0x8f979b, 0.76, 0.06, 0.6, 0, 0.03, 0);
       part(g, 'box', 0xbfe9dc, 0.7, 0.26, 0.54, 0, 0.19, 0);
@@ -3173,6 +3365,28 @@
     fresh = null;
   let cableSig = '',
     cableObj = null;
+  // Power on the move: a light runs along the top wire between two towers, there and back, while both are working.
+  // A tower that is down, or drowned, carries nothing, and its wires go dark.
+  const CHARGE = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+  let cableRuns = [];
+  function animCables(time) {
+    for (const r of cableRuns) {
+      const live = b => !b.down && !b.tile.flooded;
+      r.m.visible = live(r.a) && live(r.b);
+      if (!r.m.visible) continue;
+      const u = (time * 0.45 + r.off) % 2,
+        f = u < 1 ? u : 2 - u,
+        top = PYLON.arms[PYLON.arms.length - 1] - 0.08,
+        ya = topY(r.a.tile) + top,
+        yb = topY(r.b.tile) + top;
+      r.m.position.set(
+        r.a.tile.x + (r.b.tile.x - r.a.tile.x) * f,
+        ya + (yb - ya) * f - 0.2 * Math.sin(Math.PI * f),
+        r.a.tile.z + (r.b.tile.z - r.a.tile.z) * f,
+      );
+      r.m.scale.setScalar(0.03 + 0.012 * Math.sin(time * 9 + r.off * 20)); // it flickers a little
+    }
+  }
   function syncCables() {
     const subs = st.bld.filter(b => b.type === 'substation'),
       pairs = [];
@@ -3182,29 +3396,33 @@
     cableSig = sig;
     if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj);
     cableObj = null;
+    cableRuns = [];
     if (!pairs.length || !world) return;
     const pos = [];
-    for (const [a, b] of pairs) {
-      const ya = topY(a.tile) + 0.62,
-        yb = topY(b.tile) + 0.62,
-        N = 10;
-      for (let k = 0; k < N; k++) {
-        const f0 = k / N,
-          f1 = (k + 1) / N,
-          sag = f => -0.22 * Math.sin(Math.PI * f);
-        pos.push(
-          a.tile.x + (b.tile.x - a.tile.x) * f0,
-          ya + (yb - ya) * f0 + sag(f0),
-          a.tile.z + (b.tile.z - a.tile.z) * f0,
-          a.tile.x + (b.tile.x - a.tile.x) * f1,
-          ya + (yb - ya) * f1 + sag(f1),
-          a.tile.z + (b.tile.z - a.tile.z) * f1,
-        );
+    // three wires from tower to tower, one from each cross-arm, each hanging in a curve
+    for (const [a, b] of pairs)
+      for (const arm of PYLON.arms) {
+        const ya = topY(a.tile) + arm - 0.08,
+          yb = topY(b.tile) + arm - 0.08,
+          N = 10,
+          at = f => [
+            a.tile.x + (b.tile.x - a.tile.x) * f,
+            ya + (yb - ya) * f - 0.2 * Math.sin(Math.PI * f),
+            a.tile.z + (b.tile.z - a.tile.z) * f,
+          ];
+        for (let k = 0; k < N; k++) pos.push(...at(k / N), ...at((k + 1) / N));
       }
-    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe07a, transparent: true, opacity: 0.85 }));
+    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x23282c }));
+    // a small light for each pair of towers, which runs along the wire while both are working
+    cableRuns = pairs.map(([a, b], i) => {
+      const m = new THREE.Mesh(GEO.puff, CHARGE);
+      m.scale.setScalar(0.035);
+      m.castShadow = false;
+      cableObj.add(m);
+      return { a, b, m, off: i * 0.37 };
+    });
     world.add(cableObj);
   }
   // ---------- track that is working: lit rails with a light running along them, and a small celebration when a line first opens ----------
@@ -3233,30 +3451,33 @@
     const before = new Set(first || railSig === null ? ids : railSig.split('|'));
     railSig = sig;
     railWorld = world;
-    for (const o of railGlow) if (o.m.parent) o.m.parent.remove(o.m);
+    for (const o of railGlow) {
+      if (o.m.parent) o.m.parent.remove(o.m);
+      for (const c of o.m.children) c.geometry.dispose();
+    }
     railGlow = [];
-    for (const tr of trains) if (tr.g.parent) tr.g.parent.remove(tr.g);
+    for (const tr of trains) for (const c of tr.cars) if (c.parent) c.parent.remove(c);
     trains = [];
     lines.forEach((l, k) => {
       const len = Math.max(1, ...l.tiles.map(t => t.d));
       for (const { i, d } of l.tiles) {
         const t = st.list[i],
           grp = new THREE.Group();
-        grp.position.set(t.x, topY(t) + 0.075, t.z);
+        grp.position.set(t.x, topY(t) + 0.07, t.z);
         const mat = railMat();
-        for (const arm of railArms(t)) {
-          const sub = new THREE.Group();
-          sub.rotation.y = arm.a;
-          grp.add(sub);
-          for (const x of [-0.14, 0.14]) {
-            const m = new THREE.Mesh(GEO.box, mat);
-            m.scale.set(0.05, 0.02, arm.len);
-            m.position.set(x, 0, arm.len / 2);
+        for (const pts of trackCurves(t))
+          for (const x of [-0.13, 0.13]) {
+            const m = new THREE.Mesh(
+              pathRibbon(pts, [
+                [x - 0.028, 0],
+                [x + 0.028, 0],
+              ]),
+              mat,
+            );
             m.castShadow = false;
             m.renderOrder = 4;
-            sub.add(m);
+            grp.add(m);
           }
-        }
         world.add(grp);
         railGlow.push({ m: grp, mat, d, len });
       }
@@ -3273,13 +3494,7 @@
           path.push(n);
           d--;
         }
-        if (path.length > 1) {
-          const g = new THREE.Group();
-          part(g, 'box', 0x2a2420, 0.26, 0.13, 0.5, 0, 0.065, 0);
-          part(g, 'box', glow(0xffcf86), 0.27, 0.035, 0.44, 0, 0.1, 0).castShadow = false;
-          world.add(g);
-          trains.push({ g, path, off: k * 2.3 });
-        }
+        if (path.length > 1) trains.push(train(path, k * 2.3));
       }
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
@@ -3306,6 +3521,67 @@
       }
     });
   }
+  // ---- trains ----
+  // A train is an engine and two wagons. It follows the rails: its way is the chain of curves the track makes through
+  // each tile of the line, end to end, and each car is set on that chain a little behind the one ahead.
+  const TRAIN = { speed: 1.5, wait: 1.6, gap: 0.36, ride: 0.07 };
+  function train(tiles, off) {
+    const pts = []; // the way, in the world: x, y, z and how far along
+    tiles.forEach((t, i) => {
+      const ends = trackEnds(t),
+        to = n => ends.find(e => e.n === n),
+        prev = tiles[i - 1],
+        next = tiles[i + 1],
+        // through the tile from the tile before to the tile after; at an end of the line, from wherever else the
+        // track on this tile goes, or from its buffer
+        a = prev ? to(prev) : ends.find(e => e.n !== next),
+        b = next ? to(next) : ends.find(e => e.n !== prev),
+        way = a && b ? trackCurve(a, b) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
+        top = topY(t),
+        yIn = prev ? (topY(prev) + top) / 2 : top,
+        yOut = next ? (topY(next) + top) / 2 : top;
+      way.forEach((p, k) => {
+        if (i && !k) return; // the first point of a tile is the last of the tile before
+        const u = k / (way.length - 1),
+          y = u < 0.5 ? yIn + (top - yIn) * u * 2 : top + (yOut - top) * (u - 0.5) * 2; // a ramp where the ground steps
+        pts.push({ x: t.x + p.x, y: y + TRAIN.ride, z: t.z + p.z, s: 0 });
+      });
+    });
+    for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    const cars = [0, 1, 2].map(i => {
+      const g = new THREE.Group();
+      if (!i) {
+        // the engine: boiler, cab, funnel and a lamp
+        part(g, 'box', 0x2a2420, 0.2, 0.05, 0.4, 0, 0.03, 0);
+        part(g, 'cyl', 0x3a3531, 0.085, 0.24, 0.085, 0, 0.13, 0.06).rotation.x = Math.PI / 2;
+        part(g, 'box', 0x9a3b2e, 0.2, 0.17, 0.13, 0, 0.14, -0.13);
+        part(g, 'box', 0x2a2420, 0.23, 0.02, 0.16, 0, 0.235, -0.13);
+        part(g, 'cyl', 0x2a2420, 0.03, 0.09, 0.03, 0, 0.25, 0.13);
+        part(g, 'box', glow(0xffe9a8), 0.05, 0.05, 0.02, 0, 0.13, 0.185).castShadow = false;
+      } else {
+        // a wagon: a bed, low sides and a load
+        part(g, 'box', 0x2a2420, 0.2, 0.04, 0.3, 0, 0.03, 0);
+        part(g, 'box', i === 1 ? 0x8a6238 : 0x5d6a72, 0.2, 0.08, 0.3, 0, 0.09, 0);
+        part(g, 'box', i === 1 ? 0xd9c7a3 : 0x3d3936, 0.15, 0.06, 0.24, 0, 0.15, 0);
+      }
+      world.add(g);
+      return g;
+    });
+    return { cars, pts, len: pts[pts.length - 1].s, off, at: 0 };
+  }
+  // set a car down at a distance along the train's way, facing along it
+  function trainAt(tr, s, car) {
+    const P = tr.pts;
+    let i = Math.min(P.length - 2, tr.at);
+    while (i > 0 && P[i].s > s) i--;
+    while (i < P.length - 2 && P[i + 1].s < s) i++;
+    tr.at = i;
+    const a = P[i],
+      b = P[i + 1],
+      f = (s - a.s) / (b.s - a.s || 1);
+    car.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+    car.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+  }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {
     for (const o of railGlow) {
@@ -3313,17 +3589,17 @@
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
     }
     for (const tr of trains) {
-      const n = tr.path.length - 1,
-        span = n / 1.6 + 1.6, // one way, with a stop at the end
+      // out and back along the line, with a stop at each end
+      const span = tr.len / TRAIN.speed + TRAIN.wait,
         ph = (time + tr.off) % (2 * span),
-        one = ph < span ? ph : 2 * span - ph,
-        u = Math.max(0, Math.min(n - 0.0001, (one - 0.8) * 1.6)),
-        i = Math.floor(u),
-        f = u - i,
-        a = tr.path[i],
-        b = tr.path[i + 1];
-      tr.g.position.set(a.x + (b.x - a.x) * f, topY(a) + (topY(b) - topY(a)) * f + 0.08, a.z + (b.z - a.z) * f);
-      tr.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+        back = ph >= span,
+        one = back ? 2 * span - ph : ph,
+        head = Math.max(0, Math.min(tr.len, (one - TRAIN.wait / 2) * TRAIN.speed));
+      tr.cars.forEach((car, i) => {
+        // the engine leads on the way out and is pushed from behind on the way back
+        const s = Math.max(0, Math.min(tr.len, head - i * TRAIN.gap * (back ? -1 : 1) - (back ? TRAIN.gap * (tr.cars.length - 1) : 0)));
+        trainAt(tr, s, car);
+      });
     }
   }
   // ---------- people: a few figures walk between each working site and the home its crew lives in; idle people stand about among the homes ----------
@@ -6872,6 +7148,7 @@
     }
     syncClusters();
     animRail(time);
+    animCables(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
     animFolk(time);
