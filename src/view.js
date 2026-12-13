@@ -578,7 +578,63 @@
     return x - Math.floor(x);
   }
 
-  const standQ = t => (t.stand < 0.3 ? 0 : Math.ceil(t.stand * 4));
+  // How grown a forest looks, in nine steps, and whether foul air is killing it. A tile is redrawn when this changes.
+  const standQ = t => Math.round(Math.max(0, Math.min(1, t.stand)) * 8) * 2 + (t.poll > 0.5 ? 1 : 0);
+  // What grows where: broadleaf on low ground, pine on high, a mix between.
+  const PINES = elev => (elev >= 5 ? 0.92 : elev >= 3 ? 0.55 : 0.12);
+  // A forest of a given growth (0 to 1) on a tile. Saplings are a few thin stems; a full forest crowds the tile edge to
+  // edge. The trees are laid out on a spiral from the middle, so a forest fills from the inside as it grows.
+  function trees(d, t, g) {
+    const sap = g < 0.34,
+      n = sap ? 4 + Math.round(g * 9) : Math.round(4 + 7 * g),
+      pines = PINES(t.elev),
+      dying = t.poll > 0.5 ? Math.min(0.7, (t.poll - 0.4) * 1.5) : 0;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + hash(t, i) * 0.9,
+        r = 0.1 + 0.66 * Math.sqrt((i + 0.5) / n),
+        s = (0.3 + 0.7 * g) * (0.75 + hash(t, i + 5) * 0.5) * (i < 3 ? 1.15 : 1),
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r,
+        pine = hash(t, i + 70) < pines,
+        dead = hash(t, i + 110) < dying;
+      if (sap) {
+        part(d, 'cyl', 0x7a5a38, 0.012, 0.1 + 0.3 * g, 0.012, x, 0.05 + 0.15 * g, z);
+        part(
+          d,
+          pine ? 'cone' : 'rock',
+          pine ? 0x5fb35a : 0x8fd066,
+          0.05 + 0.12 * g,
+          pine ? 0.14 + 0.3 * g : 0.05 + 0.12 * g,
+          0.05 + 0.12 * g,
+          x,
+          0.14 + 0.36 * g,
+          z,
+        );
+        continue;
+      }
+      part(d, 'cyl', dead ? 0x54463a : 0x6b4a2e, 0.035 + 0.02 * s, 0.24 * s + 0.06, 0.035 + 0.02 * s, x, 0.12 * s + 0.03, z);
+      if (dead) {
+        // killed by foul air: a bare trunk and a few grey limbs
+        part(d, 'cyl', 0x54463a, 0.022, 0.36 * s, 0.022, x, 0.3 * s + 0.06, z);
+        part(d, 'cyl', 0x62544a, 0.014, 0.2 * s, 0.014, x + 0.05 * s, 0.34 * s, z).rotation.z = -0.9;
+        part(d, 'cyl', 0x62544a, 0.014, 0.16 * s, 0.014, x - 0.04 * s, 0.42 * s, z).rotation.z = 0.9;
+      } else if (!pine) {
+        const c = hash(t, i + 90) < 0.5 ? [0x4f9e3f, 0x74bf52] : [0x5aa83a, 0x8acb58];
+        part(d, 'rock', c[0], 0.27 * s, 0.25 * s, 0.27 * s, x, 0.16 + 0.26 * s, z).rotation.y = a;
+        part(d, 'rock', c[1], 0.17 * s, 0.16 * s, 0.17 * s, x + 0.09 * s, 0.26 + 0.32 * s, z - 0.06 * s);
+        part(d, 'rock', c[0], 0.15 * s, 0.13 * s, 0.15 * s, x - 0.11 * s, 0.2 + 0.24 * s, z + 0.08 * s);
+      } else {
+        part(d, 'cone', 0x24663a, 0.27 * s, 0.34 * s, 0.27 * s, x, 0.16 + 0.17 * s, z).rotation.y = a;
+        part(d, 'cone', 0x2f7d40, 0.21 * s, 0.3 * s, 0.21 * s, x, 0.16 + 0.37 * s, z).rotation.y = a + 0.5;
+        part(d, 'cone', 0x45994a, 0.14 * s, 0.28 * s, 0.14 * s, x, 0.16 + 0.56 * s, z).rotation.y = a + 1;
+      }
+    }
+    if (g > 0.5)
+      for (let i = 0; i < 4; i++) {
+        const a = hash(t, i + 80) * 6.28;
+        part(d, 'rock', 0x5aa648, 0.07, 0.05, 0.07, Math.cos(a) * 0.74, 0.04, Math.sin(a) * 0.74);
+      }
+  }
   // Trees, rocks and the like never move, so each tile's are welded into one mesh a material. A forest tile draws in two calls, not thirty.
   const flat = new Map(),
     _m4 = new THREE.Matrix4(),
@@ -671,6 +727,134 @@
     }
     return out;
   }
+  // ---- paths ----
+  // Anything that runs across tiles (a river now; canals, track and roads later) is drawn the same way: a smooth curve
+  // through the tile, and a ribbon laid along it.
+  //
+  // A path enters and leaves a tile through the middle of an edge, heading straight across that edge, so the piece in
+  // the next tile carries on in the same direction and the whole run winds without a corner. Both ends of the curve
+  // pull toward the middle of the tile, so a path through a tile passes close to its middle whichever way it turns.
+  const PATH_STEPS = 12;
+  // The points of a curve from a to b. `from` and `to` are where it is pulled toward on the way: the middle of the tile
+  // for a path that crosses it, or any other point for one that joins another path.
+  function pathCurve(a, from, to, b) {
+    const pts = [];
+    for (let i = 0; i <= PATH_STEPS; i++) {
+      const u = i / PATH_STEPS,
+        v = 1 - u,
+        k0 = v * v * v,
+        k1 = 3 * v * v * u,
+        k2 = 3 * v * u * u,
+        k3 = u * u * u;
+      pts.push({ x: k0 * a.x + k1 * from.x + k2 * to.x + k3 * b.x, z: k0 * a.z + k1 * from.z + k2 * to.z + k3 * b.z });
+    }
+    return pts;
+  }
+  // A ribbon along a curve. `across` is its cross-section: points [how far to the side, how high], joined in order, so
+  // two points make a flat strip and more make a bank or a rail. `tint` gives each strip of the section its colour, and
+  // `taper` is how many steps a path that begins in this tile takes to open out to its full width.
+  // The ribbon's texture runs along it: v counts distance from the start, u goes across.
+  function pathRibbon(pts, across, tint, taper) {
+    const pos = [],
+      uv = [],
+      col = [],
+      C = new THREE.Color(),
+      n = pts.length,
+      side = pts.map((p, i) => {
+        const q = pts[Math.min(n - 1, i + 1)],
+          o = pts[Math.max(0, i - 1)],
+          dx = q.x - o.x,
+          dz = q.z - o.z,
+          L = Math.hypot(dx, dz) || 1;
+        return { x: -dz / L, z: dx / L };
+      });
+    let run = 0;
+    const at = [0];
+    for (let i = 1; i < n; i++) at.push((run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)));
+    for (let i = 0; i < n - 1; i++)
+      for (let k = 0; k < across.length - 1; k++) {
+        const wide = ii => (taper ? Math.min(1, 0.12 + ii / taper) : 1), // a path that starts here opens out from a point
+          corner = (ii, kk) => [
+            pts[ii].x + side[ii].x * across[kk][0] * wide(ii),
+            across[kk][1],
+            pts[ii].z + side[ii].z * across[kk][0] * wide(ii),
+          ],
+          quad = [
+            [i, k],
+            [i + 1, k + 1],
+            [i + 1, k],
+            [i, k],
+            [i, k + 1],
+            [i + 1, k + 1],
+          ]; // wound so that the top of the ribbon faces up
+        if (tint) C.setHex(tint[k]);
+        for (const [ii, kk] of quad) {
+          pos.push(...corner(ii, kk));
+          uv.push(kk / (across.length - 1), at[ii]);
+          if (tint) col.push(C.r, C.g, C.b);
+        }
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (tint) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  // A river's cross-section, from one side to the other: grass sloping up to the bank, the earth bank, its inner face,
+  // the bed under the water, and the same back up the other side.
+  const RIVER_BANK = (() => {
+    const w = RIVER_W / 2,
+      half = [
+        [w + 0.27, 0.0],
+        [w + 0.15, 0.085],
+        [w + 0.04, 0.085],
+        [w + 0.02, 0.012],
+      ];
+    return {
+      across: half.map(([x, y]) => [-x, y]).concat(half.slice().reverse()),
+      tint: [0x7c9a55, 0x6d5f47, 0x5d5140, RIVER_BED, 0x5d5140, 0x6d5f47, 0x7c9a55],
+    };
+  })();
+  const RIVER_WATER = [
+    [-RIVER_W / 2, 0.04],
+    [RIVER_W / 2, 0.04],
+  ];
+
+  // A school of fish. The school swims a wandering path about its tile, never the same loop twice running, and each
+  // fish follows the one ahead along that path, a little to one side, so the school strings out on a straight and
+  // bunches on a turn. Now and then the whole school darts.
+  const FISH = new THREE.MeshBasicMaterial({ color: 0x0c2e3a }),
+    SCHOOL = { most: 8, least: 3, reach: 0.4, pace: 1.8, gap: 0.8, deep: 0.05 };
+  function schoolAt(t, s, out) {
+    // where the school's path is at time s: two slow turns of different lengths, so it does not repeat for minutes
+    const a = t.q * 1.7 + t.r * 0.9;
+    out.x = SCHOOL.reach * (0.72 * Math.sin(0.43 * s + a) + 0.28 * Math.sin(1.09 * s + 2 * a));
+    out.z = SCHOOL.reach * (0.72 * Math.cos(0.37 * s + 1.3 * a) + 0.28 * Math.sin(0.83 * s + a));
+    return out;
+  }
+  const _f0 = { x: 0, z: 0 },
+    _f1 = { x: 0, z: 0 };
+  function school(t, g, time, y) {
+    const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
+      dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
+      s0 = time * SCHOOL.pace + dart;
+    g.position.y = y;
+    g.children.forEach((f, i) => {
+      f.visible = i < n;
+      if (!f.visible) return;
+      const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
+        side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
+      schoolAt(t, s, _f0);
+      schoolAt(t, s + 0.05, _f1);
+      const dx = _f1.x - _f0.x,
+        dz = _f1.z - _f0.z,
+        L = Math.hypot(dx, dz) || 1;
+      f.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      f.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12; // the way it is going, with a wriggle
+      f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
+    });
+  }
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) {
@@ -690,18 +874,7 @@
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
-      if (t.v.q === 0)
-        for (let i = 0; i < 4; i++) {
-          const a = i * 1.57 + 0.4;
-          part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42);
-        }
-      for (let i = 0; i < t.v.q; i++) {
-        const a = i * 1.57 + hash(t, i) * 1.2,
-          r = 0.28 + hash(t, i + 9) * 0.3,
-          s = 0.75 + hash(t, i + 5) * 0.5;
-        part(d, 'cyl', 0x6b4a2e, 0.04, 0.16, 0.04, Math.cos(a) * r, 0.08, Math.sin(a) * r);
-        part(d, 'cone', i % 2 ? 0x2f6040 : 0x3b7046, 0.24 * s, 0.62 * s, 0.24 * s, Math.cos(a) * r, 0.14 + 0.31 * s, Math.sin(a) * r);
-      }
+      trees(d, t, Math.max(0.08, (t.v.q >> 1) / 8));
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       else {
@@ -774,48 +947,65 @@
           loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
         }
       } else {
-        // A river is a channel, not a flooded tile: it comes in from each tile that drains into this one, meets in the middle,
-        // and leaves toward the tile it drains to. Earth banks stand either side of it, the bed is dark below it,
-        // and the surface carries a pattern that runs the way the water does.
-        const arm = (n, out) => {
+        // A river is a channel, not a flooded tile. It comes in from each tile that drains into this one and leaves toward
+        // the tile it drains to, each stretch a curve from the middle of one edge to the middle of another, so the river
+        // winds from tile to tile without a corner. Earth banks stand either side of it, the bed is dark below it, and
+        // the surface carries the sea's pattern, running the way the water does.
+        const edge = n => {
           const dx = n.x - t.x,
             dz = n.z - t.z,
-            L = Math.hypot(dx, dz),
-            ux = dx / L,
-            uz = dz / L,
-            len = L / 2,
-            yaw = Math.atan2(ux, uz),
-            mid = len / 2;
+            L = Math.hypot(dx, dz);
+          return { x: dx / 2, z: dz / 2, ux: dx / L, uz: dz / L };
+        };
+        const MID = { x: 0, z: 0 };
+        const grass = Ground.top(t.v.kind), // the bank slopes up out of whatever the tile is
+          tint = RIVER_BANK.tint.map(c => (c === 0x7c9a55 ? grass : c));
+        const stretch = (pts, spring) => {
+          const bank = new THREE.Mesh(pathRibbon(pts, RIVER_BANK.across, tint, spring ? 4 : 0), PAINT);
+          bank.castShadow = bank.receiveShadow = true;
+          bank.userData.baked = true; // its shape is its own: it is not welded with the rest, and is thrown away with the tile
+          d.add(bank);
           const m = wm.clone();
-          m.map = out ? FLOW.out() : FLOW.in();
+          m.map = FLOW.in(); // the pattern runs from the start of the ribbon to its end: downstream
           t.v.fresh.m.push(m);
-          loose('box', RIVER_BED, RIVER_W + 0.1, 0.02, len, ux * mid, 0.01, uz * mid, yaw); // the bed, a little wider than the water
-          loose('box', m, RIVER_W, 0.03, len, ux * mid, 0.035, uz * mid, yaw).renderOrder = 1;
-          for (const k of [-1, 1]) {
-            // the banks: a low shoulder of earth and a lip of grass, so that the water sits down in a trough
-            const o = (RIVER_W / 2 + 0.1) * k;
-            loose('box', 0x6d5f47, 0.12, 0.09, len, ux * mid - uz * o, 0.045, uz * mid + ux * o, yaw);
-            loose('box', 0x7c9a55, 0.1, 0.05, len, ux * mid - uz * (o + 0.1 * k), 0.025, uz * mid + ux * (o + 0.1 * k), yaw);
-          }
-          return { ux, uz };
+          const water = new THREE.Mesh(pathRibbon(pts, RIVER_WATER, null, spring ? 4 : 0), m);
+          water.castShadow = false;
+          water.renderOrder = 1;
+          water.userData.baked = true;
+          d.add(water);
         };
         // water comes in from every tile that drains here, and from the tile a canal was led from; it leaves toward the tile
         // this one drains to, and into any canal led off it
         const fresh = n => n && !n.flooded && (n.river || n.terrain === 'lake'),
           ring = S.nbrs(st, t),
-          ins = ring.filter(n => fresh(n) && (n.down === t.i || (t.canal && t.from === n.i))),
           to = t.down >= 0 ? st.list[t.down] : null,
-          offs = ring.filter(n => fresh(n) && n.canal && n.from === t.i && n !== to && !ins.includes(n));
-        for (const n of ins) if (n !== to) arm(n, false);
-        for (const n of offs) arm(n, true);
-        // where the arms meet: a round pool, with its own bank
-        loose('cyl', RIVER_BED, RIVER_W / 2 + 0.05, 0.02, RIVER_W / 2 + 0.05, 0, 0.01, 0);
-        const pool = wm.clone();
-        pool.map = FLOW.out();
-        t.v.fresh.m.push(pool);
-        loose('cyl', pool, RIVER_W / 2, 0.03, RIVER_W / 2, 0, 0.036, 0).renderOrder = 1;
+          ins = ring.filter(n => fresh(n) && n !== to && (n.down === t.i || (t.canal && t.from === n.i))),
+          offs = ring.filter(n => fresh(n) && n.canal && n.from === t.i && n !== to && !ins.includes(n)),
+          out = to ? edge(to) : null,
+          // where the stream leaves from when nothing leads it on: a short reach past the middle, the way it was going
+          end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 };
+        // the main stream: the first water in, to the way out. With no water coming in, it rises in the middle of the tile.
+        const lead = ins.length ? edge(ins[0]) : null,
+          main = lead
+            ? pathCurve(lead, MID, MID, end(lead))
+            : out
+              ? pathCurve({ x: -out.ux * 0.3, z: -out.uz * 0.3 }, MID, MID, out)
+              : null;
+        if (main) stretch(main, !lead); // with nothing coming in, this is where the river rises
+        // every other stream in joins the main one a little way down it, coming alongside before it meets it
+        const join = main ? main[Math.round(PATH_STEPS * 0.6)] : MID,
+          before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID;
+        for (const n of ins.slice(1)) {
+          const e = edge(n);
+          stretch(pathCurve(e, { x: e.x * 0.35, z: e.z * 0.35 }, before, join));
+        }
+        // a canal led off this tile leaves the main stream near the middle
+        for (const n of offs) {
+          const e = edge(n);
+          stretch(pathCurve(main ? main[Math.round(PATH_STEPS * 0.4)] : MID, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e));
+        }
         if (to) {
-          const { ux, uz } = arm(to, true);
+          const { ux, uz } = out;
           const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
           if (drop > 0.1) {
             // the fall is the river's own water, a little paler, with the same pattern running down it
@@ -934,15 +1124,19 @@
         c.rotation.z = (hash(t, i + 50) - 0.5) * 0.6;
       }
     if (feat === 'shoal') {
+      // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
       const g = new THREE.Group();
       d.add(g);
       t.v.shoal = g;
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.257,
-          f = part(g, 'cone', glow(0xd8eef2), 0.05, 0.2, 0.02, Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
-        f.rotation.x = Math.PI / 2;
-        f.rotation.z = a;
-        f.castShadow = false;
+      for (let i = 0; i < SCHOOL.most; i++) {
+        const sz = 0.8 + hash(t, i + 90) * 0.5,
+          f = new THREE.Group();
+        g.add(f);
+        const body = part(f, 'rock', FISH, 0.045 * sz, 0.03 * sz, 0.125 * sz, 0, 0, 0),
+          tail = part(f, 'cone', FISH, 0.055 * sz, 0.08 * sz, 0.012, 0, 0, -0.16 * sz);
+        tail.rotation.x = Math.PI / 2;
+        body.castShadow = tail.castShadow = false;
+        f.userData.tail = tail;
       }
     }
     if (feat === 'oil') {
@@ -988,11 +1182,7 @@
           r = (t.b ? 0.66 : 0.25) + hash(t, i + 30) * (t.b ? 0.08 : 0.3);
         part(d, 'rock', 0x25232a, 0.12, 0.09, 0.12, Math.cos(a) * r, 0.05, Math.sin(a) * r);
       }
-    if (t.sapling > 0)
-      for (let i = 0; i < 4; i++) {
-        const a = i * 1.57 + 0.4;
-        part(d, 'cone', 0x8fc46a, 0.09, 0.22, 0.09, Math.cos(a) * 0.42, 0.11, Math.sin(a) * 0.42);
-      }
+    if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
@@ -6220,8 +6410,7 @@
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
       if (v.shoal) {
-        v.shoal.position.y = wy - topY(t) + 0.03;
-        v.shoal.rotation.y = time * 0.5 + t.q;
+        school(t, v.shoal, time, wy - topY(t) - SCHOOL.deep);
       }
       let e = 0,
         flick = 1;

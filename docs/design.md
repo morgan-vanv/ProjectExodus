@@ -187,6 +187,13 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **Water is one thing.** Sea, pond and river all wear the same moving web of light, repainted from one picture: a pond at the sea's scale, a river drawn out along its length and run the way the water goes. Fresh water is the sea's blue-green, a little lighter. Anything new that is water should use the same surface.
 - **Measuring.** `npm run perf` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed. In the rules, `recompute` runs on every tick and is the first place to look if a large colony slows.
 
+
+### What grows and swims on a tile
+
+- **A forest shows how grown it is.** A planted tile is a few thin stems; a full forest crowds the tile edge to edge. The picture has nine steps, so felling and regrowth can be seen. Low ground grows broadleaf, high ground pine, and the ground between a mix. Foul air leaves bare grey trunks among the living trees. One function (`trees`) draws every stage.
+- **Fish are under the water**, dark shapes seen through it. A school swims a wandering path about its tile that does not repeat for minutes; each fish follows the one ahead, so the school strings out on a straight and bunches on a turn, and now and then it darts. A fished-out tile shows fewer fish.
+- **Anything that runs across tiles is a path.** A path enters and leaves a tile through the middle of an edge, heading straight across it, so the piece in the next tile carries on the same way and the run winds without a corner. `pathCurve` gives the curve and `pathRibbon` lays a cross-section along it. Rivers are drawn this way now (banks, bed and a surface whose pattern runs downstream). Canals, track and roads are to move onto the same two functions in the buildings pass.
+
 ## Placement overlay
 
 With a building selected, every tile it could stand on shows what the site would make there and, under the number, why: `×1.35` a storehouse, `◆×1.25` a cluster, `●●` the length of a chain (gold when whole), `▲2` neighbours it would lift, `▼1` neighbours it would hurt. Tiles are ranked by what the whole colony gains; the best wear a gold ring on the ground. The tile under the pointer shows the sum, and the tiles of the cluster it would join are ringed. Shift shows every line.
