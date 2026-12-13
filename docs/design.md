@@ -81,6 +81,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - The pull is toward homes beside work; the push is fouled ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
 - **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
 - The placement overlay marks part-housed tiles with `⌂60%`.
+- **The build preview answers "where, and why" at a glance.** The three best places for the tool in hand wear a star (`BEST_PLACES`); the rank counts what the site makes with every multiplier and what it does for the sites around it. With a habitat in hand a tile says how many workplaces its people could reach ("staffs 2"). Pointing at a tile tints the ground the site would foul, in three strengths, from the same plume the rules use (`plumeOf`), and the card under the sum says four things in plain lines: the crew that can live within reach and what that is worth, each neighbour it lifts or hurts, how many tiles it fouls and whether homes, food or water are under it, and why the place is one of the best (`tipContext`). The tile's number stays the site's own figure: goods differ, so a neighbour's ore is not added to a smelter's steel.
 
 ## Power
 

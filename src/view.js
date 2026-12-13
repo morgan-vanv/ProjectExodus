@@ -5711,6 +5711,7 @@
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
   // ×n for a storehouse, ◆ for a cluster, a chain mark with its length, and ▲ / ▼ for neighbours it would lift or hurt.
   // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
+  const BEST_PLACES = 3;
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
@@ -5767,6 +5768,7 @@
         ef,
         x,
         up: up.length,
+        staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
         down: down.length,
         lift,
         chain,
@@ -5789,16 +5791,25 @@
     for (const d of out)
       d.score = (d.own <= 0 ? 0 : d.own / top) + (d.lift / 100) * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
     const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
+    // the three best places wear a star: enough to give a choice, few enough to read at a glance
+    const top3 = new Set(
+      out
+        .filter(d => !d.same && d.ok && d.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, BEST_PLACES),
+    );
+    for (const d of out) {
+      d.why = [
+        d.x.hub > 1.004 && 'a storehouse in reach',
+        d.x.cluster > 1.004 && 'its cluster',
+        d.chain && `a chain of ${d.chain}`,
+        d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
+        d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
+        d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
+      ].filter(Boolean);
+    }
     for (const d of out)
-      d.rank = d.same
-        ? 'up'
-        : best > 0 && d.score >= best * 0.97
-          ? 'best'
-          : best > 0 && d.score >= best * 0.72
-            ? 'good'
-            : d.score <= 0
-              ? 'nil'
-              : '';
+      d.rank = d.same ? 'up' : top3.has(d) ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
     return (ovCache = out);
   }
   function refreshOverlay() {
@@ -5827,9 +5838,10 @@
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
       }
-      if (d.up) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up}</i>`);
+      if (d.staffs) marks.push(`<i class="mu" title="sites its people could walk to work at">staffs ${d.staffs}</i>`);
+      if (d.up - d.staffs) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up - d.staffs}</i>`);
       if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>★ best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
       const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
@@ -5864,6 +5876,14 @@
       return m;
     });
   }
+  // The tint laid over the ground a site would foul, in three strengths. Shared geometry and materials: a hover adds meshes, nothing else.
+  const FOUL_TINT = {
+    least: 0.06,
+    geo: new THREE.CircleGeometry(0.93, 6).rotateX(-Math.PI / 2),
+    mats: [0.22, 0.38, 0.56].map(
+      o => new THREE.MeshBasicMaterial({ color: 0xc8502c, transparent: true, opacity: o, depthWrite: false, depthTest: false }),
+    ),
+  };
   function showLinks(t) {
     const key = tool + '|' + (t ? t.i : -1) + '|' + (t && t.b ? t.b.level : 0);
     if (key === lastHoverKey) return;
@@ -5885,6 +5905,15 @@
         world.add(m);
         clubRings.push(m);
       }
+    // where it would foul: every tile under its plume is tinted, strongest at the site and fading with distance
+    for (const o of same ? [] : S.plumeOf(st, tool, t, lvl)) {
+      if (o.c < FOUL_TINT.least) continue;
+      const m = new THREE.Mesh(FOUL_TINT.geo, FOUL_TINT.mats[o.c > 0.5 ? 2 : o.c > 0.25 ? 1 : 0]);
+      m.position.set(o.t.x, Math.max(topY(o.t), o.t.flooded || o.t.terrain === 'sea' ? st.sea * H : -9) + 0.07, o.t.z);
+      m.renderOrder = 4;
+      world.add(m);
+      clubRings.push(m);
+    }
     const pos = [],
       col = [];
     for (const l of e.links) {
@@ -7914,10 +7943,8 @@
       F = club ? S.FAMILIES[club.fam] : null,
       col = club ? '#' + FAMCOL[club.fam].toString(16).padStart(6, '0') : '',
       next = club && club.tier < 2 ? S.CLUSTER_AT[club.tier] : 0;
-    const c = [],
-      foul = e.pips.find(p => p.foul);
+    const c = [];
     if (e.unplugged) c.push('<span class="chip bad">ϟ no power here</span>');
-    if (foul) c.push(`<span class="chip bad">fouls ${S.FOULS[type] ? S.FOULS[type][1] : ''} around</span>`);
     return (
       (plain && parts.length
         ? `<div class="eq"><span class="fq p">${plain}<small>alone</small></span>${parts.join('')}<span class="fq t">= ${y}</span></div>`
@@ -7928,6 +7955,63 @@
       (c.length ? `<div class="chips">${c.join('')}</div>` : '') +
       (e.pips.length ? '<small class="faint">Hold Shift for every line of it</small>' : '')
     );
+  }
+  // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
+  // what it would foul, and whether it is one of the best places for the tool in hand.
+  function tipContext(type, t) {
+    const out = [],
+      cm = S.commute(st, type, t, 1),
+      rip = S.ripple(st, type, t, 1),
+      d = ovCache.find(x => x.t === t);
+    if (cm.crew) {
+      const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
+        pct = Math.round(S.WALK.bonus * cm.share);
+      out.push(
+        `<div class="cx ${housed ? 'good' : 'dim'}"><b>Crew</b> ${housed} of ${cm.crew} can live within reach${
+          pct ? `: +${pct}%` : ''
+        }${housed < cm.crew ? `. Homes nearby would add ${S.WALK.bonus - pct}%` : ''}</div>`,
+      );
+    }
+    const say = r =>
+        `${DEFS[st.list[r.i].b.type].name} <span class="${r.pct > 0 ? 'good' : 'bad'}">${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%</span>`,
+      line = (head, list) =>
+        list.length &&
+        out.push(
+          `<div class="cx"><b>${head}</b> ${list
+            .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+            .slice(0, 4)
+            .map(say)
+            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}</div>`,
+        ),
+      staffed = r => type === 'habitat' && r.pct > 0 && S.commutes(st.list[r.i].b.type);
+    line('Staffs', rip.filter(staffed));
+    line(
+      'Around it',
+      rip.filter(r => !staffed(r)),
+    );
+    const plume = S.plumeOf(st, type, t, 1).filter(o => o.c >= FOUL_TINT.least && o.t !== t);
+    if (plume.length) {
+      const hit = [
+          ...new Set(
+            plume
+              .filter(o => o.t.b && (o.t.b.type === 'habitat' || (DEFS[o.t.b.type].out || {}).food))
+              .map(o => DEFS[o.t.b.type].name.toLowerCase()),
+          ),
+        ],
+        water = plume.some(o => o.t.river)
+          ? 'a river carries it downstream'
+          : plume.some(o => o.t.terrain === 'sea' || o.t.flooded)
+            ? 'it reaches the sea'
+            : '';
+      out.push(
+        `<div class="cx bad"><b>Fouls</b> ${plume.length} tile${plume.length > 1 ? 's' : ''} around it${
+          hit.length ? `, under your ${hit.slice(0, 3).join(', ')}` : ''
+        }${water ? `; ${water}` : ''}</div>`,
+      );
+    }
+    if (d && d.rank === 'best' && d.ok)
+      out.push(`<div class="cx star">★ One of the ${BEST_PLACES} best places${d.why.length ? `: ${d.why.join(', ')}` : ''}</div>`);
+    return out.join('');
   }
   let tipEv = null;
   for (const k of ['keydown', 'keyup'])
@@ -7970,7 +8054,7 @@
       h =
         ok.ok || /^Need \d/.test(ok.why || '')
           ? `<b>${DEFS[tool].name}</b>${y ? ` <span class="num good">${y}</span> <small class="dim">${yieldUnit(tool)}</small>` : ''}${
-              ev.shiftKey ? pipsList(tool, hover) : tipChips(tool, e)
+              ev.shiftKey ? pipsList(tool, hover) : tipChips(tool, e) + tipContext(tool, hover)
             }${ok.ok ? '' : `<span class="bad">${ok.why}</span>`}`
           : `<span class="bad">${ok.why}</span>`;
     }
