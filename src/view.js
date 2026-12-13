@@ -1152,6 +1152,53 @@
   // ---- the edge of the map ----
   // The sea does not stop at a line. A wide ring of mist lies over the last of it: clear toward the island, thick over
   // the edge of the board, and thinning away again beyond, so nothing ends anywhere you can point to.
+  // The sea floor does not stop at the last tile either. It runs on level for a little way, in the colour of the deep
+  // tiles, and then falls away into the dark: a shelf, with the island's waters on top of it and the ocean beyond.
+  const SHELF = { under: 0.9, flat: 1.03, drop: 4.2, tones: [0, 0.45, 0.8, 1] };
+  function shelf(R) {
+    const sea = st.list.filter(t => t.terrain === 'sea'),
+      top = sea.length ? Math.min(...sea.map(topY)) - 0.02 : BOT + 1, // just under the deepest tiles, so they sit on it
+      near = new THREE.Color(Ground.top('sea3')),
+      far = new THREE.Color(0x1c1815),
+      C = new THREE.Color(),
+      // rings outward from under the edge of the board: level, level, then three steps down to the floor of the ocean
+      rings = [
+        [R * SHELF.under, top, 0],
+        [R * SHELF.flat, top, 0],
+        [R * SHELF.flat + SHELF.drop * 0.3, top - (top - BOT) * 0.3, SHELF.tones[1]],
+        [R * SHELF.flat + SHELF.drop * 0.65, top - (top - BOT) * 0.72, SHELF.tones[2]],
+        [R * SHELF.flat + SHELF.drop, BOT + 0.02, SHELF.tones[3]],
+      ],
+      at = (ring, k) => {
+        const a = (k * Math.PI) / 3 + Math.PI / 6; // the board is a hexagon, and so is its shelf
+        return [Math.sin(a) * ring[0], ring[1], Math.cos(a) * ring[0]];
+      },
+      pos = [],
+      col = [];
+    for (let i = 0; i < rings.length - 1; i++)
+      for (let k = 0; k < 6; k++) {
+        const quad = [
+          [i, k],
+          [i + 1, k],
+          [i + 1, k + 1],
+          [i, k],
+          [i + 1, k + 1],
+          [i, k + 1],
+        ];
+        for (const [ri, kk] of quad) {
+          pos.push(...at(rings[ri], kk));
+          C.copy(near).lerp(far, rings[ri][2]);
+          col.push(C.r, C.g, C.b);
+        }
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+    m.receiveShadow = true;
+    return m;
+  }
   const FAR_SEA = 2; // the sea runs on this many times past the board before the mist takes it
   function mistRing(R) {
     const c = document.createElement('canvas');
@@ -2175,11 +2222,28 @@
       part(g, 'box', 0x7a5236, 0.3, 0.06, 0.13, 0.95, -0.02, 0.24);
       part(g, 'box', 0x9a6a3a, 0.26, 0.02, 0.09, 0.95, 0.015, 0.24);
     } else if (ty === 'camp') {
-      part(g, 'box', 0x8a6238, 0.32, 0.22, 0.3, -0.25, 0.11, -0.1);
-      part(g, 'roof', 0x4f6b3a, 0.3, 0.2, 0.3, -0.25, 0.32, -0.1).rotation.y = Math.PI / 4;
-      for (let i = 0; i < 3; i++)
-        part(g, 'cyl', 0xa87440, 0.06, 0.55, 0.06, 0.3, 0.06 + (i === 2 ? 0.1 : 0), 0.18 + (i === 2 ? 0.06 : i * 0.12)).rotation.z =
-          Math.PI / 2;
+      // a foresters' camp: a log cabin with a green roof, felled trunks stacked by it, a chopping block with the axe
+      // left in it, and a bed of seedlings for replanting
+      cottage(g, -0.26, -0.14, 0.32, 0.3, 0.2, 0, 0x8a6238, 0x4f6b3a, true);
+      for (const y of [0.1, 0.16, 0.22]) part(g, 'box', 0x6b4a2e, 0.325, 0.012, 0.305, -0.26, y, -0.14); // the logs of its walls
+      for (let i = 0; i < 6; i++)
+        part(
+          g,
+          'cyl',
+          i % 2 ? 0xa87440 : 0x9a6a3a,
+          0.055,
+          0.55,
+          0.055,
+          0.3,
+          0.055 + Math.floor(i / 3) * 0.1,
+          0.1 + (i % 3) * 0.11 + Math.floor(i / 3) * 0.055,
+        ).rotation.z = Math.PI / 2;
+      part(g, 'cyl', 0x7a5a38, 0.06, 0.08, 0.06, -0.06, 0.04, 0.3); // the block
+      beam(g, 0x8a6238, -0.06, 0.08, 0.3, 0.04, 0.2, 0.3, 0.014);
+      part(g, 'box', 0x8f979b, 0.05, 0.04, 0.012, -0.05, 0.1, 0.3);
+      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.28, 0.012, -0.36); // the seed bed
+      for (let i = 0; i < 8; i++)
+        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.16 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
     } else if (ty === 'wheel') {
       // The wheel stands in the stream with its rim along the flow, so the water turns it; the mill house is on the bank
       // beside it, on the end of the axle. The stream runs toward the tile this one drains to.
@@ -2206,7 +2270,17 @@
       }
       part(g, 'box', 0x55524c, 0.04, 0.04, 0.6, 0, 0.3, -0.26);
     } else if (ty === 'drill') {
+      // a deep drill: four legs over a turning string, an engine house, racks of spare pipe and a pit of slurry
       part(g, 'box', 0x77736d, 0.8, 0.12, 0.8, 0, 0.06, 0);
+      for (let i = 0; i < 4; i++)
+        part(g, 'cyl', 0xd0a23a, 0.022, 0.5, 0.022, -0.3, 0.145 + Math.floor(i / 2) * 0.045, 0.2 + (i % 2) * 0.05).rotation.z = Math.PI / 2; // spare pipe
+      part(g, 'cyl', 0x4a4038, 0.12, 0.01, 0.1, -0.26, 0.125, -0.26).castShadow = false; // slurry
+      for (const y of [0.4, 0.75])
+        for (const [a, b2] of [
+          [-1, 1],
+          [1, -1],
+        ])
+          beam(g, 0x6f7a80, a * 0.16 * (1.3 - y), y, -0.16 * (1.3 - y), b2 * 0.16 * (1.1 - y), y + 0.2, -0.16 * (1.1 - y), 0.012);
       for (const [x, z] of [
         [-0.26, -0.26],
         [0.26, -0.26],
@@ -2264,19 +2338,39 @@
         part(g, 'box', 0xd98a5f, 0.11, 0.035, 0.05, 0.1 + (i % 2) * 0.03, 0.07 + Math.floor(i / 2) * 0.04, 0.38 - (i % 2) * 0.06); // ingots, the colour of ore
       addSmoke(v, g, 0.26, 1.02, -0.18);
     } else if (ty === 'factory') {
-      part(g, 'box', 0xb9c2c4, 0.74, 0.24, 0.5, 0, 0.12, 0);
-      for (let i = -1; i <= 1; i++) {
-        const r = part(g, 'box', 0x7d8a90, 0.22, 0.14, 0.5, i * 0.25, 0.29, 0);
-        r.rotation.z = 0.5;
+      // an electronics works: a long clean hall with a strip of lit window, cooling units and a dish on its flat
+      // roof, a loading bay, and the day's boards stacked outside
+      part(g, 'box', 0x8f979b, 0.86, 0.04, 0.66, 0, 0.02, 0);
+      part(g, 'box', 0xe3e9ea, 0.72, 0.22, 0.46, -0.02, 0.15, -0.04);
+      part(g, 'box', 0x6f7a80, 0.74, 0.025, 0.48, -0.02, 0.272, -0.04);
+      part(g, 'box', glow(0x7fe0d8), 0.56, 0.05, 0.02, -0.06, 0.19, 0.192).castShadow = false;
+      part(g, 'box', 0x2f8ea6, 0.72, 0.02, 0.01, -0.02, 0.09, 0.192); // a blue line along the wall
+      for (const x of [-0.24, -0.06]) {
+        part(g, 'box', 0xaab0b3, 0.12, 0.07, 0.12, x, 0.32, -0.12); // cooling units
+        part(g, 'cyl', 0x3f4448, 0.045, 0.01, 0.045, x, 0.358, -0.12);
       }
-      part(g, 'box', glow(0x7fe0d8), 0.5, 0.06, 0.02, 0, 0.12, 0.26);
-      part(g, 'cyl', 0x55524c, 0.015, 0.4, 0.015, 0.33, 0.5, -0.2);
+      part(g, 'cyl', 0x55524c, 0.012, 0.14, 0.012, 0.2, 0.35, -0.14);
+      const dish = part(g, 'dome', 0xf1f4f5, 0.07, 0.035, 0.07, 0.2, 0.44, -0.14);
+      dish.rotation.x = Math.PI + 0.6;
+      part(g, 'cyl', 0x55524c, 0.01, 0.34, 0.01, 0.3, 0.45, 0.06);
+      part(g, 'puff', glow(0xff6b5a), 0.014, 0.014, 0.014, 0.3, 0.63, 0.06).castShadow = false;
+      part(g, 'box', 0x3f4448, 0.14, 0.14, 0.02, 0.24, 0.11, 0.192); // the bay door
+      for (let i = 0; i < 3; i++) {
+        part(g, 'box', 0x2f7d58, 0.1, 0.012, 0.07, 0.3, 0.05 + i * 0.016, 0.28); // boards, green with a line of gold
+        part(g, 'box', 0xd9a441, 0.08, 0.002, 0.012, 0.3, 0.058 + i * 0.016, 0.28).castShadow = false;
+      }
     } else if (ty === 'storehouse') {
-      part(g, 'box', 0x8a8170, 0.7, 0.28, 0.46, 0, 0.14, 0);
-      const r = part(g, 'roof', 0x4b443f, 0.56, 0.2, 0.38, 0, 0.38, 0);
-      r.rotation.y = Math.PI / 4;
-      part(g, 'box', 0x4b443f, 0.24, 0.2, 0.02, 0, 0.1, 0.235);
-      part(g, 'box', 0xa87440, 0.14, 0.14, 0.14, 0.5, 0.07, 0.1);
+      // a storehouse: a broad timber barn with wide doors, a loading stage in front of it, and goods waiting on it
+      cottage(g, -0.04, -0.06, 0.66, 0.46, 0.26, 0, 0x9a8468, 0x4b443f, false);
+      for (const x of [-0.11, 0.03]) part(g, 'box', 0x5d4a38, 0.13, 0.2, 0.02, x, 0.14, 0.176); // the doors
+      part(g, 'box', 0xd0a23a, 0.3, 0.02, 0.02, -0.04, 0.25, 0.178);
+      part(g, 'box', 0xa87440, 0.7, 0.05, 0.2, -0.04, 0.03, 0.3); // the stage
+      for (let i = 0; i < 4; i++)
+        part(g, 'box', i % 2 ? 0xc9a56a : 0xb38f58, 0.1, 0.09, 0.1, 0.16 + (i % 2) * 0.11, 0.1 + Math.floor(i / 2) * 0.09, 0.3); // crates
+      for (let i = 0; i < 2; i++) part(g, 'cyl', 0x8a6238, 0.05, 0.11, 0.05, -0.28 + i * 0.11, 0.11, 0.32);
+      for (let i = 0; i < 3; i++) part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, -0.08 + (i % 2) * 0.07, 0.08 + (i === 2 ? 0.05 : 0), 0.32); // sacks
+      part(g, 'box', 0x8a6238, 0.16, 0.06, 0.1, 0.46, 0.09, 0.02); // a hand cart
+      for (const z of [-0.04, 0.08]) part(g, 'cyl', 0x4a433c, 0.035, 0.015, 0.035, 0.46, 0.04, z).rotation.x = Math.PI / 2;
     } else if (ty === 'kiln') {
       // charcoal burning: two mounds of turf over smouldering wood, the bigger one smoking, cordwood stacked ready
       // and the charcoal raked out in a black heap
@@ -2428,14 +2522,34 @@
       g.add(v.spin);
       part(v.spin, 'cyl', 0xcfd6d8, 0.13, 0.015, 0.13, 0, 0, 0).rotation.x = Math.PI / 2;
     } else if (ty === 'crane') {
-      // a mast on a footing, a long jib, and a load hanging from it
-      part(g, 'box', 0x77736d, 0.36, 0.1, 0.36, -0.2, 0.05, 0);
-      part(g, 'box', 0xd0a23c, 0.07, 0.95, 0.07, -0.2, 0.55, 0);
-      part(g, 'box', 0xd0a23c, 0.8, 0.06, 0.06, 0.12, 1.0, 0);
-      part(g, 'box', 0x55524c, 0.16, 0.12, 0.12, -0.5, 1.0, 0);
-      part(g, 'box', 0x2f2b28, 0.015, 0.45, 0.015, 0.42, 0.77, 0);
-      part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.5, 0);
-      part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, -0.2, 0.18, 0.3);
+      // a tower crane: a lattice mast on a footing, a cab that turns, a long lattice jib tied back to the head, a
+      // short arm behind with the counterweight, and a load on the hook
+      part(g, 'box', 0x77736d, 0.4, 0.08, 0.4, -0.2, 0.04, 0);
+      const mast = [
+        [-0.26, -0.06],
+        [-0.14, -0.06],
+        [-0.14, 0.06],
+        [-0.26, 0.06],
+      ];
+      mast.forEach(([x, z], i) => {
+        beam(g, 0xd0a23c, x, 0.08, z, x, 0.98, z, 0.022);
+        const [nx, nz] = mast[(i + 1) % 4];
+        for (let k = 0; k < 5; k++) beam(g, 0xb8862e, x, 0.08 + k * 0.18, z, nx, 0.26 + k * 0.18, nz, 0.012);
+      });
+      part(g, 'box', 0xe9dcc0, 0.16, 0.12, 0.14, -0.2, 1.04, 0); // the cab
+      part(g, 'box', glow(0xbfe6f5), 0.02, 0.06, 0.1, -0.115, 1.05, 0).castShadow = false;
+      for (const z of [-0.035, 0.035]) beam(g, 0xd0a23c, -0.2, 1.11, z, 0.62, 1.11, z, 0.02); // the jib
+      beam(g, 0xd0a23c, -0.2, 1.19, 0, 0.62, 1.13, 0, 0.016);
+      for (let k = 0; k < 6; k++)
+        beam(g, 0xb8862e, -0.14 + k * 0.13, 1.11, k % 2 ? 0.035 : -0.035, -0.08 + k * 0.13, 1.18 - k * 0.008, 0, 0.01);
+      beam(g, 0xd0a23c, -0.2, 1.11, 0, -0.52, 1.11, 0, 0.03); // the arm behind
+      part(g, 'box', 0x55524c, 0.14, 0.12, 0.12, -0.5, 1.04, 0);
+      beam(g, 0xd0a23c, -0.2, 1.11, 0, -0.2, 1.34, 0, 0.022); // the head, and the ties down to both arms
+      beam(g, 0x2f2b28, -0.2, 1.34, 0, 0.4, 1.13, 0, 0.007);
+      beam(g, 0x2f2b28, -0.2, 1.34, 0, -0.5, 1.12, 0, 0.007);
+      beam(g, 0x2f2b28, 0.42, 1.1, 0, 0.42, 0.62, 0, 0.007); // the rope
+      part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.56, 0);
+      part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, 0.3, 0.08, 0.3); // what it has set down
     } else if (ty === 'mill') {
       // a windmill: a stone tower that narrows as it rises, a timber gallery round it, a cap, and four sails of
       // cloth on spars that turn while it has a crew
@@ -2472,14 +2586,28 @@
         v.spin.add(h);
       }
     } else if (ty === 'station') {
+      // a station: a platform with a painted edge, the station house with a clock in its gable, a canopy on posts,
+      // a bench, lamps, a name board and a signal
       part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
-      part(g, 'box', 0xd9c9a3, 0.5, 0.26, 0.3, -0.16, 0.2, 0.06);
-      part(g, 'roof', 0x8c3b2e, 0.44, 0.18, 0.3, -0.16, 0.42, 0.06);
-      for (const x of [0.2, 0.44]) part(g, 'box', 0x4a3524, 0.03, 0.3, 0.03, x, 0.22, 0.26);
-      part(g, 'box', 0x8c3b2e, 0.4, 0.03, 0.3, 0.32, 0.38, 0.14); // the canopy
-      part(g, 'box', glow(0xffcf86), 0.1, 0.09, 0.02, -0.16, 0.22, 0.215);
+      part(g, 'box', 0xe2c95a, 1.0, 0.004, 0.03, 0, 0.072, -0.11).castShadow = false; // its edge
+      cottage(g, -0.2, 0.14, 0.42, 0.3, 0.24, 0, 0xe9dcc0, 0x8c3b2e, true);
+      part(g, 'cyl', glow(0xfff3d6), 0.04, 0.012, 0.04, -0.2, 0.4, 0.3).rotation.x = Math.PI / 2; // the clock
+      for (const x of [0.14, 0.44]) part(g, 'box', 0x4a3524, 0.025, 0.3, 0.025, x, 0.22, -0.04);
+      part(g, 'box', 0x8c3b2e, 0.42, 0.025, 0.34, 0.29, 0.38, 0.1); // the canopy
+      part(g, 'box', 0xe9dcc0, 0.42, 0.03, 0.01, 0.29, 0.355, -0.07);
+      part(g, 'box', 0x6b4a2e, 0.2, 0.015, 0.05, 0.29, 0.13, 0.14); // a bench
+      for (const x of [0.2, 0.38]) part(g, 'box', 0x4a433c, 0.015, 0.06, 0.05, x, 0.1, 0.14);
+      for (const x of [-0.45, 0.47]) {
+        part(g, 'cyl', 0x4a433c, 0.01, 0.26, 0.01, x, 0.2, -0.06);
+        part(g, 'box', glow(0xffe9a8), 0.035, 0.04, 0.035, x, 0.34, -0.06).castShadow = false;
+      }
+      part(g, 'box', 0x2f4f6a, 0.2, 0.05, 0.012, -0.2, 0.16, -0.02); // the name board
       part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.2);
       part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.34);
+      for (let i = 0; i < 6; i++) part(g, 'box', 0x8a7350, 0.06, 0.02, 0.2, -0.42 + i * 0.168, 0.03, -0.27);
+      part(g, 'cyl', 0x4a433c, 0.012, 0.36, 0.012, 0.47, 0.18, -0.42); // the signal
+      part(g, 'box', 0x2a2f33, 0.04, 0.09, 0.03, 0.47, 0.37, -0.42);
+      part(g, 'puff', glow(0x7fe08a), 0.014, 0.014, 0.014, 0.47, 0.35, -0.403).castShadow = false;
     } else if (ty === 'substation') {
       // a transmission tower: four legs that lean in to a waist, a mast above it, three cross-arms with the wires
       // hung from their ends, and a small switch house at its foot
@@ -2648,10 +2776,30 @@
       }
       addSmoke(v, g, 0.24, 0.88, -0.14);
     } else if (ty === 'umine') {
-      part(g, 'box', 0x6b5a45, 0.4, 0.22, 0.34, 0, 0.11, 0);
-      part(g, 'box', 0x55524c, 0.05, 0.6, 0.05, 0.12, 0.4, 0);
-      part(g, 'box', 0x55524c, 0.3, 0.05, 0.05, 0, 0.68, 0);
-      part(g, 'box', glow(0xb6f06a), 0.1, 0.08, 0.02, -0.08, 0.14, 0.18);
+      // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
+      // through their lids, a vent, and a fence to keep people off
+      part(g, 'box', 0x77736d, 0.74, 0.06, 0.66, 0, 0.03, 0);
+      part(g, 'box', 0xb7b3a8, 0.36, 0.22, 0.3, -0.12, 0.17, -0.06);
+      for (let i = 0; i < 6; i++) part(g, 'box', i % 2 ? 0x2b2927 : 0xe2c23a, 0.06, 0.04, 0.305, -0.27 + i * 0.06, 0.26, -0.06); // the stripe
+      part(g, 'box', 0x2b2927, 0.12, 0.16, 0.02, -0.12, 0.14, 0.096);
+      part(g, 'box', glow(0xb6f06a), 0.06, 0.05, 0.02, -0.24, 0.17, 0.096).castShadow = false;
+      for (const z of [0.12, 0.28]) {
+        beam(g, 0x6f7a80, 0.14, 0.06, z, 0.22, 0.72, 0.2, 0.03);
+        beam(g, 0x6f7a80, 0.32, 0.06, z, 0.24, 0.72, 0.2, 0.03);
+      }
+      part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, 0.23, 0.74, 0.2).rotation.x = Math.PI / 2;
+      beam(g, 0x2b2927, 0.23, 0.7, 0.2, 0.23, 0.08, 0.2, 0.007);
+      for (let i = 0; i < 3; i++) {
+        const x = -0.26 + (i % 2) * 0.1,
+          z = 0.24 + (i === 2 ? 0.05 : 0),
+          y = i === 2 ? 0.19 : 0.1;
+        part(g, 'cyl', 0xe2c23a, 0.045, 0.09, 0.045, x + (i === 2 ? 0.05 : 0), y, z);
+        part(g, 'cyl', glow(0xb6f06a), 0.03, 0.006, 0.03, x + (i === 2 ? 0.05 : 0), y + 0.047, z).castShadow = false;
+      }
+      part(g, 'cyl', 0x9aa0a3, 0.03, 0.3, 0.03, 0.02, 0.4, -0.16);
+      for (let i = 0; i < 6; i++)
+        part(g, 'box', 0x55524c, 0.012, 0.1, 0.012, Math.cos(i * 1.047 + 0.52) * 0.42, 0.11, Math.sin(i * 1.047 + 0.52) * 0.38);
+      for (const c of g.children) c.position.y += 0.33; // it stands on the levelled top of its peak
     } else if (ty === 'burner') {
       // a steam engine: a brick engine house, a boiler lying beside it, a flywheel that turns while it runs, and a
       // chimney at the back
@@ -2756,8 +2904,27 @@
       part(g, 'box', 0x8fa7a0, 0.008, 0.13, 0.2, -0.3, 0.22, 0);
       for (let i = 0; i < 3; i++) part(g, 'puff', 0xd9a441, 0.018, 0.018, 0.018, -0.3, 0.29, -0.07 + i * 0.07); // floats
     } else if (ty === 'rig') {
+      // an oil rig: a deck on four legs, a derrick, quarters with lit windows, a landing circle, a rail round the
+      // deck, and a boom with a flame at its end
       v.afloat = true;
       turn = 0;
+      part(g, 'cyl', 0x3f4448, 0.16, 0.012, 0.16, 0.24, 0.462, -0.24).castShadow = false; // the landing circle
+      part(g, 'cyl', 0xe2c95a, 0.12, 0.013, 0.12, 0.24, 0.463, -0.24).castShadow = false;
+      part(g, 'cyl', 0x3f4448, 0.1, 0.014, 0.1, 0.24, 0.464, -0.24).castShadow = false;
+      for (let i = 0; i < 3; i++) part(g, 'box', glow(0xffe07a), 0.05, 0.04, 0.02, -0.32 + i * 0.1, 0.58, -0.045).castShadow = false; // quarters' windows
+      for (const [x0, z0, x1, z1] of [
+        [-0.45, -0.45, 0.45, -0.45],
+        [0.45, -0.45, 0.45, 0.45],
+        [0.45, 0.45, -0.45, 0.45],
+        [-0.45, 0.45, -0.45, -0.45],
+      ])
+        beam(g, 0x6c7378, x0, 0.52, z0, x1, 0.52, z1, 0.012); // the rail
+      for (let k = 0; k < 3; k++) {
+        const y = 0.6 + k * 0.22,
+          w = 0.11 - k * 0.025;
+        beam(g, 0x8f2f25, 0.16 - w, y, 0.12 - w, 0.16 + w, y + 0.2, 0.12 - w, 0.012); // braces up the derrick
+        beam(g, 0x8f2f25, 0.16 + w, y, 0.12 + w, 0.16 - w, y + 0.2, 0.12 + w, 0.012);
+      }
       for (const [x, z] of [
         [-0.34, -0.34],
         [0.34, -0.34],
@@ -2777,17 +2944,27 @@
       boom.rotation.z = -0.5;
       v.flame = part(g, 'cone', new THREE.MeshBasicMaterial({ color: 0xffb44a }), 0.05, 0.2, 0.05, -0.76, 0.86, 0.3);
     } else if (ty === 'well') {
-      part(g, 'box', 0x55524c, 0.6, 0.06, 0.4, 0, 0.03, 0);
-      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, 0.1);
-      part(g, 'box', 0x8f979b, 0.05, 0.42, 0.05, 0, 0.26, -0.1);
-      const beam = new THREE.Group();
-      beam.position.set(0, 0.48, 0);
-      g.add(beam);
-      v.nod = beam;
-      part(beam, 'box', 0xb23b2e, 0.62, 0.05, 0.06, 0, 0, 0);
-      part(beam, 'box', 0x2b2927, 0.1, 0.18, 0.1, 0.3, -0.05, 0);
-      part(g, 'cyl', 0x2b2927, 0.035, 0.3, 0.035, 0.3, 0.2, 0);
-      part(g, 'cyl', 0x3a3632, 0.12, 0.22, 0.12, -0.34, 0.14, 0);
+      // an oil well: a pump that nods on its post, the weights that balance it, the engine that drives it, and a
+      // tank for what comes up
+      part(g, 'box', 0x55524c, 0.66, 0.05, 0.44, 0, 0.025, 0);
+      for (const z of [-0.1, 0.1]) {
+        beam(g, 0x8f979b, -0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035); // the post: two legs each side, meeting at the top
+        beam(g, 0x8f979b, 0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035);
+      }
+      const arm = new THREE.Group();
+      arm.position.set(0, 0.5, 0);
+      g.add(arm);
+      v.nod = arm;
+      part(arm, 'box', 0xb23b2e, 0.66, 0.05, 0.06, 0, 0, 0);
+      part(arm, 'box', 0x2b2927, 0.1, 0.2, 0.1, 0.33, -0.05, 0); // the head
+      part(arm, 'box', 0x2b2927, 0.12, 0.12, 0.14, -0.3, -0.02, 0); // the weights
+      part(g, 'cyl', 0x2b2927, 0.02, 0.34, 0.02, 0.33, 0.2, 0); // the rod going down
+      part(g, 'cyl', 0x6f7a80, 0.05, 0.06, 0.05, 0.33, 0.07, 0);
+      part(g, 'box', 0x3f4448, 0.14, 0.12, 0.14, -0.24, 0.11, 0.12); // the engine
+      part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, -0.24, 0.16, 0.2).rotation.x = Math.PI / 2;
+      part(g, 'cyl', 0x3a3632, 0.11, 0.22, 0.11, -0.2, 0.16, -0.14); // the tank
+      part(g, 'cyl', 0xb23b2e, 0.113, 0.03, 0.113, -0.2, 0.2, -0.14);
+      beam(g, 0x2b2927, -0.09, 0.08, -0.14, 0.33, 0.08, -0.02, 0.02);
     } else if (ty === 'quarry') {
       // a quarry: the rock cut back in benches, a timber derrick with a block hanging from it, cut stone stacked
       // square and a cart on the way out
@@ -2805,8 +2982,17 @@
       part(g, 'box', 0x8a6238, 0.18, 0.07, 0.12, 0.26, 0.19, 0.3); // a cart
       for (const x of [0.2, 0.32]) part(g, 'cyl', 0x4a433c, 0.035, 0.02, 0.035, x, 0.155, 0.365).rotation.x = Math.PI / 2;
     } else if (ty === 'bore') {
+      // a deep bore: a tall derrick over the hole, a tank for the gas it brings up, and frost on the pipe
       turn = 0;
       const y0 = 0.36;
+      for (let k = 0; k < 4; k++) {
+        const y = y0 + 0.05 + k * 0.2,
+          w = 0.16 - k * 0.03;
+        beam(g, 0x9c7226, -w, y, -w, w, y + 0.18, -w, 0.012);
+        beam(g, 0x9c7226, w, y, w, -w, y + 0.18, w, 0.012);
+      }
+      part(g, 'cyl', glow(0xbfe8ff), 0.115, 0.02, 0.115, 0.36, y0 + 0.02, 0.12).castShadow = false;
+      part(g, 'dome', 0xe9f0f1, 0.11, 0.08, 0.11, 0.36, y0 + 0.13, 0.12);
       for (let i = 0; i < 4; i++) {
         const a = i * 1.5708 + 0.785;
         const l = part(g, 'box', 0xb8862e, 0.035, 0.95, 0.035, Math.cos(a) * 0.17, y0 + 0.45, Math.sin(a) * 0.17);
@@ -2863,10 +3049,17 @@
       beam(g, 0x7fbf9f, 0.12, 0.15, 0.26, 0.36, 0.15, 0.26, 0.025); // green pipes
       beam(g, 0x7fbf9f, 0.36, 0.15, 0.26, 0.36, 0.15, -0.14, 0.025);
     } else if (ty === 'pump') {
-      part(g, 'box', 0x8f979b, 0.5, 0.06, 0.5, 0, 0.03, 0);
-      part(g, 'box', 0x3f6f78, 0.3, 0.26, 0.3, 0, 0.19, 0);
-      part(g, 'cyl', 0x55524c, 0.05, 0.4, 0.05, 0.2, 0.26, 0.2);
-      part(g, 'box', glow(0x9fd8ff), 0.1, 0.06, 0.02, 0, 0.24, 0.16);
+      // a sea pump: a pump house, a fat pipe that comes up out of the ground, turns over and runs out toward the
+      // sea, a valve wheel on it, and the water leaving the end
+      part(g, 'box', 0x8f979b, 0.6, 0.05, 0.56, 0, 0.025, 0);
+      cottage(g, -0.12, -0.08, 0.3, 0.3, 0.2, 0, 0xcfd6d8, 0x3f6f78, false);
+      part(g, 'cyl', 0x3f6f78, 0.06, 0.26, 0.06, 0.18, 0.18, -0.1);
+      part(g, 'puff', 0x3f6f78, 0.065, 0.065, 0.065, 0.18, 0.31, -0.1);
+      beam(g, 0x3f6f78, 0.18, 0.31, -0.1, 0.18, 0.2, 0.34, 0.11);
+      part(g, 'cyl', 0x55524c, 0.068, 0.03, 0.068, 0.18, 0.2, -0.1);
+      part(g, 'cyl', 0xb23b2e, 0.05, 0.012, 0.05, 0.27, 0.27, 0.1).rotation.z = Math.PI / 2; // the valve wheel
+      part(g, 'box', glow(0x9fd8ff), 0.09, 0.012, 0.12, 0.18, 0.056, 0.42).castShadow = false; // the water leaving
+      part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, -0.12, 0.16, 0.076).castShadow = false;
     } else if (ty === 'cryo') {
       // a propellant plant: tall white tanks ringed with frost, a ladder up each, a rack of pipes between them and
       // a vent stack that breathes
@@ -3118,6 +3311,7 @@
     water.renderOrder = 2;
     world.add(water);
     world.add(mistRing(14.1 * WIDE));
+    world.add(shelf(14.1 * WIDE * 0.965));
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -7463,9 +7657,12 @@
   }
   function frameBody(now) {
     const pf0 = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000),
+      // While the game is paused the world holds still: water, wheels, sails, trains, animals and smoke all stop.
+      // The camera, the panels and whatever answers a click still move, so they go by `dt`.
+      live = paused && started && !launching ? 0 : dt;
     last = now;
-    time += dt;
+    time += live;
     resize();
     const blocked = paused || launching || st.over || document.querySelector('.veil.show');
     if (!blocked) {
@@ -7510,7 +7707,7 @@
     }
 
     // water
-    seaVis += (st.sea + st.surge - seaVis) * Math.min(1, dt * 3);
+    seaVis += (st.sea + st.surge - seaVis) * Math.min(1, live * 3);
     const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
@@ -7522,8 +7719,8 @@
       }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
-    if (waterTex.out) waterTex.out.offset.y += dt * (droughtOn ? 0.02 : 0.16);
-    if (waterTex.in) waterTex.in.offset.y -= dt * (droughtOn ? 0.02 : 0.16);
+    if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
+    if (waterTex.in) waterTex.in.offset.y -= live * (droughtOn ? 0.02 : 0.16);
     if (waterTex.pond) waterTex.pond.offset.set(time * 0.004, 0);
     water.scale.set(13.6 * WIDE * FAR_SEA, wy - BOT, 13.6 * WIDE * FAR_SEA);
     water.position.y = (wy + BOT) / 2;
@@ -7774,7 +7971,7 @@
         v.pips.position.y = wy;
       }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
-      if (v.spin) v.spin.rotation.z += dt * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
+      if (v.spin) v.spin.rotation.z += live * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
       if (v.flame) {
         v.flame.visible = b.out > 0;
         v.flame.scale.y = 0.16 + Math.random() * 0.1;
