@@ -71,7 +71,7 @@
     well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2',
     rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
-    canal: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
+    channel: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
     level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = {
@@ -728,7 +728,7 @@
     return out;
   }
   // ---- paths ----
-  // Anything that runs across tiles (a river now; canals, track and roads later) is drawn the same way: a smooth curve
+  // Anything that runs across tiles (a river now; track and roads later) is drawn the same way: a smooth curve
   // through the tile, and a ribbon laid along it.
   //
   // A path enters and leaves a tile through the middle of an edge, heading straight across that edge, so the piece in
@@ -1281,13 +1281,13 @@
           water.userData.baked = true;
           d.add(water);
         };
-        // water comes in from every tile that drains here, and from the tile a canal was led from; it leaves toward the tile
-        // this one drains to, and into any canal led off it
+        // water comes in from every tile that drains here, and from the tile this stretch was dug from; it leaves toward
+        // the tile this one drains to, and into any stretch dug off it
         const fresh = n => n && !n.flooded && (n.river || n.terrain === 'lake'),
           ring = S.nbrs(st, t),
           to = t.down >= 0 ? st.list[t.down] : null,
-          ins = ring.filter(n => fresh(n) && n !== to && (n.down === t.i || (t.canal && t.from === n.i))),
-          offs = ring.filter(n => fresh(n) && n.canal && n.from === t.i && n !== to && !ins.includes(n)),
+          ins = ring.filter(n => fresh(n) && n !== to && (n.down === t.i || t.from === n.i)),
+          offs = ring.filter(n => fresh(n) && n.river && n.from === t.i && n !== to && !ins.includes(n)),
           out = to ? edge(to) : null,
           // where the stream leaves from when nothing leads it on: a short reach past the middle, the way it was going
           end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 };
@@ -1308,7 +1308,7 @@
           const e = edge(n);
           stretch(pathCurve(e, { x: e.x * 0.35, z: e.z * 0.35 }, before, join));
         }
-        // a canal led off this tile leaves the main stream near the middle
+        // a stretch dug off this tile leaves the main stream near the middle
         for (const n of offs) {
           const e = edge(n);
           stretch(pathCurve(main ? main[Math.round(PATH_STEPS * 0.4)] : MID, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e));
@@ -2756,7 +2756,7 @@
               marsh: 'Reeds go in along the shore. They take hold in two minutes.',
               levee: 'A sea wall goes up.',
               fill: 'The ground is raised by one.',
-              canal: 'Fresh water runs down the new canal.',
+              channel: 'Fresh water runs down the new channel. It is river now.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
@@ -3744,7 +3744,7 @@
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'pit', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc'],
-    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'canal', 'pond', 'irrigate'], // shaping the island
+    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
     Ship: ['bore', 'cryo', 'pad'],
   };
@@ -3878,9 +3878,9 @@
     pump: () => 'Keeps its tile and the tiles beside it dry against a higher sea, while it has power and a crew.',
     reclaim: () => 'Fills a grown marsh to make open ground you can build on.',
     level: () => 'Cuts a hill down to open ground, or a peak down to a hill, for its stone.',
-    canal: () => 'Leads fresh water onto a tile beside a river, pond or canal, or up from a spring. It flows downhill from there.',
+    channel: () => 'Extends a river onto a tile beside a river or a pond, or starts one from a spring. It flows downhill from there.',
     pond: () => 'Turns open ground into still fresh water, for the farms and homes beside it. Cheap on a spring.',
-    irrigate: () => 'Turns bare, dry ground into meadow. Needs a river, canal or pond within three tiles.',
+    irrigate: () => 'Turns bare, dry ground into meadow. Needs a river or pond within three tiles.',
     plant: () => 'Saplings on open ground. They are slow to become forest, and cool the world little until then.',
     marsh: () => 'Reeds on the shore. Grown, they hold the sea back, cool the world, and help docks and boats beside them.',
     kelp: () => 'A kelp forest on open sea. It cleans the water around it and the ocean as a whole.',
@@ -4841,7 +4841,7 @@
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
     if (t.spring && !t.flooded)
-      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a canal to start a stream from it. Build on it and it is capped for good.${S.needs(st, 'waterworks')}</p>`;
+      h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.needs(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
       h += `<p class="good">${t.terrain === 'peak' ? 'A tunnel.' : 'Track.'} It joins ${S.nbrs(st, t).filter(n => n && n.b && n.b.type === 'storehouse').length ? 'the storehouse beside it' : 'the line'} to every storehouse along it.</p>`;
     if (t.levee && !t.flooded) h += `<p class="good">Walled: the sea must reach level ${S.floodLevel(t).toFixed(1)} to take it.</p>`;
@@ -4936,7 +4936,7 @@
               (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [
       t.flooded && t.terrain !== 'sea' ? 'Drowned' : TERRAIN[t.terrain],
-      t.river && !t.flooded ? (t.canal ? 'canal' : 'river') : '',
+      t.river && !t.flooded ? 'river' : '',
       t.levee && !t.flooded ? 'sea wall' : '',
       t.sapling ? 'saplings' : '',
       t.burn > 0 ? 'burning' : '',

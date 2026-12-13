@@ -1080,7 +1080,7 @@
       pre: ['earthworks'],
       cost: { know: 100, stone: 40 },
       time: 16,
-      blurb: 'Move water: canals and ponds, and marsh drained into open ground. A spring can be tapped.',
+      blurb: 'Move water: channels and ponds, and marsh drained into open ground. A spring can be tapped.',
     },
     rocketry: {
       name: 'Rocketry',
@@ -1959,7 +1959,7 @@
                 type: 'note',
                 kind: 'good',
                 tile: spot,
-                text: `The survey struck a spring. Dig a pond or a canal there to bring the water up, or leave it be.${needs(st, 'waterworks')}`,
+                text: `The survey struck a spring. Dig a pond or a channel there to bring the water up, or leave it be.${needs(st, 'waterworks')}`,
               });
           },
         },
@@ -2840,7 +2840,7 @@
           poll: 0,
           down: -1,
           levee: 0,
-          canal: false,
+          from: -1, // the tile a dug stretch of river was led from
           spring: false,
         };
         const e = ring <= edge ? height(x, z) + (rnd() - 0.5) * 1.3 : -9;
@@ -3134,7 +3134,8 @@
       for (const u of st.list) if (u.river && u.down === t.i && !u.flooded && !seen.has(u)) walk(u, n + 1, new Set(seen).add(u));
     };
     walk(tile, 0, new Set([tile]));
-    if (tile.canal && tile.from >= 0 && !guard.has(tile)) best += 1 + riverAbove(st, st.list[tile.from], new Set(guard).add(tile)); // a canal carries the river it was led from
+    if (tile.river && tile.from != null && tile.from >= 0 && !guard.has(tile))
+      best += 1 + riverAbove(st, st.list[tile.from], new Set(guard).add(tile)); // a dug stretch carries the river it was led from
     return best;
   };
   const wheelPower = (st, tile) => RIVER.wheel + Math.min(RIVER.flowMax, Math.floor(riverAbove(st, tile) / RIVER.flowEvery)); // the river is stronger the more of it there is above
@@ -4031,8 +4032,7 @@
     if (type === 'umine') {
       if (kf !== 'uranium') return { ok: false, why: 'Needs a uranium seam' };
     }
-    if (type === 'reactor' && !freshTiles(st, tile).length)
-      return { ok: false, why: 'Needs fresh water beside it: the river, a pond or a canal' };
+    if (type === 'reactor' && !freshTiles(st, tile).length) return { ok: false, why: 'Needs fresh water beside it: a river or a pond' };
     if (type === 'well') {
       if (kf !== 'oil') return { ok: false, why: 'Needs an oil seep' };
     }
@@ -4311,14 +4311,14 @@
       cost: { stone: 50, fuel: 10 },
       blurb: 'Lifts an empty tile by one, up to height 4.',
     },
-    canal: {
-      name: 'Dig a canal',
-      short: 'Canal',
+    channel: {
+      name: 'Dig a channel',
+      short: 'Channel',
       tech: 'waterworks',
       kind: 'engineering',
       cost: { stone: 30, fuel: 10 },
       blurb:
-        'Leads the river on: fresh water from the river, a canal or a pond onto a tile beside it, no higher. It flows, so it carries on downhill what falls in it, and a water wheel on it turns as strongly as the river it came from. Fields and homes along it gain, and the sea can follow it in.',
+        'Leads a river on: fresh water from a river or a pond onto a tile beside it, no higher. The new stretch is river like any other. It carries on downhill what falls in it, and a water wheel on it turns as strongly as the river it came from. Fields and homes along it gain, and the sea can follow it in.',
     },
     irrigate: {
       name: 'Irrigate',
@@ -4326,7 +4326,7 @@
       tech: 'landcare',
       kind: 'living',
       cost: { timber: 30, stone: 30 },
-      blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river, a canal or a pond within three tiles.',
+      blurb: 'Leads water onto bare, dry ground and makes it meadow. There must be a river or a pond within three tiles.',
     },
     tunnel: {
       name: 'Bore a tunnel',
@@ -4442,13 +4442,13 @@
       if (t.river) return no('The river runs here');
       if (t.terrain === 'marsh') return no('Marsh swallows fill');
       if (t.terrain === 'peak' || t.terrain === 'hill' || t.elev >= 4) return no('High enough already');
-    } else if (id === 'canal') {
+    } else if (id === 'channel') {
       if (t.b || t.river || kf || t.levee || !(open || t.terrain === 'forest')) return no('Needs open ground');
       if (!t.spring && !nbrs(st, t).some(n => fresh(n) && !n.flooded && n.elev >= t.elev))
         return no('Needs river or pond beside it, no lower than this ground, or a spring under it');
     } else if (id === 'irrigate') {
       if (t.terrain !== 'barren' || t.b || t.river) return no('Only bare, dry ground can be irrigated');
-      if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river, a canal or a pond within ${WATER_REACH} tiles`);
+      if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river or a pond within ${WATER_REACH} tiles`);
     } else if (id === 'pond') {
       if (t.b || t.river || kf || t.levee || t.rail || !open) return no('Needs empty open ground');
     } else if (id === 'level') {
@@ -4465,7 +4465,7 @@
   function work(st, id, t) {
     if (!canWork(st, id, t).ok) return false;
     pay(st, workCost(st, id, t));
-    if (id === 'pond' || id === 'canal') t.spring = false; // tapped
+    if (id === 'pond' || id === 'channel') t.spring = false; // tapped
     if (id === 'plant') {
       t.terrain = 'forest';
       t.stand = 0.05;
@@ -4498,7 +4498,7 @@
       t.reef = true;
     } else if (id === 'levee') t.levee = 1;
     else if (id === 'fill') t.elev++;
-    else if (id === 'canal') {
+    else if (id === 'channel') {
       if (t.terrain === 'forest') {
         const wood = clearWood(t);
         gain(st, 'timber', wood);
@@ -4507,9 +4507,9 @@
         t.stand = 0;
         st.stats.cleared++;
       }
+      // The tile is river now, like any other. It is fed by the water it was led from (`from`), and runs on to the lowest
+      // water beside it.
       t.river = true;
-      t.canal = true;
-      // a canal flows: it is fed by the water it was led from, and runs on to the lowest water beside it
       const src = nbrs(st, t)
           .filter(n => fresh(n) && !n.flooded && n.elev >= t.elev)
           .sort((a, b) => riverAbove(st, b) - riverAbove(st, a))[0],
@@ -4518,7 +4518,7 @@
           .sort((a, b) => a.elev - b.elev)[0];
       t.from = src ? src.i : -1;
       t.down = out ? out.i : -1;
-      if (src && src.canal && src.down < 0) src.down = t.i; // a canal that ended here now runs on into this one
+      if (src && src.river && src.down < 0) src.down = t.i; // a stretch that ended here now runs on into this one
     } else if (id === 'irrigate') {
       t.terrain = 'meadow';
       t.soil = 1;
@@ -6521,7 +6521,6 @@
       poll: t.poll,
       down: t.down,
       levee: t.levee,
-      canal: t.canal,
       spring: t.spring,
       from: t.from,
       ring: t.ring,

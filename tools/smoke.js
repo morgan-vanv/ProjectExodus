@@ -2965,7 +2965,7 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('rivers checked');
 }
-// shaping the land: cut down, irrigate, pond, and canals that flow
+// shaping the land: cut down, irrigate, pond, and channels, which are river
 {
   const st = S.create(3, 'island');
   S.settle(st);
@@ -3037,28 +3037,28 @@ for (const id of Object.keys(S.EVENTS)) {
   } else console.log('nowhere four tiles from water on this map');
   const meadow = st.list.find(x => x.terrain === 'meadow' && !x.b && !x.flooded && !x.river);
   check(!S.canWork(st, 'irrigate', meadow).ok, 'irrigate: only bare, dry ground');
-  // a canal flows: it carries the river it was led from, and hands on what falls in it
+  // a dug channel is river: it carries the river it was led from, and hands on what falls in it
   const cn = st.list.find(
     x =>
-      S.canWork(st, 'canal', x).ok && S.nbrs(st, x).some(n => n && n.river && !n.flooded && n.elev >= x.elev && S.riverAbove(st, n) >= 2),
+      S.canWork(st, 'channel', x).ok && S.nbrs(st, x).some(n => n && n.river && !n.flooded && n.elev >= x.elev && S.riverAbove(st, n) >= 2),
   );
   if (cn) {
     const src = S.nbrs(st, cn)
       .filter(n => n && n.river && !n.flooded && n.elev >= cn.elev)
       .sort((a, b) => S.riverAbove(st, b) - S.riverAbove(st, a))[0];
     fill();
-    S.work(st, 'canal', cn);
+    S.work(st, 'channel', cn);
     check(
       cn.river &&
-        cn.canal &&
+        cn.river &&
         cn.from === src.i &&
         S.riverAbove(st, cn) === S.riverAbove(st, src) + 1 &&
         S.wheelPower(st, cn) >= S.wheelPower(st, src),
-      `canal: it carries the river it was led from, so a wheel on it turns as strongly (${S.wheelPower(st, cn)} against ${S.wheelPower(st, src)})`,
+      `channel: it carries the river it was led from, so a wheel on it turns as strongly (${S.wheelPower(st, cn)} against ${S.wheelPower(st, src)})`,
     );
     const back = S.deserialize(S.serialize(st));
-    check(back.list[cn.i].from === cn.from && back.list[cn.i].down === cn.down, 'canal: its flow survives a save');
-  } else console.log('no place for a canal off a long river on this map');
+    check(back.list[cn.i].from === cn.from && back.list[cn.i].down === cn.down, 'channel: its flow survives a save');
+  } else console.log('no place for a channel off a long river on this map');
   // a sawmill on the water passes a quarter more to its camps
   const camps = st.list.filter(x => S.canPlace(st, 'camp', x).ok),
     pair = (() => {
@@ -3448,8 +3448,8 @@ for (const id of Object.keys(S.EVENTS)) {
       'spring: finding one marks the tile and changes nothing else',
     );
     check(
-      S.workCost(st, 'pond', sp).stone === Math.ceil(S.LANDWORK.pond.cost.stone / 3) && S.canWork(st, 'canal', sp).ok,
-      'spring: a pond there costs a third, and a canal can start there with no water beside it',
+      S.workCost(st, 'pond', sp).stone === Math.ceil(S.LANDWORK.pond.cost.stone / 3) && S.canWork(st, 'channel', sp).ok,
+      'spring: a pond there costs a third, and a channel can start there with no water beside it',
     );
     check(
       S.effect(st, 'farm', sp, 1).pips.some(p => /caps it for good/.test(p.text)),
@@ -3457,8 +3457,8 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     const st2 = S.deserialize(S.serialize(st));
     check(st2.list[sp.i].spring === true, 'spring: it survives a save');
-    S.work(st, 'canal', sp);
-    check(sp.river && sp.canal && !sp.spring, 'spring: a canal dug on it is the head of a stream, and the spring is tapped');
+    S.work(st, 'channel', sp);
+    check(sp.river && !sp.spring, 'spring: a channel dug on it is the head of a river, and the spring is tapped');
     const sp2 = st.list.find(t => open(t) && t.terrain === 'meadow' && !t.feat && !t.spring && S.canPlace(st, 'farm', t).ok);
     S.markSpring(st, sp2);
     fill();
@@ -3509,7 +3509,7 @@ for (const id of Object.keys(S.EVENTS)) {
     'needs: a notice says what has still to be learned, and nothing once it is',
   );
   check(
-    S.LANDWORK.canal.tech === 'waterworks' &&
+    S.LANDWORK.channel.tech === 'waterworks' &&
       S.LANDWORK.pond.tech === 'waterworks' &&
       S.LANDWORK.reclaim.tech === 'waterworks' &&
       S.LANDWORK.irrigate.tech === 'landcare' &&
