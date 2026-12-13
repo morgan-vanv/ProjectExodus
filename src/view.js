@@ -367,6 +367,17 @@
     box: new THREE.BoxGeometry(1, 1, 1),
     cone: new THREE.ConeGeometry(1, 1, 6),
     roof: new THREE.ConeGeometry(1, 1, 4),
+    ring: new THREE.TorusGeometry(1, 0.3, 6, 16).rotateX(Math.PI / 2), // a fat ring lying flat
+    // a cooling tower: a unit high and a unit across at the foot, drawn in to a waist two thirds of the way up
+    // and opening a little again at the lip
+    tower: new THREE.LatheGeometry(
+      Array.from({ length: 9 }, (_, i) => {
+        const y = i / 8,
+          k = (y - 0.68) / 0.68;
+        return new THREE.Vector2(0.5 * Math.sqrt(0.3 + 0.7 * k * k), y);
+      }),
+      14,
+    ),
     // a pitched roof: a ridge along z, eaves a unit apart, a unit high and a unit long
     gable: (() => {
       const A = [-0.5, 0, -0.5],
@@ -2007,6 +2018,7 @@
       v.smoke.push(p);
     }
   }
+  const COOLING = new THREE.MeshStandardMaterial({ color: 0xe3e7e7, roughness: 0.9, side: THREE.DoubleSide }); // a shell, seen from both sides
   const YARD = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 }),
     YARD_WORN = new THREE.MeshStandardMaterial({ color: 0xa3885f, roughness: 1 });
   const PYLON = { top: 1.22, arms: [0.84, 1.0, 1.16] }; // a transmission tower: its height, and where its cross-arms are
@@ -2175,16 +2187,20 @@
           ? st.list[b.tile.down]
           : S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
       turn = to ? Math.atan2(-(to.z - b.tile.z), to.x - b.tile.x) : 0;
-      part(g, 'box', 0xdccdb0, 0.3, 0.3, 0.3, 0, 0.15, -0.56);
-      part(g, 'roof', 0x94482f, 0.27, 0.18, 0.27, 0, 0.39, -0.56).rotation.y = Math.PI / 4;
+      cottage(g, 0, -0.58, 0.3, 0.28, 0.24, Math.PI, 0xe9dcc0, 0x94482f, true);
+      for (let i = 0; i < 2; i++) part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, 0.22, 0.04, -0.44 - i * 0.07); // sacks at the door
       v.spin = new THREE.Group();
       v.spin.position.set(0, 0.3, 0);
       g.add(v.spin);
-      part(v.spin, 'cyl', 0x8a6238, 0.3, 0.07, 0.3, 0, 0, 0).rotation.x = Math.PI / 2;
-      for (let i = 0; i < 6; i++) {
+      // two rims with spokes between the hub and each, and a paddle between the rims at every spoke
+      for (const z of [-0.085, 0.085]) part(v.spin, 'ring', 0x8a6238, 0.3, 0.05, 0.3, 0, 0, z).rotation.x = Math.PI / 2;
+      part(v.spin, 'cyl', 0x4a433c, 0.045, 0.24, 0.045, 0, 0, 0).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
         const h = new THREE.Group();
-        h.rotation.z = (i * Math.PI) / 3;
-        part(h, 'box', 0x6b4a2e, 0.05, 0.14, 0.2, 0, 0.34, 0);
+        h.rotation.z = (i * Math.PI) / 4;
+        part(h, 'box', 0x6b4a2e, 0.02, 0.3, 0.02, 0, 0.15, -0.085);
+        part(h, 'box', 0x6b4a2e, 0.02, 0.3, 0.02, 0, 0.15, 0.085);
+        part(h, 'box', 0x9a6a3a, 0.09, 0.025, 0.2, 0, 0.33, 0);
         v.spin.add(h);
       }
       part(g, 'box', 0x55524c, 0.04, 0.04, 0.6, 0, 0.3, -0.26);
@@ -2353,11 +2369,22 @@
         }
       if (big) part(g, 'box', glow(0x9fe8c8), 0.06, 0.06, 0.06, 0.5, 0.1, 0.5);
     } else if (ty === 'fusion') {
-      part(g, 'box', 0x8f979b, 0.84, 0.08, 0.72, 0, 0.04, 0);
-      part(g, 'cyl', 0xdfe6e4, 0.36, 0.26, 0.36, 0, 0.21, 0);
-      part(g, 'cyl', 0x55524c, 0.2, 0.3, 0.2, 0, 0.23, 0);
-      part(g, 'cyl', glow(0xbfe8ff), 0.37, 0.04, 0.37, 0, 0.22, 0);
-      for (const a of [0.6, 2.7, 4.8]) part(g, 'box', 0xcfd6d8, 0.08, 0.34, 0.08, Math.cos(a) * 0.38, 0.25, Math.sin(a) * 0.38);
+      // a fusion plant: the ring of the machine itself, bound with magnet coils and glowing from inside, a column
+      // through its middle, and the hall that feeds it
+      part(g, 'box', 0x8f979b, 0.9, 0.05, 0.8, 0, 0.025, 0);
+      part(g, 'ring', 0xdfe6e4, 0.33, 0.3, 0.33, -0.1, 0.24, 0);
+      part(g, 'ring', glow(0xbfe8ff), 0.336, 0.09, 0.336, -0.1, 0.24, 0).castShadow = false; // the light at its waist
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4,
+          c = part(g, 'box', 0xd98a5f, 0.04, 0.28, 0.24, -0.1 + Math.cos(a) * 0.33, 0.24, Math.sin(a) * 0.33); // copper coils
+        c.rotation.y = -a;
+      }
+      part(g, 'cyl', 0x55524c, 0.1, 0.46, 0.1, -0.1, 0.28, 0);
+      part(g, 'cyl', glow(0xbfe8ff), 0.055, 0.02, 0.055, -0.1, 0.52, 0).castShadow = false;
+      part(g, 'box', 0xb7c0c5, 0.14, 0.26, 0.5, 0.39, 0.18, 0); // the hall
+      part(g, 'box', 0x6f7a80, 0.16, 0.03, 0.52, 0.39, 0.32, 0);
+      for (const z of [-0.16, 0, 0.16]) part(g, 'box', glow(0xbfe8ff), 0.02, 0.08, 0.07, 0.315, 0.2, z).castShadow = false;
+      for (const z of [-0.12, 0.12]) beam(g, 0xaab0b3, 0.32, 0.3, z, 0.2, 0.3, z * 1.6, 0.03); // the lines that keep it cold
     } else if (ty === 'pub') {
       // an inn: a broad house with a pitched roof and dark timbers, a sign hung over the door, and benches outside
       cottage(g, 0, 0, 0.6, 0.46, 0.28, 0, 0xe9dcc0, 0x6f3f2a, true);
@@ -2498,17 +2525,57 @@
       part(g, 'box', 0x6fae5a, 0.6, 0.08, 0.44, 0, 0.1, 0);
       part(g, 'box', glow(0xffe9a8), 0.5, 0.02, 0.02, 0, 0.3, 0.28);
     } else if (ty === 'tidal') {
-      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, -0.22, 0.2, 0);
-      part(g, 'cyl', 0x6b5a45, 0.07, 0.5, 0.07, 0.22, 0.2, 0);
-      part(g, 'box', 0x8a7350, 0.6, 0.06, 0.3, 0, 0.44, 0);
-      part(g, 'cyl', 0xd9c9a3, 0.2, 0.08, 0.2, 0, 0.22, 0.17);
-      part(g, 'box', glow(0x9fd8ff), 0.08, 0.05, 0.02, 0, 0.5, 0.15);
+      // a tide mill: a timber stage on piles, a paddle wheel under it that the tide turns, a hut on top and a lamp
+      for (const x of [-0.26, 0.26]) for (const z of [-0.14, 0.14]) part(g, 'cyl', 0x5d4129, 0.035, 0.6, 0.035, x, 0.14, z);
+      for (let i = 0; i < 6; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.105, 0.03, 0.4, -0.27 + i * 0.108, 0.44, 0);
+      for (const x of [-0.26, 0.26]) beam(g, 0x6b4a2e, x, 0.1, -0.14, x, 0.42, 0.14, 0.022);
+      const deck = new THREE.Group(); // what stands on the stage
+      deck.position.y = 0.42;
+      g.add(deck);
+      cottage(deck, -0.08, -0.03, 0.26, 0.22, 0.16, 0, 0xd9c7a3, 0x3f6f8a, false);
+      for (const y of [0.55, 0.47]) part(g, 'box', 0x6b4a2e, 0.012, 0.012, 0.4, 0.3, y, 0); // a rail along the open side
+      part(g, 'cyl', 0x4a433c, 0.01, 0.2, 0.01, 0.24, 0.56, 0.16);
+      part(g, 'box', glow(0x9fd8ff), 0.035, 0.04, 0.035, 0.24, 0.67, 0.16).castShadow = false;
+      v.spin = new THREE.Group();
+      v.spin.position.set(0, 0.2, 0.26);
+      g.add(v.spin);
+      part(v.spin, 'cyl', 0x8a6238, 0.2, 0.03, 0.2, 0, 0, 0).rotation.x = Math.PI / 2;
+      part(v.spin, 'cyl', 0x4a433c, 0.04, 0.12, 0.04, 0, 0, 0).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
+        const h = new THREE.Group();
+        h.rotation.z = (i * Math.PI) / 4;
+        part(h, 'box', 0x6b4a2e, 0.1, 0.04, 0.1, 0, 0.22, 0);
+        v.spin.add(h);
+      }
     } else if (ty === 'dam') {
-      turn = 0;
-      part(g, 'box', 0xb9b3a6, 0.86, 0.5, 0.22, 0, 0.25, 0);
-      part(g, 'box', 0x9a948a, 0.9, 0.06, 0.28, 0, 0.52, 0);
-      for (const x of [-0.26, 0, 0.26]) part(g, 'box', 0x4f8fa6, 0.1, 0.3, 0.03, x, 0.2, 0.12);
-      part(g, 'box', glow(0x9fd8ff), 0.12, 0.08, 0.02, 0.34, 0.6, 0);
+      // a dam: a wall of concrete across the stream with buttresses on its face, three sluices with water coming
+      // through them, a railed road along the top, and the power house at its foot. The wall lies across the stream
+      // and its face, with the sluices and the power house, looks downstream.
+      {
+        const to =
+          b.tile.down >= 0
+            ? st.list[b.tile.down]
+            : S.nbrs(st, b.tile).find(n => n && (n.river || n.terrain === 'sea') && n.elev <= b.tile.elev);
+        turn = to ? Math.atan2(to.x - b.tile.x, to.z - b.tile.z) : 0;
+      }
+      part(g, 'box', 0xb9b3a6, 0.9, 0.5, 0.2, 0, 0.25, 0);
+      for (const x of [-0.39, -0.13, 0.13, 0.39]) {
+        part(g, 'box', 0xa8a296, 0.07, 0.2, 0.16, x, 0.1, 0.17); // buttresses: thick at the foot, stepping in
+        part(g, 'box', 0xb0aa9e, 0.07, 0.16, 0.09, x, 0.28, 0.14);
+        part(g, 'box', 0xb9b3a6, 0.07, 0.1, 0.04, x, 0.41, 0.115);
+      }
+      for (const x of [-0.26, 0, 0.26]) {
+        part(g, 'box', 0x3f4448, 0.12, 0.1, 0.03, x, 0.3, 0.105);
+        part(g, 'box', glow(0x9fd8ff), 0.09, 0.26, 0.02, x, 0.13, 0.13).castShadow = false; // the water falling from each
+      }
+      part(g, 'box', 0x9a948a, 0.94, 0.04, 0.26, 0, 0.52, 0);
+      for (const z of [-0.12, 0.12]) part(g, 'box', 0x6f7a80, 0.94, 0.012, 0.012, 0, 0.58, z);
+      for (let i = 0; i < 6; i++) for (const z of [-0.12, 0.12]) part(g, 'box', 0x6f7a80, 0.012, 0.05, 0.012, -0.45 + i * 0.18, 0.56, z);
+      part(g, 'box', 0x8f979b, 0.14, 0.18, 0.14, 0.38, 0.63, 0); // the gate house
+      part(g, 'box', glow(0xffe07a), 0.05, 0.05, 0.02, 0.38, 0.64, 0.075).castShadow = false;
+      part(g, 'box', 0xb7c0c5, 0.3, 0.16, 0.16, -0.26, 0.08, 0.34); // the power house
+      part(g, 'gable', 0x6f7a80, 0.32, 0.06, 0.18, -0.26, 0.16, 0.34);
+      for (let i = 0; i < 3; i++) part(g, 'box', glow(0xffe07a), 0.04, 0.05, 0.02, -0.35 + i * 0.09, 0.09, 0.425).castShadow = false;
     } else if (ty === 'oilplant') {
       // an oil-fired power station: a long turbine hall, two tall stacks banded red and white, a wide fuel tank,
       // and the pipe that feeds it
@@ -2529,11 +2596,41 @@
       beam(g, 0x2a2f33, 0.0, 0.1, 0.3, -0.1, 0.1, 0.12, 0.03);
       addSmoke(v, g, 0.3, 1.06, -0.16);
     } else if (ty === 'reactor') {
-      part(g, 'box', 0x8f979b, 0.82, 0.08, 0.7, 0, 0.04, 0);
-      part(g, 'cyl', 0xe9edee, 0.26, 0.5, 0.26, -0.14, 0.33, 0);
-      part(g, 'dome', 0xe9edee, 0.26, 0.26, 0.26, -0.14, 0.58, 0);
-      part(g, 'cyl', 0xcfd6d8, 0.16, 0.42, 0.16, 0.26, 0.29, 0.1);
-      part(g, 'cyl', glow(0xb6f06a), 0.264, 0.03, 0.264, -0.14, 0.3, 0);
+      // a fission plant: a domed containment, a waisted cooling tower breathing steam, a turbine hall between them
+      // and a fence round the lot
+      part(g, 'box', 0x8f979b, 0.9, 0.05, 0.8, 0, 0.025, 0);
+      part(g, 'cyl', 0xe9edee, 0.22, 0.34, 0.22, -0.2, 0.22, 0.12);
+      part(g, 'dome', 0xe9edee, 0.22, 0.2, 0.22, -0.2, 0.39, 0.12);
+      part(g, 'cyl', glow(0xb6f06a), 0.224, 0.025, 0.224, -0.2, 0.2, 0.12).castShadow = false;
+      // the cooling tower: a tall curved shell standing on a ring of legs, open at the top, with a dark band where
+      // the weather has marked it and a lip round the rim
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5;
+        beam(
+          g,
+          0xb9bdbd,
+          0.24 + Math.cos(a) * 0.25,
+          0.05,
+          -0.14 + Math.sin(a) * 0.25,
+          0.24 + Math.cos(a + 0.3) * 0.235,
+          0.14,
+          -0.14 + Math.sin(a + 0.3) * 0.235,
+          0.018,
+        );
+      }
+      part(g, 'tower', COOLING, 0.5, 0.72, 0.5, 0.24, 0.13, -0.14);
+      part(g, 'cyl', 0xc9cdcd, 0.172, 0.02, 0.172, 0.24, 0.85, -0.14); // the lip
+      part(g, 'cyl', 0x2a2f33, 0.15, 0.022, 0.15, 0.24, 0.851, -0.14).castShadow = false; // and the dark inside it
+      part(g, 'cyl', 0xa9adad, 0.143, 0.05, 0.143, 0.24, 0.6, -0.14); // a weathered band at the waist
+      part(g, 'box', 0xb7c0c5, 0.3, 0.16, 0.2, 0.18, 0.13, 0.26); // turbine hall
+      part(g, 'gable', 0x6f7a80, 0.32, 0.07, 0.22, 0.18, 0.21, 0.26);
+      for (let i = 0; i < 3; i++) part(g, 'box', glow(0xffe07a), 0.05, 0.05, 0.02, 0.09 + i * 0.09, 0.14, 0.365).castShadow = false;
+      beam(g, 0xaab0b3, -0.02, 0.12, 0.14, 0.06, 0.12, 0.22, 0.035);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6;
+        part(g, 'box', 0x55524c, 0.015, 0.1, 0.015, Math.cos(a) * 0.46, 0.1, Math.sin(a) * 0.42); // fence posts
+      }
+      addSmoke(v, g, 0.24, 0.88, -0.14);
     } else if (ty === 'umine') {
       part(g, 'box', 0x6b5a45, 0.4, 0.22, 0.34, 0, 0.11, 0);
       part(g, 'box', 0x55524c, 0.05, 0.6, 0.05, 0.12, 0.4, 0);
@@ -2587,15 +2684,21 @@
       part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0;
       part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
     } else if (ty === 'turbine') {
+      // a wind turbine: a tower that narrows upward, a housing at the top, and three long blades that come to a point
       turn = 0;
-      part(g, 'cyl', 0xeeeae0, 0.035, 1.15, 0.035, 0, 0.575, 0);
+      part(g, 'cyl', 0x9a968c, 0.11, 0.05, 0.11, 0, 0.025, 0);
+      part(g, 'cyl', 0xeeeae0, 0.05, 0.6, 0.05, 0, 0.33, 0);
+      part(g, 'cyl', 0xf5f2ea, 0.036, 0.56, 0.036, 0, 0.9, 0);
+      part(g, 'box', 0xf5f2ea, 0.08, 0.08, 0.2, 0, 1.2, 0.0);
+      part(g, 'box', 0xc9553a, 0.082, 0.02, 0.06, 0, 1.2, -0.08); // a red band at its tail
       v.spin = new THREE.Group();
-      v.spin.position.set(0, 1.15, 0.07);
+      v.spin.position.set(0, 1.2, 0.12);
       g.add(v.spin);
+      part(v.spin, 'puff', 0xeeeae0, 0.045, 0.045, 0.045, 0, 0, 0);
       for (let i = 0; i < 3; i++) {
         const h = new THREE.Group();
         h.rotation.z = i * 2.094;
-        part(h, 'box', 0xf5f2ea, 0.06, 0.5, 0.02, 0, 0.25, 0);
+        part(h, 'gable', 0xf5f2ea, 0.07, 0.56, 0.016, 0, 0.02, 0);
         v.spin.add(h);
       }
     } else if (ty === 'lab') {
