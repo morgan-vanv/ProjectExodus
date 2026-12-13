@@ -169,6 +169,8 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 
 ## Interface
 
+**One game for desktop and a phone on its side.** Two signals, read once (`TOUCH`, `SMALL` in `view.js`), put `touch` and `phone` on the body, and every difference hangs off those: on touch, two fingers pinch to zoom and drag to move, one finger turns, a button puts the tool down, and key hints are hidden; on a phone the panels may shrink to 0.65, the world panel starts folded, and portrait asks for the phone to be turned. Nothing there applies with a mouse. Hover cards (the build preview, the research row) have no touch form yet.
+
 **One word for each thing.** Pollution is called pollution everywhere a player reads (a rule test fails on "foul"); ground past recovery is scarred. "Line" is only ever a rail line.
 
 - **The pacing gauge** (top left) is the clock of the game. A notched warming bar with gaps at the three thresholds, the stage in large type with its trend, and one headline: the next threshold and when it lands at this rate. Under it, what is heating the world as chips (click one to light those sites), then the sea in half levels with the lowest sites marked on it and when the first is taken. The panel border heats with the stage.

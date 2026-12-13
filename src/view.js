@@ -5693,6 +5693,7 @@
       }
     }
     for (const b of $('tools').querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.t === t);
+    $('cancelTool').hidden = !t;
     syncToolCard();
     placing();
     if (t) {
@@ -7591,6 +7592,17 @@
     snd('tick');
   };
   $('newBtn').onclick = () => openMaps();
+  // A finger for a pointer, and a small screen: the two things a phone changes. Everything that differs on one hangs off
+  // these two classes on the body, so there is one game and one layout with a few rules for small touch screens.
+  const TOUCH = matchMedia('(pointer:coarse)'),
+    SMALL = matchMedia('(max-height:540px), (max-width:540px)');
+  const isPhone = () => TOUCH.matches && SMALL.matches;
+  const syncDevice = () => {
+    document.body.classList.toggle('touch', TOUCH.matches);
+    document.body.classList.toggle('phone', isPhone());
+  };
+  syncDevice();
+  for (const m of [TOUCH, SMALL]) m.addEventListener('change', () => (syncDevice(), syncSize())); // syncSize is declared below, and only called later
   // The world panel and the ship panel fold to their heading on a click of it, and stay that way.
   const FOLDS = { tide: 'tidefall-fold-world', ship: 'tidefall-fold-ship' };
   for (const [id, key] of Object.entries(FOLDS)) {
@@ -7621,7 +7633,9 @@
       }
     });
     try {
-      if (localStorage.getItem(key)) set(true);
+      const kept = localStorage.getItem(key);
+      if (kept) set(true);
+      else if (kept === null && id === 'tide' && isPhone()) el.classList.add('min'); // a phone has no room for it open; not remembered, so a larger screen still opens it
     } catch (e) {
       /* no storage */
     }
@@ -7644,6 +7658,7 @@
   $('howBtn').onclick = () => veil('helpVeil', true);
   $('helpClose').onclick = () => veil('helpVeil', false);
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
+  const PHONE_UI = 0.65;
   const SIZES = [
     ['small', 0.85],
     ['normal', 1],
@@ -7660,8 +7675,9 @@
   }
   function syncSize() {
     const fit = Math.min(innerWidth / 1440, innerHeight / 860);
-    UI = Math.max(0.8, Math.min(3, fit > 1 ? Math.pow(fit, 0.8) : fit)) * SIZES[sizeAt][1]; // large screens get larger panels and a little more island
-    UI = Math.max(0.75, Math.round(UI * 20) / 20);
+    const least = isPhone() ? PHONE_UI : 0.8; // a phone's screen is small and dense: its panels may shrink further
+    UI = Math.max(least, Math.min(3, fit > 1 ? Math.pow(fit, 0.8) : fit)) * SIZES[sizeAt][1]; // large screens get larger panels and a little more island
+    UI = Math.max(Math.min(0.75, least), Math.round(UI * 20) / 20);
     document.documentElement.style.setProperty('--ui', UI);
     $('sizeBtn').textContent = `Interface size: ${SIZES[sizeAt][0]}`;
   }
@@ -8165,11 +8181,35 @@
     cam.target.x = x;
     cam.target.z = z;
   }
+  $('cancelTool').onclick = () => setTool(null); // a finger has no right button to put a tool down with
+  // Two fingers on the map: pinching them zooms, and dragging them together pulls the ground. One finger turns the island,
+  // as the left button does.
+  const fingers = new Map();
+  let pinch = null;
+  const ZOOM = { near: 18, far: 92 };
+  const twoFingers = () => {
+    const [a, b] = [...fingers.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const liftFinger = ev => {
+    if (!fingers.delete(ev.pointerId)) return;
+    if (pinch) down = null; // the finger left behind does not go on to turn the island or tap a tile
+    pinch = null;
+  };
   canvas.addEventListener('mousedown', ev => {
     if (ev.button === 1) ev.preventDefault(); // no browser auto-scroll: the middle button drags the map
   });
   canvas.addEventListener('pointerdown', ev => {
-    down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button };
+    if (ev.pointerType === 'touch') {
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (fingers.size === 2) {
+        pinch = twoFingers();
+        if (down) down.moved = true;
+        $('tip').style.display = 'none';
+        return;
+      }
+    }
+    down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button, lx: ev.clientX, ly: ev.clientY };
     try {
       canvas.setPointerCapture(ev.pointerId);
     } catch (e) {
@@ -8177,7 +8217,25 @@
     }
   });
   canvas.addEventListener('pointermove', ev => {
+    if (fingers.has(ev.pointerId)) {
+      const f = fingers.get(ev.pointerId);
+      f.x = ev.clientX;
+      f.y = ev.clientY;
+      if (pinch && fingers.size === 2) {
+        const now = twoFingers(),
+          k = (cam.dist * 1.1) / innerHeight;
+        if (now.d > 1 && pinch.d > 1) cam.dist = Math.max(ZOOM.near, Math.min(ZOOM.far, (cam.dist * pinch.d) / now.d));
+        slide((now.y - pinch.y) * k, -(now.x - pinch.x) * k);
+        pinch = now;
+        return;
+      }
+    }
     if (down) {
+      // how far it moved since the last event, worked out here: not every browser reports movement for a finger
+      const mx = ev.clientX - down.lx,
+        my = ev.clientY - down.ly;
+      down.lx = ev.clientX;
+      down.ly = ev.clientY;
       const dx = ev.clientX - down.x,
         dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
@@ -8185,13 +8243,13 @@
         // right or middle button: take hold of the ground and pull it. (The left button turns the island.)
         const k = (cam.dist * 1.1) / innerHeight;
         down.moved = true;
-        slide((ev.movementY || 0) * k, -(ev.movementX || 0) * k);
+        slide(my * k, -mx * k);
         $('tip').style.display = 'none';
         return;
       }
       if (down.moved) {
-        cam.theta -= (ev.movementX || 0) * 0.006;
-        cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - (ev.movementY || 0) * 0.005));
+        cam.theta -= mx * 0.006;
+        cam.phi = Math.max(0.35, Math.min(1.35, cam.phi - my * 0.005));
         $('tip').style.display = 'none';
         return;
       }
@@ -8201,6 +8259,7 @@
     showLinks(tool ? hover : null);
   });
   canvas.addEventListener('pointerup', ev => {
+    liftFinger(ev);
     const d = down;
     down = null;
     if (!d || d.moved || d.btn === 1 || launching || st.over) return; // the middle button only ever moves the view
@@ -8239,7 +8298,8 @@
     $('tip').style.display = 'none';
     clearLinks();
   });
-  canvas.addEventListener('pointercancel', () => {
+  canvas.addEventListener('pointercancel', ev => {
+    liftFinger(ev);
     down = null;
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -8247,7 +8307,7 @@
     'wheel',
     e => {
       e.preventDefault();
-      cam.dist = Math.max(18, Math.min(92, cam.dist * (1 + Math.sign(e.deltaY) * 0.08)));
+      cam.dist = Math.max(ZOOM.near, Math.min(ZOOM.far, cam.dist * (1 + Math.sign(e.deltaY) * 0.08)));
     },
     { passive: false },
   );

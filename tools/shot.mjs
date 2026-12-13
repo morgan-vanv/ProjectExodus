@@ -1,6 +1,6 @@
 // Runs browser checks against dist/index.html in headless Chrome.
 //   node tools/shot.mjs check-start.mjs     one check; exits non-zero if it fails
-//   W and H set the window. FULL=1 draws every pixel (for a capture to look at). CHROME is the path of a Chrome to use
+//   W and H set the window; TOUCH=1 makes it a phone. FULL=1 draws every pixel (for a capture to look at). CHROME is the path of a Chrome to use
 //   in place of the one installed on this machine.
 // A check is a module whose default export takes (page, expect). It fails if expect() is given something false,
 // if the page throws, or if the game stops drawing frames. tools/checks.mjs runs them all in one browser.
@@ -17,7 +17,14 @@ export const launch = () =>
 
 // One check on a fresh page with its own storage. Returns what failed, as a list of sentences.
 export async function run(browser, script) {
-  const context = await browser.newContext({ viewport: { width: +(process.env.W || 1440), height: +(process.env.H || 900) } }),
+  // A phone is a finger for a pointer and a small dense screen: TOUCH=1 asks for one, and so does a check that exports `phone`
+  const mod = script ? await import('./' + script) : null,
+    phone = process.env.TOUCH || (mod && mod.phone);
+  const context = await browser.newContext({
+      viewport:
+        phone && !process.env.W ? { width: 915, height: 380 } : { width: +(process.env.W || 1440), height: +(process.env.H || 900) },
+      ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
+    }),
     page = await context.newPage();
   const errors = [],
     failed = [];
@@ -37,7 +44,7 @@ export async function run(browser, script) {
   try {
     await page.goto('file://' + process.cwd() + '/dist/index.html');
     await page.waitForFunction(() => window.__tidefall && window.__tidefall.frames > 2);
-    if (script) await (await import('./' + script)).default(page, expect);
+    if (mod) await mod.default(page, expect);
   } catch (e) {
     expect(false, 'the check threw: ' + e.message.split('\n')[0]);
   }
