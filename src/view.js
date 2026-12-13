@@ -6604,6 +6604,92 @@
     if (f.k === 'shut' && f.loses >= 1) return `About ${amt(-f.loses, f.out)} while ${f.n > 1 ? 'they are' : 'it is'} shut.`;
     return '';
   }
+  // ---- a glossary for the prompts ----
+  // The first time a card names a thing a newcomer may not know (a shoal, a herd, a seam), it is underlined, and
+  // hovering it says in a line or two what it is and what to do with it.
+  const GLOSS = [
+    [
+      'shoal',
+      /\bshoals?\b/i,
+      'A school of fish at sea. A dock on the shore beside it, or a boat on it, lands steady food. Fished too hard, it thins out.',
+    ],
+    [
+      'herd',
+      /\bherds?\b/i,
+      'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts. Hunted, it is food at once, and gone.',
+    ],
+    ['coal', /\bcoal seams?\b|\bseams?\b/i, 'Coal under the ground. A mine on it digs fuel until the seam runs out.'],
+    ['vein', /\bore veins?\b|\bveins?\b/i, 'Ore in a hill. A mine on it digs ore, which a smelter makes into steel.'],
+    [
+      'oil',
+      /\boil seeps?\b|\bcrude\b/i,
+      'Oil under the ground or the sea. A well or a rig pumps it as crude, and a refinery makes it into fuel. It pollutes.',
+    ],
+    ['reef', /\breefs?\b/i, 'Built in open water. Fish gather on it, so it becomes a new shoal to fish.'],
+    ['spring', /\bsprings?\b/i, 'Fresh water under a tile. A pond or a channel dug there taps it.'],
+    [
+      'forest',
+      /\bforests?\b/i,
+      'Trees. They cool the world and soak up pollution. A foresters camp beside them takes timber as they grow back; felled, a tile gives a lot of timber at once.',
+    ],
+    ['sapling', /\bsaplings?\b/i, 'Young trees, planted. They take a long time to grow into forest, and cool the world little until then.'],
+    ['meadow', /\bmeadows?\b/i, 'Open grass. Farms, pastures, plantations and groves need it. Polluted, it withers to bare ground.'],
+    [
+      'marsh',
+      /\bmarsh(es)?\b/i,
+      'Reeds on the shore. Grown, it holds the sea back, cools the world, and helps docks and boats beside it. Nothing can be built on it.',
+    ],
+    ['soil', /\bsoil\b/i, "How rich a farm's ground is. Farming wears it out; left to rest, it comes back."],
+    [
+      'pollution',
+      /\bpollut\w*\b|\bfoul\w*\b/i,
+      'Dirt from industry, fires and spills. It spreads to the tiles around, hurts what grows there, and forests and marsh slowly soak it up.',
+    ],
+    ['wall', /\bsea walls?\b|\bwalls?\b/i, 'A sea wall round a tile, built from Land. The sea must rise further to take what it guards.'],
+    ['crew', /\bcrews?\b/i, 'The colonists working a site. A site without its full crew makes less.'],
+    ['drought', /\bdry spells?\b|\bdroughts?\b/i, 'Weather. Rivers run low: water wheels stop and farms by the river lose their water.'],
+    ['storm', /\bstorms?\b/i, 'Weather. Sites are knocked out for a while, forest can be flattened, and sea walls may break.'],
+    ['tide', /\bking tides?\b|\bsurges?\b/i, 'The sea rises for a while above its level. Low ground near the shore can flood.'],
+    ['fishrun', /\bfish runs?\b/i, 'Fish crowd the shallows for a while: docks and boats catch twice as much.'],
+    ['redtide', /\bred tides?\b/i, 'A bloom poisons the shallows for a while: shoals near the shore catch half as much.'],
+  ];
+  const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
+  function glossHtml(html) {
+    const used = new Set(),
+      marks = [];
+    const out = html
+      .split(/(<[^>]+>)/)
+      .map(seg => {
+        if (seg.startsWith('<')) return seg;
+        for (const [k, re] of GLOSS)
+          if (!used.has(k))
+            seg = seg.replace(re, m => {
+              used.add(k);
+              marks.push(`<span class="gl" data-gl="${k}">${m}</span>`);
+              return `\u0001${marks.length - 1}\u0002`; // a stand-in, so later terms never match inside the markup
+            });
+        return seg;
+      })
+      .join('');
+    return out.replace(/\u0001(\d+)\u0002/g, (_, i) => marks[+i]);
+  }
+  {
+    const tip = document.createElement('div');
+    tip.id = 'gloss';
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    addEventListener('pointerover', e => {
+      const g = e.target.closest && e.target.closest('.gl');
+      if (!g) return void (tip.hidden = true);
+      tip.textContent = GLOSS_BY[g.dataset.gl] || '';
+      tip.hidden = false;
+      const r = g.getBoundingClientRect(),
+        w = tip.offsetWidth,
+        h = tip.offsetHeight;
+      tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+      tip.style.top = `${r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6}px`;
+    });
+  }
   function renderCard() {
     const el = $('card'),
       d = st.dilemma;
@@ -6652,10 +6738,10 @@
           })
           .join('') +
         '<div id="cardBar"><i></i></div>';
-      if (fresh) el.innerHTML = html;
+      if (fresh) el.innerHTML = glossHtml(html);
       else {
         const next = document.createElement('div');
-        next.innerHTML = html;
+        next.innerHTML = glossHtml(html);
         next.querySelector('#cardBar i').style.width = (el.querySelector('#cardBar i') || { style: {} }).style.width || '';
         morph(el, next);
       }
@@ -6692,7 +6778,7 @@
           )
           .join('');
       el.innerHTML =
-        `<div class="caps trade">Traders${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        `<div class="caps trade">Traders${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${glossHtml(esc(E.text))}</p>` +
         `<div class="tform"><label><span class="caps">You want</span><select id="tWant">${opts(tWant)}</select></label>` +
         `<label><span class="caps">You pay with</span><select id="tPay">${opts(tPay, tWant)}</select></label>` +
         `<label><span class="caps">How many</span><span class="tqty"><input id="tQty" type="number" min="0" step="1" inputmode="numeric" value="${tQty || ''}"${tWant && tPay ? '' : ' disabled'}><button class="link" data-tq="max" id="tMax"></button></span></label></div>` +
