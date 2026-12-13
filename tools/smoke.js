@@ -3622,5 +3622,50 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('converters checked');
 }
+// event cards: what an option is shown to do is what it does
+{
+  const st = S.create(8, 'isle');
+  S.settle(st);
+  st.pop = 20;
+  for (const k of Object.keys(st.res)) st.res[k] = 60;
+  let shown = 0;
+  for (const [id, E] of Object.entries(S.EVENTS)) {
+    if (!E.decision || E.trade) continue;
+    E.options.forEach((o, i) => {
+      const s2 = S.deserialize(S.serialize(st));
+      s2.dilemma = { id, ti: s2.bld[0] ? s2.bld[0].tile.i : -1, expires: s2.t + 60 };
+      let fx;
+      try {
+        fx = S.optEffects(s2, i);
+      } catch (e) {
+        fx = null;
+      }
+      check(Array.isArray(fx), `cards: ${id} option ${i} can be worked out`);
+      check(
+        typeof S.optSay(s2, o) === 'string' && !/half as fast|a fifth|two-fifths|a tenth|a quarter better|a sixth/.test(S.optSay(s2, o)),
+        `cards: ${id} option ${i} is said plainly`,
+      );
+      shown += (fx || []).length;
+    });
+  }
+  // a known case, end to end: the gain shown is the gain made, and looking does not change the colony
+  st.dilemma = { id: 'scholars', ti: -1, expires: st.t + 60 };
+  const before = S.serialize(st),
+    fx = S.optEffects(st, 0),
+    k0 = st.res.know;
+  check(S.serialize(st) === before, 'cards: working out an option leaves the colony as it was');
+  S.resolveDilemma(st, 0);
+  check(
+    fx.length === 1 && fx[0].k === 'res' && fx[0].r === 'know' && fx[0].n === Math.round(st.res.know - k0),
+    `cards: the scholars' gift is shown as what it gives (${fx[0] && fx[0].n})`,
+  );
+  st.dilemma = { id: 'scholars', ti: -1, expires: st.t + 60 };
+  const teach = S.optEffects(st, 1)[0];
+  check(
+    teach && teach.k === 'rate' && teach.pct === 50 && teach.secs === 180 && teach.types.join() === 'lab',
+    'cards: teaching is +50% from labs for three minutes',
+  );
+  console.log(`event cards checked: ${shown} effects shown`);
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

@@ -3772,6 +3772,101 @@
   }
 
   // ---------- decision card ----------
+  // One effect of an option, as a chip: its icon, a large figure, what it applies to, and for how long.
+  const SITES = { all: 'all work', dock: 'docks', boat: 'boats', factory: 'the electronics works' },
+    sitesOf = types => types.map(t => SITES[t] || DEFS[t].name.toLowerCase() + 's').join(' and '),
+    signed = n => (n > 0 ? '+' : '−') + Math.abs(n),
+    LAND = {
+      foul: n => [`${n}`, `tile${n > 1 ? 's' : ''} fouled`, 0],
+      waste: n => [`${n}`, `tile${n > 1 ? 's' : ''} poisoned`, 0, 'for good'],
+      forest: n => [signed(n), `forest tile${Math.abs(n) > 1 ? 's' : ''}`, n > 0],
+      shoal: n => [signed(n), 'shoal', 1],
+      vein: n => [signed(n), 'ore vein', 1],
+      pond: n => [signed(n), 'pond', 1],
+      spring: n => [signed(n), 'spring', 1],
+      wall: n => [signed(n), 'sea wall', 0],
+      herd: n => [signed(n), 'herd', 0, 'for good'],
+      slick: n => [`${n}`, `tile${n > 1 ? 's' : ''} under oil`, 0],
+      fire: n => [`${n}`, `forest tile${n > 1 ? 's' : ''} burning`, 0],
+    };
+  function fxChip(f) {
+    const chip = (good, icon, big, text, when) =>
+      `<span class="fx ${good ? 'good' : 'bad'}">${icon || ''}<b>${big}</b> ${text}${when ? ` <i>${when}</i>` : ''}</span>`;
+    const site = t => (ICON[t] ? `<svg class="ri" viewBox="0 0 24 24"><path d="${ICON[t]}"/></svg>` : '');
+    switch (f.k) {
+      case 'res':
+        return chip(f.n > 0, rico(f.r), signed(f.n), RES[f.r].name.toLowerCase(), 'now');
+      case 'people':
+        return chip(
+          f.n > 0,
+          rico('people', '#e9dcbb'),
+          signed(f.n),
+          Math.abs(f.n) === 1 ? 'colonist' : 'colonists',
+          f.n > 0 ? 'for good' : 'lost',
+        );
+      case 'rate':
+        return chip(f.pct > 0, f.out ? rico(f.out) : '', signed(f.pct) + '%', 'from ' + sitesOf(f.types), 'for ' + fmtT(f.secs));
+      case 'mood':
+        return chip(f.pct > 0, rico('people', '#e9dcbb'), signed(f.pct) + '%', 'mood', 'for ' + fmtT(f.secs));
+      case 'warm':
+        return chip(f.n < 0, '', signed(f.n), 'warming', 'of 100');
+      case 'lost':
+        return chip(false, site(f.type), '−' + f.n, DEFS[f.type].name.toLowerCase(), 'for good');
+      case 'shut':
+        return chip(
+          false,
+          f.type ? site(f.type) : '',
+          f.n,
+          `${f.type ? DEFS[f.type].name.toLowerCase() : 'site'}${f.n > 1 ? 's' : ''} shut`,
+          'for ' + fmtT(f.secs),
+        );
+      case 'grow':
+        return chip(true, '', '+' + f.pct + '%', 'forest', 'now');
+      case 'soil':
+        return chip(false, '', signed(f.pct) + '%', 'soil', f.n > 1 ? `on ${f.n} farms` : 'on a farm');
+      case 'land': {
+        const [big, text, good, when] = LAND[f.what](f.n);
+        return chip(!!good, '', big, text, when);
+      }
+    }
+    return '';
+  }
+  // What that effect comes to for this colony, as it stands now.
+  function fxLine(f) {
+    const amt = (n, r) => `<b class="${n > 0 ? 'g' : 'r'}">${signed(Math.round(n))} ${RES[r].name.toLowerCase()}</b>`,
+      span = secs =>
+        secs === 60
+          ? 'the minute'
+          : secs % 60 === 0
+            ? `the ${['', '', 'two', 'three', 'four', 'five'][secs / 60] || secs / 60} minutes`
+            : `the ${secs} seconds`;
+    if (f.k === 'rate') {
+      const top = Object.entries(f.est)
+        .filter(([, n]) => Math.abs(n) >= 1)
+        .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+        .slice(0, 2);
+      if (!top.length) return f.out ? `Your ${sitesOf(f.types)} are making nothing now, so this comes to nothing.` : '';
+      return (
+        `About ${top.map(([r, n]) => amt(n, r)).join(' and ')} over ${span(f.secs)}` +
+        (f.out && f.sites
+          ? `, at the ${Math.round(f.rate)} a minute your ${f.sites} ${f.sites > 1 ? sitesOf(f.types) : DEFS[f.types[0]].name.toLowerCase()} make${f.sites > 1 ? '' : 's'} now.`
+          : '.')
+      );
+    }
+    if (f.k === 'people' && f.n > 0)
+      return (
+        (f.rooms >= f.n
+          ? `You have <b>${f.rooms} room${f.rooms > 1 ? 's' : ''}</b> free.`
+          : f.rooms > 0
+            ? `You have only <b class="r">${f.rooms} room${f.rooms > 1 ? 's' : ''}</b> free: the rest will crowd.`
+            : 'You have <b class="r">no rooms</b> free: they will crowd.') +
+        ` They eat <b class="r">${Math.round(f.eats * f.n)} food</b> a minute between them.`
+      );
+    if (f.k === 'lost' && f.makes >= 1)
+      return `${f.n > 1 ? 'They make' : 'It makes'} <b class="r">${Math.round(f.makes)} ${RES[f.out].name.toLowerCase()}</b> a minute now.`;
+    if (f.k === 'shut' && f.loses >= 1) return `About ${amt(-f.loses, f.out)} while ${f.n > 1 ? 'they are' : 'it is'} shut.`;
+    return '';
+  }
   function renderCard() {
     const el = $('card'),
       d = st.dilemma;
@@ -3783,20 +3878,50 @@
     const E = EVENTS[d.id],
       lock = o => (o.need ? o.need(st) : '');
     if (E.trade) return renderTrade(el, d, E);
-    const sig = d.id + '|' + E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('');
+    // Drawn again when what you can afford changes, and every few seconds so the figures follow the colony. It is
+    // updated in place: a card rebuilt under the pointer would eat the click.
+    const sig =
+      d.id +
+      '|' +
+      E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('') +
+      '|' +
+      Math.floor(performance.now() / 4000);
     if (sig !== sigCard) {
+      const fresh = !sigCard.startsWith(d.id + '|');
       sigCard = sig;
-      el.innerHTML =
+      const html =
         `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
         E.options
           .map((o, i) => {
             const why = S.whyNotDilemma(st, i),
               lk = lock(o),
-              last = i === E.options.length - 1;
-            return `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b>${esc(o.label)}</b> ${Object.keys(S.optCost(st, o)).length ? costHtml(S.optCost(st, o)) : ''}<small>${esc(S.optNote(st, o))}${lk ? ` <span class="bad">${esc(lk)}.</span>` : ''}${last ? ' <span class="faint">This is what happens if you wait.</span>' : ''}</small></button>`;
+              last = i === E.options.length - 1,
+              cost = Object.entries(S.optCost(st, o)),
+              fx = S.optEffects(st, i),
+              say = S.optSay(st, o),
+              lines = fx.map(fxLine).filter(Boolean);
+            if (say) lines.push(esc(say));
+            if (!fx.length && !say && !o.risk) lines.push('Nothing changes.');
+            if (lk) lines.push(`<span class="bad">${esc(lk)}.</span>`);
+            if (last) lines.push('<span class="faint">This is what happens if you wait.</span>');
+            return (
+              `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b class="t">${esc(o.label)}</b>` +
+              `<span class="pay${cost.length ? '' : ' free'}">${cost.length ? `<small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}" title="${RES[r].name}: you have ${Math.floor(st.res[r])}">${rico(r)}${q}</span>`).join('')}` : '<span>free</span>'}</span>` +
+              (fx.length ? `<span class="fxs">${fx.map(fxChip).join('')}</span>` : '') +
+              (lines.length ? `<span class="live">${lines.join(' ')}</span>` : '') +
+              (o.risk ? `<span class="risk"><b>A gamble.</b> ${esc(o.risk)}</span>` : '') +
+              '</button>'
+            );
           })
           .join('') +
         '<div id="cardBar"><i></i></div>';
+      if (fresh) el.innerHTML = html;
+      else {
+        const next = document.createElement('div');
+        next.innerHTML = html;
+        next.querySelector('#cardBar i').style.width = (el.querySelector('#cardBar i') || { style: {} }).style.width || '';
+        morph(el, next);
+      }
     }
     el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
   }

@@ -1591,6 +1591,7 @@
       options: [
         {
           label: 'Strip it where it lies',
+          say: 'Its oil fouls the water where it lies, and any shoal there.',
           note: st => `+${sc(st, 70)} timber now. Its oil fouls the water around it, and any shoal there.`,
           run(st, t) {
             give(st, 'timber', sc(st, 70));
@@ -1606,6 +1607,7 @@
         },
         {
           label: 'Tow it in and study it',
+          say: '',
           note: st => `+${sc(st, 30)} timber and +${sc(st, 25)} knowledge. The crews are slowed for a minute.`,
           run(st) {
             give(st, 'timber', sc(st, 30));
@@ -1615,6 +1617,7 @@
         },
         {
           label: 'Leave it to the sea',
+          say: 'Wrecks make reefs, in time.',
           note: 'Nothing now. Wrecks make reefs, in time.',
           run(st, t) {
             if (t) later(st, 200, 'reef', t.i);
@@ -1633,6 +1636,7 @@
       options: [
         {
           label: 'Hunt them',
+          say: 'The fish scatter, and the colony does not feel good about it.',
           note: st =>
             `+${sc(st, 90)} food and +${sc(st, 30)} fuel from the oil. The fish scatter: docks and boats bring in a fifth less for two minutes, and the colony does not feel good about it.`,
           run(st) {
@@ -1643,6 +1647,7 @@
         },
         {
           label: 'Follow them to the fish',
+          say: 'A small new shoal, far out. It needs a boat to work it.',
           note: 'A small new shoal is marked where they feed, far out. It needs a boat to work it.',
           run(st, t) {
             t.feat = 'shoal';
@@ -1652,6 +1657,7 @@
         },
         {
           label: 'Watch them pass',
+          say: '',
           note: 'Spirits lift for a while.',
           run(st) {
             addBuff(st, 'Whales offshore', 100, {}, 0.07);
@@ -1668,6 +1674,8 @@
       options: [
         {
           label: 'Fish through it',
+          say: '',
+          risk: 'Even odds a boat is lost, with one of its crew.',
           note: 'Boats haul double for a minute. Even odds one of them is lost, with a hand aboard.',
           run(st) {
             addBuff(st, 'Storm catch', 60, { boat: 2 });
@@ -1685,6 +1693,7 @@
         },
         {
           label: 'Call the boats in',
+          say: '',
           note: 'The boats lie idle for 45 seconds.',
           run(st) {
             for (const b of st.bld) if (b.type === 'boat') b.storm = 45;
@@ -1705,6 +1714,7 @@
       options: [
         {
           label: 'Cap it',
+          say: 'Nothing reaches the water.',
           cost: st => ({ steel: sc(st, 40) }),
           note: 'The rig is shut for a minute. Nothing reaches the water.',
           run(st, t) {
@@ -1713,6 +1723,7 @@
         },
         {
           label: 'Burn it off',
+          say: 'The rig keeps working and the sea stays clean.',
           note: 'The rig keeps working and the sea stays clean. The world warms.',
           run(st) {
             st.warm = Math.min(100, st.warm + 2.5);
@@ -1720,6 +1731,7 @@
         },
         {
           label: 'Let it run',
+          say: 'The rig keeps working. The shoals under the slick sicken.',
           note: 'The rig keeps working. A slick spreads over every tile within two of it, and the shoals there sicken.',
           run(st, t) {
             slick(st, t, 3.7, 0.7);
@@ -1737,6 +1749,7 @@
       options: [
         {
           label: 'Bring in the harvest',
+          say: '',
           note: st => `+${sc(st, 70)} food.`,
           run(st) {
             give(st, 'food', sc(st, 70));
@@ -1744,6 +1757,7 @@
         },
         {
           label: 'Let the forest thicken',
+          say: 'Saplings gain little.',
           note: 'Every forest on the island grows by a fifth of what it has. Saplings gain little.',
           run(st) {
             for (const t of st.list) if (liveForest(t)) t.stand = Math.min(1, t.stand * 1.2); // a fifth of what is there: it does little for saplings
@@ -1751,6 +1765,7 @@
         },
         {
           label: 'Hold a festival',
+          say: 'People remember it.',
           note: 'Spirits lift for three minutes, and people remember it.',
           run(st) {
             addBuff(st, 'The festival', 180, {}, 0.12);
@@ -1768,12 +1783,14 @@
       options: [
         {
           label: 'Flood the core',
+          say: 'The reactor is saved and runs on.',
           cost: st => ({ steel: sc(st, 60), elec: sc(st, 40) }),
           note: 'New pumps and a great deal of water. The reactor is saved and runs on.',
           run() {},
         },
         {
           label: 'Stand back',
+          say: 'The ground it poisons is lost for good.',
           note: 'The reactor melts down. Its tile and every tile beside it are poisoned for good.',
           run(st, t) {
             if (t.b && t.b.type === 'reactor') meltdown(st, t.b);
@@ -1794,6 +1811,7 @@
       options: [
         {
           label: 'Burn the field',
+          say: 'The blight ends there.',
           note: 'The marked farm is lost with everything growing in it. The blight ends there.',
           run(st, t) {
             const b = t.b;
@@ -1807,6 +1825,7 @@
         },
         {
           label: 'Lime every field',
+          say: 'The blight is stopped.',
           cost: st => ({ stone: sc(st, 20) }),
           need: st => (resKnown(st, 'stone') ? '' : 'Needs stone'),
           note: 'The blight is stopped. Farms work a fifth slower for a minute while it is done.',
@@ -1816,6 +1835,7 @@
         },
         {
           label: 'Let it run its course',
+          say: '',
           note: 'Every farm yields two-fifths less for two minutes, and the soil is poorer for it.',
           run(st) {
             addBuff(st, 'Blight', 120, { farm: 0.6 });
@@ -1833,6 +1853,7 @@
       options: [
         {
           label: 'Take them all in',
+          say: 'Housed or not. Crowded homes sour the mood, and badly crowded ones kill.',
           cost: st => ({ food: 15 * boatload(st) }),
           note: st =>
             `+${boatload(st)} people at once, housed or not. Crowded homes sour the mood, and badly crowded ones kill. Every mouth adds to the warming.`,
@@ -1842,6 +1863,7 @@
         },
         {
           label: 'Provision them and wave them on',
+          say: 'Kindness is sometimes repaid.',
           cost: st => ({ food: sc(st, 30), timber: sc(st, 20) }),
           note: 'Nothing now. Kindness is sometimes repaid.',
           run(st) {
@@ -1850,6 +1872,7 @@
         },
         {
           label: 'Skilled hands only',
+          say: 'The rest are turned away, and the colony remembers it.',
           note: st => `+2 people and +${sc(st, 20)} knowledge. The rest are turned away, and the colony remembers it.`,
           run(st) {
             st.pop += 2;
@@ -1869,6 +1892,7 @@
       options: [
         {
           label: 'Feed them while they write',
+          say: '',
           cost: st => ({ food: sc(st, 30) }),
           note: st => `+${sc(st, 40)} knowledge now.`,
           run(st) {
@@ -1877,15 +1901,17 @@
         },
         {
           label: 'Keep them on to teach in the labs',
+          say: '',
           cost: st => ({ food: sc(st, 60) }),
           need: st => (count(st, 'lab') ? '' : 'Needs a lab'),
-          note: 'Labs work half as fast again for three minutes. More in the end, if you have the labs for it.',
+          note: 'Labs make 50% more for three minutes. More in the end, if you have the labs for it.',
           run(st) {
             addBuff(st, 'Visiting scholars', 180, { lab: 1.5 });
           },
         },
         {
           label: 'Put them to work',
+          say: 'Their notes go for kindling.',
           note: '+2 people for good. Their notes go for kindling.',
           run(st) {
             st.pop += 2;
@@ -1893,6 +1919,7 @@
         },
         {
           label: 'Send them on their way',
+          say: '',
           note: 'Nothing spared, nothing gained.',
           run() {},
         },
@@ -1907,6 +1934,7 @@
       options: [
         {
           label: 'Let them blast',
+          say: '',
           note: 'A new ore vein opens on the marked hill. The blast fouls the ground there and warms the world a little.',
           run(st, t) {
             t.feat = 'vein';
@@ -1918,6 +1946,7 @@
         },
         {
           label: 'Pay them to survey instead',
+          say: 'A proper survey sometimes finds water as well.',
           cost: st => ({ food: sc(st, 30) }),
           note: st =>
             `Mines work a quarter better for two minutes, and +${sc(st, 15)} knowledge. A proper survey sometimes finds water as well.`,
@@ -1936,6 +1965,7 @@
         },
         {
           label: 'Turn them away',
+          say: 'They may dig somewhere anyway.',
           note: 'Nothing now. They may dig somewhere anyway.',
           run(st, t) {
             later(st, 100, 'wildcat', t.i);
@@ -1956,6 +1986,7 @@
       options: [
         {
           label: 'Pump it out',
+          say: 'The mine is saved.',
           cost: st => ({ fuel: sc(st, 40), steel: sc(st, 20) }),
           note: 'The mine is saved, and the water is led off to a pond beside it.',
           run(st, t) {
@@ -1965,6 +1996,7 @@
         },
         {
           label: 'Shore it up and keep digging',
+          say: '',
           cost: st => ({ timber: sc(st, 60) }),
           note: 'The mine works at half for three minutes while the crew bail.',
           run(st) {
@@ -1973,6 +2005,7 @@
         },
         {
           label: 'Let it flood',
+          say: 'A pond stands where the mine was: fresh water for whatever is beside it.',
           note: 'The mine is lost with what was left in it. A pond stands where it was: fresh water for whatever is beside it.',
           run(st, t) {
             if (t.b) {
@@ -2000,6 +2033,8 @@
       options: [
         {
           label: 'Blast it open',
+          say: '',
+          risk: 'The face may not hold.',
           note: st =>
             `+${sc(st, 100)} ore now. The deposit loses 200, the ground is fouled, the world warms a little, and the face may not hold.`,
           run(st, t) {
@@ -2012,6 +2047,7 @@
         },
         {
           label: 'Work it carefully',
+          say: 'The crew of this mine comes out of it fully experienced.',
           note: 'Mines work a tenth better for two minutes, and the crew of this mine comes out of it fully experienced.',
           run(st, t) {
             if (t.b) t.b.xp = Math.min(1, t.b.xp + 0.5);
@@ -2038,6 +2074,7 @@
       options: [
         {
           label: 'Treat them',
+          say: 'Nobody is lost.',
           cost: st => ({ food: sc(st, 30) }),
           need: st => (has(st, 'medicine') ? (count(st, 'lab') ? '' : 'Needs a lab to work in') : 'Needs Medicine'),
           note: 'Nobody is lost. Your labs turn sickroom and do no research for a minute.',
@@ -2047,6 +2084,7 @@
         },
         {
           label: 'Quarantine the quarter',
+          say: 'Its people crowd in elsewhere.',
           note: 'The marked habitat is shut for a minute. Its people crowd in elsewhere.',
           run(st, t) {
             if (t.b) t.b.storm = 60;
@@ -2054,6 +2092,7 @@
         },
         {
           label: 'Rest the whole colony',
+          say: 'Nobody is lost.',
           cost: st => ({ food: sc(st, 40) }),
           note: 'All work slows a fifth for a minute. Nobody is lost.',
           run(st) {
@@ -2062,6 +2101,7 @@
         },
         {
           label: 'Keep working',
+          say: 'Output holds.',
           note: st => `Output holds. About ${1 + Math.floor(st.pop / 25) + (st.pop > st.house ? 1 : 0)} will not get up again.`,
           run(st) {
             kill(st, 1 + Math.floor(st.pop / 25) + (st.pop > st.house ? 1 : 0), 'sick');
@@ -2077,9 +2117,16 @@
       w: st => (st.list.some(wallAtSea(st)) ? 2 + st.warm / 20 : 0),
       setup: st => pickTile(st, wallAtSea(st)) || false,
       options: [
-        { label: 'Shore it up', cost: st => ({ stone: 20 + 15 * Math.floor(st.sea) }), note: 'The wall holds.', run() {} },
+        {
+          label: 'Shore it up',
+          say: 'The wall holds.',
+          cost: st => ({ stone: 20 + 15 * Math.floor(st.sea) }),
+          note: 'The wall holds.',
+          run() {},
+        },
         {
           label: 'Open the sluice',
+          say: 'The wall holds.',
           note: 'The wall holds. The lowest site beside it is swamped for a minute.',
           run(st, t) {
             const c = nbrs(st, t)
@@ -2094,6 +2141,8 @@
         },
         {
           label: 'Leave it',
+          say: '',
+          risk: 'Even odds the wall gives way, and the sea is free to come in.',
           note: 'Even odds. If it goes, the wall is gone and the sea is free to come in.',
           run(st, t) {
             if (st.rnd() < 0.5) {
@@ -2118,6 +2167,7 @@
       options: [
         {
           label: 'Haul them out with the engines',
+          say: 'Everyone lives and the site keeps working.',
           cost: st => ({ fuel: sc(st, 30) }),
           need: st => (count(st, 'burner') ? '' : 'Needs a steam engine'),
           note: 'Everyone lives and the site keeps working. Every steam engine is pulled off its work for 40 seconds.',
@@ -2127,6 +2177,7 @@
         },
         {
           label: 'Dig them out by hand',
+          say: 'Everyone lives.',
           cost: st => ({ timber: sc(st, 30) }),
           note: 'Everyone lives. The marked site is shut for a minute.',
           run(st, t) {
@@ -2135,6 +2186,7 @@
         },
         {
           label: 'Seal the shaft',
+          say: 'The work goes on, and the colony grieves.',
           note: 'The work goes on. One colonist is lost, the colony grieves, and half of what was left in the ground here is buried with them.',
           run(st, t) {
             kill(st, 1, 'buried');
@@ -2152,6 +2204,7 @@
       options: [
         {
           label: 'Brace everything',
+          say: 'Nothing breaks.',
           cost: st => ({ timber: sc(st, 40) }),
           note: 'Nothing breaks. All work slows a tenth for a minute.',
           run(st) {
@@ -2160,6 +2213,7 @@
         },
         {
           label: 'Shelter the people',
+          say: '',
           note: 'All work halves for 30 seconds. One site is knocked out for 45.',
           run(st) {
             addBuff(st, 'Sheltering', 30, { all: 0.5 });
@@ -2168,6 +2222,8 @@
         },
         {
           label: 'Ride it out',
+          say: '',
+          risk: 'A sea wall facing the water may go.',
           note: 'Work goes on. Two sites are knocked out for 45 seconds, a forest tile is flattened, and a sea wall facing the water may go.',
           run(st) {
             knock(st, 2, 45);
@@ -2197,6 +2253,7 @@
       options: [
         {
           label: 'Steel on credit',
+          say: st => `They come back for ${sc(st, 60)} food. If you cannot pay, they take timber and steel instead.`,
           note: st =>
             `+${sc(st, 40)} steel now, nothing down. They come back for ${sc(st, 60)} food. If you cannot pay, they take it out of your stores another way.`,
           run(st) {
@@ -2206,6 +2263,7 @@
         },
         {
           label: 'Food for their charts',
+          say: 'They chart your waters while they are here, and may fish them on the way out.',
           cost: st => ({ food: sc(st, 40) }),
           note: st => `+${sc(st, 35)} knowledge. They chart your waters while they are here, and may fish them on the way out.`,
           run(st) {
@@ -2215,6 +2273,7 @@
         },
         {
           label: 'Fuel for electronics',
+          say: 'Cheap parts: your own works has to sort them.',
           cost: st => ({ fuel: sc(st, 40) }),
           need: st => (has(st, 'electronics') ? '' : 'Needs Electronics'),
           note: st => `+${sc(st, 14)} electronics. Cheap parts: your own works turns out a sixth less for two minutes while it sorts them.`,
@@ -2223,7 +2282,7 @@
             addBuff(st, 'Cheap parts', 120, { factory: 0.85 });
           },
         },
-        { label: 'Send them off', note: 'Nothing changes hands.', run() {} },
+        { label: 'Send them off', say: '', note: 'Nothing changes hands.', run() {} },
       ],
     },
     traders: {
@@ -2246,6 +2305,7 @@
       options: [
         {
           label: 'Double rations for a while',
+          say: 'Work goes on.',
           cost: st => ({ food: sc(st, 50) }),
           note: 'Work goes on, and spirits lift for two minutes.',
           run(st) {
@@ -2254,6 +2314,7 @@
         },
         {
           label: 'Refuse, and push harder',
+          say: 'The rest resent it.',
           note: st =>
             `All work runs a tenth faster for a minute. ${1 + Math.floor(st.pop / 20)} people leave, and the rest resent it for three minutes.`,
           run(st) {
@@ -2266,6 +2327,7 @@
         },
         {
           label: 'Grant rest days',
+          say: '',
           note: 'All work slows a fifth for a minute, and spirits lift.',
           run(st) {
             addBuff(st, 'Rest days', 60, { all: 0.8 }, 0.08);
@@ -2283,6 +2345,7 @@
       options: [
         {
           label: 'Cut a firebreak',
+          say: 'Only the marked tile burns.',
           note: 'You fell every forest tile beside the marked one and keep half the timber. Only the marked tile burns.',
           run(st, t) {
             for (const n of nbrs(st, t))
@@ -2299,6 +2362,8 @@
         },
         {
           label: 'Fight it with every hand',
+          say: '',
+          risk: 'The fire may take one more forest tile.',
           note: 'All work halves for 40 seconds. The fire may take one more forest tile.',
           run(st, t) {
             addBuff(st, 'Fighting the fire', 40, { all: 0.5 });
@@ -2307,6 +2372,7 @@
         },
         {
           label: 'Let it burn',
+          say: 'The fire jumps from forest to forest.',
           note: 'Work goes on. The fire jumps from forest to forest.',
           run(st, t) {
             ignite(st, t, 1);
@@ -2323,6 +2389,7 @@
       options: [
         {
           label: 'Shut the works upstream',
+          say: 'The river runs clean.',
           note: 'Your dirtiest site closes for a minute. The river runs clean.',
           run(st) {
             const b = st.bld
@@ -2337,6 +2404,7 @@
         },
         {
           label: 'Dam it and dredge',
+          say: 'The river runs clean.',
           cost: st => ({ timber: sc(st, 30) }),
           note: 'Water wheels stand still for a minute. The river runs clean.',
           run(st) {
@@ -2346,6 +2414,7 @@
         },
         {
           label: 'Let it wash out to sea',
+          say: 'The slick settles on the shoals off the river mouth.',
           note: 'The river clears. The slick settles on the shoals off the river mouth.',
           run(st) {
             const m = st.list.find(t => t.river && t.down >= 0 && st.list[t.down].terrain === 'sea');
@@ -2369,6 +2438,7 @@
       options: [
         {
           label: 'Fence them in',
+          say: 'They stay where they are, thinner for it.',
           cost: st => ({ timber: sc(st, 20) }),
           note: 'They stay where they are, thinner for it.',
           run(st, t) {
@@ -2377,6 +2447,7 @@
         },
         {
           label: 'Take the meat while you can',
+          say: 'The herd is gone, and any pasture with it.',
           note: st => `+${sc(st, 60)} food. The herd is gone, and any pasture with it.`,
           run(st, t) {
             give(st, 'food', sc(st, 60));
@@ -2389,6 +2460,7 @@
         },
         {
           label: 'Let them wander',
+          say: 'The herd settles on new grass at full strength. Any pasture here is abandoned.',
           note: 'The herd settles on new grass at full strength. Any pasture here is abandoned.',
           run(st, t) {
             const to = pickTile(st, n => n.terrain === 'meadow' && !n.flooded && !n.b && !n.feat && !n.river && n.elev >= 2 && n !== t);
@@ -5625,6 +5697,114 @@
     st.events.push({ type: 'log', text: `Traded ${q.cost} ${RES[pay].name.toLowerCase()} for ${q.qty} ${RES[want].name.toLowerCase()}.` });
     return true;
   }
+  // What an option would do, worked out by doing it to a copy of the colony and seeing what changed. The card is
+  // drawn from this, so it cannot promise anything the option does not do. Luck is left out (a gamble's bad turn is told
+  // in the option's `risk`), and so is anything that only happens later.
+  const optSay = (st, o) => (typeof o.say === 'function' ? o.say(st) : o.say !== undefined ? o.say : optNote(st, o));
+  function optEffects(st, i) {
+    const d = st.dilemma,
+      o = d && EVENTS[d.id].options[i];
+    if (!o) return [];
+    const s2 = deserialize(serialize(st));
+    let rolled = 0; // whether the option leaves anything to chance: then which sites it strikes is not known yet
+    s2.rnd = () => (rolled++, 0.999);
+    try {
+      o.run(s2, d.ti >= 0 ? s2.list[d.ti] : null);
+    } catch (e) {
+      return [];
+    }
+    const fx = [],
+      perMin = (r, type) => (((st.flow && st.flow.made[r]) || {})[type] || 0) * 60,
+      count = type => st.bld.filter(b => b.type === type).length;
+    for (const r of RKEYS) {
+      const n = Math.round(s2.res[r] - st.res[r]);
+      if (n) fx.push({ k: 'res', r, n });
+    }
+    if (Math.round(s2.pop - st.pop))
+      fx.push({ k: 'people', n: Math.round(s2.pop - st.pop), rooms: Math.floor(st.house - st.pop), eats: eatRate(st) * 60 });
+    for (const b of s2.buffs.slice(st.buffs.length)) {
+      const secs = Math.round(b.until - s2.t),
+        by = new Map();
+      for (const [type, m] of Object.entries(b.mods)) by.set(m, (by.get(m) || []).concat(type));
+      for (const [m, types] of by) {
+        // what that is worth over its length, at the pace those sites are working now
+        const est = {},
+          all = types.includes('all');
+        let rate = 0,
+          sites = 0;
+        for (const r of RKEYS)
+          for (const [type, v] of Object.entries((st.flow && st.flow.made[r]) || {}))
+            if (DEFS[type] && (all || types.includes(type))) est[r] = (est[r] || 0) + v * secs * (m - 1);
+        if (!all && new Set(types.map(t => DEFS[t].out)).size === 1) {
+          rate = types.reduce((a, t) => a + perMin(DEFS[t].out, t), 0);
+          sites = types.reduce((a, t) => a + count(t), 0);
+        }
+        fx.push({ k: 'rate', types, pct: Math.round((m - 1) * 100), secs, est, rate, sites, out: all ? null : DEFS[types[0]].out });
+      }
+      if (b.mood) fx.push({ k: 'mood', pct: Math.round(b.mood * 100), secs });
+    }
+    if (Math.abs(s2.warm - st.warm) > 0.05) fx.push({ k: 'warm', n: +(s2.warm - st.warm).toFixed(1) });
+    const kept = new Set(s2.bld.map(b => b.id)),
+      group = (list, key) => {
+        const g = new Map();
+        for (const b of list) g.set(key(b), (g.get(key(b)) || []).concat(b));
+        return g;
+      };
+    for (const [type, list] of group(
+      st.bld.filter(b => !kept.has(b.id)),
+      b => b.type,
+    ))
+      fx.push({
+        k: 'lost',
+        type,
+        n: list.length,
+        out: DEFS[type].out,
+        makes: DEFS[type].out ? (perMin(DEFS[type].out, type) / Math.max(1, count(type))) * list.length : 0,
+      });
+    const was = new Map(st.bld.map(b => [b.id, b]));
+    for (const [key, list] of group(
+      s2.bld.filter(b => was.has(b.id) && (b.storm || 0) > (was.get(b.id).storm || 0) + 1),
+      b => b.type + '|' + Math.round(b.storm),
+    )) {
+      const type = key.split('|')[0],
+        secs = +key.split('|')[1],
+        out = DEFS[type].out;
+      const loses = out ? ((perMin(out, type) / Math.max(1, count(type))) * list.length * secs) / 60 : 0;
+      if (rolled) {
+        const any = fx.find(f => f.k === 'shut' && !f.type && f.secs === secs);
+        if (any) any.n += list.length;
+        else fx.push({ k: 'shut', type: null, n: list.length, secs });
+      } else fx.push({ k: 'shut', type, n: list.length, secs, out, loses });
+    }
+    // the land
+    const T = { foul: 0, waste: 0, forest: 0, shoal: 0, vein: 0, pond: 0, wall: 0, slick: 0, herd: 0, fire: 0, spring: 0 };
+    let wood0 = 0,
+      wood1 = 0,
+      soil = 0,
+      farms = 0;
+    st.list.forEach((a, k) => {
+      const b = s2.list[k];
+      if (b.waste && !a.waste) T.waste++;
+      else if (b.poll > a.poll + 0.05) T.foul++;
+      if (a.terrain === 'forest' && b.terrain !== 'forest') T.forest--;
+      if (a.terrain === 'forest') ((wood0 += a.stand), (wood1 += b.terrain === 'forest' ? b.stand : 0));
+      if (b.feat !== a.feat) {
+        if (b.feat === 'shoal') T.shoal++;
+        if (b.feat === 'vein') T.vein++;
+        if (a.feat === 'herd') T.herd--;
+      }
+      if (b.terrain === 'lake' && a.terrain !== 'lake') T.pond++;
+      if (a.levee && !b.levee) T.wall--;
+      if ((b.slick || 0) > (a.slick || 0) + 0.05) T.slick++;
+      if ((b.burn || 0) > 0 && !((a.burn || 0) > 0)) T.fire++;
+      if (b.spring && !a.spring) T.spring++;
+      if (a.b && a.b.type === 'farm' && b.b && b.soil < a.soil - 0.01) ((soil += b.soil - a.soil), farms++);
+    });
+    for (const [what, n] of Object.entries(T)) if (n) fx.push({ k: 'land', what, n });
+    if (!T.forest && wood0 > 0 && wood1 > wood0 * 1.01) fx.push({ k: 'grow', pct: Math.round((wood1 / wood0 - 1) * 100) });
+    if (farms) fx.push({ k: 'soil', pct: Math.round((soil / farms) * 100), n: farms });
+    return fx;
+  }
   const optCost = (st, o) => (typeof o.cost === 'function' ? o.cost(st) : o.cost || {});
   const optNote = (st, o) => (typeof o.note === 'function' ? o.note(st) : o.note || '');
   const dilemmaCost = (st, i) => (st.dilemma ? optCost(st, EVENTS[st.dilemma.id].options[i]) : {});
@@ -6560,6 +6740,8 @@
     vetBonus,
     recompute,
     optCost,
+    optSay,
+    optEffects,
     optNote,
     big,
     dilemmaCost,
