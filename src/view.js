@@ -73,6 +73,7 @@
     rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
     channel: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
+    unriver: 'M9 3c0 4 6 6 6 10M4 3c0 5 5 7 5 10M3 17h18M5 21h14M12 13v4M9 15l3 2 3-2',
     level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = {
@@ -760,17 +761,33 @@
   }
   // Which edges of a tile are shore: low ground beside the sea, or ground level with a lake or a marsh. Cliffs have none.
   const SANDY = ['meadow', 'forest', 'barren', 'hill'];
-  function shoreOf(t) {
-    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
+  // does tile t have sand along its edge with n?
+  function sandy(t, n) {
+    if (!t || !n || !t.v || t.flooded || t.river || !SANDY.includes(t.terrain)) return false;
     const top = topY(t),
+      sea = n.terrain === 'sea' || n.flooded,
+      still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
+    return (sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3);
+  }
+  // Each sandy edge, as the way it faces and which of its two ends taper away (see Ground's SAND_ENDS). An end runs on at
+  // full depth where the beach carries on round the corner: on this tile's next edge, or on the tile that shares the corner.
+  function shoreOf(t) {
+    const ns = S.nbrs(st, t),
       out = [];
-    for (const n of S.nbrs(st, t)) {
-      if (!n) continue;
-      const sea = n.terrain === 'sea' || n.flooded,
-        still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
-      if ((sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3))
-        out.push(+Math.atan2(n.x - t.x, n.z - t.z).toFixed(4));
-    }
+    ns.forEach((n, k) => {
+      if (!sandy(t, n)) return;
+      const yaw = Math.atan2(n.x - t.x, n.z - t.z);
+      let ends = 0;
+      for (const side of [ns[(k + 5) % 6], ns[(k + 1) % 6]]) {
+        const on = side && (sandy(t, side) || sandy(side, n)); // more beach round this corner?
+        if (on) continue;
+        // which end of the strip that corner is: the one a sixth of a turn on from the way it faces is the end at u = 1
+        const a = side ? Math.atan2(side.x - t.x, side.z - t.z) - yaw : 0,
+          turn = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        ends |= side ? (turn < Math.PI ? 2 : 1) : 3;
+      }
+      out.push({ yaw: +yaw.toFixed(4), ends });
+    });
     return out;
   }
   // ---- paths ----
@@ -1417,6 +1434,7 @@
     t.v.kind = groundKind(t);
     ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
+    for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -4170,6 +4188,7 @@
                   ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
                   : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
+              unriver: 'A stretch of river is filled in. Its bed is bare ground.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
@@ -5515,7 +5534,7 @@
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc', 'drill'],
-    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'pond', 'irrigate'], // shaping the island
+    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
     Ship: ['cryo', 'pad'],
   };
@@ -8537,7 +8556,17 @@
           ? `<small class="dim">${
               tool === 'fill' && hover.terrain === 'sea'
                 ? 'Raises the sea bed here from deep water to shallows. Reeds will take here then.'
-                : LW[tool].blurb
+                : tool === 'unriver'
+                  ? (() => {
+                      // the sites beside it that count this water as theirs
+                      const dry = S.nbrs(st, hover).filter(
+                        n => n && n.b && S.effect(st, n.b.type, n, n.b.level).links.some(l => l.i === hover.i && l.good),
+                      );
+                      return dry.length
+                        ? `<span class="bad">${dry.length} site${dry.length > 1 ? 's' : ''} beside it will lose this water: ${[...new Set(dry.map(n => DEFS[n.b.type].name.toLowerCase()))].join(', ')}.</span>`
+                        : 'Leaves bare ground. Nothing beside it depends on this water.';
+                    })()
+                  : LW[tool].blurb
             }</small>`
           : `<span class="bad">${ok.why}</span>`);
     } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {

@@ -137,6 +137,8 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## Rivers
 
+**A river winds inland and does not hug the shore.** Its course is a search, never uphill, for the length its map is owed, under two rules: it never runs beside its own earlier course, and once it is beside the sea it is in the sea within three tiles (`COAST_RUN`). Ground away from the shore is tried first. **Fill a river** takes a stretch away and leaves bare ground, natural river or dug channel alike, but only where no water depends on it (`riverEnd`): the head of a river, or the end of a channel. The middle of a river cannot be cut.
+
 `RIVER` in `src/sim.js`.
 
 - Fresh water beside a farm, a home or a reactor is what it always was.
@@ -176,6 +178,8 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - The weights are first guesses and have not been tuned.
 
 ## Interface
+
+**A beach does not stop at the edge of a tile.** Each sandy edge is drawn in one of four cuts (`SAND_ENDS`): an end runs on at full depth where the beach carries on round the corner, on this tile or the one that shares it, and tapers away where it meets dry ground or a cliff.
 
 **One game for desktop and a phone on its side.** Two signals, read once (`TOUCH`, `SMALL` in `view.js`), put `touch` and `phone` on the body, and every difference hangs off those: on touch, two fingers pinch to zoom and drag to move, one finger turns, a button puts the tool down, and key hints are hidden; on a phone the panels may shrink to 0.65, the world panel starts folded, and portrait asks for the phone to be turned. Nothing there applies with a mouse. Hover cards (the build preview, the research row) have no touch form yet.
 

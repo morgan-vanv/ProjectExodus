@@ -2900,6 +2900,7 @@
   }
 
   // ---------- island ----------
+  const COAST_RUN = 3; // a river that has reached the coast is in the sea within this many tiles
   const START_VEINS = { within: 6 }; // a start's own veins (its map's `startVeins`) lie within this many tiles
   // every tile of the land a tile stands on: what can be walked to without crossing the sea
   function islandOf(st, from) {
@@ -3091,30 +3092,35 @@
     const owed = draw(LAND_OF.river);
     let course = [],
       budget = 6000;
-    const follow = (cur, path, seen) => {
+    // Two things keep a river a river: it never runs beside an earlier stretch of itself, and once it is at the coast it
+    // goes into the sea within COAST_RUN tiles. It may wind as long as it likes inland.
+    const follow = (cur, path, seen, coast) => {
       if (budget-- <= 0 || course.length >= owed) return;
       const ns = nbrs(st, cur).filter(n => n && !seen.has(n) && n.terrain !== 'peak'),
-        mouth = ns.find(n => n.terrain === 'sea');
+        mouth = ns.find(n => n.terrain === 'sea'),
+        run = mouth ? coast + 1 : 0; // how many tiles in a row it has now been beside the sea
       if (mouth && path.length + 1 > course.length) course = [...path, [cur, mouth]];
-      if (path.length + 1 >= 16) return;
+      if (run >= COAST_RUN || path.length + 1 >= 16) return;
+      const clear = n => nbrs(st, n).every(m => !m || m === cur || !seen.has(m)), // not beside the river's own earlier course
+        byCoast = n => nbrs(st, n).some(m => m && m.terrain === 'sea');
       const inland = ns
-        .filter(n => n.terrain !== 'sea' && n.elev <= cur.elev)
-        .map(n => [n, n.elev + rnd() * 0.7])
+        .filter(n => n.terrain !== 'sea' && n.elev <= cur.elev && clear(n))
+        .map(n => [n, n.elev + rnd() * 0.7 + (byCoast(n) ? 9 : 0)]) // ground away from the shore first
         .sort((a, b) => a[1] - b[1]);
       for (const [n] of inland) {
         seen.add(n);
-        follow(n, [...path, [cur, n]], seen);
+        follow(n, [...path, [cur, n]], seen, run);
         seen.delete(n);
       }
     };
     const heads = springs.slice(0, 3);
     while (heads.length && course.length < owed) {
       const from = heads.splice(Math.floor(rnd() * heads.length), 1)[0];
-      follow(from, [], new Set([from]));
+      follow(from, [], new Set([from]), 0);
     }
     if (!course.length) {
       const from = land.find(t => t.terrain === 'hill');
-      if (from) follow(from, [], new Set([from]));
+      if (from) follow(from, [], new Set([from]), 0);
     }
     for (const [t, down] of course) {
       t.river = true;
@@ -4611,6 +4617,15 @@
       blurb:
         'Fill a grown marsh with stone and soil. It gives up its fishing and its cooling at once, settles for five minutes, and becomes open ground you can build on.',
     },
+    unriver: {
+      name: 'Fill a river',
+      short: 'Fill river',
+      tech: 'waterworks',
+      kind: 'engineering',
+      cost: { stone: 120, timber: 60 },
+      blurb:
+        'Fill in a stretch of river, natural or dug, and leave bare ground. Only the head of a river or the end of a channel can go: water that runs on to somewhere else cannot be cut. Whatever drank from it goes dry.',
+    },
     rail: {
       name: 'Lay track',
       short: 'Track',
@@ -4717,6 +4732,10 @@
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
+  // A stretch of river can be filled only where no water depends on it: nothing was led from it, and nothing flows into
+  // it but the stretch a channel was itself led from. That is the head of a river, or the end of a channel.
+  const riverEnd = (st, t) =>
+    !st.list.some(u => u !== t && u.river && !u.flooded && (u.from === t.i || (u.down === t.i && u.i !== t.from)));
   const workCost = (st, id, t) =>
     id === 'pond' && t && t.spring
       ? scale(LANDWORK.pond.cost, 1 / 3)
@@ -4747,6 +4766,13 @@
       if (d <= 1) return no('Shallows already: reeds will take here (Raise marsh)');
       if (!nbrs(st, t).some(n => n && (firmShore(n) || (n.terrain === 'sea' && depthOf(n) < d))))
         return no('Work out from the shore: needs land or shallower water beside it');
+      const short = missing(st, cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'unriver') {
+      if (!t || !t.river || t.flooded || t.terrain === 'lake') return no('Needs a stretch of river');
+      if (t.b) return no('Remove what stands in the river first');
+      if (!riverEnd(st, t)) return no('Water runs through here to somewhere else. Fill a river from its head, or a channel from its end');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -4866,6 +4892,16 @@
       t.terrain = 'marsh';
       t.marsh = 0;
       t.settle = 0;
+    } else if (id === 'unriver') {
+      for (const u of st.list) if (u.river && u.down === t.i) u.down = -1; // what ran on into it ends where it did before
+      t.river = false;
+      t.spring = false;
+      t.from = -1;
+      t.down = -1;
+      t.terrain = 'barren'; // a dry bed: it can be watered or planted back like any bare ground
+      t.soil = 0;
+      st.netMemo = null;
+      for (const n of nbrs(st, t)) if (n) st.events.push({ type: 'redraw', tile: n });
     } else if (id === 'reclaim') {
       t.settle = SETTLE;
     } else if (id === 'rail' || id === 'tunnel') {
@@ -7090,6 +7126,7 @@
     techNeeds,
     markSpring,
     workCost,
+    riverEnd,
     depthOf,
     DEEP,
     DEPTH_NAME,
@@ -7105,6 +7142,7 @@
     siteFor,
     MINE_ORE,
     START_VEINS,
+    COAST_RUN,
     islandOf,
     LAGOON,
     CROWD,

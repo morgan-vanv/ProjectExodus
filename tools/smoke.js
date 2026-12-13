@@ -291,13 +291,18 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k in st.res) st.res[k] = 900;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 60;
-  const chain = [st.list.find(t => S.canPlace(st, 'lab', t).ok)];
-  while (chain.length < 5) {
-    const nx = S.nbrs(st, chain[chain.length - 1]).find(
-      n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n)),
-    );
-    if (!nx) break;
-    chain.push(nx);
+  // a row of five that touches itself nowhere but end to end: tried from every tile until one is found
+  let chain = [];
+  for (const from of st.list.filter(t => S.canPlace(st, 'lab', t).ok)) {
+    chain = [from];
+    while (chain.length < 5) {
+      const nx = S.nbrs(st, chain[chain.length - 1]).find(
+        n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n)),
+      );
+      if (!nx) break;
+      chain.push(nx);
+    }
+    if (chain.length === 5) break;
   }
   check(chain.length === 5, 'clusters: found a row of five tiles for labs');
   const seen = [];
@@ -1110,7 +1115,9 @@ for (const id of Object.keys(S.EVENTS)) {
   let spot = null;
   for (const t of st.list) {
     if (!S.canPlace(st, 'camp', t).ok || t.terrain === 'forest') continue;
-    const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest');
+    if (st.bld.some(b => S.hexDist(b.tile, t) <= 3)) continue; // away from the first home, so nothing lifts the camp but the saws
+    const dry = n => !S.nbrs(st, n).some(m => m && (m.river || m.terrain === 'lake')); // a sawmill on the water is worth more: not what this measures
+    const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest' && dry(n));
     if (mill && S.effect(st, 'camp', t, 1).val > 0) {
       spot = [t, mill];
       break;
@@ -2264,6 +2271,60 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
   {
+    // a river winds inland, never beside its own earlier course, and is in the sea within three tiles of meeting the coast;
+    // its head can be filled in, its middle cannot, and a channel can be filled from its end
+    for (const map of Object.keys(S.MAPS))
+      for (let seed = 1; seed <= 10; seed++) {
+        const g = S.create(seed, map),
+          rv = g.list.filter(t => t.river),
+          coast = t => S.nbrs(g, t).some(n => n && n.terrain === 'sea'),
+          order = [];
+        for (let cur = rv.find(t => !rv.some(u => u.down === t.i)); cur && cur.river; cur = g.list[cur.down]) order.push(cur);
+        let run = 0,
+          worst = 0,
+          beside = 0;
+        order.forEach((t, i) => {
+          run = coast(t) ? run + 1 : 0;
+          worst = Math.max(worst, run);
+          for (const n of S.nbrs(g, t)) if (n && n.river && Math.abs(order.indexOf(n) - i) > 1) beside++;
+        });
+        if (order.length !== rv.length || worst > S.COAST_RUN || beside)
+          check(
+            false,
+            `rivers: ${map} ${seed} hugs the coast for ${worst}, runs beside itself ${beside} times, ${order.length} of ${rv.length} in one course`,
+          );
+      }
+    check(true, 'rivers: checked');
+    const g = S.create(2);
+    S.settle(g);
+    for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+    const fill = () => {
+      for (const k of Object.keys(g.res)) g.res[k] = 3000;
+    };
+    fill();
+    const rv = g.list.filter(t => t.river),
+      head = rv.find(t => !rv.some(u => u.down === t.i)),
+      mid = g.list[head.down],
+      n0 = rv.length;
+    check(
+      !S.canWork(g, 'unriver', mid).ok && /Water runs through/.test(S.canWork(g, 'unriver', mid).why),
+      'fill a river: the middle of a river cannot be cut',
+    );
+    check(
+      S.work(g, 'unriver', head) && !head.river && head.terrain === 'barren' && g.list.filter(t => t.river).length === n0 - 1,
+      'fill a river: its head is filled in and leaves bare ground',
+    );
+    fill();
+    check(S.canWork(g, 'unriver', mid).ok, 'fill a river: then the next stretch is the head');
+    const bank = g.list.find(t => !t.river && S.canWork(g, 'channel', t).ok);
+    if (bank) {
+      S.work(g, 'channel', bank);
+      fill();
+      check(bank.river && S.work(g, 'unriver', bank) && !bank.river, 'fill a river: a channel is filled from its end');
+      check(!g.list.some(u => u.river && u.down === bank.i), 'fill a river: nothing is left running into the filled stretch');
+    }
+  }
+  {
     // the sea is a shelf: reeds take only in shallows beside firm land, a new marsh is not firm until it has taken hold,
     // and deeper water has its bed raised a step at a time, each dearer than the last
     const g = S.create(4);
@@ -2377,7 +2438,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const g = S.create(5);
     for (const k of Object.keys(g.res)) g.res[k] = 3000;
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
-    const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.flooded,
+    const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.flooded,
       m = g.list.find(t => free(t) && S.canPlace(g, 'farm', t).ok),
       other = g.list.find(t => free(t) && t !== m && !S.nbrs(g, m).includes(t));
     const farm = S.place(g, 'farm', m),
@@ -3384,7 +3445,7 @@ for (const id of Object.keys(S.EVENTS)) {
     `tray: the tabs in order (${Object.keys(groups).join()})`,
   );
   check(
-    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 8 && groups.Ecology.length === 6,
+    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 9 && groups.Ecology.length === 6,
     `tray: no tab holds more than nine (${Object.entries(groups)
       .map(([k, g]) => k + ' ' + g.length)
       .join(', ')})`,

@@ -451,8 +451,9 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .beacon.edge i,.mark.edge{clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}.mark.edge{width:24px;height:28px;background:var(--amber-hi);color:transparent;filter:drop-shadow(0 0 8px #e8a33d)}
 .toast.go{pointer-events:auto;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}.toast.go:hover{background:#231c15}.toast.go .caps{flex:none;font-size:10.5px;color:var(--amber-hi)}
 #card .link.show{color:var(--amber-hi);font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;padding:0}
-.gtabs{display:flex;gap:4px;margin:10px 0 12px;border-bottom:1px solid rgba(241,228,200,.14)}
-.gtab{min-height:40px;padding:0 16px;font:14px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.gtab:hover{color:var(--ink)}.gtab.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+.gtabs{display:flex;gap:6px;margin:10px 0 12px;border-bottom:2px solid var(--amber)}
+/* the guide's tabs are buttons and look like them: boxed, lit on hover, and the open one filled */
+.gtab{min-height:40px;padding:0 18px;font:14px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.24);border-bottom:none;border-radius:4px 4px 0 0;margin-bottom:-1px;cursor:pointer;transition:background .12s,color .12s}.gtab:hover{background:rgba(241,228,200,.16);color:#fff}.gtab.on{background:var(--amber);border-color:var(--amber);color:#1b140a;font-weight:700}
 .ghow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ghow section,.gfams section{padding:12px 14px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
 .ghow h3,.gfams h3{margin:6px 0 4px;font-size:19px;font-weight:500;color:var(--ink)}.ghow p{margin:0;font-size:15px;line-height:1.35;color:var(--ink-dim)}
 .hexfig{display:block;width:150px;max-width:100%;height:auto;margin:0 auto}
