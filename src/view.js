@@ -2076,14 +2076,75 @@
   };
   syncMute();
 
+  // ---- smoke and steam ----
+  // What rises from a building says what it is doing. A chimney at work gives grey smoke; a cooling tower or a vent
+  // gives white steam; a building on fouled ground gives black. A building that is not working gives nothing.
+  // Every puff in the world of one kind is drawn together, as one mesh: a building only says where its smoke starts.
+  const PLUME = {
+    puffs: 7, // to a plume
+    most: 90, // plumes of one kind at once
+    life: 3.2, // seconds a puff lasts
+    rise: 1.25,
+    drift: 0.42, // how far the wind carries it by the time it is gone
+    kinds: { smoke: [0x6a655f, 0.6], steam: [0xf4f6f6, 0.72], soot: [0x2a2624, 0.62] },
+    steam: ['reactor', 'cryo', 'treat', 'capture'], // the buildings that breathe steam
+    foul: 0.5, // ground fouled past this makes a chimney smoke black
+  };
+  const plumes = {};
+  function plumeMesh(kind) {
+    if (plumes[kind] && plumes[kind].parent === world) return plumes[kind];
+    const [color, opacity] = PLUME.kinds[kind],
+      m = new THREE.InstancedMesh(
+        GEO.puff,
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+        PLUME.most * PLUME.puffs,
+      );
+    m.frustumCulled = false; // its puffs are all over the island
+    m.castShadow = false;
+    m.renderOrder = 5;
+    m.count = 0;
+    world.add(m);
+    return (plumes[kind] = m);
+  }
   function addSmoke(v, g, x, y, z) {
-    v.smoke = [];
     v.smokeAt = [x, y, z];
-    for (let i = 0; i < 4; i++) {
-      const p = new THREE.Mesh(GEO.puff, new THREE.MeshBasicMaterial({ color: 0x4b4743, transparent: true, opacity: 0 }));
-      p.position.set(x, y, z);
-      g.add(p);
-      v.smoke.push(p);
+  }
+  const _pm = new THREE.Matrix4(),
+    _pp = new THREE.Vector3(),
+    _pq = new THREE.Quaternion(),
+    _ps = new THREE.Vector3();
+  // set out every puff of every working building's plume
+  function animPlumes(time) {
+    const n = { smoke: 0, steam: 0, soot: 0 };
+    for (const v of views.values()) {
+      const b = v.b;
+      if (!v.smokeAt || !(b.out > 0)) continue;
+      const kind = PLUME.steam.includes(b.type) ? 'steam' : b.tile.poll > PLUME.foul ? 'soot' : 'smoke',
+        mesh = plumeMesh(kind);
+      if (n[kind] >= PLUME.most * PLUME.puffs) continue;
+      // where the smoke starts, in the world: the building may be turned and grown
+      const g = v.g,
+        sc = g.scale.x,
+        c = Math.cos(g.rotation.y),
+        sn = Math.sin(g.rotation.y),
+        [lx, ly, lz] = v.smokeAt,
+        x0 = g.position.x + (lx * c + lz * sn) * sc,
+        y0 = g.position.y + ly * sc,
+        z0 = g.position.z + (-lx * sn + lz * c) * sc,
+        big = kind === 'steam' ? 1.5 : 1;
+      for (let i = 0; i < PLUME.puffs; i++) {
+        const k = (time / PLUME.life + i / PLUME.puffs + b.id * 0.137) % 1,
+          sway = Math.sin(time * 1.3 + i * 2.1 + b.id) * 0.05 * k, // it wanders a little as it climbs
+          size = (0.05 + 0.17 * k) * big * Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3) * (0.4 + 0.6 * Math.min(1, b.out)); // swells, then thins away
+        _pm.compose(_pp.set(x0 + PLUME.drift * k * k + sway, y0 + PLUME.rise * k * big, z0 + sway * 0.6), _pq, _ps.setScalar(size));
+        mesh.setMatrixAt(n[kind]++, _pm);
+      }
+    }
+    for (const kind of Object.keys(n)) {
+      const mesh = plumes[kind];
+      if (!mesh || mesh.parent !== world) continue;
+      mesh.count = n[kind];
+      mesh.instanceMatrix.needsUpdate = true;
     }
   }
   const GLASS = new THREE.MeshStandardMaterial({ color: 0xcfeee4, transparent: true, opacity: 0.42, roughness: 0.2, depthWrite: false });
@@ -3208,6 +3269,7 @@
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
       bake(g, keep);
+      v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
     g.position.set(b.tile.x, topY(b.tile), b.tile.z);
@@ -7895,6 +7957,7 @@
     syncClusters();
     animRail(time);
     animCables(time);
+    animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
     animFolk(time);
@@ -8110,20 +8173,17 @@
         v.pips.position.y = wy;
       }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
-      if (v.spin) v.spin.rotation.z += live * (b.out > 0 ? (b.type === 'wheel' ? 1.2 : 2.2) : 0);
+      // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
+      // is short. Not working: dark and still.
+      if (v.lit && v.on !== b.out > 0) {
+        v.on = b.out > 0;
+        for (const m of v.lit) m.visible = v.on;
+      }
+      if (v.spin) v.spin.rotation.z += live * Math.min(1, Math.max(0, b.out)) * (b.type === 'wheel' ? 1.2 : 2.2);
       if (v.flame) {
         v.flame.visible = b.out > 0;
         v.flame.scale.y = 0.16 + Math.random() * 0.1;
       }
-      if (v.smoke)
-        v.smoke.forEach((p, i) => {
-          const k = (time * 0.35 + i / 4) % 1,
-            a = v.smokeAt;
-          p.position.y = a[1] + k * 1.1;
-          p.position.x = a[0] + k * 0.25;
-          p.scale.setScalar(0.06 + k * 0.14);
-          p.material.opacity = b.out > 0 ? 0.55 * (1 - k) : 0;
-        });
       if (v.rocket && !launching) {
         const p = S.readiness(st),
           hb = 0.12 + 0.72 * p + ((st.ship.seats - S.SHIP.baseSeats) / 40) * 0.4;
