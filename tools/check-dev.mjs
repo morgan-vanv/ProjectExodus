@@ -10,6 +10,22 @@ export default async function (p, expect) {
   await p.keyboard.type('uganda');
   await p.waitForTimeout(200);
   expect(await shown(), 'dev: typing uganda opens the panel');
+  // dragging the grip out makes the panel, and its text, bigger
+  const box = () =>
+    p.evaluate(() => {
+      const el = document.getElementById('devPanel');
+      return { w: el.offsetWidth, f: parseFloat(getComputedStyle(el).fontSize) };
+    });
+  const b0 = await box();
+  await p.screenshot({ path: 'dev-small.png' });
+  const g = await p.locator('#devGrip').boundingBox();
+  await p.mouse.move(g.x + 5, g.y + 5);
+  await p.mouse.down();
+  await p.mouse.move(g.x - 150, g.y - 40, { steps: 6 });
+  await p.mouse.up();
+  const b1 = await box();
+  await p.screenshot({ path: 'dev-big.png' });
+  expect(b1.w > b0.w + 100 && b1.f > b0.f, `dev: the grip makes the panel bigger (${JSON.stringify(b0)} to ${JSON.stringify(b1)})`);
   // free build: with every store empty, a camp can still be placed
   const placed = await p.evaluate(() => {
     const { st, S } = window.__tidefall;

@@ -7855,7 +7855,50 @@
     hud(true);
     renderInsp();
   }
-  const DEV_SNAP = 'tidefall-dev-snapshot';
+  const DEV_SNAP = 'tidefall-dev-snapshot',
+    DEV_SIZE = 'tidefall-dev-width';
+  // The panel sits in the bottom-right corner, so its grip is the top-left one: drag it out to make the panel bigger.
+  // The text grows with it, and the size is remembered.
+  {
+    const panel = $('devPanel'),
+      size = w => {
+        w = Math.max(220, Math.min(innerWidth - 28, 900, w));
+        panel.style.width = `${w}px`;
+        panel.style.fontSize = `${(w / 19).toFixed(1)}px`;
+        return w;
+      };
+    try {
+      const w = +(store && store.getItem(DEV_SIZE));
+      if (w) size(w);
+    } catch (err) {
+      /* the default size will do */
+    }
+    $('devGrip').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const x0 = e.clientX,
+        y0 = e.clientY,
+        w0 = panel.offsetWidth,
+        h0 = panel.offsetHeight;
+      let w = w0;
+      const move = m => {
+        // whichever way you pull further counts: left for width, up for height, kept to the panel's shape
+        const dx = x0 - m.clientX,
+          dy = ((y0 - m.clientY) * w0) / h0;
+        w = size(w0 + (Math.abs(dx) > Math.abs(dy) ? dx : dy));
+      };
+      const up = () => {
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        try {
+          if (store) store.setItem(DEV_SIZE, String(Math.round(w)));
+        } catch (err) {
+          /* not remembered, then */
+        }
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+    });
+  }
   {
     // every event, decisions first, by name
     const evs = Object.entries(S.EVENTS).sort(
