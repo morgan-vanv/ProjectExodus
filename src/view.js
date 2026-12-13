@@ -2086,7 +2086,7 @@
     life: 3.2, // seconds a puff lasts
     rise: 1.25,
     drift: 0.42, // how far the wind carries it by the time it is gone
-    kinds: { smoke: [0x6a655f, 0.6], steam: [0xf4f6f6, 0.72], soot: [0x2a2624, 0.62] },
+    kinds: { smoke: [0x6a655f, 0.6], steam: [0xf4f6f6, 0.72], soot: [0x2a2624, 0.62], cloud: [0x3f454d, 0.88] },
     steam: ['reactor', 'cryo', 'treat', 'capture'], // the buildings that breathe steam
     foul: 0.5, // ground fouled past this makes a chimney smoke black
   };
@@ -2106,6 +2106,92 @@
     world.add(m);
     return (plumes[kind] = m);
   }
+  // ---- fire ----
+  // Ground that is burning shows flames: tongues of orange with yellow at the heart, never still. Every flame on the
+  // island is one mesh.
+  const FIRE = { each: 13, most: 40, tones: [0xff7a1f, 0xffb02e, 0xffe27a] };
+  let burning = [], // the tiles on fire this frame
+    fireMesh = null;
+  function animFire(time) {
+    burning = st.list.filter(t => t.burn > 0 && !t.flooded);
+    if (!burning.length && !fireMesh) return;
+    if (!fireMesh || fireMesh.parent !== world) {
+      fireMesh = new THREE.InstancedMesh(
+        GEO.cone,
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false }),
+        FIRE.each * FIRE.most,
+      );
+      fireMesh.setColorAt(0, new THREE.Color(0xffffff));
+      fireMesh.frustumCulled = false;
+      fireMesh.castShadow = false;
+      fireMesh.renderOrder = 4;
+      world.add(fireMesh);
+    }
+    const C = new THREE.Color();
+    let n = 0;
+    for (const t of burning.slice(0, FIRE.most))
+      for (let i = 0; i < FIRE.each; i++) {
+        const a = i * 2.4 + hash(t, i) * 0.9,
+          r = 0.12 + 0.6 * Math.sqrt((i + 0.5) / FIRE.each),
+          lick = 0.5 + 0.5 * Math.sin(time * (9 + (i % 4) * 2.3) + i * 1.7 + t.i), // each tongue leaps on its own
+          tall = (i % 3 === 2 ? 0.5 : 0.95) * (0.65 + 0.5 * lick), // tall enough to stand above the trees
+          wide = (i % 3 === 2 ? 0.15 : 0.25) * (1.1 - 0.25 * lick);
+        _pm.compose(
+          _pp.set(t.x + Math.cos(a) * r, topY(t) + tall / 2 + (i % 3 === 2 ? 0.3 : 0.02), t.z + Math.sin(a) * r),
+          _pq,
+          _ps.set(wide, tall, wide),
+        );
+        fireMesh.setMatrixAt(n, _pm);
+        fireMesh.setColorAt(n++, C.setHex(FIRE.tones[i % 3]));
+      }
+    fireMesh.count = n;
+    fireMesh.instanceMatrix.needsUpdate = true;
+    fireMesh.instanceColor.needsUpdate = true;
+  }
+  // ---- storms ----
+  // While a storm is on the island (a king tide, or any building knocked out by weather) it rains: slanting streaks
+  // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
+  // the storm has put out of action has its own dark cloud over it.
+  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, dim: 0.55, flashEvery: 6.5 };
+  let rainMesh = null,
+    stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
+  const stormOn = () => !!(st.fx && st.fx.kingtide) || st.bld.some(b => b.storm > 0);
+  function animStorm(time, dt) {
+    stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
+    const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    hemi.intensity = 0.5 * (1 - RAIN.dim * stormK) + flash;
+    sun.intensity = 0.6 * (1 - RAIN.dim * stormK);
+    if (stormK < 0.02) {
+      if (rainMesh) rainMesh.visible = false;
+      return;
+    }
+    if (!rainMesh || rainMesh.parent !== world) {
+      rainMesh = new THREE.InstancedMesh(
+        GEO.box,
+        new THREE.MeshBasicMaterial({ color: 0xcfe2ee, transparent: true, opacity: 0.5, depthWrite: false }),
+        RAIN.drops,
+      );
+      rainMesh.frustumCulled = false;
+      rainMesh.castShadow = false;
+      rainMesh.renderOrder = 6;
+      world.add(rainMesh);
+    }
+    rainMesh.visible = true;
+    rainMesh.material.opacity = 0.5 * stormK;
+    _pq.setFromEuler(_stormLean);
+    for (let i = 0; i < RAIN.drops; i++) {
+      const h1 = Math.sin(i * 127.1) * 43758.5453,
+        h2 = Math.sin(i * 311.7) * 43758.5453,
+        a = (h1 - Math.floor(h1)) * 6.2832,
+        r = Math.sqrt(h2 - Math.floor(h2)) * RAIN.reach,
+        y = RAIN.top - ((time * RAIN.fall + i * 0.37) % RAIN.top);
+      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * 0.18, y, Math.sin(a) * r), _pq, _ps.set(0.012, 0.42, 0.012));
+      rainMesh.setMatrixAt(i, _pm);
+    }
+    rainMesh.instanceMatrix.needsUpdate = true;
+    _pq.set(0, 0, 0, 1);
+  }
+  const _stormLean = new THREE.Euler(0, 0, -0.18);
   function addSmoke(v, g, x, y, z) {
     v.smokeAt = [x, y, z];
   }
@@ -2115,7 +2201,7 @@
     _ps = new THREE.Vector3();
   // set out every puff of every working building's plume
   function animPlumes(time) {
-    const n = { smoke: 0, steam: 0, soot: 0 };
+    const n = { smoke: 0, steam: 0, soot: 0, cloud: 0 };
     for (const v of views.values()) {
       const b = v.b;
       if (!v.smokeAt || !(b.out > 0)) continue;
@@ -2139,6 +2225,39 @@
         _pm.compose(_pp.set(x0 + PLUME.drift * k * k + sway, y0 + PLUME.rise * k * big, z0 + sway * 0.6), _pq, _ps.setScalar(size));
         mesh.setMatrixAt(n[kind]++, _pm);
       }
+    }
+    // a building the storm has put out of action has a dark cloud standing over it
+    for (const v of views.values()) {
+      if (!(v.b.storm > 0) || n.cloud >= (PLUME.most - 1) * PLUME.puffs) continue;
+      const mesh = plumeMesh('cloud'),
+        g = v.g;
+      for (let i = 0; i < PLUME.puffs; i++) {
+        const a = i * 0.9 + v.b.id,
+          r = i ? 0.26 : 0,
+          bob = Math.sin(time * 0.8 + i * 1.7 + v.b.id) * 0.03;
+        _pm.compose(
+          _pp.set(g.position.x + Math.cos(a) * r, g.position.y + 1.05 + bob + (i % 2) * 0.06, g.position.z + Math.sin(a) * r * 0.7),
+          _pq,
+          _ps.set(0.26, 0.15, 0.22),
+        );
+        mesh.setMatrixAt(n.cloud++, _pm);
+      }
+    }
+    // ground that is on fire smokes black, and more of it
+    for (const t of burning) {
+      const mesh = plumeMesh('soot');
+      for (let j = 0; j < 2 && n.soot < (PLUME.most - 1) * PLUME.puffs; j++)
+        for (let i = 0; i < PLUME.puffs; i++) {
+          const k = (time / PLUME.life + i / PLUME.puffs + t.i * 0.137 + j * 0.5) % 1,
+            sway = Math.sin(time * 1.3 + i * 2.1 + t.i + j) * 0.07 * k,
+            size = (0.07 + 0.2 * k) * Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.3);
+          _pm.compose(
+            _pp.set(t.x + (j ? 0.3 : -0.25) + PLUME.drift * 1.6 * k * k + sway, topY(t) + 0.9 + 2.0 * k, t.z + (j ? -0.2 : 0.25) + sway),
+            _pq,
+            _ps.setScalar(size),
+          );
+          mesh.setMatrixAt(n.soot++, _pm);
+        }
     }
     for (const kind of Object.keys(n)) {
       const mesh = plumes[kind];
@@ -8069,6 +8188,8 @@
     syncClusters();
     animRail(time);
     animCables(time);
+    animFire(time);
+    animStorm(time, dt);
     animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
