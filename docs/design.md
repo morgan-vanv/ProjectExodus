@@ -251,6 +251,8 @@ With a building selected, every tile it could stand on shows what the site would
 
 ## Working on the code
 
+**Dev mode** (Charles's): type "uganda" in the game for a panel that builds for free, unlocks or finishes research, fills the stores or keeps them full, runs at 10x or 50x, skips five minutes, fires any event, and keeps named saves that can be exported and imported. A run that used it never counts as a best score. A plantation does not grow into a grove: the two are different buildings (see Three ways to timber).
+
 - `src/sim.js` holds every rule and runs under Node. What a site is lives in one place, its entry in `DEFS`: cost, crew, power, what it emits, whether it is a power source, a digging, and so on. Lists such as `SOURCES` and `EMIT` are read off those entries. A number that matters has a name and one home (`WALK`, `STN`, `POLLUTE`, `OIL`, `CATALYST`, `SCORE`).
 - `src/view.js` draws and never decides: anything it shows comes from the rules, so a card cannot disagree with the game.
 - `npm test` runs the rules test (about 25 seconds). It includes a registry check (every site is in the tray, has an icon and is in the build and crew orders) and a words check (figures on cards match the constants).

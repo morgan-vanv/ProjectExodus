@@ -3388,12 +3388,13 @@ for (const id of Object.keys(S.EVENTS)) {
       .join(', ')})`,
   );
   check(
-    groups.Ship.join() === 'bore,cryo,pad' &&
+    groups.Ship.join() === 'cryo,pad' &&
+      groups.Materials.includes('bore') &&
       groups.Land.includes('pump') &&
       groups.Food.includes('reef') &&
       groups.Ecology.includes('capture') &&
       groups.Ecology.includes('kelp'),
-    'tray: the bore is with the ship, the sea pump with the land, the reef with food, capture and kelp with ecology',
+    'tray: the bore is with materials, the sea pump with the land, the reef with food, capture and kelp with ecology',
   );
   const lab = k => (S.DEFS[k] || S.LANDWORK[k]).short || (S.DEFS[k] || S.LANDWORK[k]).name;
   check(
@@ -3950,5 +3951,6 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log(`event cards checked: ${shown} effects shown`);
 }
+// A plantation grows into a grove in place; a foresters camp does not grow
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

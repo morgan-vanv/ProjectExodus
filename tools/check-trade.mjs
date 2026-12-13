@@ -14,19 +14,24 @@ export default async function (p, expect) {
     st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
   });
   await p.waitForTimeout(900);
-  const chips = await p.evaluate(() => ({
-    want: [...document.querySelectorAll('[data-tw]')].map(b => b.dataset.tw),
-    pay: document.querySelectorAll('[data-tp]').length,
+  const goods = await p.evaluate(() => ({
+    want: [...document.querySelectorAll('#tWant option')].map(o => o.value).filter(Boolean),
+    pay: [...document.querySelectorAll('#tPay option')].map(o => o.value).filter(Boolean).length,
   }));
-  console.log(JSON.stringify(chips));
+  console.log(JSON.stringify(goods));
   expect(
-    chips.want.includes('steel') && chips.want.includes('food') && !chips.want.includes('know') && chips.pay === chips.want.length,
-    'the card offers every good you know, and not knowledge: ' + chips.want.join(','),
+    goods.want.includes('steel') && goods.want.includes('food') && !goods.want.includes('know') && goods.pay === goods.want.length,
+    'the card offers every good you know, and not knowledge: ' + goods.want.join(','),
   );
-  await p.click('[data-tw="steel"]');
+  await p.selectOption('#tWant', 'steel');
   await p.waitForTimeout(250);
-  await p.click('[data-tp="timber"]');
-  await p.waitForTimeout(400);
+  await p.selectOption('#tPay', 'timber');
+  await p.waitForTimeout(250);
+  // type an amount, and it stays put while the game runs on
+  await p.fill('#tQty', '7');
+  await p.waitForTimeout(1200);
+  const typed = await p.evaluate(() => ({ v: document.getElementById('tQty').value, focus: document.activeElement.id }));
+  expect(typed.v === '7' && typed.focus === 'tQty', `a typed amount survives the card refreshing (${JSON.stringify(typed)})`);
   await p.screenshot({ path: 'trade-1.png' });
   const before = await p.evaluate(() => ({
     steel: window.__tidefall.st.res.steel,
@@ -43,7 +48,7 @@ export default async function (p, expect) {
   const after = await p.evaluate(() => ({ steel: window.__tidefall.st.res.steel, timber: window.__tidefall.st.res.timber }));
   console.log('button:', btn, JSON.stringify(before.steel), '->', JSON.stringify(after));
   expect(
-    btn && after.steel > before.steel && after.timber < before.timber,
+    btn && Math.round(after.steel - before.steel) === 7 && after.timber < before.timber,
     `buying steel with timber goes through (${before.steel} to ${after.steel} steel, ${before.timber} to ${after.timber} timber)`,
   );
 }
