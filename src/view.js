@@ -6827,6 +6827,8 @@
             field: 'The stubble is burned for one last harvest.',
           }[c.kind],
         );
+        sel = null; // it is gone: there is nothing left here to look at
+        return renderInsp();
       }
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
@@ -7963,7 +7965,8 @@
     tip.style.left = x / UI + 'px';
     tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
-  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a middle-button drag both use it.
+  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a right- or
+  // middle-button drag both use it.
   function slide(fwd, side) {
     const sn = Math.sin(cam.theta),
       cs = Math.cos(cam.theta);
@@ -7994,8 +7997,8 @@
       const dx = ev.clientX - down.x,
         dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
-      if (down.btn === 1) {
-        // middle button: take hold of the ground and pull it
+      if (down.btn === 1 || (down.btn === 2 && down.moved)) {
+        // right or middle button: take hold of the ground and pull it. (The left button turns the island.)
         const k = (cam.dist * 1.1) / innerHeight;
         down.moved = true;
         slide((ev.movementY || 0) * k, -(ev.movementX || 0) * k);
