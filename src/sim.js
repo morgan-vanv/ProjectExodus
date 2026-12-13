@@ -2,15 +2,73 @@
 (function (G) {
   const R = 6,
     SEA = 3; // land radius, and the rings of open sea beyond it
+  // Each map is a shape and a larder. `land` is what the ground and the sea hold there: a pair is a range, and each new
+  // island draws its own number from it. `plenty` and `scarce` say the same thing to the player before they choose.
   const MAPS = {
-    island: { name: 'Lone island', blurb: 'One mountain, one river, forest to the shore. The high ground is the middle.' },
+    island: {
+      name: 'Lone island',
+      blurb: 'One mountain, one long river, forest to the shore. The high ground is the middle.',
+      plenty: 'Forest, meadow and fresh water',
+      scarce: 'Nothing in particular: the fair start',
+      land: {
+        herd: [4, 4],
+        vein: [3, 5],
+        coal: [2, 4],
+        shoal: { shore: 4, sea: 6 },
+        oil: { land: 2, sea: 3 },
+        river: [9, 12],
+        startVeins: 2,
+      },
+    },
     archipelago: {
       name: 'Archipelago',
       blurb: 'A small home island and a scatter of islets. The room you need is across the water, and power does not cross it.',
+      plenty: 'Fish, and oil under the sea',
+      scarce: 'Hills: the second vein is across the water',
+      land: {
+        herd: [2, 3],
+        vein: [3, 4],
+        coal: [2, 3],
+        shoal: { shore: 6, sea: 9 },
+        oil: { land: 1, sea: 5 },
+        river: [3, 5],
+        startVeins: 1,
+        veinsApart: true,
+      },
     },
-    crescent: { name: 'Crescent', blurb: 'A broken ring around a lagoon. The high ground is the rim, with sea on both sides of it.' },
-    ridge: { name: 'The Spine', blurb: 'One long ridge. Nowhere is far from the shore, and nowhere is wide.' },
+    crescent: {
+      name: 'Crescent',
+      blurb: 'A broken ring around a lagoon. The high ground is the rim, with sea on both sides of it.',
+      plenty: 'Fish in the lagoon, and marsh on its shore',
+      scarce: 'Meadow: food comes from the water',
+      land: {
+        herd: [2, 3],
+        vein: [3, 4],
+        coal: [2, 3],
+        shoal: { shore: 3, sea: 3, lagoon: 6 },
+        oil: { land: 1, sea: 3 },
+        river: [5, 7],
+        marsh: [4, 6],
+        startVeins: 2,
+      },
+    },
+    ridge: {
+      name: 'The Spine',
+      blurb: 'One long ridge. Nowhere is far from the shore, and nowhere is wide.',
+      plenty: 'Ore, coal and stone',
+      scarce: 'Meadow and herds: food is the squeeze',
+      land: {
+        herd: [1, 2],
+        vein: [5, 6],
+        coal: [4, 5],
+        shoal: { shore: 3, sea: 4 },
+        oil: { land: 2, sea: 2 },
+        river: [3, 5],
+        startVeins: 2,
+      },
+    },
   };
+  const LAGOON = 5; // on the Crescent, sea this near the middle is the lagoon
   const DIRS = [
     [1, 0],
     [1, -1],
@@ -2838,7 +2896,14 @@
   }
 
   // ---------- island ----------
-  const START_VEINS = { least: 2, within: 6 }; // every start has this many ore veins within this many tiles
+  const START_VEINS = { within: 6 }; // a start's own veins (its map's `startVeins`) lie within this many tiles
+  // every tile of the land a tile stands on: what can be walked to without crossing the sea
+  function islandOf(st, from) {
+    const seen = new Set([from]),
+      todo = [from];
+    while (todo.length) for (const n of nbrs(st, todo.pop())) if (n && n.terrain !== 'sea' && !seen.has(n)) (seen.add(n), todo.push(n));
+    return seen;
+  }
   function newState(seed, map) {
     const st = {
       version: 13,
@@ -2917,7 +2982,9 @@
     const st = newState(seed, map);
     const rnd = st.rnd;
     const a0 = rnd() * Math.PI * 2,
-      M = st.map;
+      M = st.map,
+      LAND_OF = MAPS[M].land,
+      draw = ([lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1)); // this island's own number, from the map's range
     // each map is a height field; anything under half a level is sea
     let height;
     if (M === 'archipelago') {
@@ -3004,22 +3071,41 @@
     const springs = land
       .filter(t => t.terrain === 'hill' && nbrs(st, t).some(n => n && n.terrain === 'peak'))
       .sort((a, b) => b.elev - a.elev);
-    let cur = springs[Math.floor(rnd() * Math.min(3, springs.length))] || land.find(t => t.terrain === 'hill');
-    const seen = new Set();
-    for (let i = 0; cur && i < 16; i++) {
-      cur.river = true;
-      seen.add(cur);
-      if (cur.terrain === 'forest') cur.terrain = 'meadow';
-      const ns = nbrs(st, cur).filter(n => n && !seen.has(n) && n.terrain !== 'peak');
-      const mouth = ns.find(n => n.terrain === 'sea');
-      if (mouth) {
-        cur.down = mouth.i;
-        break;
+    // A river runs from a spring beside the peaks, never uphill, to the sea. The map says how long a river it is owed
+    // (`river`, in tiles): the search below takes the first course at least that long, trying downhill neighbours in a
+    // shuffled order so that no two islands' rivers bend alike, and settles for the longest it met if none is long enough.
+    const owed = draw(LAND_OF.river);
+    let course = [],
+      budget = 6000;
+    const follow = (cur, path, seen) => {
+      if (budget-- <= 0 || course.length >= owed) return;
+      const ns = nbrs(st, cur).filter(n => n && !seen.has(n) && n.terrain !== 'peak'),
+        mouth = ns.find(n => n.terrain === 'sea');
+      if (mouth && path.length + 1 > course.length) course = [...path, [cur, mouth]];
+      if (path.length + 1 >= 16) return;
+      const inland = ns
+        .filter(n => n.terrain !== 'sea' && n.elev <= cur.elev)
+        .map(n => [n, n.elev + rnd() * 0.7])
+        .sort((a, b) => a[1] - b[1]);
+      for (const [n] of inland) {
+        seen.add(n);
+        follow(n, [...path, [cur, n]], seen);
+        seen.delete(n);
       }
-      ns.sort((a, b) => a.elev + rnd() * 0.7 - (b.elev + rnd() * 0.7));
-      const next = ns.find(n => n.elev <= cur.elev) || null;
-      if (next) cur.down = next.i;
-      cur = next;
+    };
+    const heads = springs.slice(0, 3);
+    while (heads.length && course.length < owed) {
+      const from = heads.splice(Math.floor(rnd() * heads.length), 1)[0];
+      follow(from, [], new Set([from]));
+    }
+    if (!course.length) {
+      const from = land.find(t => t.terrain === 'hill');
+      if (from) follow(from, [], new Set([from]));
+    }
+    for (const [t, down] of course) {
+      t.river = true;
+      if (t.terrain === 'forest') t.terrain = 'meadow';
+      if (down) t.down = down.i;
     }
     // a pond or two: fresh water that outlasts a dry spell
     const pondOk = t => (t.terrain === 'meadow' || t.terrain === 'forest') && !t.river && t.elev >= 2 && t.elev <= 4;
@@ -3029,49 +3115,72 @@
     const apart = land.filter(t => pondOk(t) && !nearRiver(st, t) && (!p1 || Math.hypot(t.x - p1.x, t.z - p1.z) > 5));
     const p2 = apart[Math.floor(rnd() * apart.length)];
     if (p2) p2.terrain = 'lake';
-    const scatter = (pool, n, feat) => {
+    const scatter = (pool, n, feat, apart = 3.4) => {
       const got = [];
       for (let tries = 0; got.length < n && tries < 400; tries++) {
         const t = pool[Math.floor(rnd() * pool.length)];
-        if (!t || t.feat || t.river || got.some(g => Math.hypot(g.x - t.x, g.z - t.z) < 3.4)) continue;
+        if (!t || t.feat || t.river || got.some(g => Math.hypot(g.x - t.x, g.z - t.z) < apart)) continue;
         t.feat = feat;
         got.push(t);
       }
     };
+    if (LAND_OF.marsh) {
+      // wetland on the lagoon's shore: low ground that looks across the still water
+      const shore = land.filter(
+        t =>
+          (t.terrain === 'meadow' || t.terrain === 'forest') &&
+          !t.river &&
+          t.elev <= 2 &&
+          nbrs(st, t).some(n => n && n.terrain === 'sea' && Math.hypot(n.x, n.z) < LAGOON),
+      );
+      for (let k = draw(LAND_OF.marsh); k > 0 && shore.length; k--) {
+        const t = shore.splice(Math.floor(rnd() * shore.length), 1)[0];
+        t.terrain = 'marsh';
+        t.marsh = MARSH_GROW; // old marsh, full grown
+        t.settle = 0;
+      }
+    }
     scatter(
       land.filter(t => t.terrain === 'meadow' && t.elev >= 2),
-      4,
+      draw(LAND_OF.herd),
       'herd',
     );
     scatter(
       land.filter(t => t.terrain === 'hill'),
-      4,
+      draw(LAND_OF.vein),
       'vein',
     );
     scatter(
       land.filter(t => t.terrain === 'hill' && !t.feat),
-      3,
+      draw(LAND_OF.coal),
       'coal',
     );
     scatter(
       st.list.filter(t => t.terrain === 'sea' && nbrs(st, t).some(n => n && n.terrain !== 'sea')),
-      4,
+      LAND_OF.shoal.shore,
       'shoal',
     );
+    if (LAND_OF.shoal.lagoon)
+      scatter(
+        st.list.filter(t => t.terrain === 'sea' && !t.feat && Math.hypot(t.x, t.z) < LAGOON),
+        LAND_OF.shoal.lagoon,
+        'shoal',
+        2, // the lagoon is small: its shoals lie closer together
+      );
     scatter(
       st.list.filter(t => t.terrain === 'sea' && !t.feat),
-      6,
+      LAND_OF.shoal.sea,
       'shoal',
     );
     // oil: a seep or two on low ground, and more under deep water
     scatter(
       land.filter(t => (t.terrain === 'meadow' || t.terrain === 'forest') && t.elev <= 3 && !t.feat && !t.river),
-      2,
+      LAND_OF.oil.land,
       'oil',
     );
     scatter(
       st.list.filter(t => t.terrain === 'sea' && !t.feat && !nbrs(st, t).some(n => n && n.terrain !== 'sea')),
-      3,
+      LAND_OF.oil.sea,
       'oil',
     );
     // helium lies under two of the peaks, ones with ground beside them to stand a power source on
@@ -3108,7 +3217,33 @@
       const near = t => hexDist(t, home) <= START_VEINS.within,
         have = land.filter(t => t.feat === 'vein' && near(t)).length,
         plain = land.filter(t => t.terrain === 'hill' && !t.feat).sort((a, b) => hexDist(a, home) - hexDist(b, home));
-      for (const t of plain.slice(0, Math.max(0, START_VEINS.least - have))) t.feat = 'vein';
+      for (const t of plain.slice(0, Math.max(0, LAND_OF.startVeins - have))) t.feat = 'vein';
+    }
+    if (LAND_OF.veinsApart) {
+      // the home island keeps the veins it starts with; the rest lie on other islands, so more ore means crossing the water
+      const mine = islandOf(st, home),
+        away = land.filter(t => t.terrain === 'hill' && !t.feat && !t.river && !mine.has(t)),
+        spare = land
+          .filter(t => t.feat === 'vein' && mine.has(t))
+          .sort((a, b) => hexDist(a, home) - hexDist(b, home))
+          .slice(LAND_OF.startVeins);
+      if (!away.length) {
+        // no hill across the water: the highest open ground out there becomes one, so there is always ore to cross for
+        const top = land
+          .filter(t => !mine.has(t) && (t.terrain === 'meadow' || t.terrain === 'forest') && !t.feat && !t.river)
+          .sort((a, b) => b.elev - a.elev)[0];
+        if (top) {
+          top.terrain = 'hill';
+          away.push(top);
+        }
+      }
+      if (!spare.length && away.length && !land.some(t => t.feat === 'vein' && !mine.has(t))) away[0].feat = 'vein';
+      for (const t of spare) {
+        const to = away.splice(Math.floor(rnd() * away.length), 1)[0];
+        if (!to) break;
+        t.feat = null;
+        to.feat = 'vein';
+      }
     }
     for (const t of st.list) {
       if (t.terrain === 'forest') t.stand = 1;
@@ -6876,6 +7011,8 @@
     siteFor,
     MINE_ORE,
     START_VEINS,
+    islandOf,
+    LAGOON,
     CROWD,
     ERAS,
     SOURCES,

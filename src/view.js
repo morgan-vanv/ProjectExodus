@@ -523,7 +523,7 @@
     $('mapCards').innerHTML = Object.keys(S.MAPS)
       .map(
         k =>
-          `<button class="mapcard${k === pickMap ? ' on' : ''}" data-m="${k}">${mapSvg(k)}<b>${S.MAPS[k].name}</b><span>${S.MAPS[k].blurb}</span></button>`,
+          `<button class="mapcard${k === pickMap ? ' on' : ''}" data-m="${k}">${mapSvg(k)}<b>${S.MAPS[k].name}</b><span>${S.MAPS[k].blurb}</span><span class="mapof"><i class="good">Plenty</i> ${S.MAPS[k].plenty}</span><span class="mapof"><i class="bad">Scarce</i> ${S.MAPS[k].scarce}</span></button>`,
       )
       .join('');
     $('mapGo').textContent = `Land on ${S.MAPS[pickMap].name === 'The Spine' ? 'the Spine' : 'the ' + S.MAPS[pickMap].name.toLowerCase()}`;

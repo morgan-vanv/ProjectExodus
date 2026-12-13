@@ -937,9 +937,10 @@ for (const id of Object.keys(S.EVENTS)) {
       if (third) {
         fill();
         const s0 = st.res.steel,
+          own = S.placeCost(st, 'substation').steel, // what a third costs before any cable
           c = S.place(st, 'substation', third);
         check(
-          c && s0 - st.res.steel === base + S.CABLE.steel * S.hexDist(third, far),
+          c && s0 - st.res.steel === own + S.CABLE.steel * S.hexDist(third, far),
           `substations: a third pays for the cable to the nearest only (${s0 - st.res.steel})`,
         );
         fill();
@@ -1251,7 +1252,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.mining = true;
   // a mine does not empty its deposit; a coal pit does, and is reported when it has
   {
-    const h = st.list.find(t => S.canPlace(st, 'mine', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
+    const h = st.list.find(t => S.canPlace(st, 'mine', t).ok && t.feat === 'vein' && !S.nbrs(st, t).some(n => n && n.b)),
       mine = S.place(st, 'mine', h),
       o0 = h.ore;
     for (let i = 0; i < 80; i++) {
@@ -2230,6 +2231,58 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
   {
+    // each map is its own larder, and every start on every one of them can still eat, mine and build the ship
+    const N = 10,
+      mean = {},
+      count = (g, f) => g.list.filter(f).length;
+    for (const map of Object.keys(S.MAPS)) {
+      const P = S.MAPS[map].land,
+        sum = { vein: 0, coal: 0, herd: 0, shoal: 0, river: 0, marsh: 0, seaOil: 0 };
+      let fair = true,
+        why = '';
+      for (let seed = 1; seed <= N; seed++) {
+        const g = S.create(seed, map),
+          home = g.list[g.home],
+          mine = S.islandOf(g, home),
+          near = (f, d) => count(g, t => f(t) && S.hexDist(t, home) <= d);
+        sum.vein += count(g, t => t.feat === 'vein');
+        sum.coal += count(g, t => t.feat === 'coal');
+        sum.herd += count(g, t => t.feat === 'herd');
+        sum.shoal += count(g, t => t.feat === 'shoal');
+        sum.river += count(g, t => t.river);
+        sum.marsh += count(g, t => t.terrain === 'marsh');
+        sum.seaOil += count(g, t => t.feat === 'oil' && t.terrain === 'sea');
+        const need = [
+          [near(t => t.feat === 'vein', S.START_VEINS.within) >= P.startVeins, 'veins in reach'],
+          [near(t => t.terrain === 'meadow' || t.terrain === 'forest', 4) >= 8, 'ground to farm'],
+          [near(t => t.feat === 'herd' || t.feat === 'shoal', 6) >= 1, 'a herd or a shoal'],
+          [count(g, t => t.feat === 'oil' && t.terrain !== 'sea') >= 1, 'oil on land'],
+          [count(g, t => t.feat === 'helium') === 2 && count(g, t => t.feat === 'uranium') === 1, 'helium and uranium'],
+          [count(g, t => t.river && t.down != null && g.list[t.down].terrain === 'sea') === 1, 'a river that reaches the sea'],
+          [!P.veinsApart || count(g, t => t.feat === 'vein' && !mine.has(t)) >= 1, 'a vein across the water'],
+        ].filter(x => !x[0]);
+        if (need.length) {
+          fair = false;
+          why = `seed ${seed}: no ${need.map(x => x[1]).join(', ')}`;
+        }
+      }
+      check(fair, `maps: every start on ${map} has what it needs (${why})`);
+      mean[map] = Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / N]));
+      check(S.MAPS[map].plenty && S.MAPS[map].scarce, `maps: ${map} says what is plentiful and what is scarce`);
+    }
+    const m = mean;
+    check(
+      m.ridge.vein > m.island.vein + 1 && m.ridge.coal > m.island.coal + 1 && m.ridge.herd < m.island.herd - 1,
+      'maps: the Spine is rich in ore and coal and poor in herds',
+    );
+    check(
+      m.archipelago.shoal > m.island.shoal + 3 && m.archipelago.seaOil > m.island.seaOil + 1,
+      'maps: the Archipelago is rich in fish and oil under the sea',
+    );
+    check(m.crescent.marsh >= 4 && m.island.marsh === 0, 'maps: the Crescent has marsh on its lagoon');
+    check(m.island.river > m.crescent.river + 2 && m.crescent.river > m.ridge.river, 'maps: the Lone island has the long river');
+  }
+  {
     // living ground dies of pollution: a meadow withers to bare ground, comes back if it is cleaned in time, and once
     // bare grows nothing until it is watered or planted back, which scarred ground never is
     const g = S.create(5);
@@ -2319,7 +2372,10 @@ for (const id of Object.keys(S.EVENTS)) {
         plain = hills.find(t => !t.feat),
         seam = hills.find(t => t.feat === 'coal'),
         veins = hills.filter(t => t.feat === 'vein' && S.hexDist(t, home) <= S.START_VEINS.within);
-      check(veins.length >= S.START_VEINS.least, `mines: ${map} starts with ${S.START_VEINS.least} veins in reach (${veins.length})`);
+      check(
+        veins.length >= S.MAPS[map].land.startVeins,
+        `mines: ${map} starts with ${S.MAPS[map].land.startVeins} veins in reach (${veins.length})`,
+      );
       if (plain) check(!S.canPlace(g, 'mine', plain).ok, `mines: ${map}: no mine on plain hill`);
       if (seam) {
         const b = S.place(g, 'mine', seam);
@@ -2549,7 +2605,13 @@ for (const id of Object.keys(S.EVENTS)) {
     const d = S.hexDist,
       hab0 = st.bld.find(b => b.type === 'habitat'),
       open = x =>
-        x && !x.b && !x.flooded && !x.river && !x.sapling && (x.terrain === 'meadow' || x.terrain === 'barren' || x.terrain === 'hill');
+        x &&
+        !x.b &&
+        !x.feat &&
+        !x.flooded &&
+        !x.river &&
+        !x.sapling &&
+        (x.terrain === 'meadow' || x.terrain === 'barren' || x.terrain === 'hill');
     // a run of open ground: station, five tiles of track, station, with room for a home at one end and a site at the other, all far from the first habitat
     let plan = null;
     for (const A of st.list) {
@@ -2737,7 +2799,7 @@ for (const id of Object.keys(S.EVENTS)) {
   // a habitat within a station's reach has one more room a level
   const hb = st.bld.find(b => b.type === 'habitat'),
     r0 = S.effect(st, 'habitat', hb.tile, 1).val,
-    spot = st.list.find(x => S.canPlace(st, 'station', x).ok && S.hexDist(x, hb.tile) === 1); // a halt reaches only the tiles beside it
+    spot = st.list.find(x => S.canPlace(st, 'station', x).ok && x.terrain !== 'forest' && S.hexDist(x, hb.tile) === 1); // a halt reaches only the tiles beside it; not on forest, which is itself worth half a room to the home
   const rip = S.ripple(st, 'station', spot, 1);
   check(
     rip.some(r => r.i === hb.tile.i && r.pct > 0),
@@ -3022,6 +3084,7 @@ for (const id of Object.keys(S.EVENTS)) {
     'words: the reef is no longer said to be safe from warm seas',
   );
   // a spring: fresh water where there was none
+  const dryFarm = n => n && S.canPlace(st2, 'farm', n).ok && !S.effect(st2, 'farm', n, 1).pips.some(p => /water/.test(p.text) && p.good);
   const dry = st2.list.find(
     x =>
       !x.b &&
@@ -3029,9 +3092,9 @@ for (const id of Object.keys(S.EVENTS)) {
       x.terrain === 'meadow' &&
       !x.river &&
       !S.nbrs(st2, x).some(n => n && (n.river || n.terrain === 'lake')) &&
-      S.nbrs(st2, x).some(n => n && S.canPlace(st2, 'farm', n).ok),
+      S.nbrs(st2, x).some(dryFarm),
   );
-  const fm = S.nbrs(st2, dry).find(n => n && S.canPlace(st2, 'farm', n).ok),
+  const fm = S.nbrs(st2, dry).find(dryFarm),
     wet0 = S.effect(st2, 'farm', fm, 1).pips.some(p => /water/.test(p.text) && p.good);
   check(
     S.makePond(st2, dry) && dry.terrain === 'lake' && !wet0 && S.effect(st2, 'farm', fm, 1).pips.some(p => /water/.test(p.text) && p.good),
