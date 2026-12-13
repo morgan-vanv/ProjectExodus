@@ -751,11 +751,10 @@
   }
   // Which painted top a tile wears. The sea floor goes by how far it is from land, and a pond has the same bed as the shallows.
   // A pond that touches another pond is part of a lake: open water from edge to edge. One on its own is a round pool.
-  const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
   const WILT = ['meadow', 'wilt1', 'wilt2']; // a meadow's ground as it withers: thirds of the way to bare
   function groundKind(t) {
     if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
-    if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
+    if (t.terrain === 'lake') return 'meadow'; // a pond is a pool in the grass, however many lie together
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
@@ -766,7 +765,7 @@
     if (!t || !n || !t.v || t.flooded || t.river || !SANDY.includes(t.terrain)) return false;
     const top = topY(t),
       sea = n.terrain === 'sea' || n.flooded,
-      still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
+      still = n.terrain === 'marsh' && !n.flooded; // a marsh (a pond has its own bank)
     return (sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3);
   }
   // A tile's sand, as edges: the way each faces and which cut of sand lies on it (see Ground's SAND_ENDS). An edge on the
@@ -925,6 +924,7 @@
   })();
   // A spring's pool: how wide, how far back from the middle of the tile it sits, where its mouth is, and its bank
   // (from the grass outside to the water's edge).
+  const POND = { r: 0.72, neck: 0.78 }; // how wide a pond is, and how wide the neck between two that lie together
   const SPRING = {
     r: 0.36,
     back: 0.14,
@@ -1547,32 +1547,76 @@
         k.castShadow = false;
         return k;
       };
-      if (lake && openLake(t)) {
-        // a lake: clear water over the painted bed of the tile, with the sea's web of light on it
-        wm.map = waterOf('pond');
-        t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
-        t.v.fresh.mesh.renderOrder = 1;
-        for (let i = 0; i < 2; i++) {
-          const a = hash(t, i + 2) * 6.28;
-          loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
+      if (lake) {
+        // A pond: a round pool in the grass with a bank all round it, reeds and stones at its rim. Where its water really
+        // joins other water the bank opens: a mouth as wide as a river where a river runs into it or was dug off it, and
+        // a broad neck where another pond lies beside it, so ponds in a row are one water with one bank.
+        const R = POND.r,
+          joins = S.nbrs(st, t)
+            .filter(n => n && !n.flooded && ((n.river && (n.down === t.i || n.from === t.i || t.from === n.i)) || n.terrain === 'lake'))
+            .map(n => {
+              const dx = n.x - t.x,
+                dz = n.z - t.z,
+                w = n.terrain === 'lake' ? POND.neck : RIVER_W;
+              return { a: Math.atan2(dz, dx), w, half: Math.asin(Math.min(0.95, (w / 2 + 0.02) / R)), reach: Math.hypot(dx, dz) / 2 };
+            }),
+          away = (a, b) => Math.abs(((((a - b) % 6.2832) + 9.4248) % 6.2832) - 3.1416), // the angle between two bearings
+          open = a => joins.some(j => away(a, j.a) < j.half),
+          rim = a => {
+            const rr = R * (1 + 0.05 * Math.sin(a * 3 + hash(t, 3) * 6)); // not quite a circle
+            return { x: Math.cos(a) * rr, z: Math.sin(a) * rr };
+          },
+          tint = [Ground.top('meadow'), 0x6d5f47, 0x5d5140],
+          lay = (pts, across, colours) => {
+            const m = new THREE.Mesh(pathRibbon(pts, across, colours), PAINT);
+            m.castShadow = m.receiveShadow = true;
+            m.userData.baked = true;
+            d.add(m);
+          };
+        // the bank, in as many arcs as the openings leave
+        const STEPS = 56;
+        let arc = [],
+          start = 0;
+        while (start < STEPS && !open((6.2832 * start) / STEPS)) start++; // begin at an opening, so no arc is cut in two
+        if (start === STEPS) start = 0;
+        for (let k = 0; k <= STEPS; k++) {
+          const a = (6.2832 * (start + k)) / STEPS;
+          if (!joins.length || !open(a)) arc.push(rim(a));
+          if ((joins.length && open(a)) || k === STEPS) {
+            if (arc.length > 1) lay(arc, SPRING.bank, tint);
+            arc = [];
+          }
         }
-      } else if (lake) {
-        // A pond: a round pool in the grass, banked like a spring but with no mouth, reeds and stones at its rim.
-        const R = 0.72,
-          ring = [];
-        for (let i = 0; i <= 28; i++) {
-          const a = (6.2832 * i) / 28,
-            rr = R * (1 + 0.05 * Math.sin(a * 3 + hash(t, 3) * 6)); // not quite a circle
-          ring.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr });
-        }
-        const bank = new THREE.Mesh(pathRibbon(ring, SPRING.bank, [Ground.top('meadow'), 0x6d5f47, 0x5d5140]), PAINT);
-        bank.castShadow = bank.receiveShadow = true;
-        bank.userData.baked = true;
-        d.add(bank);
         loose('cyl', RIVER_BED, R * 1.04, 0.01, R * 1.04, 0, 0.012, 0);
         wm.map = waterOf('pond');
         t.v.fresh.mesh = loose('cyl', wm, R * 1.04, 0.004, R * 1.04, 0, 0.045, 0);
         t.v.fresh.mesh.renderOrder = 1;
+        // each opening: banks either side of a channel from inside the rim to the edge of the tile, and the pond's water in it
+        for (const j of joins) {
+          const ux = Math.cos(j.a),
+            uz = Math.sin(j.a),
+            pts = [0, 0.25, 0.5, 0.75, 1].map(f => {
+              const r = R - 0.14 + (j.reach + 0.01 - (R - 0.14)) * f;
+              return { x: ux * r, z: uz * r };
+            }),
+            k = j.w / RIVER_W;
+          lay(
+            pts,
+            RIVER_BANK.across.map(([x, y]) => [x + Math.sign(x) * (j.w - RIVER_W) * 0.5, y]),
+            RIVER_BANK.tint.map(c => (c === 0x7c9a55 ? tint[0] : c)),
+          );
+          const water = new THREE.Mesh(
+            pathRibbon(
+              pts,
+              RIVER_WATER.map(([x, y]) => [x * k, y + 0.005]),
+            ),
+            wm,
+          );
+          water.castShadow = false;
+          water.renderOrder = 1;
+          water.userData.baked = true;
+          d.add(water);
+        }
         for (let i = 0; i < 3; i++) {
           const a = hash(t, i + 2) * 6.28;
           loose('cyl', i % 2 ? 0x6fa860 : 0x7fb86c, 0.08, 0.008, 0.08, Math.cos(a) * 0.35, 0.052, Math.sin(a) * 0.35);
@@ -1581,6 +1625,7 @@
           const a = hash(t, i + 12) * 6.28,
             r = R + 0.06,
             h = 0.16 + hash(t, i + 20) * 0.16;
+          if (open(a)) continue; // nothing grows in the mouth
           if (i < 5) {
             part(d, 'cyl', 0x9aa85a, 0.012, h, 0.012, Math.cos(a) * r, 0.085 + h / 2, Math.sin(a) * r);
             if (i % 2) part(d, 'cyl', 0x6b4a2e, 0.022, 0.06, 0.022, Math.cos(a) * r, 0.085 + h, Math.sin(a) * r);
@@ -4181,6 +4226,7 @@
       } else if (e.type === 'landwork') {
         if (WORKED[e.id]) markWorked(e.tile, e.id);
         reshape(e.tile);
+        for (const n of S.nbrs(st, e.tile)) if (n && n.v && n.terrain === 'lake') decorate(n); // a pond's bank opens to water joined to it
         snd('land');
         pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
         if (e.id !== 'breach') {
