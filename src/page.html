@@ -302,12 +302,13 @@ body.phone .catb,body.phone .tool,body.phone .comp,body.phone .key{min-height:40
 .tnode .tm{margin-left:auto;font:700 13px var(--mono);font-style:normal;min-width:16px;text-align:center}
 .tnode .tr{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:17px}
 .tnode .ti{display:flex;gap:4px}.tnode .ti svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.600;opacity:.85}
-.tc{font:500 12px var(--mono);color:var(--c);white-space:nowrap}.tc::before{content:'';display:inline-block;width:7px;height:7px;background:var(--c);margin:0 3px 0 5px;border-radius:1px}
+/* a project's costs on its card: the resource's own icon, as everywhere else, then the figure */
+.tc{font:500 12px var(--mono);color:var(--c);white-space:nowrap;display:inline-flex;align-items:center}.tc .ri{width:13px;height:13px;margin:0 2px 0 6px;flex:none}
 .tc.short{color:var(--bad);text-decoration:underline dotted}.tc.short::before{background:var(--bad)}
 .tnode.known,.lg.known{background:linear-gradient(#6a5526,#4f3f1c);border-color:#a8873c;color:#f3e2b4}.tnode.known .tm{color:#ffe9a8}
 .tnode.can,.lg.can{background:linear-gradient(#e9dcbb,#cdbd95);border-color:#fff3d6;color:#2a2011;box-shadow:0 0 14px rgba(255,233,168,.3)}
 .tnode.short,.lg.short{background:linear-gradient(#b3a585,#93866a);border-color:#cdbd95;color:#2a2011}
-.tnode.can .tc,.tnode.short .tc{color:#2a2011}.tnode.can .tc::before,.tnode.short .tc::before{outline:1px solid rgba(0,0,0,.35)}.tnode.short .tc.short{color:#8c1d10;font-weight:700}
+.tnode.can .tc,.tnode.short .tc{color:#2a2011}.tnode.can .tc .ri,.tnode.short .tc .ri{color:#2a2011!important}.tnode.short .tc.short .ri{color:#8c1d10!important}.tnode.active .tc .ri{color:#fff!important}.tnode.short .tc.short{color:#8c1d10;font-weight:700}
 .tnode.active{background:linear-gradient(#2f7fb0,#1f5f86);border-color:#9fd8ff;color:#fff}.tnode.active .tc{color:#fff}
 .tnode.queued,.lg.queued{border-color:#6fc3e0;box-shadow:inset 0 0 0 1px #6fc3e0}.tnode.queued .tm{color:#0c1114;background:#6fc3e0;border-radius:8px;padding:0 4px}
 .tnode.locked,.lg.locked{background:#221f1c;border-color:rgba(241,228,200,.1);color:#7c7468}.tnode.locked .tbadge{filter:saturate(.35) brightness(.8)}.tnode.locked .tc{opacity:.55}

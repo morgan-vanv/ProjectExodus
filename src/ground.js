@@ -361,10 +361,12 @@ const Ground = (() => {
 
   // Sand for one edge of a tile: opaque along the edge, with a wandering line where it gives way to the ground. The line
   // is at the same place at both ends of the strip, so two strips side by side on one tile meet without a step.
-  // The sand of a shore comes in four cuts: an end that meets more shore runs on at full depth, and an end that meets
-  // dry ground tapers away into the corner, so a beach does not stop dead at the edge of a tile.
-  const SAND_ENDS = [0, 1, 2, 3], // bit 1: the end at u = 0 tapers; bit 2: the end at u = 1 tapers
-    SAND_TAPER = 0.5; // how much of the strip's length a taper takes
+  // The sand of a shore comes in six cuts. Four are a strip along an edge that touches water: an end that meets more
+  // shore runs on at full depth, and an end that meets dry ground tapers away into the corner (bit 1: the end at u = 0
+  // tapers; bit 2: the end at u = 1). The last two are a wrap: sand only at one end of an edge that touches no water, so
+  // that where a beach carries on from one tile to the next the two meet along the edge they share and not at a point.
+  const SAND_ENDS = [0, 1, 2, 3, 4, 5], // 4: a wrap at the u = 0 end; 5: a wrap at the u = 1 end
+    SAND_TAPER = 0.5; // how much of the strip's length a taper or a wrap takes
   const sand = [];
   function sandTex(THREE, ends) {
     if (sand[ends]) return sand[ends];
@@ -382,8 +384,13 @@ const Ground = (() => {
       S3 = vivid(236, 222, 180);
     for (let x = 0; x < W; x++) {
       const u = x / W,
-        ease = k => (k >= 1 ? 1 : k * k * (3 - 2 * k)),
-        taper = (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
+        ease = k => (k >= 1 ? 1 : k <= 0 ? 0 : k * k * (3 - 2 * k)),
+        taper =
+          ends === 4
+            ? ease(1 - u / SAND_TAPER)
+            : ends === 5
+              ? ease(1 - (1 - u) / SAND_TAPER)
+              : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
         edge =
           (0.66 + 0.11 * Math.sin(u * 6.2832 * 2 + 0.6) + 0.07 * Math.sin(u * 6.2832 * 5 + 2.1) + 0.04 * Math.sin(u * 6.2832 * 9)) * taper; // where the sand stops
       for (let y = 0; y < Hh; y++) {
@@ -401,7 +408,7 @@ const Ground = (() => {
     for (let i = 0; i < 40; i++) {
       const x = B.r() * W,
         y = (0.12 + B.r() * 0.4) * Hh;
-      if ((ends & 1 && x < W * SAND_TAPER) || (ends & 2 && x > W * (1 - SAND_TAPER))) continue; // no pebbles past where the sand thins
+      if (ends > 3 || (ends & 1 && x < W * SAND_TAPER) || (ends & 2 && x > W * (1 - SAND_TAPER))) continue; // no pebbles where the sand thins
       g.fillStyle = i % 3 ? 'rgba(170,150,105,.9)' : 'rgba(244,236,214,.95)';
       g.beginPath();
       g.ellipse(x, y, 1.5 + B.r() * 2, 1.2 + B.r(), 0, 0, 6.2832);
@@ -476,7 +483,7 @@ const Ground = (() => {
       shoreGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       shoreGeo.setIndex([0, 1, 2, 0, 2, 3]);
     }
-    // one mesh for each cut of sand: four draw calls for every beach on the island
+    // one mesh for each cut of sand: six draw calls for every beach on the island
     const shores = SAND_ENDS.map(ends => {
       const m = new THREE.InstancedMesh(
         shoreGeo,

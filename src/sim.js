@@ -4228,6 +4228,10 @@
           text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}`,
         });
     }
+    if ((type === 'wheel' || type === 'dam') && !tile.river) {
+      val = 0; // the river it stood in has been drained
+      pips.push({ good: false, text: 'the river here has run dry: it stands still' });
+    }
     if (SOIL_SITES.includes(type) && tile.terrain === 'barren') {
       val = 0; // the ground under it has died
       pips.push({
@@ -4624,7 +4628,7 @@
       kind: 'engineering',
       cost: { stone: 120, timber: 60 },
       blurb:
-        'Fill in a stretch of river, natural or dug, and leave bare ground. Only the head of a river or the end of a channel can go: water that runs on to somewhere else cannot be cut. Whatever drank from it goes dry.',
+        'Fill in a stretch of river, natural or dug. The river is blocked there: the stretch above it ends in a pond, and everything below that had its water through it runs dry and becomes bare ground. Fill the source and the whole river goes, though the spring stays under the fill.',
     },
     rail: {
       name: 'Lay track',
@@ -4732,10 +4736,30 @@
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
-  // A stretch of river can be filled only where no water depends on it: nothing was led from it, and nothing flows into
-  // it but the stretch a channel was itself led from. That is the head of a river, or the end of a channel.
-  const riverEnd = (st, t) =>
-    !st.list.some(u => u !== t && u.river && !u.flooded && (u.from === t.i || (u.down === t.i && u.i !== t.from)));
+  // Water has a source and has to end somewhere. Filling a stretch of river blocks it there: the stretch that ran into
+  // it ends in a pond, and every stretch that had its water only through it runs dry. So the source takes the whole
+  // river with it, the mouth takes nothing, and the end of a dug channel just makes the channel shorter.
+  // What filling `t` would do: the tiles that become ponds, and the tiles that run dry (t itself first).
+  function fillPlan(st, t) {
+    const rivers = st.list.filter(u => u.river && !u.flooded && u.terrain !== 'lake'),
+      into = x => rivers.filter(u => u.down === x.i), // the stretches that run on into x
+      ponds = into(t).filter(u => u.i !== t.from), // a channel's own source does not pool: the channel is only shorter
+      dry = new Set([t]);
+    // a stretch runs dry when it had water coming to it and all of it came from stretches that are now dry
+    for (let more = true; more;) {
+      more = false;
+      for (const x of rivers) {
+        if (dry.has(x)) continue;
+        const feeds = into(x).concat(x.from != null && x.from >= 0 ? [st.list[x.from]] : []);
+        if (feeds.length && feeds.every(f => dry.has(f))) {
+          dry.add(x);
+          more = true;
+        }
+      }
+    }
+    for (const u of ponds) dry.delete(u);
+    return { ponds, dry: [...dry] };
+  }
   const workCost = (st, id, t) =>
     id === 'pond' && t && t.spring
       ? scale(LANDWORK.pond.cost, 1 / 3)
@@ -4772,7 +4796,8 @@
     if (id === 'unriver') {
       if (!t || !t.river || t.flooded || t.terrain === 'lake') return no('Needs a stretch of river');
       if (t.b) return no('Remove what stands in the river first');
-      if (!riverEnd(st, t)) return no('Water runs through here to somewhere else. Fill a river from its head, or a channel from its end');
+      const drowned = fillPlan(st, t).ponds.find(u => u.b);
+      if (drowned) return no(`The stretch above would pool: remove the ${DEFS[drowned.b.type].name.toLowerCase()} on it first`);
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -4893,15 +4918,22 @@
       t.marsh = 0;
       t.settle = 0;
     } else if (id === 'unriver') {
-      for (const u of st.list) if (u.river && u.down === t.i) u.down = -1; // what ran on into it ends where it did before
-      t.river = false;
-      t.spring = false;
-      t.from = -1;
-      t.down = -1;
-      t.terrain = 'barren'; // a dry bed: it can be watered or planted back like any bare ground
-      t.soil = 0;
+      const plan = fillPlan(st, t),
+        head = !st.list.some(u => u.river && u.down === t.i) && !(t.from >= 0); // nothing ran into it: it was the source
+      for (const u of st.list) if (u.river && (u.down === t.i || plan.dry.some(d => d.i === u.down))) u.down = -1;
+      for (const d of plan.dry) {
+        d.river = false;
+        d.from = -1;
+        d.down = -1;
+        d.spring = false;
+        d.terrain = 'barren'; // a dry bed: it can be watered or planted back like any bare ground
+        d.soil = 0;
+      }
+      if (head) t.spring = true; // the spring is still under the fill: a pond or a channel dug here brings the water back
+      for (const u of plan.ponds) makePond(st, u);
+      st.stats.drained = (st.stats.drained || 0) + plan.dry.length;
       st.netMemo = null;
-      for (const n of nbrs(st, t)) if (n) st.events.push({ type: 'redraw', tile: n });
+      for (const x of [...plan.dry, ...plan.ponds]) for (const n of [x, ...nbrs(st, x)]) if (n) st.events.push({ type: 'redraw', tile: n });
     } else if (id === 'reclaim') {
       t.settle = SETTLE;
     } else if (id === 'rail' || id === 'tunnel') {
@@ -7126,7 +7158,7 @@
     techNeeds,
     markSpring,
     workCost,
-    riverEnd,
+    fillPlan,
     depthOf,
     DEEP,
     DEPTH_NAME,

@@ -769,22 +769,27 @@
       still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
     return (sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3);
   }
-  // Each sandy edge, as the way it faces and which of its two ends taper away (see Ground's SAND_ENDS). An end runs on at
-  // full depth where the beach carries on round the corner: on this tile's next edge, or on the tile that shares the corner.
+  // A tile's sand, as edges: the way each faces and which cut of sand lies on it (see Ground's SAND_ENDS). An edge on the
+  // water gets a strip whose ends run on at full depth where the beach carries on round the corner, on this tile's next
+  // edge or on the tile that shares the corner, and taper away where it meets dry ground. Where the beach carries on to
+  // the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, so the beaches meet along it.
   function shoreOf(t) {
     const ns = S.nbrs(st, t),
-      out = [];
+      out = [],
+      face = n => Math.atan2(n.x - t.x, n.z - t.z),
+      // which end of an edge's strip the corner shared with `other` is: a sixth of a turn on from the way it faces is u = 1
+      endAt = (yaw, other) => ((((face(other) - yaw) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) < Math.PI ? 2 : 1);
     ns.forEach((n, k) => {
       if (!sandy(t, n)) return;
-      const yaw = Math.atan2(n.x - t.x, n.z - t.z);
+      const yaw = face(n);
       let ends = 0;
       for (const side of [ns[(k + 5) % 6], ns[(k + 1) % 6]]) {
-        const on = side && (sandy(t, side) || sandy(side, n)); // more beach round this corner?
-        if (on) continue;
-        // which end of the strip that corner is: the one a sixth of a turn on from the way it faces is the end at u = 1
-        const a = side ? Math.atan2(side.x - t.x, side.z - t.z) - yaw : 0,
-          turn = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        ends |= side ? (turn < Math.PI ? 2 : 1) : 3;
+        if (!side) ends = 3;
+        else if (sandy(t, side))
+          continue; // more of this tile's own beach
+        else if (sandy(side, n))
+          out.push({ yaw: +face(side).toFixed(4), ends: endAt(face(side), n) === 2 ? 5 : 4 }); // the next tile's beach: wrap round to meet it
+        else ends |= endAt(yaw, side); // dry ground: the sand tapers away
       }
       out.push({ yaw: +yaw.toFixed(4), ends });
     });
@@ -4188,7 +4193,7 @@
                   ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
                   : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
-              unriver: 'A stretch of river is filled in. Its bed is bare ground.',
+              unriver: 'The river is blocked. What was below it has run dry.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
@@ -5998,6 +6003,19 @@
     if (key === lastHoverKey) return;
     clearLinks();
     lastHoverKey = key;
+    if (t && tool === 'unriver' && t.river) {
+      // what filling it would do, on the map: the ground that runs dry is tinted, the stretch that pools is ringed
+      const plan = S.fillPlan(st, t),
+        lay = (x, geo, mat) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x.x, topY(x) + 0.09, x.z);
+          m.renderOrder = 4;
+          world.add(m);
+          clubRings.push(m);
+        };
+      for (const d of plan.dry) lay(d, FOUL_TINT.geo, FOUL_TINT.mats[d === t ? 2 : 1]);
+      for (const u of plan.ponds) lay(u, RING, tideMat[2]);
+    }
     if (!t || !tool || LW[tool]) return;
     const same = t.b && t.b.type === S.siteFor(tool, t);
     if (!same && !S.canPlace(st, tool, t).ok && !/^Need (\d|room)/.test(S.canPlace(st, tool, t).why || '')) return;
@@ -7211,7 +7229,7 @@
     Object.entries(TECH[k].cost)
       .map(
         ([r, q]) =>
-          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`,
+          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`,
       )
       .join('');
   // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
@@ -8558,13 +8576,23 @@
                 ? 'Raises the sea bed here from deep water to shallows. Reeds will take here then.'
                 : tool === 'unriver'
                   ? (() => {
-                      // the sites beside it that count this water as theirs
-                      const dry = S.nbrs(st, hover).filter(
-                        n => n && n.b && S.effect(st, n.b.type, n, n.b.level).links.some(l => l.i === hover.i && l.good),
+                      const plan = S.fillPlan(st, hover),
+                        dry = plan.dry.length - 1,
+                        gone = new Set(plan.dry.map(d => d.i)),
+                        // the sites that stand on the water going, or count it as theirs
+                        hit = st.bld.filter(
+                          b => gone.has(b.tile.i) || S.effect(st, b.type, b.tile, b.level).links.some(l => l.good && gone.has(l.i)),
+                        ),
+                        names = [...new Set(hit.map(b => DEFS[b.type].name.toLowerCase()))];
+                      return (
+                        (plan.ponds.length ? 'The stretch above it becomes a pond. ' : '') +
+                        (dry
+                          ? `<span class="bad">${dry} stretch${dry > 1 ? 'es' : ''} below run${dry > 1 ? '' : 's'} dry.</span> `
+                          : 'Nothing below it runs dry. ') +
+                        (hit.length
+                          ? `<span class="bad">${hit.length} site${hit.length > 1 ? 's lose' : ' loses'} this water: ${names.join(', ')}.</span>`
+                          : 'No site depends on this water.')
                       );
-                      return dry.length
-                        ? `<span class="bad">${dry.length} site${dry.length > 1 ? 's' : ''} beside it will lose this water: ${[...new Set(dry.map(n => DEFS[n.b.type].name.toLowerCase()))].join(', ')}.</span>`
-                        : 'Leaves bare ground. Nothing beside it depends on this water.';
                     })()
                   : LW[tool].blurb
             }</small>`
@@ -9390,6 +9418,7 @@
       return st;
     },
     S,
+    shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks
     get frames() {
       return PERF.frames;
     },

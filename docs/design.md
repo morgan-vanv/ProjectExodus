@@ -137,7 +137,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## Rivers
 
-**A river winds inland and does not hug the shore.** Its course is a search, never uphill, for the length its map is owed, under two rules: it never runs beside its own earlier course, and once it is beside the sea it is in the sea within three tiles (`COAST_RUN`). Ground away from the shore is tried first. **Fill a river** takes a stretch away and leaves bare ground, natural river or dug channel alike, but only where no water depends on it (`riverEnd`): the head of a river, or the end of a channel. The middle of a river cannot be cut.
+**A river winds inland and does not hug the shore.** Its course is a search, never uphill, for the length its map is owed, under two rules: it never runs beside its own earlier course, and once it is beside the sea it is in the sea within three tiles (`COAST_RUN`). Ground away from the shore is tried first. **Water has a source and has to end somewhere.** Fill a river blocks a river at any stretch, natural or dug (`fillPlan`): the stretch that ran into it ends in a pond, and every stretch that had its water only through it runs dry and becomes bare ground. So the source takes the whole river with it, the mouth takes nothing, and the end of a channel only makes it shorter. A wheel or dam on a drained stretch stands still; one on the stretch that would pool has to go first. The spring stays under a filled source, so a channel or pond dug there starts the water again. Hovering with the tool shows the pond, the ground that would dry, and the sites that would lose their water.
 
 `RIVER` in `src/sim.js`.
 
@@ -179,7 +179,7 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 
 ## Interface
 
-**A beach does not stop at the edge of a tile.** Each sandy edge is drawn in one of four cuts (`SAND_ENDS`): an end runs on at full depth where the beach carries on round the corner, on this tile or the one that shares it, and tapers away where it meets dry ground or a cliff.
+**A beach does not stop at the edge of a tile.** Each sandy edge is drawn in one of six cuts (`SAND_ENDS`). A strip on the water runs on at full depth where the beach carries on round the corner and tapers away where it meets dry ground or a cliff. Where the beach carries on to the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, on both tiles, so the two beaches meet along that edge and not at a point. A project's costs on its tree card are the resources' own icons, as on every other card.
 
 **One game for desktop and a phone on its side.** Two signals, read once (`TOUCH`, `SMALL` in `view.js`), put `touch` and `phone` on the body, and every difference hangs off those: on touch, two fingers pinch to zoom and drag to move, one finger turns, a button puts the tool down, and key hints are hidden; on a phone the panels may shrink to 0.65, the world panel starts folded, and portrait asks for the phone to be turned. Nothing there applies with a mouse. Hover cards (the build preview, the research row) have no touch form yet.
 

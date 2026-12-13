@@ -2303,25 +2303,68 @@ for (const id of Object.keys(S.EVENTS)) {
     };
     fill();
     const rv = g.list.filter(t => t.river),
-      head = rv.find(t => !rv.some(u => u.down === t.i)),
-      mid = g.list[head.down],
-      n0 = rv.length;
+      course = [];
+    for (let c = rv.find(t => !rv.some(u => u.down === t.i)); c && c.river; c = g.list[c.down]) course.push(c);
+    const shape = () => course.map(t => (t.river ? 'r' : t.terrain === 'lake' ? 'P' : '.')).join(''),
+      n = course.length,
+      mid = course[3],
+      plan = S.fillPlan(g, mid);
     check(
-      !S.canWork(g, 'unriver', mid).ok && /Water runs through/.test(S.canWork(g, 'unriver', mid).why),
-      'fill a river: the middle of a river cannot be cut',
+      plan.ponds.length === 1 && plan.ponds[0] === course[2] && plan.dry.length === n - 3,
+      'fill a river: the plan is a pond above and dry ground below',
+    );
+    // a wheel on the stretch that would pool blocks the fill; one on a stretch that runs dry stands still
+    g.tech.steam = true;
+    const wheelAt = course.slice(4).find(t => S.canPlace(g, 'wheel', t).ok),
+      wheel = wheelAt && S.place(g, 'wheel', wheelAt);
+    fill();
+    check(
+      S.work(g, 'unriver', mid) && shape() === 'rrP' + '.'.repeat(n - 3),
+      `fill a river: filled in the middle, it pools above and runs dry below (${shape()})`,
     );
     check(
-      S.work(g, 'unriver', head) && !head.river && head.terrain === 'barren' && g.list.filter(t => t.river).length === n0 - 1,
-      'fill a river: its head is filled in and leaves bare ground',
+      course.slice(3).every(t => t.terrain === 'barren' && !t.river),
+      'fill a river: the dry bed is bare ground',
+    );
+    if (wheel)
+      check(
+        S.effect(g, 'wheel', wheelAt, 1).val === 0 && S.effect(g, 'wheel', wheelAt, 1).pips.some(p => /run dry/.test(p.text)),
+        'fill a river: a wheel on a drained stretch stands still',
+      );
+    fill();
+    check(
+      S.work(g, 'unriver', course[0]) && shape() === '..P' + '.'.repeat(n - 3) && course[0].spring,
+      `fill a river: filling the source drains what it fed, and leaves the spring (${shape()})`,
     );
     fill();
-    check(S.canWork(g, 'unriver', mid).ok, 'fill a river: then the next stretch is the head');
-    const bank = g.list.find(t => !t.river && S.canWork(g, 'channel', t).ok);
+    check(S.canWork(g, 'channel', course[0]).ok, 'fill a river: a channel can be dug at the spring to bring the water back');
+    // the mouth: only a pond above it
+    const g2 = S.create(3);
+    S.settle(g2);
+    for (const k of Object.keys(S.TECH)) g2.tech[k] = true;
+    for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+    const r2 = g2.list.filter(t => t.river),
+      mouth = r2.find(t => t.down >= 0 && g2.list[t.down].terrain === 'sea'),
+      p2 = S.fillPlan(g2, mouth);
+    check(p2.dry.length === 1 && p2.ponds.length === (r2.length > 1 ? 1 : 0), 'fill a river: filling the mouth dries nothing else');
+    check(
+      S.work(g2, 'unriver', mouth) && g2.list.filter(t => t.river).length === Math.max(0, r2.length - 2),
+      'fill a river: and the river ends in a pond one tile back',
+    );
+    // a channel is only made shorter
+    const bank = g2.list.find(t => !t.river && S.canWork(g2, 'channel', t).ok);
     if (bank) {
-      S.work(g, 'channel', bank);
-      fill();
-      check(bank.river && S.work(g, 'unriver', bank) && !bank.river, 'fill a river: a channel is filled from its end');
-      check(!g.list.some(u => u.river && u.down === bank.i), 'fill a river: nothing is left running into the filled stretch');
+      const before = g2.list.filter(t => t.river || t.terrain === 'lake').length;
+      S.work(g2, 'channel', bank);
+      for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+      const p3 = S.fillPlan(g2, bank);
+      check(
+        S.work(g2, 'unriver', bank) &&
+          !bank.river &&
+          g2.list.filter(t => t.river || t.terrain === 'lake').length === before + p3.ponds.length,
+        'fill a river: filling the end of a channel only makes it shorter',
+      );
+      check(!g2.list.some(u => u.river && u.down === bank.i), 'fill a river: nothing is left running into the filled stretch');
     }
   }
   {
