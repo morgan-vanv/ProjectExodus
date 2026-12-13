@@ -1170,6 +1170,7 @@
     falls: [2.6, 5.6, 8.4, 10.8, 12.8, 14.4], // a cliff first, then on down // how far below the sea floor each ring stands
     shade: [0.62, 0.84, 0.94, 1, 1, 1], // and how far toward the colour of the deep it has gone
     floor: 17, // where the columns stand, far below
+    wall: 1.8, // how far out the unseen wall round the deep stands, in board radii: under the solid part of the mist
     deep: 0x071a26,
   };
   function shelf() {
@@ -1210,17 +1211,30 @@
       g,
       'hex',
       new THREE.MeshBasicMaterial({ color: SHELF.deep }),
-      14.1 * WIDE * FAR_SEA * 1.3,
+      14.1 * WIDE * SHELF.wall * 0.97,
       0.2,
-      14.1 * WIDE * FAR_SEA * 1.3,
+      14.1 * WIDE * SHELF.wall * 0.97,
       0,
       -SHELF.floor,
       0,
     );
     floor.rotation.y = Math.PI / 6;
     floor.castShadow = false;
+    // From far out and low down the eye gets under the edge of the sea and would see the columns side-on, all the way to
+    // the floor. A wall round the deep, under the mist, stops that: it draws nothing itself and hides what is behind it, so
+    // the sky shows there as it does everywhere else past the sea. From above nothing changes: the wall is outside the
+    // columns and under the part of the mist that is already solid.
+    const h = SHELF.floor + 2,
+      wall = new THREE.Mesh(
+        new THREE.CylinderGeometry(14.1 * WIDE * SHELF.wall, 14.1 * WIDE * SHELF.wall, h, 64, 1, true),
+        new THREE.MeshBasicMaterial({ colorWrite: false }),
+      );
+    wall.position.y = MIST_Y - h / 2;
+    wall.renderOrder = -1; // before everything it hides
+    g.add(wall);
     return g;
   }
+  const MIST_Y = 0.6; // the height the mist lies at
   const FAR_SEA = 2; // the sea runs on this many times past the board before the mist takes it
   function mistRing(R) {
     const c = document.createElement('canvas');
@@ -1243,7 +1257,7 @@
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), // hidden by whatever stands in front of it
     );
     m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.6;
+    m.position.y = MIST_Y;
     m.renderOrder = 9;
     return m;
   }
