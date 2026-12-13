@@ -8179,7 +8179,7 @@
     tip.style.left = x / UI + 'px';
     tip.style.top = Math.max(8, ev.clientY - box.height - 14) / UI + 'px';
   }
-  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a right- or
+  // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a left- or
   // middle-button drag both use it.
   function slide(fwd, side) {
     const sn = Math.sin(cam.theta),
@@ -8223,7 +8223,15 @@
         return;
       }
     }
-    down = { x: ev.clientX, y: ev.clientY, moved: false, btn: ev.button, lx: ev.clientX, ly: ev.clientY };
+    down = {
+      x: ev.clientX,
+      y: ev.clientY,
+      moved: false,
+      btn: ev.button,
+      finger: ev.pointerType === 'touch',
+      lx: ev.clientX,
+      ly: ev.clientY,
+    };
     try {
       canvas.setPointerCapture(ev.pointerId);
     } catch (e) {
@@ -8253,8 +8261,9 @@
       const dx = ev.clientX - down.x,
         dy = ev.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) > 6) down.moved = true;
-      if (down.btn === 1 || (down.btn === 2 && down.moved)) {
-        // right or middle button: take hold of the ground and pull it. (The left button turns the island.)
+      if (down.btn === 1 || (down.btn === 0 && down.moved && !down.finger)) {
+        // left or middle button: take hold of the ground and pull it. The right button turns the island, and so does one
+        // finger, which has two fingers for pulling.
         const k = (cam.dist * 1.1) / innerHeight;
         down.moved = true;
         slide(my * k, -mx * k);
