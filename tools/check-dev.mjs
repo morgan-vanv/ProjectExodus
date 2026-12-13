@@ -26,6 +26,25 @@ export default async function (p, expect) {
   const b1 = await box();
   await p.screenshot({ path: 'dev-big.png' });
   expect(b1.w > b0.w + 100 && b1.f > b0.f, `dev: the grip makes the panel bigger (${JSON.stringify(b0)} to ${JSON.stringify(b1)})`);
+  // the title bar drags it about, and it stays on screen
+  const at = () => p.evaluate(() => document.getElementById('devPanel').getBoundingClientRect().toJSON());
+  const r0 = await at();
+  await p.mouse.move(r0.x + 120, r0.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(r0.x - 400, r0.y - 150, { steps: 8 });
+  await p.mouse.up();
+  const r1 = await at();
+  expect(
+    Math.abs(r1.x - (r0.x - 520)) < 3 && Math.abs(r1.y - (r0.y - 170)) < 3,
+    `dev: dragging the title moves the panel (${r0.x},${r0.y} to ${r1.x},${r1.y})`,
+  );
+  await p.mouse.move(r1.x + 120, r1.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(-2000, -2000, { steps: 4 });
+  await p.mouse.up();
+  const r2 = await at();
+  expect(r2.x >= -1 && r2.y >= -1, `dev: it cannot be dragged off screen (${r2.x},${r2.y})`);
+  await p.screenshot({ path: 'dev-moved.png' });
   // free build: with every store empty, a camp can still be placed
   const placed = await p.evaluate(() => {
     const { st, S } = window.__tidefall;

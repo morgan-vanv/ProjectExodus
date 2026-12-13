@@ -7858,6 +7858,7 @@
   }
   const DEV_SNAP = 'tidefall-dev-snapshot', // the one snapshot from before there were many: it joins the list
     DEV_SIZE = 'tidefall-dev-width',
+    DEV_POS = 'tidefall-dev-place', // { r, b }: how far the panel sits from the right and bottom edges
     DEV_INDEX = 'tidefall-dev-saves', // the list: [{ id, name, t, map, at }]; each run is kept under its own key
     devKey = id => `tidefall-dev-save-${id}`;
   // ---- dev saves: as many named runs as storage holds, to set up a scenario once and come back to it ----
@@ -7997,6 +7998,49 @@
     } catch (err) {
       /* the default size will do */
     }
+    // the title bar moves it: it is held by its bottom-right corner, so the grip still grows it up and to the left
+    const place = (r, b) => {
+      r = Math.max(0, Math.min(innerWidth - Math.min(panel.offsetWidth, innerWidth), r));
+      b = Math.max(0, Math.min(innerHeight - Math.min(panel.offsetHeight, innerHeight), b));
+      panel.style.right = `${r}px`;
+      panel.style.bottom = `${b}px`;
+      return { r, b };
+    };
+    try {
+      const at = JSON.parse((store && store.getItem(DEV_POS)) || 'null');
+      if (at) {
+        panel.style.right = `${at.r}px`;
+        panel.style.bottom = `${at.b}px`;
+      }
+    } catch (err) {
+      /* the corner will do */
+    }
+    panel.querySelector('.devHead').addEventListener('pointerdown', e => {
+      if (e.target.closest('button') || e.button !== 0) return;
+      e.preventDefault();
+      const x0 = e.clientX,
+        y0 = e.clientY,
+        box = panel.getBoundingClientRect(),
+        r0 = innerWidth - box.right,
+        b0 = innerHeight - box.bottom;
+      let at = { r: r0, b: b0 };
+      const move = m => (at = place(r0 - (m.clientX - x0), b0 - (m.clientY - y0)));
+      const up = () => {
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        try {
+          if (store) store.setItem(DEV_POS, JSON.stringify({ r: Math.round(at.r), b: Math.round(at.b) }));
+        } catch (err) {
+          /* not remembered, then */
+        }
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+    });
+    // a window made smaller never strands it off screen
+    addEventListener('resize', () => {
+      if (panel.classList.contains('show')) place(parseFloat(panel.style.right) || 14, parseFloat(panel.style.bottom) || 14);
+    });
     $('devGrip').addEventListener('pointerdown', e => {
       e.preventDefault();
       const x0 = e.clientX,
@@ -8009,6 +8053,7 @@
         const dx = x0 - m.clientX,
           dy = ((y0 - m.clientY) * w0) / h0;
         w = size(w0 + (Math.abs(dx) > Math.abs(dy) ? dx : dy));
+        place(parseFloat(panel.style.right) || 14, parseFloat(panel.style.bottom) || 14); // grown into a corner, it slides to stay on screen
       };
       const up = () => {
         removeEventListener('pointermove', move);
