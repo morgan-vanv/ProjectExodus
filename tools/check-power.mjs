@@ -59,6 +59,8 @@ export default async function (p) {
   await p.screenshot({ path: 'power-1.png' });
   await p.keyboard.press('p');
   await p.waitForTimeout(200);
+  await p.evaluate(ty => window.__tidefall.showTool(ty), 'reactor');
+  await p.waitForTimeout(150);
   await p.hover('.tool[data-t="reactor"]');
   await p.waitForTimeout(300);
   console.log('tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));

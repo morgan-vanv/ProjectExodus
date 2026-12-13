@@ -5438,7 +5438,13 @@
       : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
-    const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + cat;
+    const tsig =
+      S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() +
+      S.has(st, 'replant') +
+      fresh +
+      cat +
+      '|' +
+      trayFilterSig();
     if (tsig !== sigTools) {
       sigTools = tsig;
       buildTools();
@@ -5533,6 +5539,89 @@
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
+  // ---- filters over the tray ----
+  // A crowded tab splits into small groups (All is where every tab opens). A chain of buildings that do the same job
+  // shares one slot, showing the one you last picked or the newest, with the rest a click away. "Here" shows what fits the
+  // selected tile, from every tab; "/" searches every tab by name.
+  const SUBS = {
+    Food: { Fields: ['farm', 'pasture', 'mill', 'greenhouse'], Sea: ['dock', 'boat', 'reef'] },
+    Town: { Homes: ['habitat', 'pub', 'station'], Work: ['lab', 'storehouse', 'hole'], Track: ['rail', 'tunnel'] },
+    Materials: { Wood: ['camp', 'sawmill', 'plantation', 'grove'], 'Stone & ore': ['quarry', 'mine', 'crane'], Deep: ['umine', 'bore'] },
+    Power: {
+      Early: ['wheel', 'tidal', 'burner'],
+      Grid: ['dam', 'oilplant', 'turbine', 'substation'],
+      Big: ['reactor', 'fusion'],
+    },
+    Fuel: { 'Wood & crops': ['kiln', 'still'], Oil: ['well', 'refinery', 'platform', 'rig'] },
+    Land: { Water: ['channel', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
+    Ecology: { Grow: ['plant', 'marsh', 'kelp'], Clean: ['treat', 'remediate', 'capture'] },
+  };
+  const SUB_MIN = 6; // a tab shows its groups once it holds this many things
+  const FAMS = [
+    ['camp', 'plantation', 'grove'],
+    ['burner', 'oilplant'],
+    ['reactor', 'fusion'],
+    ['well', 'rig'],
+    ['dock', 'boat'],
+    ['rail', 'tunnel'],
+  ];
+  const famOf = ty => FAMS.findIndex(f => f.includes(ty));
+  const famPick = {}; // family -> the member last picked
+  let sub = 'All',
+    query = null, // null: not searching
+    here = false,
+    flyFam = -1; // the family whose other members are showing
+  const trayFilterSig = () => [sub, query, here && sel ? sel.i : -1, sel ? 1 : 0, JSON.stringify(famPick), flyFam].join('|');
+  const nameOf = ty => (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
+  // would this fit the tile, if you could pay for it
+  const fitsHere = (ty, t) => {
+    let ok;
+    if (LW[ty]) ok = S.canWork(st, ty, t);
+    else if (wrongSide(ty, t)) return false;
+    else if (t.b) ok = growsTo(ty, t) ? S.canGrow(st, t) : t.b.type === S.siteFor(ty, t) ? S.canUpgrade(st, t) : { ok: false };
+    else ok = S.canPlace(st, ty, t);
+    return ok.ok || /^Need (\d|room)/.test(ok.why || '');
+  };
+  const allOpen = () => Object.values(CATS).flat().filter(open);
+  // what the tray shows: [{ ty, alts }] where alts are the other members of its family, folded into the slot
+  function trayList() {
+    if (query !== null) {
+      const q = query.trim().toLowerCase();
+      return allOpen()
+        .filter(ty => !q || [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q)))
+        .map(ty => ({ ty, alts: [] }));
+    }
+    if (here && sel) return fold(allOpen().filter(ty => fitsHere(ty, sel)));
+    let list = CATS[cat].filter(open);
+    if (sub !== 'All' && SUBS[cat] && SUBS[cat][sub]) list = list.filter(ty => SUBS[cat][sub].includes(ty));
+    return fold(list);
+  }
+  // one slot for each family in the list: the member last picked, or the newest
+  function fold(list) {
+    const out = [],
+      done = new Set();
+    for (const ty of list) {
+      const f = famOf(ty);
+      if (f < 0) {
+        out.push({ ty, alts: [] });
+        continue;
+      }
+      if (done.has(f)) continue;
+      done.add(f);
+      const mem = list.filter(x => famOf(x) === f),
+        show = mem.includes(famPick[f]) ? famPick[f] : mem[mem.length - 1];
+      out.push({ ty: show, alts: mem.filter(x => x !== show) });
+    }
+    return out;
+  }
+  const subsOf = c => {
+    if (!SUBS[c] || CATS[c].filter(open).length < SUB_MIN) return [];
+    return Object.keys(SUBS[c]).filter(g => SUBS[c][g].some(open));
+  };
+  const toolBtn = (ty, alts, cls = '') => {
+    const isNew = fresh && techOf(ty) === fresh;
+    return `<button class="tool${cls}${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}${alts.length ? `<i class="alt" data-alt="${famOf(ty)}" title="${alts.length} more like it">▾${alts.length + 1}</i>` : ''}</button>`;
+  };
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
@@ -5540,27 +5629,104 @@
     }
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
+    const groups = subsOf(cat);
+    if (sub !== 'All' && !groups.includes(sub)) sub = 'All';
+    if (here && !sel) here = false;
+    const filtering = query !== null || here;
+    const chips = [];
+    if (!filtering)
+      for (const g of ['All', ...groups])
+        if (groups.length) chips.push(`<button class="subb${sub === g ? ' on' : ''}" data-sub="${g}">${g}</button>`);
+    if (sel && started)
+      chips.push(
+        `<button class="subb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>`,
+      );
+    if (query !== null)
+      chips.push(
+        `<span class="tsearch"><input id="traySearch" type="search" placeholder="Search every tab" value="${esc(query)}" autocomplete="off"></span>`,
+      );
+    const list = trayList();
+    const fly = flyFam >= 0 && query === null ? list.find(x => famOf(x.ty) === flyFam && x.alts.length) : null;
     $('tools').innerHTML =
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` +
-      CATS[cat]
-        .filter(open)
-        .map(ty => {
-          const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
-          const isNew = fresh && techOf(ty) === fresh;
-          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
-        })
-        .join('') +
-      '</div>';
-    for (const b of $('tools').querySelectorAll('.catb'))
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">⌕<kbd>/</kbd></button></div>` +
+      (chips.length ? `<div class="subs">${chips.join('')}</div>` : '') +
+      (fly
+        ? `<div class="fly" data-fly="${flyFam}">${[fly.ty, ...fly.alts]
+            .sort((a, b) => FAMS[flyFam].indexOf(a) - FAMS[flyFam].indexOf(b))
+            .map(ty => toolBtn(ty, [], ' var'))
+            .join('')}</div>`
+        : '') +
+      `<div class="trow">${list.length ? list.map(x => toolBtn(x.ty, x.alts)).join('') : `<span class="faint tnone">${query !== null ? 'Nothing by that name.' : 'Nothing you know fits this tile.'}</span>`}</div>`;
+    for (const b of $('tools').querySelectorAll('.catb[data-cat]'))
       b.onclick = () => {
         cat = b.dataset.cat;
+        sub = 'All';
+        query = null;
+        here = false;
+        flyFam = -1;
         fresh = null;
         buildTools();
         hud();
       };
+    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
+    for (const b of $('tools').querySelectorAll('[data-sub]'))
+      b.onclick = () => {
+        sub = b.dataset.sub;
+        flyFam = -1;
+        buildTools();
+        hud();
+      };
+    const hb = $('tools').querySelector('[data-here]');
+    if (hb)
+      hb.onclick = () => {
+        here = !here;
+        query = null;
+        flyFam = -1;
+        buildTools();
+        hud();
+      };
+    const box = $('traySearch');
+    if (box) {
+      box.oninput = () => {
+        query = box.value;
+        buildTools();
+      };
+      box.onkeydown = e => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeSearch();
+        } else if (e.key === 'Enter') {
+          e.stopPropagation();
+          const first = trayList()[0];
+          if (first) {
+            closeSearch();
+            setTool(first.ty);
+          }
+        }
+      };
+      if (document.activeElement !== box) {
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
+    }
     for (const b of $('tools').querySelectorAll('.tool')) {
       const ty = b.dataset.t;
-      b.onclick = () => setTool(tool === ty ? null : ty);
+      b.onclick = e => {
+        const alt = e.target.closest('[data-alt]');
+        if (alt) {
+          flyFam = flyFam === +alt.dataset.alt ? -1 : +alt.dataset.alt;
+          buildTools();
+          return;
+        }
+        if (b.classList.contains('var')) {
+          famPick[famOf(ty)] = ty;
+          flyFam = -1;
+          setTool(ty);
+          buildTools();
+          return;
+        }
+        setTool(tool === ty ? null : ty);
+      };
       b.onpointerenter = () => {
         cardFor = ty;
         syncToolCard();
@@ -5571,16 +5737,31 @@
       };
     }
   }
+  function openSearch() {
+    query = '';
+    here = false;
+    flyFam = -1;
+    buildTools();
+    hud();
+  }
+  function closeSearch() {
+    query = null;
+    buildTools();
+    hud();
+  }
   // A group's letter opens it; the same letter again steps through what is in it.
   function catKey(k) {
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
     const list = CATS[c].filter(open);
-    if (cat !== c) {
+    if (cat !== c || query !== null || here) {
       cat = c;
+      sub = 'All';
+      query = null;
+      here = false;
       fresh = null;
       buildTools();
-      setTool(list[0]);
+      setTool(trayList()[0].ty);
     } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
     hud();
     return true;
@@ -5728,10 +5909,14 @@
     if (t !== tool) snd('tick');
     tool = t;
     $('tip').style.display = 'none';
-    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) {
+    if (t && !$('tools').querySelector(`.tool:not(.var)[data-t="${t}"]`)) {
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
-      if (c && c !== cat) {
+      if (c) {
         cat = c;
+        if (sub !== 'All' && !(SUBS[c] && SUBS[c][sub] && SUBS[c][sub].includes(t))) sub = 'All';
+        if (famOf(t) >= 0) famPick[famOf(t)] = t;
+        query = null;
+        here = false;
         buildTools();
       }
     }
@@ -8161,7 +8346,14 @@
         paused = !paused;
         syncCtl();
       }
+    } else if (e.key === '/' && started && !document.querySelector('.veil.show')) {
+      e.preventDefault();
+      openSearch();
     } else if (e.key === 'Escape') {
+      if (flyFam >= 0) {
+        flyFam = -1;
+        buildTools();
+      }
       setTool(null);
       sel = null;
       renderInsp();
@@ -9364,6 +9556,17 @@
   window.__tidefall = {
     get st() {
       return st;
+    },
+    // bring a tool's button into the tray (its tab, group and family slot) without putting it in hand
+    showTool(ty) {
+      setTool(ty);
+      setTool(null);
+    },
+    selectTile(t) {
+      setTool(null);
+      sel = t;
+      renderInsp();
+      hud(true);
     },
     S,
     get frames() {

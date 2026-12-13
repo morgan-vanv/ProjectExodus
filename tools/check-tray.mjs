@@ -34,6 +34,8 @@ export default async function (p) {
   console.log('all groups:', await cats());
   await p.keyboard.press('p');
   await p.waitForTimeout(200);
+  await p.evaluate(ty => window.__tidefall.showTool(ty), 'burner');
+  await p.waitForTimeout(150);
   await p.hover('.tool[data-t="burner"]');
   await p.waitForTimeout(200);
   await p.screenshot({ path: `tray-${tag}-2.png` });
