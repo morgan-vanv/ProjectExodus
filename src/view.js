@@ -7304,7 +7304,7 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!want || document.querySelector('.veil.show')) {
+    if (!want || document.querySelector('.veil.show') || !$('menu').hidden || drawer) {
       card.hidden = arrow.hidden = true;
       return;
     }
