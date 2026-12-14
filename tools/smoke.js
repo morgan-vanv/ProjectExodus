@@ -728,7 +728,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const v1 = (S.effect(st, 'greenhouse', gt, 1).val * S.outMult(st, 'greenhouse')) / S.outMult(st, 'camp');
   st.warm = 0;
   check(
-    g.out > 0.9 && Math.abs(v0 - 0.4 * S.BASE) < 1e-9 && Math.abs(v1 - v0) < 1e-9,
+    g.out > 0.9 && v0 >= 0.4 * S.BASE - 1e-9 && Math.abs(v1 - v0) < 1e-9, // what stands beside it may add to it; warming takes nothing away
     `greenhouse: steady food that warming does not touch (${g.status}, ${v0}, ${v1})`,
   );
   fill();
@@ -1992,7 +1992,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
   const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
-    inTray = tray.flatMap(tab => tab.rows.flatMap(r => r[1])).filter(x => x !== '~'),
+    inTray = tray.flatMap(tab => tab.rows.flatMap(r => r[1])),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -3513,6 +3513,62 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('land works checked');
 }
+// lowering ground, and filling in a pond
+{
+  const st = S.create(4);
+  S.settle(st);
+  for (const k of Object.keys(S.TECH)) st.tech[k] = true;
+  for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  const flat = st.list.find(
+      t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.herd && t.elev >= 3 && S.canWork(st, 'level', t).ok,
+    ),
+    low = st.list.find(t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && t.elev === 1);
+  check(S.LANDWORK.level.short === 'Lower' && !!flat, 'lower: the tool is called Lower, and open ground can be lowered');
+  if (flat) {
+    const was = flat.elev,
+      warm = st.warm;
+    S.work(st, 'level', flat);
+    check(
+      flat.elev === was - 1 && flat.terrain === 'meadow' && st.warm === warm,
+      'lower: open ground comes down a step and is otherwise as it was',
+    );
+    check(S.canWork(st, 'fill', flat).ok && S.work(st, 'fill', flat) && flat.elev === was, 'lower: and Raise puts it back');
+  }
+  if (low)
+    check(
+      /Low enough|sea would take/.test(S.canWork(st, 'level', low).why),
+      `lower: never to the level of the sea (${S.canWork(st, 'level', low).why})`,
+    );
+  // a pond with a channel led off it: filling the pond dries the channel, and leaves no spring
+  const at = st.list.find(
+    t =>
+      S.canWork(st, 'pond', t).ok &&
+      !t.river &&
+      !t.spring &&
+      S.nbrs(st, t).some(n => n && !n.river && n.elev <= t.elev && n.terrain === 'meadow' && !n.b && !n.feat),
+  );
+  S.work(st, 'pond', at);
+  const cut = S.nbrs(st, at).find(
+    n => n && S.canWork(st, 'channel', n).ok && !S.nbrs(st, n).some(m => m && m !== at && (m.river || m.terrain === 'lake')),
+  );
+  if (cut) S.work(st, 'channel', cut);
+  check(S.canWork(st, 'unriver', at).ok, `fill a pond: a pond can be filled in (${S.canWork(st, 'unriver', at).why})`);
+  const plan = S.fillPlan(st, at);
+  S.work(st, 'unriver', at);
+  check(at.terrain === 'barren' && !at.spring, 'fill a pond: it becomes bare ground, with no spring left under it');
+  if (cut)
+    check(plan.dry.includes(cut) && !cut.river && cut.terrain === 'barren', 'fill a pond: a channel that had its water from it runs dry');
+  // a river that ran into a pond ends in a pond one stretch back
+  const g = S.create(4);
+  S.settle(g);
+  for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+  for (const k of Object.keys(g.res)) g.res[k] = 5000;
+  const mid = g.list.find(t => t.river && !t.b && t.down >= 0 && g.list[t.down].river && g.list.some(u => u.river && u.down === t.i)),
+    up = g.list.find(u => u.river && u.down === mid.i);
+  S.work(g, 'pond', mid);
+  S.work(g, 'unriver', mid);
+  check(mid.terrain === 'barren' && up.terrain === 'lake', 'fill a pond: a river that ran into it ends in a pond of its own');
+}
 // the tray: six tabs, each a few named rows
 {
   const fs = require('fs'),
@@ -3524,18 +3580,19 @@ for (const id of Object.keys(S.EVENTS)) {
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
-    tray.every(x => x.rows.length <= 4 && x.rows.every(r => r[1].filter(k => k !== '~').length <= 9)),
+    tray.every(x => x.rows.length <= 4 && x.rows.every(r => r[1].length <= 9)),
     'tray: no tab has more than four rows, and no row more than nine things',
   );
   check(
     row('Ship', '').join() === 'cryo,pad' &&
       row('Resources', 'Stone and ore').includes('bore') &&
-      row('Resources', 'Food').join().endsWith('~,dock,boat,reef') &&
+      row('Resources', 'Food').join().endsWith('dock,boat,reef') &&
       row('Logistics', 'Power').includes('substation') &&
       row('Land', 'Ground').includes('pump') &&
       row('Land', 'Clean-up').includes('capture') &&
-      row('Land', 'Nature').join().endsWith('~,kelp'),
-    "tray: things are where a player would look, and the sea's things stand after the mark",
+      row('Land', 'Ground').join().startsWith('fill,level') &&
+      row('Land', 'Nature').includes('kelp'),
+    'tray: things are where a player would look, and Lower stands next to Raise',
   );
 }
 // one table of worth: a trading ship's prices and the score's points are the same numbers

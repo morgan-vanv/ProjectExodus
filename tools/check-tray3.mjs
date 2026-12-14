@@ -18,7 +18,6 @@ export default async function (p, expect) {
       on: (document.querySelector('.catb.on') || {}).dataset?.cat,
       rows: [...document.querySelectorAll('.tsec .tname')].map(x => x.textContent).join(),
       tools: [...document.querySelectorAll('.tool')].map(b => b.dataset.t),
-      sea: document.querySelectorAll('.tsea').length,
       h: Math.round(document.getElementById('tools').getBoundingClientRect().height),
       top: Math.round(document.getElementById('tools').getBoundingClientRect().top),
     }));
@@ -35,7 +34,7 @@ export default async function (p, expect) {
     open.rows === 'Food,Wood,Stone and ore,Fuel' && open.tools.length === 22,
     `pointing at a tab opens every row of it (${open.rows}; ${open.tools.length} things)`,
   );
-  expect(open.sea === 2 && open.on === 'Town', 'the sea is marked off in the rows that have both, and the tab in use has not changed');
+  expect(open.on === 'Town', 'and the tab in use has not changed');
   expect(open.top > 0 && open.h < 340, `the opened tab fits above the bar (${open.h} tall, top at ${open.top})`);
   await p.click('.tool[data-t="sawmill"]');
   await p.mouse.move(700, 150);

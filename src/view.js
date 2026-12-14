@@ -4537,8 +4537,8 @@
                   ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
                   : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
-              unriver: 'The river is blocked. What was below it has run dry.',
-              level: 'High ground is cut down for its stone.',
+              unriver: 'The water is filled in. What it fed has run dry.',
+              level: 'The ground comes down a step.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
               reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
@@ -5879,16 +5879,16 @@
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
-  // A row with no name is a tab's only row. '~' in a row marks where the things that go on the sea begin.
+  // A row with no name is a tab's only row.
   const TRAY = [
     {
       name: 'Resources',
       key: 'f',
       rows: [
-        ['Food', ['farm', 'pasture', 'mill', 'greenhouse', '~', 'dock', 'boat', 'reef']],
+        ['Food', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat', 'reef']],
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
         ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore']],
-        ['Fuel', ['kiln', 'still', 'well', 'refinery', '~', 'platform', 'rig']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'platform', 'rig']],
       ],
     },
     { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill']]] },
@@ -5897,7 +5897,7 @@
       name: 'Logistics',
       key: 'g',
       rows: [
-        ['Power', ['wheel', 'burner', 'dam', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation', '~', 'tidal']],
+        ['Power', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']],
         ['Storage', ['storehouse', 'hole']],
         ['Rail', ['rail', 'tunnel', 'station']],
       ],
@@ -5908,14 +5908,13 @@
       rows: [
         ['Ground', ['fill', 'level', 'levee', 'pump', 'reclaim']], // shaping the island
         ['Water', ['channel', 'pond', 'unriver', 'irrigate']],
-        ['Nature', ['plant', 'marsh', '~', 'kelp']], // healing it
+        ['Nature', ['plant', 'marsh', 'kelp']], // healing it
         ['Clean-up', ['treat', 'remediate', 'capture']],
       ],
     },
     { name: 'Ship', key: 'h', rows: [['', ['cryo', 'pad']]] },
   ];
-  const SEA_MARK = '~';
-  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1].filter(ty => ty !== SEA_MARK))])), // everything in each tab
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
     CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
     TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
@@ -5933,10 +5932,7 @@
   let peek = null, // the tab being pointed at
     pinned = false, // the tab in use is pinned open
     foldAt = 0;
-  const rowsOf = c =>
-    TAB[c].rows
-      .map(([name, list], i) => ({ name, i, list: list.filter(ty => ty === SEA_MARK || open(ty)) }))
-      .filter(r => r.list.some(ty => ty !== SEA_MARK));
+  const rowsOf = c => TAB[c].rows.map(([name, list], i) => ({ name, i, list: list.filter(open) })).filter(r => r.list.length);
   const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
   const small = () => document.body.classList.contains('phone');
   const trayState = () => [cat, peek, pinned, rowOf[cat], small()].join();
@@ -5967,18 +5963,12 @@
       at = rows.find(r => r.i === rowOf[shown]) || rows[0],
       whole = !small() && (peek || pinned) && rows.length > 1,
       button = ty => {
-        if (ty === SEA_MARK) return '<span class="tsea" title="These go on the sea">Sea</span>';
         const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
         const isNew = fresh && techOf(ty) === fresh;
         return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
       },
-      // a row's tools; the mark for the sea is dropped where nothing stands on one side of it
-      tools = r =>
-        r.list
-          .filter((ty, i, l) => ty !== SEA_MARK || (i > 0 && i < l.length - 1))
-          .map(button)
-          .join(''),
-      hasNew = r => !!fresh && r.list.some(ty => ty !== SEA_MARK && techOf(ty) === fresh);
+      tools = r => r.list.map(button).join(''),
+      hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
     $('tools').innerHTML =
       (whole
         ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
@@ -6050,7 +6040,7 @@
       peek = null;
       fresh = null;
       const at = rowsOf(c).find(r => r.i === rowOf[c]) || rowsOf(c)[0];
-      setTool(at.list.find(ty => ty !== SEA_MARK));
+      setTool(at.list[0]);
     } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
     hud();
     return true;
@@ -6457,7 +6447,7 @@
     if (key === lastHoverKey) return;
     clearLinks();
     lastHoverKey = key;
-    if (t && tool === 'unriver' && t.river) {
+    if (t && tool === 'unriver' && (t.river || t.terrain === 'lake')) {
       // what filling it would do, on the map: the ground that runs dry is tinted, the stretch that pools is ringed
       const plan = S.fillPlan(st, t),
         lay = (x, geo, mat) => {

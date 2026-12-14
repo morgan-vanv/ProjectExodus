@@ -1179,7 +1179,7 @@
       pre: ['smelting', 'masonry'],
       cost: { know: 100, stone: 40, steel: 10 },
       time: 16,
-      blurb: 'Move earth: sea walls, raised ground, and high ground cut down.',
+      blurb: 'Move earth: sea walls, and ground raised or lowered.',
     },
     waterworks: {
       name: 'Waterworks',
@@ -1234,7 +1234,7 @@
       pre: ['substations'],
       cost: { know: 300, elec: 30 },
       time: 26,
-      gives: [['Peak cutting', 'peaks can be cut down, not only hills']],
+      gives: [['Peak cutting', 'peaks can be lowered, not only hills']],
       blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.',
     },
     offshore: {
@@ -2900,7 +2900,7 @@
   }
 
   // ---------- island ----------
-  const COAST_RUN = 3; // a river that has reached the coast is in the sea within this many tiles
+  const COAST_RUN = 2; // a river that has reached the coast is in the sea within this many tiles
   const START_VEINS = { within: 6 }; // a start's own veins (its map's `startVeins`) lie within this many tiles
   // every tile of the land a tile stands on: what can be walked to without crossing the sea
   function islandOf(st, from) {
@@ -4622,13 +4622,13 @@
         'Fill a grown marsh with stone and soil. It gives up its fishing and its cooling at once, settles for five minutes, and becomes open ground you can build on.',
     },
     unriver: {
-      name: 'Fill a river',
-      short: 'Fill river',
+      name: 'Fill in water',
+      short: 'Fill water',
       tech: 'waterworks',
       kind: 'engineering',
       cost: { stone: 120, timber: 60 },
       blurb:
-        'Fill in a stretch of river, natural or dug. The river is blocked there: the stretch above it ends in a pond, and everything below that had its water through it runs dry and becomes bare ground. Fill the source and the whole river goes, though the spring stays under the fill.',
+        'Fill in a stretch of river, natural or dug, or a pond. The water is blocked there: a stretch that ran into it ends in a pond, and everything below that had its water through it runs dry and becomes bare ground. Fill the source of a river and the whole river goes, though the spring stays under the fill.',
     },
     rail: {
       name: 'Lay track',
@@ -4726,13 +4726,13 @@
         'Turns an empty tile of open ground into still fresh water: for the farms, homes and reactors beside it, and for irrigating within three tiles. Nothing can be built on it.',
     },
     level: {
-      name: 'Cut down',
-      short: 'Cut down',
+      name: 'Lower ground',
+      short: 'Lower',
       tech: 'earthworks',
       kind: 'engineering',
       cost: { fuel: 30, steel: 20 },
       blurb:
-        'Cuts high ground down a step, for its stone. A hill becomes bare, dry ground (80 stone), and loses whatever ore was in it; irrigate it to grow on it. With Automation, a peak becomes a hill you can build on (120 stone). The world warms a little.',
+        'Takes an empty tile down a step, as far as height 1 and never under the sea. A hill comes down to bare, dry ground (80 stone) and loses whatever ore was in it; irrigate it to grow on it. With Automation, a peak becomes a hill you can build on (120 stone). Cutting into a hill or a peak warms the world a little.',
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
@@ -4794,8 +4794,8 @@
       return short ? no(short) : { ok: true };
     }
     if (id === 'unriver') {
-      if (!t || !t.river || t.flooded || t.terrain === 'lake') return no('Needs a stretch of river');
-      if (t.b) return no('Remove what stands in the river first');
+      if (!t || t.flooded || !(t.river || t.terrain === 'lake')) return no('Needs a stretch of river or a pond');
+      if (t.b) return no('Remove what stands in the water first');
       const drowned = fillPlan(st, t).ponds.find(u => u.b);
       if (drowned) return no(`The stretch above would pool: remove the ${DEFS[drowned.b.type].name.toLowerCase()} on it first`);
       const short = missing(st, cost);
@@ -4889,10 +4889,16 @@
       if (t.b) return no(t.river ? 'Remove what stands in the river first' : 'Needs empty open ground');
       if (kf || t.levee || t.rail || !(open || t.river)) return no('Needs empty open ground'); // a stretch of river will do, whatever ground it crosses: the river then runs through the pond
     } else if (id === 'level') {
-      if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
-      if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);
+      const high = t.terrain === 'peak' || t.terrain === 'hill';
+      if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Lowering a peak needs research: ${TECH[CUT_PEAK].name}`);
       if (t.b) return no(t.terrain === 'peak' ? 'Remove the bore first' : 'Remove the site first');
       if (t.river || t.rail) return no('Something runs across it');
+      if (!high) {
+        // open ground comes down a step, the other way from Raise ground: never to the sea's level
+        if (t.terrain === 'marsh' || t.terrain === 'lake' || t.levee || kf) return no('Needs empty open ground');
+        if (t.elev <= 1) return no('Low enough already');
+        if (t.elev - 1 <= st.sea + 0.05) return no('The sea would take it');
+      }
       if (t.feat === 'helium') return no('This peak is hollow and hisses when struck. It cannot be levelled');
       if (t.feat === 'uranium') return no('There is something under this peak worth more than the stone');
     }
@@ -4920,7 +4926,7 @@
       t.settle = 0;
     } else if (id === 'unriver') {
       const plan = fillPlan(st, t),
-        head = !st.list.some(u => u.river && u.down === t.i) && !(t.from >= 0); // nothing ran into it: it was the source
+        head = t.river && !st.list.some(u => u.river && u.down === t.i) && !(t.from >= 0); // a stretch nothing ran into: it was the source
       for (const u of st.list) if (u.river && (u.down === t.i || plan.dry.some(d => d.i === u.down))) u.down = -1;
       for (const d of plan.dry) {
         d.river = false;
@@ -4995,6 +5001,8 @@
         t.ore = 400;
         gain(st, 'stone', CUT.peak);
         st.warm = Math.min(100, st.warm + 0.5);
+      } else if (t.terrain !== 'hill') {
+        t.elev -= 1; // open ground: a step lower, and otherwise as it was
       } else {
         // a hill comes down to bare, dry ground: its ore goes with it, and it wants water before anything will grow
         t.terrain = 'barren';
