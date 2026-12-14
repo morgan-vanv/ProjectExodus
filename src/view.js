@@ -6866,6 +6866,7 @@
   // ---------- colony drawer: priorities, keep-back, ledger ----------
   // The colony drawer: who works where, and what is in the stores. Bars and pips first; exact figures on hover.
   function renderColony() {
+    placeColony();
     const el = $('colony');
     const types = S.FILL_ORDER.filter(ty => S.count(st, ty));
     const known = S.RKEYS.filter(r => S.resKnown(st, r));
@@ -6946,8 +6947,20 @@
     $('hud').classList.toggle('drawer', drawer);
     $('colonyBtn').classList.toggle('on', drawer);
     sigCol = '';
-    if (drawer) renderColony();
+    if (drawer) {
+      placeColony();
+      renderColony();
+    }
   }
+  // the drawer hangs below the research button, never over it, at any interface size
+  function placeColony() {
+    const el = $('colony');
+    if (el.hidden || !el.offsetParent) return;
+    // the drawer is scaled with the interface, so its top is in unscaled pixels
+    const top = ($('techBtn').getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (UI || 1) + 8;
+    if (Math.abs(parseFloat(el.style.top || 0) - top) > 0.5) el.style.top = `${Math.round(top)}px`;
+  }
+  addEventListener('resize', placeColony);
   $('colonyBtn').onclick = () => toggleColony();
 
   // ---------- inspector ----------
@@ -8235,6 +8248,7 @@
     UI = Math.max(Math.min(0.75, least), Math.round(UI * 20) / 20);
     document.documentElement.style.setProperty('--ui', UI);
     $('sizeBtn').textContent = `Interface size: ${SIZES[sizeAt][0]}`;
+    if (typeof placeColony === 'function') placeColony();
   }
   function syncGfx() {
     const g = GFX[gfxAt];
