@@ -3402,12 +3402,12 @@ for (const id of Object.keys(S.EVENTS)) {
     },
     d = S.hexDist;
   fill();
-  // cut down: a hill becomes bare ground and gives stone; a peak needs Automation
+  // cut down: a hill becomes bare ground and gives stone; a peak needs Deep survey
   const hill = st.list.find(x => x.terrain === 'hill' && !x.b && !x.river && !x.flooded),
     peak = st.list.find(x => x.terrain === 'peak' && !x.feat);
   check(
-    S.canWork(st, 'level', hill).ok && !S.canWork(st, 'level', peak).ok && /Automation/.test(S.canWork(st, 'level', peak).why),
-    `cut down: hills from Earthworks, peaks only with Automation (${S.canWork(st, 'level', peak).why})`,
+    S.canWork(st, 'level', hill).ok && !S.canWork(st, 'level', peak).ok && /Deep survey/.test(S.canWork(st, 'level', peak).why),
+    `cut down: hills from Earthworks, peaks only with Deep survey (${S.canWork(st, 'level', peak).why})`,
   );
   hill.ore = 300;
   st.res.stone = 0;
@@ -3429,11 +3429,11 @@ for (const id of Object.keys(S.EVENTS)) {
           1,
     'cut down: it is not meadow yet',
   );
-  st.tech.automation = true;
+  st.tech[S.CUT_PEAK] = true;
   fill();
   st.res.stone = 0;
   S.work(st, 'level', peak);
-  check(peak.terrain === 'hill' && st.res.stone === S.CUT.peak, 'cut down: with Automation a peak becomes a hill');
+  check(peak.terrain === 'hill' && st.res.stone === S.CUT.peak, 'cut down: with Deep survey a peak becomes a hill');
   fill();
   // irrigate: bare ground within three tiles of real water becomes meadow
   const dryFar = st.list.find(
@@ -3507,8 +3507,8 @@ for (const id of Object.keys(S.EVENTS)) {
       S.CUT.hill === 80 &&
       /120 stone/.test(S.LANDWORK.level.blurb) &&
       S.CUT.peak === 120 &&
-      /Automation/.test(S.LANDWORK.level.blurb) &&
-      S.CUT_PEAK === 'automation',
+      S.LANDWORK.level.blurb.includes(S.TECH[S.CUT_PEAK].name) &&
+      S.CUT_PEAK === 'survey',
     'words: the land works state their reach, their stone and their research',
   );
   console.log('land works checked');

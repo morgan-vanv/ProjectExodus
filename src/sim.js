@@ -1234,7 +1234,6 @@
       pre: ['substations'],
       cost: { know: 300, elec: 30 },
       time: 26,
-      gives: [['Peak cutting', 'peaks can be lowered, not only hills']],
       blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.',
     },
     offshore: {
@@ -1266,8 +1265,11 @@
       pre: ['substations'],
       cost: { know: 180, elec: 10 },
       time: 20,
-      gives: [['Helium', 'shown under the peaks']],
-      blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it.',
+      gives: [
+        ['Helium', 'shown under the peaks'],
+        ['Peak cutting', 'peaks can be lowered, not only hills'],
+      ],
+      blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills.',
     },
     lifesupport: {
       name: 'Life support',
@@ -3437,7 +3439,7 @@
     return nbrs(st, t).some(n => fresh(n) && !n.flooded);
   }
   const WATER_REACH = 3, // how far from real water ground can be irrigated
-    CUT_PEAK = 'automation', // the project that lets a peak be cut down, not only a hill
+    CUT_PEAK = 'survey', // the project that lets a peak be lowered, not only a hill: the one that brings the deep bore
     CUT = { peak: 120, hill: 80 }; // the stone each gives
   const waterWithin = (st, t, r) =>
     st.list.some(n => n !== t && (n.river || n.terrain === 'lake') && !n.flooded && n.terrain !== 'sea' && hexDist(n, t) <= r);
@@ -4732,7 +4734,7 @@
       kind: 'engineering',
       cost: { fuel: 30, steel: 20 },
       blurb:
-        'Takes an empty tile down a step, as far as height 1 and never under the sea. A hill comes down to bare, dry ground (80 stone) and loses whatever ore was in it; irrigate it to grow on it. With Automation, a peak becomes a hill you can build on (120 stone). Cutting into a hill or a peak warms the world a little.',
+        'Takes an empty tile down a step, as far as height 1 and never under the sea. A hill comes down to bare, dry ground (80 stone) and loses whatever ore was in it; irrigate it to grow on it. With Deep survey, a peak becomes a hill you can build on (120 stone). Cutting into a hill or a peak warms the world a little.',
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.

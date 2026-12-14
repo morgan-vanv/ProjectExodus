@@ -5888,10 +5888,10 @@
         ['Food', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat', 'reef']],
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
         ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore']],
-        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'platform', 'rig']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig']],
       ],
     },
-    { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill']]] },
+    { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill', 'platform']]] },
     { name: 'Town', key: 't', rows: [['', ['habitat', 'pub', 'lab']]] },
     {
       name: 'Logistics',

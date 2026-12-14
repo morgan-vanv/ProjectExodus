@@ -31,7 +31,7 @@ export default async function (p, expect) {
   await p.waitForTimeout(250);
   const open = await see();
   expect(
-    open.rows === 'Food,Wood,Stone and ore,Fuel' && open.tools.length === 22,
+    open.rows === 'Food,Wood,Stone and ore,Fuel' && open.tools.length === 21,
     `pointing at a tab opens every row of it (${open.rows}; ${open.tools.length} things)`,
   );
   expect(open.on === 'Town', 'and the tab in use has not changed');
