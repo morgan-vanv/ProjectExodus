@@ -403,6 +403,7 @@
       return g;
     })(),
     cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+    disc: new THREE.CylinderGeometry(1, 1, 1, 32), // round enough for the edge of still water
     rock: new THREE.DodecahedronGeometry(1, 0),
     dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
     puff: new THREE.IcosahedronGeometry(1, 0),
@@ -925,6 +926,13 @@
   // A spring's pool: how wide, how far back from the middle of the tile it sits, where its mouth is, and its bank
   // (from the grass outside to the water's edge).
   const POND = { r: 0.72, neck: 0.78 }; // how wide a pond is, and how wide the neck between two that lie together
+  // Is a pond's water joined to the water on the tile beside it? To a river that runs into it or was dug off it, always;
+  // and to any river or pond beside it that lies level with it, so that water put down next to water is one water.
+  function joined(pond, n) {
+    if (!n || n.flooded || !(n.river || n.terrain === 'lake')) return false;
+    if (n.river && (n.down === pond.i || n.from === pond.i || pond.from === n.i)) return true;
+    return Math.abs(topY(n) - topY(pond)) < 0.12;
+  }
   const SPRING = {
     r: 0.36,
     back: 0.14,
@@ -936,6 +944,8 @@
       [0, 0.012],
     ],
   };
+  const CONFLUENCE = 0.2, // how much wider than the river the pool where two streams meet is
+    RIVER_BRIM = 0.088; // the height of a river's banks: a pool at a meeting of streams is full to here
   const RIVER_WATER = [
     [-RIVER_W / 2, 0.04],
     [RIVER_W / 2, 0.04],
@@ -1553,7 +1563,7 @@
         // a broad neck where another pond lies beside it, so ponds in a row are one water with one bank.
         const R = POND.r,
           joins = S.nbrs(st, t)
-            .filter(n => n && !n.flooded && ((n.river && (n.down === t.i || n.from === t.i || t.from === n.i)) || n.terrain === 'lake'))
+            .filter(n => joined(t, n))
             .map(n => {
               const dx = n.x - t.x,
                 dz = n.z - t.z,
@@ -1587,9 +1597,9 @@
             arc = [];
           }
         }
-        loose('cyl', RIVER_BED, R * 1.04, 0.01, R * 1.04, 0, 0.012, 0);
+        loose('disc', RIVER_BED, R * 1.04, 0.01, R * 1.04, 0, 0.012, 0);
         wm.map = waterOf('pond');
-        t.v.fresh.mesh = loose('cyl', wm, R * 1.04, 0.004, R * 1.04, 0, 0.045, 0);
+        t.v.fresh.mesh = loose('disc', wm, R * 1.04, 0.004, R * 1.04, 0, 0.045, 0);
         t.v.fresh.mesh.renderOrder = 1;
         // each opening: banks either side of a channel from inside the rim to the edge of the tile, and the pond's water in it
         for (const j of joins) {
@@ -1684,7 +1694,9 @@
           ring = S.nbrs(st, t),
           to = t.down >= 0 ? st.list[t.down] : null,
           ins = ring.filter(n => fresh(n) && n !== to && (n.down === t.i || t.from === n.i)),
-          offs = ring.filter(n => fresh(n) && n.river && n.from === t.i && n !== to && !ins.includes(n)),
+          offs = ring.filter(
+            n => fresh(n) && n !== to && !ins.includes(n) && ((n.river && n.from === t.i) || (n.terrain === 'lake' && joined(n, t))),
+          ), // stretches dug off it, and ponds beside it
           out = to ? edge(to) : null,
           // where the stream leaves from when nothing leads it on: a short reach past the middle, the way it was going
           end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 };
@@ -1701,14 +1713,33 @@
         // every other stream in joins the main one a little way down it, coming alongside before it meets it
         const join = main ? main[Math.round(PATH_STEPS * 0.6)] : MID,
           before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID;
+        // Where two streams meet their banks would cross: a round pool stands there, brim-full to the top of the banks, so
+        // the water of one runs into the water of the other and no bank lies across either.
+        const pool = (at, r = RIVER_W / 2 + CONFLUENCE) => {
+          loose('disc', 0x5d5140, r, RIVER_BRIM, r, at.x, RIVER_BRIM / 2, at.z);
+          const m = wm.clone();
+          m.map = waterOf('pond');
+          t.v.fresh.m.push(m);
+          loose('disc', m, r - 0.03, 0.004, r - 0.03, at.x, RIVER_BRIM + 0.003, at.z).renderOrder = 1;
+        };
         for (const n of ins.slice(1)) {
           const e = edge(n);
           stretch(pathCurve(e, { x: e.x * 0.35, z: e.z * 0.35 }, before, join));
         }
-        // a stretch dug off this tile leaves the main stream near the middle
-        for (const n of offs) {
+        if (ins.length > 1) pool(join);
+        // a stretch dug off this tile is reached by a branch that leaves the main stream near the middle
+        const fork = main ? main[Math.round(PATH_STEPS * 0.4)] : MID,
+          dug = offs.filter(n => n.river);
+        for (const n of dug) {
           const e = edge(n);
-          stretch(pathCurve(main ? main[Math.round(PATH_STEPS * 0.4)] : MID, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e));
+          stretch(pathCurve(fork, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e));
+        }
+        if (dug.length) pool(fork);
+        // a pond that lies level beside the river: the river widens into a pool on that side, out to the edge where the
+        // pond's own mouth meets it
+        for (const n of offs.filter(n => n.terrain === 'lake')) {
+          const e = edge(n);
+          pool({ x: e.x * 0.5, z: e.z * 0.5 }, Math.hypot(e.x, e.z) * 0.53);
         }
         if (to) {
           const { ux, uz } = out;
