@@ -6614,13 +6614,13 @@
       /\bshoals?\b/i,
       'A school of fish at sea. A dock on the shore beside it, or a boat on it, lands steady food. Fished too hard, it thins out.',
     ],
-    [
-      'herd',
-      /\bherds?\b/i,
-      'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts. Hunted, it is food at once, and gone.',
-    ],
+    ['herd', /\bherds?\b/i, 'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts.'],
     ['coal', /\bcoal seams?\b|\bseams?\b/i, 'Coal under the ground. A mine on it digs fuel until the seam runs out.'],
-    ['vein', /\bore veins?\b|\bveins?\b/i, 'Ore in a hill. A mine on it digs ore, which a smelter makes into steel.'],
+    [
+      'vein',
+      /\bore veins?\b|\bveins?\b/i,
+      'Ore under the ground. A mine on it digs ore for as long as it stands, and a smelter makes the ore into steel.',
+    ],
     [
       'oil',
       /\boil seeps?\b|\bcrude\b/i,
@@ -6634,7 +6634,7 @@
       'Trees. They cool the world and soak up pollution. A foresters camp beside them takes timber as they grow back; felled, a tile gives a lot of timber at once.',
     ],
     ['sapling', /\bsaplings?\b/i, 'Young trees, planted. They take a long time to grow into forest, and cool the world little until then.'],
-    ['meadow', /\bmeadows?\b/i, 'Open grass. Farms, pastures, plantations and groves need it. Polluted, it withers to bare ground.'],
+    ['meadow', /\bmeadows?\b/i, 'Open grass. Farms, pastures and plantations need it. Polluted for long, it withers to bare ground.'],
     [
       'marsh',
       /\bmarsh(es)?\b/i,
@@ -7516,31 +7516,29 @@
   })();
   function coachDone() {
     coachSeen = true;
-    $('coach').hidden = $('coachArrow').hidden = true;
+    coachShow(false);
     try {
       if (store) store.setItem(COACH_KEY, '1');
     } catch (err) {
       /* it may show once more */
     }
   }
+  // the note, and a slow pulse on the button it is about
+  const coachShow = on => {
+    $('coach').hidden = !on;
+    $('techBtn').classList.toggle('coached', on);
+  };
   function coach(want) {
-    const card = $('coach'),
-      arrow = $('coachArrow');
+    const card = $('coach');
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!want || document.querySelector('.veil.show') || !$('menu').hidden || drawer) {
-      card.hidden = arrow.hidden = true;
-      return;
-    }
+    if (!want || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
-    card.hidden = arrow.hidden = false;
-    const aw = arrow.offsetWidth;
-    arrow.style.left = `${Math.round(r.left + r.width / 2 - aw / 2)}px`;
-    arrow.style.top = `${Math.round(r.bottom + 6)}px`;
-    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left + r.width / 2 - card.offsetWidth + 40)))}px`;
-    card.style.top = `${Math.round(r.bottom + 6 + arrow.offsetHeight + 18)}px`;
+    coachShow(true);
+    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.right - card.offsetWidth)))}px`;
+    card.style.top = `${Math.round(r.bottom + 14)}px`;
   }
   $('coachGo').onclick = () => {
     coachDone();

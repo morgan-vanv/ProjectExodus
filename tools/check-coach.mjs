@@ -1,4 +1,4 @@
-// Browser check: the first time research is possible, an arrow points at the research button with a short note.
+// Browser check: the first time research is possible, the research button pulses and a short note sits under it.
 // Opening research puts it away for good; it never comes back, not even after a reload.
 export default async function (p, expect) {
   await p.click('#beginBtn');
@@ -6,27 +6,30 @@ export default async function (p, expect) {
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
   await p.waitForTimeout(600);
-  const shown = () => p.evaluate(() => !document.getElementById('coach').hidden && !document.getElementById('coachArrow').hidden);
-  expect(!(await shown()), 'no arrow before anything can be researched');
+  const shown = () =>
+    p.evaluate(() => !document.getElementById('coach').hidden && document.getElementById('techBtn').classList.contains('coached'));
+  expect(!(await shown()), 'no note before anything can be researched');
   await p.evaluate(() => {
     const { st } = window.__tidefall;
     st.res.know = 120;
   });
   await p.waitForTimeout(1200);
-  expect(await shown(), 'the arrow and its note appear once research is possible');
+  expect(await shown(), 'the pulse and the note appear once research is possible');
   const place = await p.evaluate(() => {
     const b = document.getElementById('techBtn').getBoundingClientRect(),
-      a = document.getElementById('coachArrow').getBoundingClientRect();
-    return { dx: Math.round(a.left + a.width / 2 - (b.left + b.width / 2)), dy: Math.round(a.top - b.bottom) };
+      a = document.getElementById('coach').getBoundingClientRect();
+    return { dx: Math.round(a.right - b.right), dy: Math.round(a.top - b.bottom), on: a.left >= 0 && a.right <= innerWidth };
   });
-  expect(Math.abs(place.dx) < 4 && place.dy >= 0 && place.dy < 30, `the arrow sits under the button (${JSON.stringify(place)})`);
-  await p.screenshot({ path: 'coach-1.png' });
+  expect(
+    place.on && Math.abs(place.dx) < 12 && place.dy >= 0 && place.dy < 30,
+    `the note sits under the button (${JSON.stringify(place)})`,
+  );
   await p.click('#coachGo');
   await p.waitForTimeout(400);
   expect(await p.evaluate(() => document.getElementById('techVeil').classList.contains('show')), 'its button opens research');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(800);
-  expect(!(await shown()), 'once research has been opened the arrow is gone');
+  expect(!(await shown()), 'once research has been opened the note is gone');
   await p.reload();
   await p.waitForTimeout(2000);
   const begin = await p.$('#beginBtn');
