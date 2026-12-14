@@ -11,7 +11,7 @@ export default async function (p, expect) {
     const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 3000;
     };
-    for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'sawmills', 'electronics']) st.tech[id] = true;
+    for (const id of ['mining', 'smelting', 'charcoal', 'steam', 'masonry', 'carpentry', 'electronics']) st.tech[id] = true;
     st.pop = 60;
     fill();
     const put = (ty, pick) => {

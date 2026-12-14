@@ -6052,9 +6052,10 @@
   const pm = v => Math.round(v * 60);
   const GIST = {
     habitat: () =>
-      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes.',
-    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil wears out unless it rests.',
-    pasture: () => 'Keeps a herd for steady food. It must stand on a herd, and lasts as long as the herd does.',
+      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes; best by the sea, where the water comes first.',
+    farm: () =>
+      'Steady food from open ground. Best by a river (a pond gives half as much, the sea nothing). Its soil wears out unless a pasture stands beside it.',
+    pasture: () => 'Keeps a herd: more food than a farm, and the farms beside it never wear out their soil. It must stand on a herd.',
     dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
     mill: () =>
@@ -6071,8 +6072,10 @@
     tunnel: () => 'Track through a peak, where ordinary track cannot go. It carries on from track.',
     station: () =>
       `The heart of a town. Habitats in range hold ×${S.STN.rooms[0]} and share a pub; people who can walk to it ride the track to work.`,
-    camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
-    sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
+    camp: () =>
+      'Steady timber from the forest beside it: put it where three or more forest tiles touch it. Worked without rest, the forest thins and gives less.',
+    sawmill: () =>
+      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew; cuts nothing itself.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
     mine: () =>
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
@@ -6716,7 +6719,11 @@
       /\bshoals?\b/i,
       'A school of fish at sea. A dock on the shore beside it, or a boat on it, lands steady food. Fished too hard, it thins out.',
     ],
-    ['herd', /\bherds?\b/i, 'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts.'],
+    [
+      'herd',
+      /\bherds?\b/i,
+      'Wild animals grazing a tile. A pasture on it gives more food than a farm for as long as the herd lasts, and keeps the soil of the farms beside it.',
+    ],
     ['coal', /\bcoal seams?\b|\bseams?\b/i, 'Coal under the ground. A mine on it digs fuel until the seam runs out.'],
     [
       'vein',
@@ -6742,7 +6749,11 @@
       /\bmarsh(es)?\b/i,
       'Reeds on the shore. Grown, it holds the sea back, cools the world, and helps docks and boats beside it. Nothing can be built on it.',
     ],
-    ['soil', /\bsoil\b/i, "How rich a farm's ground is. Farming wears it out; left to rest, it comes back."],
+    [
+      'soil',
+      /\bsoil\b/i,
+      "How rich a farm's ground is. Farming wears it out unless a pasture stands beside the farm; fresh water beside it brings it back.",
+    ],
     [
       'pollution',
       /\bpollut\w*\b|\bfoul\w*\b/i,
