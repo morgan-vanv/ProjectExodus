@@ -33,4 +33,13 @@ export default async function (p, expect) {
   if (begin && (await begin.isVisible())) await begin.click();
   await p.waitForTimeout(1200);
   expect(!(await shown()), 'and it does not come back after a reload');
+  // dev mode can bring it back on demand
+  await p.keyboard.type('uganda');
+  await p.waitForTimeout(300);
+  await p.click('[data-dev="coach"]');
+  await p.waitForTimeout(600);
+  expect(await shown(), 'dev: the research arrow can be shown again from the dev panel');
+  await p.click('#coachX');
+  await p.waitForTimeout(400);
+  expect(!(await shown()), 'dev: and put away again');
 }
