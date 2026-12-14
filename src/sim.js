@@ -4887,7 +4887,7 @@
       if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river or a pond within ${WATER_REACH} tiles`);
     } else if (id === 'pond') {
       if (t.b) return no(t.river ? 'Remove what stands in the river first' : 'Needs empty open ground');
-      if (kf || t.levee || t.rail || !open) return no('Needs empty open ground'); // a stretch of river will do: the river then runs through the pond
+      if (kf || t.levee || t.rail || !(open || t.river)) return no('Needs empty open ground'); // a stretch of river will do, whatever ground it crosses: the river then runs through the pond
     } else if (id === 'level') {
       if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
       if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);

@@ -2344,6 +2344,10 @@ for (const id of Object.keys(S.EVENTS)) {
       S.settle(g3);
       for (const k of Object.keys(S.TECH)) g3.tech[k] = true;
       for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      check(
+        g3.list.filter(t => t.river && !t.flooded && !t.b && !t.feat).every(t => S.canWork(g3, 'pond', t).ok),
+        'pond in a river: any open stretch will do, whatever ground it crosses',
+      );
       const r3 = g3.list.filter(t => t.river),
         c3 = [];
       for (let c = r3.find(t => !r3.some(u => u.down === t.i)); c && c.river; c = g3.list[c.down]) c3.push(c);
