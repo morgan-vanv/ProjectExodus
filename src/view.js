@@ -8498,8 +8498,20 @@
       return false;
     }
   })();
+  let coachForce = false; // dev mode asked for it: shown whether or not research is possible
+  function coachReplay() {
+    coachSeen = false;
+    coachForce = true;
+    try {
+      if (store) store.removeItem(COACH_KEY);
+    } catch (err) {
+      /* shown this once anyway */
+    }
+    coach(true);
+  }
   function coachDone() {
     coachSeen = true;
+    coachForce = false;
     coachShow(false);
     try {
       if (store) store.setItem(COACH_KEY, '1');
@@ -8517,7 +8529,7 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!want || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
@@ -10109,6 +10121,10 @@
     else if (a === 'export') devExport(b.dataset.id);
     else if (a === 'del') devDelete(b.dataset.id);
     else if (a === 'import') $('devFile').click();
+    else if (a === 'coach') {
+      coachReplay();
+      devNote('The research arrow is showing, as on a first run.');
+    }
     hud(true);
     renderInsp();
   });
