@@ -119,7 +119,7 @@
       cost: { timber: 40 },
       jobs: 2,
       out: 'food',
-      on: ['meadow', 'barren', 'forest'],
+      on: ['meadow', 'forest'],
       blurb: 'Feeds the colony. Wants fresh water, a pasture and other farms beside it, or its soil wears out.',
     },
     pasture: {
@@ -127,7 +127,7 @@
       cost: { timber: 30 },
       jobs: 1,
       out: 'food',
-      on: ['meadow', 'barren'],
+      on: ['meadow'],
       blurb: 'Goes on a herd. Milk and wool for as long as you keep them.',
     },
     dock: {
@@ -272,22 +272,23 @@
       jobs: 2,
       out: 'timber',
       cool: 0,
-      on: ['meadow', 'barren'],
+      on: ['meadow'],
       tech: 'forestry',
       blurb:
-        'Rows of trees grown for the saw, beside a foresters camp or a sawmill. Timber of its own without touching the forest. It is a crop, not a forest: it does not cool the world.',
+        'A timber farm on open meadow: rows of trees grown for the saw, within reach of a river or a pond. Timber without touching the forest, and more for every plantation beside it. It is a crop, not a forest: it does not cool the world, and it dies with its soil.',
     },
     grove: {
       name: 'Engineered grove',
       short: 'Grove',
       cost: { timber: 80, elec: 40 },
       jobs: 2,
+      need: 4,
       out: 'timber',
       cool: 0.0018,
-      on: ['meadow', 'barren'],
+      on: LAND,
       tech: 'biotech',
       blurb:
-        "Trees bred to grow fast and drink carbon. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest.",
+        "A greenhouse for trees, bred to grow fast and drink carbon. It goes on any ground, even bare or scarred, and pollution outside does not reach it, but it needs power. Three times a plantation's timber, and each level cools the world nearly twice as much as a tile of old forest. A lab beside it tunes the growth.",
     },
     pub: {
       name: 'Pub',
@@ -867,9 +868,8 @@
     ['camp', 'sawmill', 100, 'a working sawmill'],
     ['plantation', 'sawmill', 100, 'a working sawmill'],
     ['grove', 'sawmill', 100, 'a working sawmill'],
-    ['plantation', 'camp', 25, 'cutters next door'],
     ['plantation', 'plantation', 25, 'rows together'],
-    ['grove', 'grove', 25, 'groves together'],
+    ['grove', 'lab', 25, 'a lab tuning the growth'],
     ['mine', 'smelter', 33, 'a smelter at the pithead', 'ore straight from the mine'],
     ['mine', 'arc', 33, 'a furnace at the pithead', 'ore straight from the mine'],
     ['factory', 'smelter', 33, 'steel from next door', 'a works to take the steel'],
@@ -2890,7 +2890,9 @@
   // A working black hole takes the limit off every stock. The figure is finite so that sums with it stay sums.
   const UNLIMITED = 1e12;
   const holeOn = st => st.bld.some(b => b.type === 'hole' && b.tile && !b.tile.flooded && !b.down && b.out > 0.5);
-  const capOf = (st, r) => (r !== 'know' && holeOn(st) ? UNLIMITED : capUnder(st, r));
+  // dev mode's big stores hold at least ten thousand of everything
+  const DEV_STORE = 1e4;
+  const capOf = (st, r) => (r !== 'know' && holeOn(st) ? UNLIMITED : Math.max(capUnder(st, r), st.dev && st.dev.big ? DEV_STORE : 0));
   const capUnder = (st, r) =>
     RES[r].cap +
     (r === 'know' ? 0 : st.bld.reduce((a, b) => a + (b.type === 'storehouse' ? STORE_BY[tierOfStore(b) - 1] : 0), 0)) + // by the tier it is working at: a warehouse with no power holds what a storehouse does
@@ -2900,6 +2902,7 @@
   }
 
   // ---------- island ----------
+  const COAST_RUN = 3; // a river that has reached the coast is in the sea within this many tiles
   const START_VEINS = { within: 6 }; // a start's own veins (its map's `startVeins`) lie within this many tiles
   // every tile of the land a tile stands on: what can be walked to without crossing the sea
   function islandOf(st, from) {
@@ -3067,6 +3070,16 @@
         st.tiles.set(key(q, r), t);
         st.list.push(t);
       }
+    {
+      // how deep the sea lies: deep all round the edge of the board, shallow by the shore, and the odd hole between
+      for (const t of st.list) {
+        if (t.terrain !== 'sea') continue;
+        const h = Math.sin(t.q * 127.1 + t.r * 311.7 + (seed % 9973) * 74.7) * 43758.5453,
+          r = h - Math.floor(h), // its own dice, so the sea bed does not change what the land draws
+          byShore = nbrs(st, t).some(n => n && n.terrain !== 'sea');
+        t.depth = t.ring >= R + SEA ? DEEP : !byShore && r < DEEP_HOLES ? DEEP : 1;
+      }
+    }
     const land = st.list.filter(t => t.terrain !== 'sea');
     const crown = land.slice().sort((a, b) => b.elev - a.elev)[0],
       px = crown.x,
@@ -3081,30 +3094,35 @@
     const owed = draw(LAND_OF.river);
     let course = [],
       budget = 6000;
-    const follow = (cur, path, seen) => {
+    // Two things keep a river a river: it never runs beside an earlier stretch of itself, and once it is at the coast it
+    // goes into the sea within COAST_RUN tiles. It may wind as long as it likes inland.
+    const follow = (cur, path, seen, coast) => {
       if (budget-- <= 0 || course.length >= owed) return;
       const ns = nbrs(st, cur).filter(n => n && !seen.has(n) && n.terrain !== 'peak'),
-        mouth = ns.find(n => n.terrain === 'sea');
+        mouth = ns.find(n => n.terrain === 'sea'),
+        run = mouth ? coast + 1 : 0; // how many tiles in a row it has now been beside the sea
       if (mouth && path.length + 1 > course.length) course = [...path, [cur, mouth]];
-      if (path.length + 1 >= 16) return;
+      if (run >= COAST_RUN || path.length + 1 >= 16) return;
+      const clear = n => nbrs(st, n).every(m => !m || m === cur || !seen.has(m)), // not beside the river's own earlier course
+        byCoast = n => nbrs(st, n).some(m => m && m.terrain === 'sea');
       const inland = ns
-        .filter(n => n.terrain !== 'sea' && n.elev <= cur.elev)
-        .map(n => [n, n.elev + rnd() * 0.7])
+        .filter(n => n.terrain !== 'sea' && n.elev <= cur.elev && clear(n))
+        .map(n => [n, n.elev + rnd() * 0.7 + (byCoast(n) ? 9 : 0)]) // ground away from the shore first
         .sort((a, b) => a[1] - b[1]);
       for (const [n] of inland) {
         seen.add(n);
-        follow(n, [...path, [cur, n]], seen);
+        follow(n, [...path, [cur, n]], seen, run);
         seen.delete(n);
       }
     };
     const heads = springs.slice(0, 3);
     while (heads.length && course.length < owed) {
       const from = heads.splice(Math.floor(rnd() * heads.length), 1)[0];
-      follow(from, [], new Set([from]));
+      follow(from, [], new Set([from]), 0);
     }
     if (!course.length) {
       const from = land.find(t => t.terrain === 'hill');
-      if (from) follow(from, [], new Set([from]));
+      if (from) follow(from, [], new Set([from]), 0);
     }
     for (const [t, down] of course) {
       t.river = true;
@@ -3287,6 +3305,16 @@
   const isWater = n => !n || n.flooded;
   const fresh = n => !!n && (n.river || n.terrain === 'lake');
   const groundLevel = t => (t.river || t.terrain === 'lake' ? t.elev - 0.4 : t.elev);
+  // The sea round the island is a shelf. Open sea is shallows or deep water: the ring at the edge of the board is always
+  // deep, the first step of the drop-off, and there is the odd deep hole nearer in. Reeds take only in shallows; deep
+  // water has its bed raised first, at BED_COST times the price of raising ground.
+  const DEEP = 2,
+    DEPTH_NAME = ['', 'Shallows', 'Deep water'],
+    BED_COST = [0, 1, 2],
+    DEEP_HOLES = 0.15; // the share of sea, neither by the shore nor at the edge, that is a deep hole
+  const depthOf = t => (t.terrain === 'sea' ? Math.min(DEEP, t.depth || 1) : 0); // an island made before the sea had depth is all shallows
+  // dry land to work out from: not sea, not under water, and not a marsh still taking hold
+  const firmShore = n => n && !n.flooded && n.terrain !== 'sea' && (n.terrain !== 'marsh' || grownMarsh(n));
   const MARSH_GROW = 120,
     SETTLE = 300; // a marsh takes two minutes to take hold; reclaimed, it settles for five before it will carry a building
   const grownMarsh = t => t.terrain === 'marsh' && (t.marsh || 0) >= MARSH_GROW && !t.settle;
@@ -3306,7 +3334,7 @@
   // recovers at the same pace once it is cleaner. Forest has its own road there: its stand thins (see tickLand).
   // Bare ground grows nothing; it can be watered or planted back unless it is scarred, which is for good.
   const WITHER = { at: 0.6, takes: { meadow: 180, marsh: 300 } };
-  const SOIL_SITES = ['farm', 'pasture', 'plantation', 'grove']; // the sites that grow something out of the ground
+  const SOIL_SITES = ['farm', 'pasture', 'plantation']; // the sites that grow something out of the open ground (a grove grows under glass)
   const withering = t => !t.flooded && WITHER.takes[t.terrain] && t.poll > WITHER.at;
   // seconds until it turns bare at this rate, or 0 if it is not on the way
   const witherIn = t => (withering(t) ? (1 - (t.wither || 0)) * WITHER.takes[t.terrain] : 0);
@@ -3859,8 +3887,11 @@
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : 0.067) * LEVELUP[level - 1];
-      if (type === 'grove') pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
-      dirt();
+      if (type === 'grove') {
+        pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
+        dirtied = true; // under glass: what is in the ground and the air outside does not reach it
+        if (tile.poll > 0.08) pips.push({ good: true, text: 'under glass: the pollution here does not touch it' });
+      } else dirt();
     } else if (type === 'pub') {
       val = 0;
       const P = pubT(level),
@@ -4199,6 +4230,10 @@
           text: kinds.map(k => `×${+k[0].toFixed(2)} ${k[1]}`).join(' × ') + ` = ×${+(mult * hubX * clubX).toFixed(2)}`,
         });
     }
+    if ((type === 'wheel' || type === 'dam') && !tile.river) {
+      val = 0; // the river it stood in has been drained
+      pips.push({ good: false, text: 'the river here has run dry: it stands still' });
+    }
     if (SOIL_SITES.includes(type) && tile.terrain === 'barren') {
       val = 0; // the ground under it has died
       pips.push({
@@ -4336,8 +4371,8 @@
       const short = missing(st, addCost(placeCost(st, type), cableCost(st, tile)));
       if (short) return { ok: false, why: short };
     }
-    if (type === 'plantation' && !nbrs(st, tile).some(n => n && n.b && !n.flooded && (n.b.type === 'camp' || n.b.type === 'sawmill')))
-      return { ok: false, why: 'Needs a foresters camp or a sawmill beside it' };
+    if (type === 'plantation' && !waterWithin(st, tile, WATER_REACH))
+      return { ok: false, why: `Needs a river or a pond within ${WATER_REACH} tiles` };
     if (type === 'umine') {
       if (kf !== 'uranium') return { ok: false, why: 'Needs a uranium seam' };
     }
@@ -4459,39 +4494,6 @@
     if (why) return { ok: false, why };
     return { ok: true };
   }
-  // A plantation grows into a grove in place, keeping its level and its crew. Pay what a grove costs, once for each level.
-  // A foresters camp does not grow: it works the wild forest, and a plantation is built beside it.
-  const GROWS = { plantation: 'grove' };
-  const growCost = (st, b) => scale(DEFS[GROWS[b.type]].cost, b.level);
-  function canGrow(st, tile) {
-    const b = tile && tile.b,
-      to = b && GROWS[b.type];
-    if (!to) return { ok: false, why: 'Only a plantation can grow into a grove' };
-    const name = DEFS[to].name.toLowerCase();
-    if (tile.flooded) return { ok: false, why: 'Under water' };
-    if (!has(st, DEFS[to].tech)) return { ok: false, why: `A ${name} needs research: ${TECH[DEFS[to].tech].name}` };
-    if (tile.terrain === 'barren')
-      return {
-        ok: false,
-        why: tile.scar ? 'Nothing will grow here again: the ground is scarred' : 'Nothing grows on bare ground. Water it first',
-      };
-    if (!DEFS[to].on.includes(tile.terrain)) return { ok: false, why: `A ${name} needs open meadow` };
-    const why = missing(st, growCost(st, b));
-    return why ? { ok: false, why } : { ok: true };
-  }
-  function grow(st, tile) {
-    if (!canGrow(st, tile).ok) return false;
-    const b = tile.b;
-    pay(st, growCost(st, b));
-    const was = jobsAt(b.type, b.level);
-    b.type = GROWS[b.type];
-    b.cap += jobsAt(b.type, b.level) - was;
-    b.status = 'ok';
-    st.netMemo = null;
-    st.events.push({ type: 'upgraded', b });
-    recompute(st);
-    return true;
-  }
   function devMode(st, on) {
     if (on) {
       st.dev = { free: true };
@@ -4610,7 +4612,7 @@
       kind: 'living',
       cost: { timber: 60 },
       blurb:
-        'On an open shore tile, or in the shallows beside land to push the shoreline out. Once it takes hold, docks and boats beside it land half as much again, it holds the sea back half a level, and it cools the world like half a forest. Nothing can be built on it.',
+        'On an open shore tile, or in shallows beside firm land to push the shoreline out: a new marsh must take hold before the next can go beyond it, and deeper water needs its bed raised first. Once it takes hold, docks and boats beside it land half as much again, it holds the sea back half a level, and it cools the world like half a forest. Nothing can be built on it.',
     },
     reclaim: {
       name: 'Fill a marsh',
@@ -4620,6 +4622,15 @@
       cost: { stone: 80, timber: 40 },
       blurb:
         'Fill a grown marsh with stone and soil. It gives up its fishing and its cooling at once, settles for five minutes, and becomes open ground you can build on.',
+    },
+    unriver: {
+      name: 'Fill a river',
+      short: 'Fill river',
+      tech: 'waterworks',
+      kind: 'engineering',
+      cost: { stone: 120, timber: 60 },
+      blurb:
+        'Fill in a stretch of river, natural or dug. The river is blocked there: the stretch above it ends in a pond, and everything below that had its water through it runs dry and becomes bare ground. Fill the source and the whole river goes, though the spring stays under the fill.',
     },
     rail: {
       name: 'Lay track',
@@ -4679,7 +4690,8 @@
       tech: 'earthworks',
       kind: 'engineering',
       cost: { stone: 50, fuel: 10 },
-      blurb: 'Lifts an empty tile by one, up to height 4.',
+      blurb:
+        'Lifts an empty tile by one, up to height 4. In the sea it raises the bed a step toward shallows, where reeds will take: dearer the deeper the water.',
     },
     channel: {
       name: 'Dig a channel',
@@ -4726,7 +4738,36 @@
     },
   };
   // What a land work costs here. A pond dug on a spring costs a third: the water is already there.
-  const workCost = (st, id, t) => (id === 'pond' && t && t.spring ? scale(LANDWORK.pond.cost, 1 / 3) : LANDWORK[id].cost);
+  // Water has a source and has to end somewhere. Filling a stretch of river blocks it there: the stretch that ran into
+  // it ends in a pond, and every stretch that had its water only through it runs dry. So the source takes the whole
+  // river with it, the mouth takes nothing, and the end of a dug channel just makes the channel shorter.
+  // What filling `t` would do: the tiles that become ponds, and the tiles that run dry (t itself first).
+  function fillPlan(st, t) {
+    const rivers = st.list.filter(u => u.river && !u.flooded && u.terrain !== 'lake'),
+      into = x => rivers.filter(u => u.down === x.i), // the stretches that run on into x
+      ponds = into(t).filter(u => u.i !== t.from), // a channel's own source does not pool: the channel is only shorter
+      dry = new Set([t]);
+    // a stretch runs dry when it had water coming to it and all of it came from stretches that are now dry
+    for (let more = true; more;) {
+      more = false;
+      for (const x of rivers) {
+        if (dry.has(x)) continue;
+        const feeds = into(x).concat(x.from != null && x.from >= 0 ? [st.list[x.from]] : []);
+        if (feeds.length && feeds.every(f => dry.has(f))) {
+          dry.add(x);
+          more = true;
+        }
+      }
+    }
+    for (const u of ponds) dry.delete(u);
+    return { ponds, dry: [...dry] };
+  }
+  const workCost = (st, id, t) =>
+    id === 'pond' && t && t.spring
+      ? scale(LANDWORK.pond.cost, 1 / 3)
+      : id === 'fill' && t && depthOf(t) > 1
+        ? scale(LANDWORK.fill.cost, BED_COST[depthOf(t)]) // raising the sea bed: dearer the deeper it lies
+        : LANDWORK[id].cost;
   function canWork(st, id, t) {
     const L = LANDWORK[id],
       no = why => ({ ok: false, why });
@@ -4735,7 +4776,30 @@
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
       if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
-      if (!nbrs(st, t).some(n => n && !n.flooded && n.terrain !== 'sea')) return no('Needs shallows beside dry land');
+      if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: too deep for reeds. Raise the sea bed first (Raise ground)`);
+      if (!nbrs(st, t).some(firmShore))
+        return no(
+          nbrs(st, t).some(n => n && n.terrain === 'marsh' && !n.flooded)
+            ? 'The marsh beside it has not taken hold yet'
+            : 'Needs shallows beside dry land',
+        );
+      const short = missing(st, cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'fill' && t && t.terrain === 'sea') {
+      const d = depthOf(t);
+      if (t.feat || t.b) return no('Something is here already');
+      if (d <= 1) return no('Shallows already: reeds will take here (Raise marsh)');
+      if (!nbrs(st, t).some(n => n && (firmShore(n) || (n.terrain === 'sea' && depthOf(n) < d))))
+        return no('Work out from the shore: needs land or shallower water beside it');
+      const short = missing(st, cost);
+      return short ? no(short) : { ok: true };
+    }
+    if (id === 'unriver') {
+      if (!t || !t.river || t.flooded || t.terrain === 'lake') return no('Needs a stretch of river');
+      if (t.b) return no('Remove what stands in the river first');
+      const drowned = fillPlan(st, t).ponds.find(u => u.b);
+      if (drowned) return no(`The stretch above would pool: remove the ${DEFS[drowned.b.type].name.toLowerCase()} on it first`);
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -4824,7 +4888,8 @@
       if (t.terrain !== 'barren' || t.b || t.river) return no('Only bare, dry ground can be irrigated');
       if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river or a pond within ${WATER_REACH} tiles`);
     } else if (id === 'pond') {
-      if (t.b || t.river || kf || t.levee || t.rail || !open) return no('Needs empty open ground');
+      if (t.b) return no(t.river ? 'Remove what stands in the river first' : 'Needs empty open ground');
+      if (kf || t.levee || t.rail || !(open || t.river)) return no('Needs empty open ground'); // a stretch of river will do, whatever ground it crosses: the river then runs through the pond
     } else if (id === 'level') {
       if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
       if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);
@@ -4855,6 +4920,23 @@
       t.terrain = 'marsh';
       t.marsh = 0;
       t.settle = 0;
+    } else if (id === 'unriver') {
+      const plan = fillPlan(st, t),
+        head = !st.list.some(u => u.river && u.down === t.i) && !(t.from >= 0); // nothing ran into it: it was the source
+      for (const u of st.list) if (u.river && (u.down === t.i || plan.dry.some(d => d.i === u.down))) u.down = -1;
+      for (const d of plan.dry) {
+        d.river = false;
+        d.from = -1;
+        d.down = -1;
+        d.spring = false;
+        d.terrain = 'barren'; // a dry bed: it can be watered or planted back like any bare ground
+        d.soil = 0;
+      }
+      if (head) t.spring = true; // the spring is still under the fill: a pond or a channel dug here brings the water back
+      for (const u of plan.ponds) makePond(st, u);
+      st.stats.drained = (st.stats.drained || 0) + plan.dry.length;
+      st.netMemo = null;
+      for (const x of [...plan.dry, ...plan.ponds]) for (const n of [x, ...nbrs(st, x)]) if (n) st.events.push({ type: 'redraw', tile: n });
     } else if (id === 'reclaim') {
       t.settle = SETTLE;
     } else if (id === 'rail' || id === 'tunnel') {
@@ -4871,8 +4953,10 @@
       t.stock = 1;
       t.reef = true;
     } else if (id === 'levee') t.levee = 1;
-    else if (id === 'fill') t.elev++;
-    else if (id === 'channel') {
+    else if (id === 'fill') {
+      if (t.terrain === 'sea') t.depth = depthOf(t) - 1;
+      else t.elev++;
+    } else if (id === 'channel') {
       if (t.terrain === 'forest') {
         const wood = clearWood(t);
         gain(st, 'timber', wood);
@@ -4897,6 +4981,14 @@
       t.terrain = 'meadow';
       t.soil = 1;
     } else if (id === 'pond') {
+      if (t.river) {
+        // dug into a river: what ran into this stretch now runs into the pond, and the stretch below is fed from the pond
+        const below = t.down >= 0 ? st.list[t.down] : null;
+        if (below && below.river) below.from = t.i;
+        t.down = -1;
+        t.from = -1;
+        for (const n of nbrs(st, t)) if (n) st.events.push({ type: 'redraw', tile: n });
+      }
       makePond(st, t);
     } else if (id === 'level') {
       if (t.terrain === 'peak') {
@@ -5659,6 +5751,7 @@
   }
 
   function kill(st, n, cause) {
+    if (st.dev && st.dev.safe) return; // dev mode is skipping time: nobody dies of it
     n = Math.min(n, Math.floor(st.pop));
     if (n <= 0) return;
     st.pop -= n;
@@ -6781,7 +6874,7 @@
     recompute(st);
 
     // the colony runs until its people are gone or they leave on the ship
-    if (st.pop < 1 && st.arrived !== false) {
+    if (st.pop < 1 && st.arrived !== false && !(st.dev && st.dev.safe)) {
       st.pop = 0;
       st.over = { win: false };
       st.events.push({ type: 'over' });
@@ -7077,6 +7170,12 @@
     techNeeds,
     markSpring,
     workCost,
+    fillPlan,
+    depthOf,
+    DEEP,
+    DEPTH_NAME,
+    BED_COST,
+    firmShore,
     CATALYST,
     OIL,
     plumeOf,
@@ -7087,6 +7186,7 @@
     siteFor,
     MINE_ORE,
     START_VEINS,
+    COAST_RUN,
     islandOf,
     LAGOON,
     CROWD,
@@ -7137,15 +7237,11 @@
     afford,
     placeCost,
     upgradeCost,
-    GROWS,
     devMode,
     devUnlock,
     devFill,
     devFinish,
     devEvent,
-    growCost,
-    canGrow,
-    grow,
     maxLevel,
     canPlace,
     place,

@@ -291,13 +291,18 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k in st.res) st.res[k] = 900;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 60;
-  const chain = [st.list.find(t => S.canPlace(st, 'lab', t).ok)];
-  while (chain.length < 5) {
-    const nx = S.nbrs(st, chain[chain.length - 1]).find(
-      n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n)),
-    );
-    if (!nx) break;
-    chain.push(nx);
+  // a row of five that touches itself nowhere but end to end: tried from every tile until one is found
+  let chain = [];
+  for (const from of st.list.filter(t => S.canPlace(st, 'lab', t).ok)) {
+    chain = [from];
+    while (chain.length < 5) {
+      const nx = S.nbrs(st, chain[chain.length - 1]).find(
+        n => n && S.canPlace(st, 'lab', n).ok && !chain.includes(n) && !chain.slice(0, -1).some(c => S.nbrs(st, c).includes(n)),
+      );
+      if (!nx) break;
+      chain.push(nx);
+    }
+    if (chain.length === 5) break;
   }
   check(chain.length === 5, 'clusters: found a row of five tiles for labs');
   const seen = [];
@@ -1110,7 +1115,9 @@ for (const id of Object.keys(S.EVENTS)) {
   let spot = null;
   for (const t of st.list) {
     if (!S.canPlace(st, 'camp', t).ok || t.terrain === 'forest') continue;
-    const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest');
+    if (st.bld.some(b => S.hexDist(b.tile, t) <= 3)) continue; // away from the first home, so nothing lifts the camp but the saws
+    const dry = n => !S.nbrs(st, n).some(m => m && (m.river || m.terrain === 'lake')); // a sawmill on the water is worth more: not what this measures
+    const mill = S.nbrs(st, t).find(n => n && S.canPlace(st, 'sawmill', n).ok && n.terrain !== 'forest' && dry(n));
     if (mill && S.effect(st, 'camp', t, 1).val > 0) {
       spot = [t, mill];
       break;
@@ -1202,12 +1209,45 @@ for (const id of Object.keys(S.EVENTS)) {
   const free = st.list.find(
     t =>
       S.canPlace(st, 'grove', t).ok &&
+      S.canPlace(st, 'plantation', t).ok &&
       t.terrain === 'meadow' &&
       !t.feat &&
       !S.nbrs(st, t).some(n => n && n.b) &&
       S.nbrs(st, t).some(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat),
   );
-  check(!S.canPlace(st, 'plantation', free).ok, 'plantation: it must stand beside a camp or a sawmill');
+  {
+    // a timber farm wants water, not a camp: it stands alone by a river and is refused on dry meadow
+    const dry = st.list.find(
+      t =>
+        t.terrain === 'meadow' &&
+        !t.b &&
+        !t.feat &&
+        !t.flooded &&
+        !t.river &&
+        S.canPlace(st, 'farm', t).ok &&
+        !S.canPlace(st, 'plantation', t).ok,
+    );
+    check(!dry || /river or a pond/.test(S.canPlace(st, 'plantation', dry).why), 'plantation: it needs a river or a pond within reach');
+    check(S.canPlace(st, 'plantation', free).ok, 'plantation: it needs no camp or sawmill beside it');
+    const bare = st.list.find(
+      t => t.terrain === 'meadow' && !t.b && !t.feat && !t.flooded && !t.river && t !== free && !S.nbrs(st, free).includes(t),
+    );
+    bare.terrain = 'barren';
+    bare.scar = true;
+    bare.poll = 0.9;
+    const e = S.effect(st, 'grove', bare, 1);
+    check(
+      S.canPlace(st, 'grove', bare).ok &&
+        e.pips.some(p => /under glass/.test(p.text)) &&
+        e.pips.some(p => !p.good && /no power source/.test(p.text)) &&
+        !e.pips.some(p => !p.good && /pollut/.test(p.text)),
+      'grove: it goes on scarred, polluted ground, is not touched by it, and stands idle without power',
+    );
+    check(S.DEFS.grove.need > 0 && !S.SOIL_SITES.includes('grove'), 'grove: it needs power, and is not a crop of the open ground');
+    bare.terrain = 'meadow';
+    bare.scar = false;
+    bare.poll = 0;
+  }
   const camp = S.nbrs(st, free).find(n => n && S.canPlace(st, 'camp', n).ok && n.terrain === 'meadow' && !n.feat);
   S.place(st, 'camp', camp);
   fill();
@@ -2231,6 +2271,183 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(/no longer works the worse/.test(S.TECH.medicine.blurb), 'words: Medicine says what it does for crews');
   {
+    // a river winds inland, never beside its own earlier course, and is in the sea within three tiles of meeting the coast;
+    // its head can be filled in, its middle cannot, and a channel can be filled from its end
+    for (const map of Object.keys(S.MAPS))
+      for (let seed = 1; seed <= 10; seed++) {
+        const g = S.create(seed, map),
+          rv = g.list.filter(t => t.river),
+          coast = t => S.nbrs(g, t).some(n => n && n.terrain === 'sea'),
+          order = [];
+        for (let cur = rv.find(t => !rv.some(u => u.down === t.i)); cur && cur.river; cur = g.list[cur.down]) order.push(cur);
+        let run = 0,
+          worst = 0,
+          beside = 0;
+        order.forEach((t, i) => {
+          run = coast(t) ? run + 1 : 0;
+          worst = Math.max(worst, run);
+          for (const n of S.nbrs(g, t)) if (n && n.river && Math.abs(order.indexOf(n) - i) > 1) beside++;
+        });
+        if (order.length !== rv.length || worst > S.COAST_RUN || beside)
+          check(
+            false,
+            `rivers: ${map} ${seed} hugs the coast for ${worst}, runs beside itself ${beside} times, ${order.length} of ${rv.length} in one course`,
+          );
+      }
+    check(true, 'rivers: checked');
+    const g = S.create(2);
+    S.settle(g);
+    for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+    const fill = () => {
+      for (const k of Object.keys(g.res)) g.res[k] = 3000;
+    };
+    fill();
+    const rv = g.list.filter(t => t.river),
+      course = [];
+    for (let c = rv.find(t => !rv.some(u => u.down === t.i)); c && c.river; c = g.list[c.down]) course.push(c);
+    const shape = () => course.map(t => (t.river ? 'r' : t.terrain === 'lake' ? 'P' : '.')).join(''),
+      n = course.length,
+      mid = course[3],
+      plan = S.fillPlan(g, mid);
+    check(
+      plan.ponds.length === 1 && plan.ponds[0] === course[2] && plan.dry.length === n - 3,
+      'fill a river: the plan is a pond above and dry ground below',
+    );
+    // a wheel on the stretch that would pool blocks the fill; one on a stretch that runs dry stands still
+    g.tech.steam = true;
+    const wheelAt = course.slice(4).find(t => S.canPlace(g, 'wheel', t).ok),
+      wheel = wheelAt && S.place(g, 'wheel', wheelAt);
+    fill();
+    check(
+      S.work(g, 'unriver', mid) && shape() === 'rrP' + '.'.repeat(n - 3),
+      `fill a river: filled in the middle, it pools above and runs dry below (${shape()})`,
+    );
+    check(
+      course.slice(3).every(t => t.terrain === 'barren' && !t.river),
+      'fill a river: the dry bed is bare ground',
+    );
+    if (wheel)
+      check(
+        S.effect(g, 'wheel', wheelAt, 1).val === 0 && S.effect(g, 'wheel', wheelAt, 1).pips.some(p => /run dry/.test(p.text)),
+        'fill a river: a wheel on a drained stretch stands still',
+      );
+    fill();
+    check(
+      S.work(g, 'unriver', course[0]) && shape() === '..P' + '.'.repeat(n - 3) && course[0].spring,
+      `fill a river: filling the source drains what it fed, and leaves the spring (${shape()})`,
+    );
+    fill();
+    check(S.canWork(g, 'channel', course[0]).ok, 'fill a river: a channel can be dug at the spring to bring the water back');
+    {
+      // a pond can be dug into a river: the river runs through it, and the stretch below is fed from the pond
+      const g3 = S.create(4);
+      S.settle(g3);
+      for (const k of Object.keys(S.TECH)) g3.tech[k] = true;
+      for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      check(
+        g3.list.filter(t => t.river && !t.flooded && !t.b && !t.feat).every(t => S.canWork(g3, 'pond', t).ok),
+        'pond in a river: any open stretch will do, whatever ground it crosses',
+      );
+      const r3 = g3.list.filter(t => t.river),
+        c3 = [];
+      for (let c = r3.find(t => !r3.some(u => u.down === t.i)); c && c.river; c = g3.list[c.down]) c3.push(c);
+      const at = c3[2],
+        below = c3[3];
+      check(
+        S.canWork(g3, 'pond', at).ok && S.work(g3, 'pond', at) && at.terrain === 'lake' && !at.river,
+        'pond in a river: a stretch of river can be dug into a pond',
+      );
+      check(c3[1].down === at.i && below.river && below.from === at.i, 'pond in a river: the river runs into it and on out of it');
+      for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      const plan = S.fillPlan(g3, c3[1]);
+      check(
+        !plan.dry.includes(below),
+        'pond in a river: the stretch below the pond is fed by the pond, and does not dry when the river above is filled',
+      );
+    }
+    // the mouth: only a pond above it
+    const g2 = S.create(3);
+    S.settle(g2);
+    for (const k of Object.keys(S.TECH)) g2.tech[k] = true;
+    for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+    const r2 = g2.list.filter(t => t.river),
+      mouth = r2.find(t => t.down >= 0 && g2.list[t.down].terrain === 'sea'),
+      p2 = S.fillPlan(g2, mouth);
+    check(p2.dry.length === 1 && p2.ponds.length === (r2.length > 1 ? 1 : 0), 'fill a river: filling the mouth dries nothing else');
+    check(
+      S.work(g2, 'unriver', mouth) && g2.list.filter(t => t.river).length === Math.max(0, r2.length - 2),
+      'fill a river: and the river ends in a pond one tile back',
+    );
+    // a channel is only made shorter
+    const bank = g2.list.find(t => !t.river && S.canWork(g2, 'channel', t).ok);
+    if (bank) {
+      const before = g2.list.filter(t => t.river || t.terrain === 'lake').length;
+      S.work(g2, 'channel', bank);
+      for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+      const p3 = S.fillPlan(g2, bank);
+      check(
+        S.work(g2, 'unriver', bank) &&
+          !bank.river &&
+          g2.list.filter(t => t.river || t.terrain === 'lake').length === before + p3.ponds.length,
+        'fill a river: filling the end of a channel only makes it shorter',
+      );
+      check(!g2.list.some(u => u.river && u.down === bank.i), 'fill a river: nothing is left running into the filled stretch');
+    }
+  }
+  {
+    // the sea is a shelf: reeds take only in shallows beside firm land, a new marsh is not firm until it has taken hold,
+    // and deeper water has its bed raised a step at a time, each dearer than the last
+    const g = S.create(4);
+    S.settle(g); // nothing grows until the colony has landed
+    for (const k of Object.keys(S.TECH)) g.tech[k] = true;
+    const fill = () => {
+      for (const k of Object.keys(g.res)) g.res[k] = 5000;
+    };
+    fill();
+    const sea = g.list.filter(t => t.terrain === 'sea' && !t.feat),
+      shore = t => S.nbrs(g, t).some(S.firmShore),
+      edge = Math.max(...g.list.map(t => t.ring));
+    check(
+      sea.every(t => t.depth === 1 || t.depth === S.DEEP),
+      'depth: open sea is shallows or deep water',
+    );
+    check(
+      sea.filter(t => t.ring === edge).every(t => t.depth === S.DEEP),
+      'depth: the ring at the edge of the board is all deep',
+    );
+    check(
+      sea.filter(shore).every(t => t.depth === 1),
+      'depth: the sea beside the shore is all shallows',
+    );
+    const mid = sea.filter(t => t.ring < edge && !shore(t)),
+      holes = mid.filter(t => t.depth === S.DEEP).length;
+    check(holes > 0 && holes < mid.length / 3, `depth: between them there is the odd deep hole (${holes} of ${mid.length})`);
+    const a = sea.find(t => t.depth === 1 && shore(t) && S.nbrs(g, t).some(n => n && n.terrain === 'sea' && !n.feat && !shore(n)));
+    const b = S.nbrs(g, a).find(n => n && n.terrain === 'sea' && !n.feat && !shore(n));
+    b.depth = S.DEEP;
+    check(S.work(g, 'marsh', a) && a.terrain === 'marsh', 'depth: reeds take in shallows beside land');
+    fill();
+    check(/too deep/.test(S.canWork(g, 'marsh', b).why), 'depth: deep water is too deep for reeds');
+    check(
+      S.workCost(g, 'fill', b).stone === S.LANDWORK.fill.cost.stone * 2,
+      'depth: raising the bed of deep water costs twice raising ground',
+    );
+    S.nbrs(g, b)
+      .filter(n => n && n.terrain === 'sea')
+      .forEach(n => (n.depth = S.DEEP)); // nothing shallower beside it but the new marsh
+    check(
+      /Work out from the shore/.test(S.canWork(g, 'fill', b).why),
+      'depth: the bed is raised outward from firm land, and a marsh still taking hold is not firm',
+    );
+    for (let i = 0; i < 125; i++) S.tick(g, 1);
+    fill();
+    check(S.work(g, 'fill', b) && b.depth === 1, 'depth: once the marsh has taken, the bed beside it comes up to shallows');
+    fill();
+    check(S.work(g, 'marsh', b) && b.terrain === 'marsh', 'depth: raised to shallows, it takes reeds');
+    const old = { terrain: 'sea', depth: 3 };
+    check(S.depthOf(old) === S.DEEP && S.depthOf({ terrain: 'sea' }) === 1, 'depth: a sea from an older island reads as deep or shallows');
+  }
+  {
     // each map is its own larder, and every start on every one of them can still eat, mine and build the ship
     const N = 10,
       mean = {},
@@ -2291,7 +2508,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const g = S.create(5);
     for (const k of Object.keys(g.res)) g.res[k] = 3000;
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
-    const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.flooded,
+    const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.flooded,
       m = g.list.find(t => free(t) && S.canPlace(g, 'farm', t).ok),
       other = g.list.find(t => free(t) && t !== m && !S.nbrs(g, m).includes(t));
     const farm = S.place(g, 'farm', m),
@@ -3298,7 +3515,7 @@ for (const id of Object.keys(S.EVENTS)) {
     `tray: the tabs in order (${Object.keys(groups).join()})`,
   );
   check(
-    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 8 && groups.Ecology.length === 6,
+    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 9 && groups.Ecology.length === 6,
     `tray: no tab holds more than nine (${Object.entries(groups)
       .map(([k, g]) => k + ' ' + g.length)
       .join(', ')})`,
@@ -3868,49 +4085,5 @@ for (const id of Object.keys(S.EVENTS)) {
   console.log(`event cards checked: ${shown} effects shown`);
 }
 // A plantation grows into a grove in place; a foresters camp does not grow
-{
-  const st = S.create(4, Object.keys(S.MAPS)[0]);
-  S.settle(st);
-  const fill = () => {
-    for (const k in st.res) st.res[k] = 290;
-  };
-  fill();
-  st.pop = 20;
-  st.tech.forestry = true;
-  // a camp, and meadow beside it for a plantation
-  let c = null,
-    t = null;
-  for (const x of st.list) {
-    if (!S.canPlace(st, 'camp', x).ok) continue;
-    const m = S.nbrs(st, x).find(n => n && n.terrain === 'meadow' && !n.b && !n.river && !n.feat);
-    if (m) {
-      c = x;
-      t = m;
-      break;
-    }
-  }
-  S.place(st, 'camp', c);
-  check(!S.canGrow(st, c).ok, 'grow: a foresters camp does not grow into a plantation');
-  fill();
-  const b = S.place(st, 'plantation', t);
-  check(b && !S.canGrow(st, t).ok && /Biotechnology/.test(S.canGrow(st, t).why), 'grow: a grove needs Biotechnology');
-  const plant = S.effect(st, 'plantation', t, 1).val;
-  st.tech.biotech = true;
-  fill();
-  check(S.grow(st, t) && b.type === 'grove' && t.b === b && b.level === 1, 'grow: the plantation becomes a grove in place');
-  check(S.effect(st, 'grove', t, 1).val > plant, 'grow: the grove makes more timber than the plantation did');
-  check(!S.canGrow(st, t).ok, 'grow: a grove grows no further');
-  const s2 = S.deserialize(S.serialize(st));
-  check(s2 && s2.list[t.i].b.type === 'grove', 'grow: a grown grove survives a save');
-  // a plantation whose ground has gone bare cannot grow
-  const u = S.nbrs(st, c).find(n => n && n.terrain === 'meadow' && !n.b && !n.river && !n.feat);
-  if (u) {
-    fill();
-    S.place(st, 'plantation', u);
-    u.terrain = 'barren';
-    check(!S.canGrow(st, u).ok && /bare|scarred/.test(S.canGrow(st, u).why), 'grow: a plantation on bare ground cannot grow');
-  }
-  console.log('growing plantations checked');
-}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

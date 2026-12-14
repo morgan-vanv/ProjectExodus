@@ -361,9 +361,15 @@ const Ground = (() => {
 
   // Sand for one edge of a tile: opaque along the edge, with a wandering line where it gives way to the ground. The line
   // is at the same place at both ends of the strip, so two strips side by side on one tile meet without a step.
-  let sand = null;
-  function sandTex(THREE) {
-    if (sand) return sand;
+  // The sand of a shore comes in six cuts. Four are a strip along an edge that touches water: an end that meets more
+  // shore runs on at full depth, and an end that meets dry ground tapers away into the corner (bit 1: the end at u = 0
+  // tapers; bit 2: the end at u = 1). The last two are a wrap: sand only at one end of an edge that touches no water, so
+  // that where a beach carries on from one tile to the next the two meet along the edge they share and not at a point.
+  const SAND_ENDS = [0, 1, 2, 3, 4, 5], // 4: a wrap at the u = 0 end; 5: a wrap at the u = 1 end
+    SAND_TAPER = 0.5; // how much of the strip's length a taper or a wrap takes
+  const sand = [];
+  function sandTex(THREE, ends) {
+    if (sand[ends]) return sand[ends];
     const c = document.createElement('canvas'),
       W = 256,
       Hh = 128;
@@ -378,11 +384,19 @@ const Ground = (() => {
       S3 = vivid(236, 222, 180);
     for (let x = 0; x < W; x++) {
       const u = x / W,
-        edge = 0.66 + 0.11 * Math.sin(u * 6.2832 * 2 + 0.6) + 0.07 * Math.sin(u * 6.2832 * 5 + 2.1) + 0.04 * Math.sin(u * 6.2832 * 9); // where the sand stops
+        ease = k => (k >= 1 ? 1 : k <= 0 ? 0 : k * k * (3 - 2 * k)),
+        taper =
+          ends === 4
+            ? ease(1 - u / SAND_TAPER)
+            : ends === 5
+              ? ease(1 - (1 - u) / SAND_TAPER)
+              : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
+        edge =
+          (0.66 + 0.11 * Math.sin(u * 6.2832 * 2 + 0.6) + 0.07 * Math.sin(u * 6.2832 * 5 + 2.1) + 0.04 * Math.sin(u * 6.2832 * 9)) * taper; // where the sand stops
       for (let y = 0; y < Hh; y++) {
         const v = y / Hh, // 0 at the water, 1 toward the middle of the tile
           i = (y * W + x) * 4,
-          a = v < edge - 0.12 ? 1 : v < edge ? 0.55 : v < edge + 0.1 ? 0.22 : 0, // sand, then two thinner bands where it scatters into the grass
+          a = (v < edge - 0.12 ? 1 : v < edge ? 0.55 : v < edge + 0.1 ? 0.22 : 0) * Math.min(1, taper * 4), // sand, then two thinner bands where it scatters into the grass
           col = v < 0.1 ? S2 : v < 0.16 ? S3 : S1; // wet at the water's edge, then a pale line the last wave left
         d[i] = col[0];
         d[i + 1] = col[1];
@@ -394,6 +408,7 @@ const Ground = (() => {
     for (let i = 0; i < 40; i++) {
       const x = B.r() * W,
         y = (0.12 + B.r() * 0.4) * Hh;
+      if (ends > 3 || (ends & 1 && x < W * SAND_TAPER) || (ends & 2 && x > W * (1 - SAND_TAPER))) continue; // no pebbles where the sand thins
       g.fillStyle = i % 3 ? 'rgba(170,150,105,.9)' : 'rgba(244,236,214,.95)';
       g.beginPath();
       g.ellipse(x, y, 1.5 + B.r() * 2, 1.2 + B.r(), 0, 0, 6.2832);
@@ -401,8 +416,7 @@ const Ground = (() => {
     }
     const t = new THREE.CanvasTexture(c);
     t.flipY = false; // row 0 of the picture is the water's edge
-    t.wrapS = THREE.RepeatWrapping;
-    return (sand = t);
+    return (sand[ends] = t);
   }
 
   // A standard material that also reads, for each tile, a glow and (for lids) which painted top to show.
@@ -469,18 +483,22 @@ const Ground = (() => {
       shoreGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       shoreGeo.setIndex([0, 1, 2, 0, 2, 3]);
     }
-    const shores = new THREE.InstancedMesh(
-      shoreGeo,
-      new THREE.MeshStandardMaterial({ map: sandTex(THREE), transparent: true, depthWrite: false, roughness: 0.95, metalness: 0 }),
-      n * 6,
-    );
-    shores.count = 0;
-    shores.receiveShadow = true;
-    shores.frustumCulled = false;
-    shores.renderOrder = 1;
+    // one mesh for each cut of sand: six draw calls for every beach on the island
+    const shores = SAND_ENDS.map(ends => {
+      const m = new THREE.InstancedMesh(
+        shoreGeo,
+        new THREE.MeshStandardMaterial({ map: sandTex(THREE, ends), transparent: true, depthWrite: false, roughness: 0.95, metalness: 0 }),
+        n * 6,
+      );
+      m.count = 0;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.renderOrder = 1;
+      return m;
+    });
     const shoreOf = new Array(n).fill(null); // for each tile: where it is and which ways its sand faces
     const group = new THREE.Group();
-    group.add(bodies, lids, shores);
+    group.add(bodies, lids, ...shores);
     const M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
       P = new THREE.Vector3(),
@@ -542,27 +560,30 @@ const Ground = (() => {
           dirty.glow = true;
         }
       },
-      // which edges of a tile are shore: the tile's centre, the height of its top, and the direction of each edge that
-      // touches water, as an angle about the upright (0 faces +z). An empty list takes its sand away.
-      shore(i, x, z, top, yaws) {
-        const was = shoreOf[i];
-        if (!yaws.length && !was) return;
-        if (was && was.top === top && was.yaws.join() === yaws.join()) return;
-        shoreOf[i] = yaws.length ? { x, z, top, yaws } : null;
+      // which edges of a tile are shore: the tile's centre, the height of its top, and for each edge that touches water
+      // the way it faces (an angle about the upright, 0 faces +z) and which of its ends taper. An empty list takes its sand away.
+      shore(i, x, z, top, edges) {
+        const was = shoreOf[i],
+          sig = edges.map(e => e.yaw + ':' + e.ends).join();
+        if (!edges.length && !was) return;
+        if (was && was.top === top && was.sig === sig) return;
+        shoreOf[i] = edges.length ? { x, z, top, edges, sig } : null;
         dirty.shore = true;
       },
       flush() {
         if (dirty.shore) {
-          let k = 0;
+          const k = SAND_ENDS.map(() => 0);
           SC.set(1, 1, 1);
           for (const sh of shoreOf)
             if (sh)
-              for (const yaw of sh.yaws) {
-                Q.setFromAxisAngle(UP, yaw);
-                shores.setMatrixAt(k++, M.compose(P.set(sh.x, sh.top + 0.006, sh.z), Q, SC));
+              for (const e of sh.edges) {
+                Q.setFromAxisAngle(UP, e.yaw);
+                shores[e.ends].setMatrixAt(k[e.ends]++, M.compose(P.set(sh.x, sh.top + 0.006, sh.z), Q, SC));
               }
-          shores.count = k;
-          shores.instanceMatrix.needsUpdate = true;
+          shores.forEach((m, e) => {
+            m.count = k[e];
+            m.instanceMatrix.needsUpdate = true;
+          });
         }
         if (dirty.matrix) bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
         if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
@@ -581,7 +602,7 @@ const Ground = (() => {
         shoreGeo.dispose();
         bodies.material.dispose();
         lids.material.dispose();
-        shores.material.dispose();
+        for (const m of shores) m.material.dispose();
       },
     };
   }

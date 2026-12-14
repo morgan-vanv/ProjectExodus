@@ -73,6 +73,7 @@
     rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
     channel: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
+    unriver: 'M9 3c0 4 6 6 6 10M4 3c0 5 5 7 5 10M3 17h18M5 21h14M12 13v4M9 15l3 2 3-2',
     level: 'M3 20h18M4 16l5-9 3 5 2-3 6 7M12 2v4M10 4l2 2 2-2',
   };
   const TERRAIN = {
@@ -259,7 +260,7 @@
     }
     return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
   };
-  const FRESH = { river: 0x49b4c6, lake: 0x41a7bb, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c) }; // the sea's own blue-green, a little lighter and clearer
+  const FRESH = { water: 0x49b4c6, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c), clear: 0.84, deep: 0.24 }; // pond and river are one water: its colour, how far the bed shows through, and how much darker it is far from a bank; // the sea's own blue-green, a little lighter and clearer
   // The sea carries a faint pattern of wave crests that drifts across it.
   // Moving water, without a picture of waves. Both patterns are sums of whole-number sine waves, so they tile with no seam.
   const RIVER_W = 0.5,
@@ -572,14 +573,11 @@
     acc = 0,
     saveAcc = 0,
     drawer = false;
-  const topY = t => S.groundLevel(t) * H;
+  // The sea bed steps down with the depth of the water, so the shelf round the island is seen and not only priced.
+  const BED_DROP = [0, 0, 1.3]; // how far below the shallows the bed of deep water lies, in levels: a step you can see
+  const topY = t => (S.groundLevel(t) - BED_DROP[S.depthOf(t)]) * H;
   // Which way a tile of track runs: toward each neighbour it joins (more track, a station, a storehouse). Alone, it lies straight.
   // The sea floor shows through the water: pale sand in the shallows, then weed-green, then dark out deep.
-  const shoreDist = t => {
-    const ring = S.nbrs(st, t).filter(Boolean);
-    if (ring.some(n => n.terrain !== 'sea')) return 1;
-    return ring.some(n => S.nbrs(st, n).some(m => m && m.terrain !== 'sea')) ? 2 : 3;
-  };
   function railArms(t) {
     const arms = S.nbrs(st, t)
       .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
@@ -753,27 +751,47 @@
   }
   // Which painted top a tile wears. The sea floor goes by how far it is from land, and a pond has the same bed as the shallows.
   // A pond that touches another pond is part of a lake: open water from edge to edge. One on its own is a round pool.
-  const openLake = t => t.terrain === 'lake' && S.nbrs(st, t).some(n => n && n.terrain === 'lake' && !n.flooded);
   const WILT = ['meadow', 'wilt1', 'wilt2']; // a meadow's ground as it withers: thirds of the way to bare
   function groundKind(t) {
-    if (t.terrain === 'sea') return 'sea' + Math.max(1, Math.min(3, shoreDist(t)));
-    if (t.terrain === 'lake') return openLake(t) ? 'sea1' : 'meadow'; // a pond is a pool in the grass; a lake is open water
+    if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
+    if (t.terrain === 'lake') return 'meadow'; // a pond is a pool in the grass, however many lie together
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
   // Which edges of a tile are shore: low ground beside the sea, or ground level with a lake or a marsh. Cliffs have none.
   const SANDY = ['meadow', 'forest', 'barren', 'hill'];
-  function shoreOf(t) {
-    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
+  // does tile t have sand along its edge with n?
+  function sandy(t, n) {
+    if (!t || !n || !t.v || t.flooded || t.river || !SANDY.includes(t.terrain)) return false;
     const top = topY(t),
-      out = [];
-    for (const n of S.nbrs(st, t)) {
-      if (!n) continue;
-      const sea = n.terrain === 'sea' || n.flooded,
-        still = (openLake(n) || n.terrain === 'marsh') && !n.flooded; // a lake or a marsh (a pond has its own bank)
-      if ((sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3))
-        out.push(+Math.atan2(n.x - t.x, n.z - t.z).toFixed(4));
-    }
+      sea = n.terrain === 'sea' || n.flooded,
+      still = n.terrain === 'marsh' && !n.flooded; // a marsh (a pond has its own bank)
+    return (sea && top - st.sea * H < 0.75) || (still && Math.abs(top - topY(n)) < 0.3);
+  }
+  // A tile's sand, as edges: the way each faces and which cut of sand lies on it (see Ground's SAND_ENDS). An edge on the
+  // water gets a strip whose ends run on at full depth where the beach carries on round the corner, on this tile's next
+  // edge or on the tile that shares the corner, and taper away where it meets dry ground. Where the beach carries on to
+  // the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, so the beaches meet along it.
+  function shoreOf(t) {
+    const ns = S.nbrs(st, t),
+      out = [],
+      face = n => Math.atan2(n.x - t.x, n.z - t.z),
+      // which end of an edge's strip the corner shared with `other` is: a sixth of a turn on from the way it faces is u = 1
+      endAt = (yaw, other) => ((((face(other) - yaw) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) < Math.PI ? 2 : 1);
+    ns.forEach((n, k) => {
+      if (!sandy(t, n)) return;
+      const yaw = face(n);
+      let ends = 0;
+      for (const side of [ns[(k + 5) % 6], ns[(k + 1) % 6]]) {
+        if (!side) ends = 3;
+        else if (sandy(t, side))
+          continue; // more of this tile's own beach
+        else if (sandy(side, n))
+          out.push({ yaw: +face(side).toFixed(4), ends: endAt(face(side), n) === 2 ? 5 : 4 }); // the next tile's beach: wrap round to meet it
+        else ends |= endAt(yaw, side); // dry ground: the sand tapers away
+      }
+      out.push({ yaw: +yaw.toFixed(4), ends });
+    });
     return out;
   }
   // ---- paths ----
@@ -803,14 +821,23 @@
   // two points make a flat strip and more make a bank or a rail. `tint` gives each strip of the section its colour.
   // The ribbon's texture runs along it: v counts distance from the start, u goes across.
   function pathRibbon(pts, across, tint) {
-    const pos = [],
-      uv = [],
-      col = [],
-      C = new THREE.Color(),
+    const buf = ribbonInto({ pos: [], uv: [], col: [] }, pts, across, tint),
+      geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+    if (tint) geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  // The same ribbon, added to the corners, picture places and colours of a shape that is being put together from
+  // several pieces. A curve that ends where it began is joined there without a notch.
+  function ribbonInto(buf, pts, across, tint) {
+    const C = new THREE.Color(),
       n = pts.length,
+      loop = n > 3 && Math.hypot(pts[0].x - pts[n - 1].x, pts[0].z - pts[n - 1].z) < 1e-6,
       side = pts.map((p, i) => {
-        const q = pts[Math.min(n - 1, i + 1)],
-          o = pts[Math.max(0, i - 1)],
+        const q = pts[loop && i === n - 1 ? 1 : Math.min(n - 1, i + 1)],
+          o = pts[loop && i === 0 ? n - 2 : Math.max(0, i - 1)],
           dx = q.x - o.x,
           dz = q.z - o.z,
           L = Math.hypot(dx, dz) || 1;
@@ -832,33 +859,13 @@
           ]; // wound so that the top of the ribbon faces up
         if (tint) C.setHex(tint[k]);
         for (const [ii, kk] of quad) {
-          pos.push(...corner(ii, kk));
-          uv.push(kk / (across.length - 1), at[ii]);
-          if (tint) col.push(C.r, C.g, C.b);
+          buf.pos.push(...corner(ii, kk));
+          buf.uv.push(kk / (across.length - 1), at[ii]);
+          if (tint) buf.col.push(C.r, C.g, C.b);
         }
       }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    if (tint) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    return geo;
+    return buf;
   }
-  // A river's cross-section, from one side to the other: grass sloping up to the bank, the earth bank, its inner face,
-  // the bed under the water, and the same back up the other side.
-  const RIVER_BANK = (() => {
-    const w = RIVER_W / 2,
-      half = [
-        [w + 0.27, 0.0],
-        [w + 0.15, 0.085],
-        [w + 0.04, 0.085],
-        [w + 0.02, 0.012],
-      ];
-    return {
-      across: half.map(([x, y]) => [-x, y]).concat(half.slice().reverse()),
-      tint: [0x7c9a55, 0x6d5f47, 0x5d5140, RIVER_BED, 0x5d5140, 0x6d5f47, 0x7c9a55],
-    };
-  })();
   // Where track leaves a tile: the middle of each edge that has track, a station or a storehouse beyond it.
   const trackEnds = t =>
     S.nbrs(st, t)
@@ -904,23 +911,385 @@
       tint: [B, B, R, R, R, B, R, R, R, B, B],
     };
   })();
-  // A spring's pool: how wide, how far back from the middle of the tile it sits, where its mouth is, and its bank
-  // (from the grass outside to the water's edge).
-  const SPRING = {
-    r: 0.36,
-    back: 0.14,
-    mouth: 0.02,
+  // ---- Fresh water: one water, one bank ----
+  // Every tile of fresh water is drawn the same way. Its water is a handful of simple shapes: the course of each stream
+  // through the tile, a round pool for a pond or a spring, a reach out to each edge the water crosses. The tile's water
+  // is all of them run together, with the corners between them filled in, and one bank is laid round the outline of the
+  // whole. So no bank ever lies across water: streams meet, fork and open into ponds with one unbroken shore.
+  const POND = { r: 0.72, neck: 0.78 }; // how wide a pond is, and how wide the neck between two that lie together
+  const SPRING = { r: 0.36, back: 0.14, mouth: 0.02 }; // a spring's pool: how wide, how far back from the middle of the tile, where its mouth is
+  const SHORE = {
+    cell: 0.07, // how finely the outline is worked out
+    blend: 0.09, // how far two waters reach toward each other where they meet
+    ease: 0.3, // the blending fades out over this distance from the edge of the tile, so two tiles always agree at the edge
+    foot: 0.02, // the bank's inner face stands this far outside the water
+    level: 0.12, // tiles within this much of each other's height share one surface; further apart, the upper falls into the lower
+    bed: 0.012, // how high the bed, a river and a pond lie above the ground of the tile
+    surface: 0.045,
+    swell: 0.004, // all fresh water rises and falls together by this much
+    // the bank, from the water outward: [how far out, how high], and the colour of each face (the last is the tile's own grass)
     bank: [
-      [-0.25, 0],
-      [-0.13, 0.085],
-      [-0.02, 0.085],
       [0, 0.012],
+      [0.02, 0.085],
+      [0.13, 0.085],
+      [0.25, 0],
     ],
+    earth: [0x5d5140, 0x6d5f47],
+    fine: 0.004, // points of the outline nearer than this to a straight line are dropped
+    flare: 0.45, // a stream opens out to a broader mouth over this share of its length
+    corner: 0.3, // how far the water reaches from a corner where three waters meet
   };
-  const RIVER_WATER = [
-    [-RIVER_W / 2, 0.04],
-    [RIVER_W / 2, 0.04],
-  ];
+  const HEX_IN = Math.sqrt(3) / 2, // from the middle of a tile to the middle of an edge
+    HEX_SIDES = [0, 1, 2, 3, 4, 5].map(k => ({ x: Math.cos((k * Math.PI) / 3), z: Math.sin((k * Math.PI) / 3) }));
+  // how far outside its tile a point is (below zero inside)
+  const offTile = (x, z) => {
+    let m = -9;
+    for (const s of HEX_SIDES) m = Math.max(m, x * s.x + z * s.z);
+    return m - HEX_IN;
+  };
+  const freshAt = n => !!n && !n.flooded && (n.river || n.terrain === 'lake');
+  const levelWith = (a, b) => Math.abs(topY(a) - topY(b)) < SHORE.level;
+  // Does water pass between two tiles that lie side by side? Between two stretches of river, only if one runs into the
+  // other, so two rivers that pass each other stay two rivers. A pond joins every river beside it, falling to it or fed
+  // by its fall where one lies higher, and every pond on its own level.
+  function waterLinked(a, b) {
+    if (!freshAt(a) || !freshAt(b)) return false;
+    if (a.river && b.river) return a.down === b.i || b.down === a.i || a.from === b.i || b.from === a.i;
+    return a.river || b.river || levelWith(a, b);
+  }
+  // the middle of the edge a tile shares with a neighbour, and the way to it
+  const edgeOf = (t, n) => {
+    const dx = n.x - t.x,
+      dz = n.z - t.z,
+      L = Math.hypot(dx, dz);
+    return { x: dx / 2, z: dz / 2, ux: dx / L, uz: dz / L };
+  };
+  // How wide the water is where it crosses the edge between two tiles (half of it): a pond opens broadly to whatever
+  // lies level with it, and anything else crosses as wide as a river. Both tiles ask, and get the same answer.
+  const mouthOf = (a, b) => ((a.terrain === 'lake' || b.terrain === 'lake') && levelWith(a, b) ? POND.neck : RIVER_W) / 2 + SHORE.foot;
+  // The shapes that make up a tile's water, and the streams among them (each a run of points, in the order the water
+  // runs). A shape is a run of points and how far the water reaches from each: one point is a round pool.
+  function waterPlan(t) {
+    const ring = S.nbrs(st, t),
+      MID = TILE_MID,
+      half = RIVER_W / 2 + SHORE.foot,
+      lake = t.terrain === 'lake',
+      shapes = [],
+      streams = [],
+      // a stream is as wide as a river, and opens out toward either end where a broader mouth waits for it
+      run = (pts, first, last) => {
+        const n = pts.length - 1,
+          ease = f => f * f * (3 - 2 * f),
+          rs = pts.map(
+            (_, i) =>
+              half +
+              ((first || half) - half) * ease(Math.max(0, 1 - i / n / SHORE.flare)) +
+              ((last || half) - half) * ease(Math.max(0, 1 - (n - i) / n / SHORE.flare)),
+          );
+        streams.push(pts);
+        shapes.push({ pts, rs });
+      },
+      open = ring.filter(n => waterLinked(t, n));
+    // Where three waters meet on one level at a corner of the tile, the corner is water too: no scrap of bank is left standing in it.
+    for (const a of open)
+      for (const b of open) {
+        const ea = edgeOf(t, a),
+          eb = edgeOf(t, b);
+        if (a.i < b.i && Math.hypot(ea.x - eb.x, ea.z - eb.z) < 1 && waterLinked(a, b) && levelWith(t, a) && levelWith(t, b))
+          shapes.push({ pts: [{ x: (ea.x + eb.x) / 1.5, z: (ea.z + eb.z) / 1.5 }], rs: [SHORE.corner] });
+      }
+    if (lake) {
+      // a pond: a round pool, not quite a circle, and a reach to every edge with fresh water beyond it
+      shapes.push({ pts: [MID], rs: [POND.r], wob: hash(t, 3) * 6 });
+      for (const n of open) shapes.push({ pts: [MID, edgeOf(t, n)], rs: [mouthOf(t, n), mouthOf(t, n)] });
+      return { lake, shapes, streams };
+    }
+    // A river comes in from each tile that drains into this one and from the tile this stretch was dug from, and leaves
+    // toward the tile it drains to, each stretch a curve from the middle of one edge to the middle of another, so the
+    // river winds from tile to tile without a corner.
+    const to = t.down >= 0 ? st.list[t.down] : null,
+      ins = open.filter(n => n !== to && (n.down === t.i || t.from === n.i)),
+      rest = open.filter(n => n !== to && !ins.includes(n)),
+      out = to ? edgeOf(t, to) : null,
+      wide = n => (freshAt(n) ? mouthOf(t, n) : half),
+      // where the stream leaves from when nothing leads it on: a short reach past the middle, the way it was going
+      end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 },
+      lead = ins.length ? edgeOf(t, ins[0]) : null,
+      // the main stream: the first water in, to the way out. With no water coming in it rises here, and leaves a spring.
+      main = lead
+        ? pathCurve(lead, MID, MID, end(lead))
+        : out
+          ? pathCurve({ x: out.ux * SPRING.mouth, z: out.uz * SPRING.mouth }, MID, { x: out.ux * 0.3, z: out.uz * 0.3 }, out)
+          : null,
+      pool = lead ? null : out ? { x: -out.ux * SPRING.back, z: -out.uz * SPRING.back } : MID;
+    if (main) run(main, lead && wide(ins[0]), to && wide(to));
+    if (pool) shapes.push({ pts: [pool], rs: [SPRING.r] });
+    // every other stream in joins the main one a little way down it, coming alongside before it meets it
+    const join = main ? main[Math.round(PATH_STEPS * 0.6)] : MID,
+      before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID,
+      fork = main ? main[Math.round(PATH_STEPS * 0.4)] : MID;
+    for (const n of ins.slice(1)) {
+      const e = edgeOf(t, n);
+      run(pathCurve(e, { x: e.x * 0.35, z: e.z * 0.35 }, before, join), wide(n));
+    }
+    for (const n of rest) {
+      const e = edgeOf(t, n);
+      // a stretch dug off this one leaves the main stream near the middle; a pond beside the river is reached by an arm
+      // from the nearest point of the stream
+      let from = n.river ? fork : pool || MID,
+        best = Infinity;
+      if (!n.river)
+        for (const p of main || []) {
+          const dd = Math.hypot(p.x - e.x, p.z - e.z);
+          if (dd < best) ((best = dd), (from = p));
+        }
+      run(
+        n.river ? pathCurve(from, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e) : pathCurve(from, from, { x: e.x * 0.5, z: e.z * 0.5 }, e),
+        0,
+        wide(n),
+      );
+    }
+    return { lake, shapes, streams, to, out };
+  }
+  // how far outside one of those shapes a point is (below zero inside it)
+  function shapeReach(s, x, z) {
+    const p = s.pts,
+      rs = s.rs;
+    if (p.length === 1) {
+      const dx = x - p[0].x,
+        dz = z - p[0].z;
+      return Math.hypot(dx, dz) - rs[0] * (s.wob === undefined ? 1 : 1 + 0.05 * Math.sin(Math.atan2(dz, dx) * 3 + s.wob));
+    }
+    let best = Infinity;
+    for (let i = 0; i < p.length - 1; i++) {
+      const ax = p[i].x,
+        az = p[i].z,
+        bx = p[i + 1].x - ax,
+        bz = p[i + 1].z - az,
+        f = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))),
+        dd = Math.hypot(x - ax - bx * f, z - az - bz * f) - (rs[i] + (rs[i + 1] - rs[i]) * f);
+      if (dd < best) best = dd;
+    }
+    return best;
+  }
+  // How far outside the tile's water a point is: the nearest of its shapes, with the corners where two of them meet
+  // rounded off. The rounding fades to nothing at the edge of the tile, where the water is exactly the one reach that
+  // crosses there, so the tile beyond draws the same width and the two banks meet.
+  function waterField(plan) {
+    const shapes = plan.shapes,
+      d = new Array(shapes.length);
+    return (x, z) => {
+      let m = Infinity;
+      for (let i = 0; i < shapes.length; i++) {
+        d[i] = shapeReach(shapes[i], x, z);
+        if (d[i] < m) m = d[i];
+      }
+      const k = SHORE.blend * Math.min(1, Math.max(0, -offTile(x, z) / SHORE.ease));
+      if (k < 1e-3 || shapes.length < 2) return m;
+      let sum = 0;
+      for (let i = 0; i < shapes.length; i++) sum += Math.exp(-(d[i] - m) / k);
+      return m - k * Math.log(sum);
+    };
+  }
+  // The part of a grid a field is below zero on. `piece` is given each cell's share of it (a whole cell, or what the
+  // outline leaves of one, as corners in order), and `cut` each short length of the outline.
+  function march(val, nx, nz, x0, z0, h, piece, cut) {
+    // where the outline crosses the grid line between two points: the same whichever cell asks
+    const cross = (ia, ja, ib, jb) => {
+      if (ib < ia || jb < ja) [ia, ja, ib, jb] = [ib, jb, ia, ja];
+      const a = val[ja * nx + ia],
+        f = a / (a - val[jb * nx + ib]);
+      return { x: x0 + (ia + (ib - ia) * f) * h, z: z0 + (ja + (jb - ja) * f) * h };
+    };
+    for (let j = 0; j < nz - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        const c = [
+            [i, j],
+            [i + 1, j],
+            [i + 1, j + 1],
+            [i, j + 1],
+          ],
+          inside = c.map(([a, b]) => val[b * nx + a] < 0),
+          count = inside[0] + inside[1] + inside[2] + inside[3];
+        if (!count) continue;
+        if (count === 4) {
+          piece(null, i, j);
+          continue;
+        }
+        const ring = [],
+          leaves = [];
+        for (let q = 0; q < 4; q++) {
+          const a = c[q],
+            b = c[(q + 1) % 4];
+          if (inside[q]) ring.push({ x: x0 + a[0] * h, z: z0 + a[1] * h });
+          if (inside[q] !== inside[(q + 1) % 4]) {
+            if (inside[q]) leaves.push(ring.length);
+            ring.push(cross(a[0], a[1], b[0], b[1]));
+          }
+        }
+        piece(ring, i, j);
+        if (cut) for (const k of leaves) cut(ring[k], ring[(k + 1) % ring.length]);
+      }
+  }
+  // drop the points of a line that add nothing to its shape
+  function trimLine(pts, eps) {
+    if (pts.length < 3) return pts;
+    const keep = new Uint8Array(pts.length),
+      todo = [[0, pts.length - 1]];
+    keep[0] = keep[pts.length - 1] = 1;
+    while (todo.length) {
+      const [a, b] = todo.pop(),
+        dx = pts[b].x - pts[a].x,
+        dz = pts[b].z - pts[a].z,
+        L = Math.hypot(dx, dz) || 1;
+      let worst = eps,
+        at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const off =
+          L > 1e-9
+            ? Math.abs((pts[i].x - pts[a].x) * dz - (pts[i].z - pts[a].z) * dx) / L
+            : Math.hypot(pts[i].x - pts[a].x, pts[i].z - pts[a].z);
+        if (off > worst) ((worst = off), (at = i));
+      }
+      if (at > 0) ((keep[at] = 1), todo.push([a, at], [at, b]));
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  // The shore of a tile's water, worked out from its field: `banks` are the lines the bank follows (each with the side
+  // the land is on), `water` the pieces of the surface, and `bed` the same ground in fewer, larger pieces.
+  function waterShore(F) {
+    const h = SHORE.cell,
+      nx = 2 * Math.ceil((HEX_IN + 0.02) / h) + 1,
+      nz = 2 * Math.ceil(1.02 / h) + 1,
+      x0 = (-(nx - 1) / 2) * h,
+      z0 = (-(nz - 1) / 2) * h,
+      open = new Float32Array(nx * nz), // the water, wherever it lies
+      mine = new Float32Array(nx * nz); // the water on this tile
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const x = x0 + i * h,
+          z = z0 + j * h,
+          v = F(x, z) || 1e-7; // never exactly on the line
+        open[j * nx + i] = v;
+        mine[j * nx + i] = Math.max(v, offTile(x, z) || 1e-7);
+      }
+    // the surface, cell by cell, and the bed, with the whole cells of each row joined
+    const water = [],
+      bed = [],
+      full = new Uint8Array(nx * nz),
+      cells = (i, e, j) => {
+        const xa = x0 + i * h,
+          xb = x0 + (e + 1) * h,
+          za = z0 + j * h;
+        return [
+          { x: xa, z: za },
+          { x: xb, z: za },
+          { x: xb, z: za + h },
+          { x: xa, z: za + h },
+        ];
+      };
+    march(mine, nx, nz, x0, z0, h, (ring, i, j) => (ring ? (water.push(ring), bed.push(ring)) : (full[j * nx + i] = 1)));
+    for (let j = 0; j < nz - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        if (!full[j * nx + i]) continue;
+        let e = i;
+        while (full[j * nx + e + 1]) water.push(cells(e, e++, j));
+        water.push(cells(e, e, j));
+        bed.push(cells(i, e, j));
+        i = e;
+      }
+    // the outline, in short lengths, joined end to end into lines
+    const next = new Map(),
+      key = p => p.x + ',' + p.z,
+      begun = new Set();
+    march(
+      open,
+      nx,
+      nz,
+      x0,
+      z0,
+      h,
+      () => {},
+      (a, b) => (next.set(key(a), [a, b]), begun.add(key(b))),
+    );
+    const lines = [],
+      walk = k => {
+        const line = [next.get(k)[0]];
+        while (next.has(k)) {
+          const [, b] = next.get(k);
+          next.delete(k);
+          line.push(b);
+          k = key(b);
+        }
+        lines.push(line);
+      };
+    for (const k of [...next.keys()]) if (!begun.has(k)) walk(k); // lines with a loose end first, from that end
+    for (const k of [...next.keys()]) if (next.has(k)) walk(k); // what is left are rings
+    // keep only what lies on this tile, and note which side of each line the land is on
+    const banks = [];
+    for (const line of lines) {
+      let piece = [];
+      const done = () => {
+        if (piece.length > 1) {
+          const pts = trimLine(piece, SHORE.fine),
+            i = pts.length >> 1,
+            a = pts[i - 1] || pts[0],
+            b = pts[i] === a ? pts[i + 1] : pts[i],
+            L = Math.hypot(b.x - a.x, b.z - a.z) || 1,
+            sx = -(b.z - a.z) / L,
+            sz = (b.x - a.x) / L,
+            mx = (a.x + b.x) / 2,
+            mz = (a.z + b.z) / 2;
+          banks.push({ pts, land: F(mx + sx * 0.03, mz + sz * 0.03) > F(mx - sx * 0.03, mz - sz * 0.03) ? 1 : -1 });
+        }
+        piece = [];
+      };
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i],
+          b = line[i + 1];
+        let f0 = 0,
+          f1 = 1;
+        for (const s of HEX_SIDES) {
+          const da = a.x * s.x + a.z * s.z - HEX_IN,
+            db = b.x * s.x + b.z * s.z - HEX_IN;
+          if (da > 0 && db > 0) f0 = 2;
+          else if (da > 0) f0 = Math.max(f0, da / (da - db));
+          else if (db > 0) f1 = Math.min(f1, da / (da - db));
+        }
+        if (f0 >= f1) {
+          done();
+          continue;
+        }
+        const at = f => (f === 0 ? a : f === 1 ? b : { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f });
+        if (f0 > 0 || !piece.length) (done(), piece.push(at(f0)));
+        piece.push(at(f1));
+        if (f1 < 1) done();
+      }
+      done();
+    }
+    return { banks, water, bed };
+  }
+  // Where on a stream a point lies: how far along it, and how far to one side.
+  function alongStream(pts, x, z) {
+    let best = Infinity,
+      run = 0,
+      along = 0,
+      aside = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i].x,
+        az = pts[i].z,
+        bx = pts[i + 1].x - ax,
+        bz = pts[i + 1].z - az,
+        L = Math.hypot(bx, bz) || 1,
+        f = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (L * L))),
+        dx = x - ax - bx * f,
+        dz = z - az - bz * f,
+        dd = dx * dx + dz * dz;
+      if (dd < best) ((best = dd), (along = run + f * L), (aside = (dx * bz - dz * bx) / L));
+      run += L;
+    }
+    return { off: best, along, aside };
+  }
 
   // A herd. Each animal walks to a new spot on its tile every so often, then puts its head down and grazes until it
   // is time to move again. They keep their own time, so the herd is never all walking or all still. A thinned herd
@@ -1175,6 +1544,9 @@
     wall: 1.8, // how far out the unseen wall round the deep stands, in board radii: under the solid part of the mist
     deep: 0x071a26,
   };
+  // Where a tile's column stands. The last ring of the board goes on down past the top of the first ring of the shelf, so
+  // the cliff at the edge of the board is solid and nothing shows through under it.
+  const footOf = t => (Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(t.q + t.r)) >= NN ? BOT - SHELF.falls[0] - 1 : BOT);
   function shelf() {
     const sea = st.list.filter(t => t.terrain === 'sea'),
       top = sea.length ? Math.min(...sea.map(topY)) : BOT + 1,
@@ -1402,6 +1774,10 @@
   // How grown a marsh looks: four steps from new to mature, or -1 while a filled one is drying out. A tile is redrawn
   // when this changes.
   const marshQ = t => (t.settle > 0 ? -1 : Math.min(3, Math.floor(((t.marsh || 0) / S.MARSH_GROW) * 3)));
+  // the fresh water round a tile is drawn again when the tile changes: its shore depends on what lies beside it
+  const reshore = t => {
+    for (const n of S.nbrs(st, t)) if (n && n.v && freshAt(n)) decorate(n);
+  };
   let marshWater = null; // made on first use: the water pictures are not painted until the sea is
   function decorate(t) {
     const d = t.v.decor;
@@ -1420,6 +1796,7 @@
     t.v.kind = groundKind(t);
     ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
+    for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
     if (t.flooded && t.terrain !== 'sea') return;
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
@@ -1512,11 +1889,12 @@
       const lake = t.terrain === 'lake';
       // every tile of fresh water has its own colour: brown in a dry spell, murky when something upstream fouls it
       const wm = new THREE.MeshPhongMaterial({
-        color: lake ? FRESH.lake : FRESH.river,
+        color: FRESH.water,
         transparent: true,
-        opacity: lake ? 0.74 : 0.86,
+        opacity: FRESH.clear,
+        vertexColors: true, // darker where the water is deep: see the shore
         shininess: 80,
-        specular: 0xbfe6f5,
+        specular: 0x35606c,
         flatShading: true,
         depthWrite: false,
       });
@@ -1527,138 +1905,121 @@
         k.castShadow = false;
         return k;
       };
-      if (lake && openLake(t)) {
-        // a lake: clear water over the painted bed of the tile, with the sea's web of light on it
-        wm.map = waterOf('pond');
-        t.v.fresh.mesh = loose('hex', wm, 0.95, 0.04, 0.95, 0, 0.052, 0);
-        t.v.fresh.mesh.renderOrder = 1;
-        for (let i = 0; i < 2; i++) {
-          const a = hash(t, i + 2) * 6.28;
-          loose('cyl', 0x6fa860, 0.09, 0.01, 0.09, Math.cos(a) * 0.4, 0.075, Math.sin(a) * 0.4);
-        }
-      } else if (lake) {
-        // A pond: a round pool in the grass, banked like a spring but with no mouth, reeds and stones at its rim.
-        const R = 0.72,
-          ring = [];
-        for (let i = 0; i <= 28; i++) {
-          const a = (6.2832 * i) / 28,
-            rr = R * (1 + 0.05 * Math.sin(a * 3 + hash(t, 3) * 6)); // not quite a circle
-          ring.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr });
-        }
-        const bank = new THREE.Mesh(pathRibbon(ring, SPRING.bank, [Ground.top('meadow'), 0x6d5f47, 0x5d5140]), PAINT);
-        bank.castShadow = bank.receiveShadow = true;
-        bank.userData.baked = true;
-        d.add(bank);
-        loose('cyl', RIVER_BED, R * 1.04, 0.01, R * 1.04, 0, 0.012, 0);
-        wm.map = waterOf('pond');
-        t.v.fresh.mesh = loose('cyl', wm, R * 1.04, 0.004, R * 1.04, 0, 0.045, 0);
-        t.v.fresh.mesh.renderOrder = 1;
+      // The shore: one bank round all the tile's water, the bed under it and the surface over it (see "Fresh water").
+      const plan = waterPlan(t),
+        F = waterField(plan),
+        shore = waterShore(F),
+        grass = Ground.top(lake ? 'meadow' : t.v.kind), // the bank slopes up out of whatever the tile is
+        solid = { pos: [], uv: [], col: [] },
+        C = new THREE.Color(RIVER_BED);
+      t.v.fresh.F = F;
+      for (const b of shore.banks) {
+        const out = SHORE.bank.map(([x, y]) => [x * b.land, y]),
+          tint = [...SHORE.earth, grass];
+        // a ribbon's cross-section runs from one side to the other, so a bank with the land on the near side is laid backwards
+        ribbonInto(solid, b.pts, b.land > 0 ? out : out.reverse(), b.land > 0 ? tint : tint.reverse());
+      }
+      for (const ring of shore.bed)
+        for (let i = 1; i < ring.length - 1; i++)
+          for (const p of [ring[0], ring[i + 1], ring[i]]) {
+            solid.pos.push(p.x, SHORE.bed, p.z);
+            solid.uv.push(0, 0);
+            solid.col.push(C.r, C.g, C.b);
+          }
+      // The surface. A river's carries the picture along each stream, the way the water runs; still water lies as the sea
+      // does. Either is darker the further it is from a bank, so deep water looks deep and a pond and a river that meet
+      // are one sheet of water.
+      const top = { pos: [], uv: [], col: [] },
+        streams = lake ? [] : plan.streams,
+        SPAN = 1.5;
+      for (const ring of shore.water) {
+        let cx = 0,
+          cz = 0;
+        for (const p of ring) ((cx += p.x / ring.length), (cz += p.z / ring.length));
+        const stream = streams.length
+          ? streams[streams.map(s => alongStream(s, cx, cz).off).reduce((b, v, i, a) => (v < a[b] ? i : b), 0)]
+          : null;
+        for (let i = 1; i < ring.length - 1; i++)
+          for (const p of [ring[0], ring[i + 1], ring[i]]) {
+            const f = Math.max(0, Math.min(1, (-F(p.x, p.z) - 0.05) / 0.5)),
+              shade = 1 - FRESH.deep * f * f * (3 - 2 * f);
+            top.pos.push(p.x, 0, p.z);
+            top.col.push(shade, shade, shade);
+            if (stream) {
+              const s = alongStream(stream, p.x, p.z);
+              top.uv.push(0.5 + s.aside / RIVER_W, s.along);
+            } else top.uv.push((t.x + p.x) / SPAN, (t.z + p.z) / SPAN);
+          }
+      }
+      const mesh = (buf, m) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+        if (buf.col) g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+        g.computeVertexNormals();
+        const k = new THREE.Mesh(g, m);
+        k.userData.baked = true; // its shape is its own: it is not welded with the rest, and is thrown away with the tile
+        d.add(k);
+        return k;
+      };
+      const land = mesh(solid, PAINT);
+      land.castShadow = land.receiveShadow = true;
+      wm.map = lake ? waterOf('pond') : FLOW.in();
+      const surface = mesh(top, wm);
+      surface.castShadow = false;
+      surface.renderOrder = 1;
+      surface.position.y = SHORE.surface;
+      t.v.fresh.mesh = surface;
+      // Water goes over the edge of the tile wherever the water beyond lies lower: a sheet as wide as the water is at the
+      // brink, in the tile's own water, a little paler, with the same picture running down it.
+      const fall = (e, drop) => {
+        if (drop <= 0.1) return;
+        let lo = 9,
+          hi = -9;
+        for (let k = -0.5; k <= 0.5; k += 0.02)
+          if (F(e.x * 0.98 - e.uz * k, e.z * 0.98 + e.ux * k) < 0) ((lo = Math.min(lo, k)), (hi = Math.max(hi, k)));
+        if (hi <= lo) return;
+        const fm = wm.clone(),
+          top = SHORE.surface - SHORE.swell - 0.006, // just under the surface, so that from above the water runs unbroken to the brink
+          at = HEX_IN - 0.02,
+          mid = (lo + hi) / 2;
+        fm.map = FLOW.out();
+        fm.vertexColors = false;
+        fm.emissive.setHex(FRESH.water).multiplyScalar(0.3); // a falling sheet catches the light whichever way it faces
+        fm.userData.fall = true;
+        t.v.fresh.m.push(fm);
+        const f = part(
+          d,
+          'box',
+          fm,
+          hi - lo,
+          drop + top - 0.05,
+          0.04,
+          e.ux * at - e.uz * mid,
+          top - (drop + top - 0.05) / 2,
+          e.uz * at + e.ux * mid,
+        );
+        f.rotation.y = Math.atan2(e.ux, e.uz);
+        f.castShadow = false;
+        f.renderOrder = 1;
+      };
+      for (const n of S.nbrs(st, t)) if (n !== plan.to && waterLinked(t, n)) fall(edgeOf(t, n), topY(t) - topY(n));
+      if (plan.to) fall(plan.out, topY(t) - (plan.to.terrain === 'sea' || plan.to.flooded ? st.sea * H - 0.07 : topY(plan.to)));
+      if (lake) {
+        // lily pads on the pond, reeds and stones on its bank
         for (let i = 0; i < 3; i++) {
           const a = hash(t, i + 2) * 6.28;
           loose('cyl', i % 2 ? 0x6fa860 : 0x7fb86c, 0.08, 0.008, 0.08, Math.cos(a) * 0.35, 0.052, Math.sin(a) * 0.35);
         }
         for (let i = 0; i < 7; i++) {
           const a = hash(t, i + 12) * 6.28,
-            r = R + 0.06,
+            r = POND.r + 0.06,
             h = 0.16 + hash(t, i + 20) * 0.16;
+          if (F(Math.cos(a) * r, Math.sin(a) * r) < 0.03) continue; // nothing grows in a mouth
           if (i < 5) {
             part(d, 'cyl', 0x9aa85a, 0.012, h, 0.012, Math.cos(a) * r, 0.085 + h / 2, Math.sin(a) * r);
             if (i % 2) part(d, 'cyl', 0x6b4a2e, 0.022, 0.06, 0.022, Math.cos(a) * r, 0.085 + h, Math.sin(a) * r);
           } else part(d, 'rock', 0x8d8676, 0.07, 0.05, 0.06, Math.cos(a) * (r + 0.05), 0.09, Math.sin(a) * (r + 0.05));
-        }
-      } else {
-        // A river is a channel, not a flooded tile. It comes in from each tile that drains into this one and leaves toward
-        // the tile it drains to, each stretch a curve from the middle of one edge to the middle of another, so the river
-        // winds from tile to tile without a corner. Earth banks stand either side of it, the bed is dark below it, and
-        // the surface carries the sea's pattern, running the way the water does.
-        const edge = n => {
-          const dx = n.x - t.x,
-            dz = n.z - t.z,
-            L = Math.hypot(dx, dz);
-          return { x: dx / 2, z: dz / 2, ux: dx / L, uz: dz / L };
-        };
-        const MID = { x: 0, z: 0 };
-        const grass = Ground.top(t.v.kind), // the bank slopes up out of whatever the tile is
-          tint = RIVER_BANK.tint.map(c => (c === 0x7c9a55 ? grass : c));
-        // A spring: a round pool where water comes out of the ground, banked all round but for the mouth the stream
-        // leaves by. Any water that starts on a tile starts in one of these.
-        const spring = (cx, cz, toward) => {
-          const gap = Math.asin((RIVER_W / 2 + 0.02) / SPRING.r),
-            ring = [];
-          for (let i = 0; i <= 20; i++) {
-            const a = toward + gap + ((6.2832 - 2 * gap) * i) / 20;
-            ring.push({ x: cx + Math.cos(a) * SPRING.r, z: cz + Math.sin(a) * SPRING.r });
-          }
-          const bank = new THREE.Mesh(pathRibbon(ring, SPRING.bank, [tint[0], tint[1], tint[2]]), PAINT);
-          bank.castShadow = bank.receiveShadow = true;
-          bank.userData.baked = true;
-          d.add(bank);
-          loose('cyl', RIVER_BED, SPRING.r, 0.01, SPRING.r, cx, 0.012, cz);
-          const m = wm.clone();
-          m.map = waterOf('pond');
-          t.v.fresh.m.push(m);
-          loose('cyl', m, SPRING.r, 0.004, SPRING.r, cx, 0.041, cz).renderOrder = 1;
-        };
-        const stretch = pts => {
-          const bank = new THREE.Mesh(pathRibbon(pts, RIVER_BANK.across, tint), PAINT);
-          bank.castShadow = bank.receiveShadow = true;
-          bank.userData.baked = true; // its shape is its own: it is not welded with the rest, and is thrown away with the tile
-          d.add(bank);
-          const m = wm.clone();
-          m.map = FLOW.in(); // the pattern runs from the start of the ribbon to its end: downstream
-          t.v.fresh.m.push(m);
-          const water = new THREE.Mesh(pathRibbon(pts, RIVER_WATER), m);
-          water.castShadow = false;
-          water.renderOrder = 1;
-          water.userData.baked = true;
-          d.add(water);
-        };
-        // water comes in from every tile that drains here, and from the tile this stretch was dug from; it leaves toward
-        // the tile this one drains to, and into any stretch dug off it
-        const fresh = n => n && !n.flooded && (n.river || n.terrain === 'lake'),
-          ring = S.nbrs(st, t),
-          to = t.down >= 0 ? st.list[t.down] : null,
-          ins = ring.filter(n => fresh(n) && n !== to && (n.down === t.i || t.from === n.i)),
-          offs = ring.filter(n => fresh(n) && n.river && n.from === t.i && n !== to && !ins.includes(n)),
-          out = to ? edge(to) : null,
-          // where the stream leaves from when nothing leads it on: a short reach past the middle, the way it was going
-          end = e => out || { x: -e.ux * 0.2, z: -e.uz * 0.2 };
-        // the main stream: the first water in, to the way out. With no water coming in, it rises in the middle of the tile.
-        const lead = ins.length ? edge(ins[0]) : null,
-          // with no water coming in, the stream leaves a spring: it starts at the pool's mouth
-          main = lead
-            ? pathCurve(lead, MID, MID, end(lead))
-            : out
-              ? pathCurve({ x: out.ux * SPRING.mouth, z: out.uz * SPRING.mouth }, MID, { x: out.ux * 0.3, z: out.uz * 0.3 }, out)
-              : null;
-        if (main) stretch(main);
-        if (!lead && out) spring(-out.ux * SPRING.back, -out.uz * SPRING.back, Math.atan2(out.uz, out.ux)); // nothing comes in: the river rises here
-        // every other stream in joins the main one a little way down it, coming alongside before it meets it
-        const join = main ? main[Math.round(PATH_STEPS * 0.6)] : MID,
-          before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID;
-        for (const n of ins.slice(1)) {
-          const e = edge(n);
-          stretch(pathCurve(e, { x: e.x * 0.35, z: e.z * 0.35 }, before, join));
-        }
-        // a stretch dug off this tile leaves the main stream near the middle
-        for (const n of offs) {
-          const e = edge(n);
-          stretch(pathCurve(main ? main[Math.round(PATH_STEPS * 0.4)] : MID, MID, { x: e.x * 0.35, z: e.z * 0.35 }, e));
-        }
-        if (to) {
-          const { ux, uz } = out;
-          const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
-          if (drop > 0.1) {
-            // the fall is the river's own water, a little paler, with the same pattern running down it
-            const fm = wm.clone();
-            fm.map = FLOW.out();
-            fm.userData.fall = true;
-            t.v.fresh.m.push(fm);
-            const f = part(d, 'box', fm, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
-            f.rotation.y = Math.atan2(ux, uz);
-            f.castShadow = false;
-            f.renderOrder = 1;
-          }
         }
       }
       for (const n of S.nbrs(st, t)) {
@@ -1680,6 +2041,7 @@
           const a = hash(t, i + 40) * 6.28,
             r = 0.62 + hash(t, i + 50) * 0.2,
             sz = 0.05 + hash(t, i + 60) * 0.05;
+          if (t.v.fresh.F(Math.cos(a) * r, Math.sin(a) * r) < 0.3) continue; // clear of the water and its bank
           if (i < 3) part(d, 'rock', 0x8f8a78, sz, sz * 0.7, sz, Math.cos(a) * r, 0.03, Math.sin(a) * r);
           else part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, Math.cos(a) * r, 0.11, Math.sin(a) * r);
         }
@@ -1924,7 +2286,7 @@
   function reshape(t) {
     const top = topY(t),
       v = t.v;
-    ground.place(v.gi, t.x, t.z, top, BOT, v.turn);
+    ground.place(v.gi, t.x, t.z, top, footOf(t), v.turn);
     v.decor.position.y = top;
     if (t.b) {
       const bv = views.get(t.b.id);
@@ -3659,7 +4021,7 @@
       decor.position.set(t.x, top, t.z);
       // gi: which instance of the ground this tile is; turn: which of six ways its painted top faces
       t.v = { gi: gi++, turn: Math.floor(hash(t, 43) * 6), decor, wet: t.flooded ? 1 : 0, tint: new THREE.Color(1, 1, 1), kind: 'meadow' };
-      ground.place(t.v.gi, t.x, t.z, top, BOT, t.v.turn);
+      ground.place(t.v.gi, t.x, t.z, top, footOf(t), t.v.turn);
       {
         const k = new THREE.Mesh(GEO.hex, stainMat[0]);
         k.scale.set(1.03, 0.004, 1.03);
@@ -3691,9 +4053,6 @@
     for (const t of st.list) {
       decorate(t);
     }
-    const slab = part(world, 'hex', 0x1c1815, 14.1 * WIDE, 0.5, 14.1 * WIDE, 0, BOT - 0.25, 0); // the board's own base: the sea floor beyond it goes deeper
-    slab.rotation.y = Math.PI / 6;
-    slab.castShadow = false;
     water = new THREE.Mesh(
       GEO.hex,
       // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
@@ -3767,6 +4126,7 @@
     $('devPanel').classList.toggle('show', !!st.dev);
     $('devPanel').querySelector('[data-dev="free"]').checked = !!(st.dev && st.dev.free);
     $('devPanel').querySelector('[data-dev="full"]').checked = !!(st.dev && st.dev.full);
+    $('devPanel').querySelector('[data-dev="big"]').checked = !!(st.dev && st.dev.big);
   }
   function loadGame() {
     const raw = store && store.getItem(SAVE_KEY),
@@ -4160,10 +4520,12 @@
         snd('land');
       } else if (e.type === 'redraw') {
         reshape(e.tile);
+        reshore(e.tile);
         if (e.pulse) pulse(e.tile, 0xffcf86);
       } else if (e.type === 'landwork') {
         if (WORKED[e.id]) markWorked(e.tile, e.id);
         reshape(e.tile);
+        reshore(e.tile);
         snd('land');
         pulse(e.tile, e.id === 'marsh' ? 0xa6d382 : 0xcfcabb);
         if (e.id !== 'breach') {
@@ -4171,8 +4533,12 @@
             {
               marsh: 'Reeds go in along the shore. They take hold in two minutes.',
               levee: 'A sea wall goes up.',
-              fill: 'The ground is raised by one.',
+              fill:
+                e.tile.terrain === 'sea'
+                  ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
+                  : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
+              unriver: 'The river is blocked. What was below it has run dry.',
               level: 'High ground is cut down for its stone.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
@@ -5525,12 +5891,10 @@
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
     Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
     Industry: ['smelter', 'factory', 'arc', 'drill'],
-    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'pond', 'irrigate'], // shaping the island
+    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
     Ship: ['cryo', 'pad'],
   };
-  // the plantation tool on a foresters camp, or the grove tool on a plantation, grows the site in place
-  const growsTo = (tool, t) => !!(tool && t && t.b && S.GROWS[t.b.type] === tool);
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
@@ -5553,7 +5917,7 @@
       Big: ['reactor', 'fusion'],
     },
     Fuel: { 'Wood & crops': ['kiln', 'still'], Oil: ['well', 'refinery', 'platform', 'rig'] },
-    Land: { Water: ['channel', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
+    Land: { Water: ['channel', 'unriver', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
     Ecology: { Grow: ['plant', 'marsh', 'kelp'], Clean: ['treat', 'remediate', 'capture'] },
   };
   const SUB_MIN = 6; // a tab shows its groups once it holds this many things
@@ -5587,7 +5951,7 @@
     let ok;
     if (LW[ty]) ok = S.canWork(st, ty, t);
     else if (wrongSide(ty, t)) return false;
-    else if (t.b) ok = growsTo(ty, t) ? S.canGrow(st, t) : t.b.type === S.siteFor(ty, t) ? S.canUpgrade(st, t) : { ok: false };
+    else if (t.b) ok = t.b.type === S.siteFor(ty, t) ? S.canUpgrade(st, t) : { ok: false };
     else ok = S.canPlace(st, ty, t);
     return ok.ok || /^Need (\d|room)/.test(ok.why || '');
   };
@@ -5767,8 +6131,10 @@
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
     crane: () =>
       `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
-    plantation: () => 'Timber grown as a crop, beside a camp or sawmill. It does not cool the world.',
-    grove: () => "Engineered trees: three times a plantation's timber, and they cool the world.",
+    plantation: () =>
+      `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
+    grove: () =>
+      "A greenhouse for trees: it goes on any ground, even bare, and pollution does not touch it. Needs power. Three times a plantation's timber, and it cools the world.",
     umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
     drill: () => 'Ore from deep under any hill, stripped or not, and more of it than a mine. Wants a big crew and a lot of power.',
     wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
@@ -5976,7 +6342,7 @@
     if (sig === ovSig && now - ovAt < 2000) {
       for (const d of ovCache) {
         const same = d.t.b && d.t.b.type === S.siteFor(tool, d.t);
-        d.ok = (growsTo(tool, d.t) ? S.canGrow(st, d.t) : same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
+        d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
       }
       return ovCache;
     }
@@ -5987,9 +6353,9 @@
     for (const t of st.list) {
       if (wrongSide(tool, t) || (t.terrain === 'peak' && tool !== 'bore' && tool !== 'umine')) continue;
       const same = !!(t.b && t.b.type === S.siteFor(tool, t));
-      const ok = growsTo(tool, t) ? S.canGrow(st, t) : same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
+      const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
-      const lvl = same ? t.b.level + 1 : growsTo(tool, t) ? t.b.level : 1,
+      const lvl = same ? t.b.level + 1 : 1,
         ef = S.effect(st, tool, t, lvl);
       const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
       const rip = busy ? S.ripple(st, tool, t, lvl) : [];
@@ -6135,6 +6501,19 @@
     if (key === lastHoverKey) return;
     clearLinks();
     lastHoverKey = key;
+    if (t && tool === 'unriver' && t.river) {
+      // what filling it would do, on the map: the ground that runs dry is tinted, the stretch that pools is ringed
+      const plan = S.fillPlan(st, t),
+        lay = (x, geo, mat) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x.x, topY(x) + 0.09, x.z);
+          m.renderOrder = 4;
+          world.add(m);
+          clubRings.push(m);
+        };
+      for (const d of plan.dry) lay(d, FOUL_TINT.geo, FOUL_TINT.mats[d === t ? 2 : 1]);
+      for (const u of plan.ponds) lay(u, RING, tideMat[2]);
+    }
     if (!t || !tool || LW[tool]) return;
     const same = t.b && t.b.type === S.siteFor(tool, t);
     if (!same && !S.canPlace(st, tool, t).ok && !/^Need (\d|room)/.test(S.canPlace(st, tool, t).why || '')) return;
@@ -6391,13 +6770,13 @@
       /\bshoals?\b/i,
       'A school of fish at sea. A dock on the shore beside it, or a boat on it, lands steady food. Fished too hard, it thins out.',
     ],
-    [
-      'herd',
-      /\bherds?\b/i,
-      'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts. Hunted, it is food at once, and gone.',
-    ],
+    ['herd', /\bherds?\b/i, 'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts.'],
     ['coal', /\bcoal seams?\b|\bseams?\b/i, 'Coal under the ground. A mine on it digs fuel until the seam runs out.'],
-    ['vein', /\bore veins?\b|\bveins?\b/i, 'Ore in a hill. A mine on it digs ore, which a smelter makes into steel.'],
+    [
+      'vein',
+      /\bore veins?\b|\bveins?\b/i,
+      'Ore under the ground. A mine on it digs ore for as long as it stands, and a smelter makes the ore into steel.',
+    ],
     [
       'oil',
       /\boil seeps?\b|\bcrude\b/i,
@@ -6411,7 +6790,7 @@
       'Trees. They cool the world and soak up pollution. A foresters camp beside them takes timber as they grow back; felled, a tile gives a lot of timber at once.',
     ],
     ['sapling', /\bsaplings?\b/i, 'Young trees, planted. They take a long time to grow into forest, and cool the world little until then.'],
-    ['meadow', /\bmeadows?\b/i, 'Open grass. Farms, pastures, plantations and groves need it. Polluted, it withers to bare ground.'],
+    ['meadow', /\bmeadows?\b/i, 'Open grass. Farms, pastures and plantations need it. Polluted for long, it withers to bare ground.'],
     [
       'marsh',
       /\bmarsh(es)?\b/i,
@@ -6926,6 +7305,14 @@
   }
   function landRow(t) {
     let h = '';
+    if (t.terrain === 'sea') {
+      const d = S.depthOf(t);
+      h += `<p class="dim">${S.DEPTH_NAME[d]}. ${
+        d === 1
+          ? 'Reeds will take here beside firm land (Raise marsh).'
+          : 'Too deep for reeds: the sea bed must be raised first (Raise ground), working out from the shore.'
+      }</p>`;
+    }
     if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
     if (t.slick > 0.06)
       h += `<p class="bad">Oil on the water: ${Math.round(t.slick * 100)}%. It drifts, and pollutes what is under it.</p>`;
@@ -7128,11 +7515,6 @@
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
               })()}</span></button>`;
       }
-      if (S.GROWS[b.type] && S.has(st, DEFS[S.GROWS[b.type]].tech)) {
-        const to = DEFS[S.GROWS[b.type]],
-          g = S.canGrow(st, t);
-        h += `<button class="build up${g.ok ? '' : ' no'}" data-a="grow" title="${esc(g.why || '')}">${svg('up')}<span>Grow into a ${to.name.toLowerCase()} ${g.ok || /Need/.test(g.why) ? costHtml(S.growCost(st, b)) : `<small class="faint">${esc(g.why)}</small>`}</span></button>`;
-      }
       const flag = t.poll > 0.08 || t.slick > 0.06 || (b.type === 'farm' && t.soil < 0.5);
       h += `<div class="row foot"><button class="gbtn${flag ? ' bad' : ''}" data-a="ground" aria-expanded="${groundOpen}">${svg('layers')}Ground ${groundOpen ? '▾' : '▸'}</button></div><div class="row"><button class="rm wide" data-a="raze" title="Remove this site and get back part of what it cost">${svg('bin')}Remove<span class="back">${costHtml(Object.fromEntries(Object.entries(S.refund(b, st)).map(([r, q]) => [r, '+' + Math.floor(q)])))}</span></button></div>${b.type === 'pad' ? '<p class="faint" style="font-size:13px">The ship goes with the pad.</p>' : ''}`;
       if (groundOpen)
@@ -7262,7 +7644,6 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
-      else if (act === 'grow') act2(sel, () => S.grow(st, sel), true);
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
@@ -7499,7 +7880,7 @@
     Object.entries(TECH[k].cost)
       .map(
         ([r, q]) =>
-          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${q}</span>`,
+          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`,
       )
       .join('');
   // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
@@ -8159,6 +8540,7 @@
     $('devPanel').classList.toggle('show', on);
     $('devPanel').querySelector('[data-dev="free"]').checked = on;
     $('devPanel').querySelector('[data-dev="full"]').checked = false;
+    $('devPanel').querySelector('[data-dev="big"]').checked = false;
     toast(on ? 'Dev mode on. This run no longer counts as a score.' : 'Dev mode off.');
     hud(true);
     renderInsp();
@@ -8408,10 +8790,16 @@
       syncCtl();
       devNote(`Running at ${speed}×. Press 1 to go back.`);
     } else if (a === 'skip') {
+      // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      for (; n < 1200 && !st.dilemma && !st.over; n++) {
-        S.tick(st, 0.25);
-        if (n % 40 === 39) drainEvents();
+      st.dev = { ...(st.dev || {}), safe: true };
+      try {
+        for (; n < 1200 && !st.dilemma && !st.over; n++) {
+          S.tick(st, 0.25);
+          if (n % 40 === 39) drainEvents();
+        }
+      } finally {
+        delete st.dev.safe;
       }
       drainEvents();
       devNote(
@@ -8438,6 +8826,7 @@
     st.dev = {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
+      big: $('devPanel').querySelector('[data-dev="big"]').checked,
     };
     st.devRun = true;
     if (st.dev.full) S.devFill(st);
@@ -8848,12 +9237,33 @@
       const ok = S.canWork(st, tool, hover);
       h =
         `<b>${LW[tool].name}</b> ${costHtml(S.workCost(st, tool, hover))}<br>` +
-        (ok.ok ? `<small class="dim">${LW[tool].blurb}</small>` : `<span class="bad">${ok.why}</span>`);
-    } else if (growsTo(tool, hover)) {
-      const ok = S.canGrow(st, hover);
-      h = ok.ok
-        ? `<b>Grow the ${DEFS[hover.b.type].name.toLowerCase()} into a ${DEFS[tool].name.toLowerCase()}</b><br>${costHtml(S.growCost(st, hover.b))}`
-        : `<span class="bad">${ok.why}</span>`;
+        (ok.ok
+          ? `<small class="dim">${
+              tool === 'fill' && hover.terrain === 'sea'
+                ? 'Raises the sea bed here from deep water to shallows. Reeds will take here then.'
+                : tool === 'unriver'
+                  ? (() => {
+                      const plan = S.fillPlan(st, hover),
+                        dry = plan.dry.length - 1,
+                        gone = new Set(plan.dry.map(d => d.i)),
+                        // the sites that stand on the water going, or count it as theirs
+                        hit = st.bld.filter(
+                          b => gone.has(b.tile.i) || S.effect(st, b.type, b.tile, b.level).links.some(l => l.good && gone.has(l.i)),
+                        ),
+                        names = [...new Set(hit.map(b => DEFS[b.type].name.toLowerCase()))];
+                      return (
+                        (plan.ponds.length ? 'The stretch above it becomes a pond. ' : '') +
+                        (dry
+                          ? `<span class="bad">${dry} stretch${dry > 1 ? 'es' : ''} below run${dry > 1 ? '' : 's'} dry.</span> `
+                          : 'Nothing below it runs dry. ') +
+                        (hit.length
+                          ? `<span class="bad">${hit.length} site${hit.length > 1 ? 's lose' : ' loses'} this water: ${names.join(', ')}.</span>`
+                          : 'No site depends on this water.')
+                      );
+                    })()
+                  : LW[tool].blurb
+            }</small>`
+          : `<span class="bad">${ok.why}</span>`);
     } else if (hover.b && hover.b.type === S.siteFor(tool, hover)) {
       const ok = S.canUpgrade(st, hover);
       h = ok.ok
@@ -8996,11 +9406,8 @@
       return;
     }
     if (tool) {
-      const up = t.b && t.b.type === S.siteFor(tool, t),
-        gr = growsTo(tool, t);
-      const done = LW[tool]
-        ? S.work(st, tool, t)
-        : act(t, () => (gr ? S.grow(st, t) : up ? S.upgrade(st, t) : S.place(st, tool, t)), up || gr);
+      const up = t.b && t.b.type === S.siteFor(tool, t);
+      const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
         drainEvents();
         lastHoverKey = '';
@@ -9357,9 +9764,7 @@
             (LW[tool]
               ? S.canWork(st, tool, t).ok
               : t.b
-                ? growsTo(tool, t)
-                  ? S.canGrow(st, t).ok
-                  : t.b.type === S.siteFor(tool, t) && S.canUpgrade(st, t).ok
+                ? t.b.type === S.siteFor(tool, t) && S.canUpgrade(st, t).ok
                 : S.canPlace(st, tool, t).ok)
           )
             fits.add(t);
@@ -9409,13 +9814,13 @@
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
           const foul = v.fresh.lake ? t.poll : Math.min(1, Math.max(t.poll, (t.carry || 0) / (S.POLLUTE.rise * 1.667)));
           for (const m of v.fresh.m) {
-            m.color.setHex(v.fresh.lake ? FRESH.lake : droughtOn ? FRESH.dry : FRESH.river);
+            m.color.setHex(!v.fresh.lake && droughtOn ? FRESH.dry : FRESH.water);
             if (foul > 0.02) m.color.lerp(FRESH.murk, Math.min(0.92, foul * 1.6));
             if (m.userData.fall) m.color.lerp(WHITE, 0.35);
             if (m.map) m.color.multiplyScalar(255 / SEA_TONE.base);
-            m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : (v.fresh.lake ? 0.74 : 0.86) + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
+            m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : FRESH.clear + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
           }
-          if (v.fresh.mesh) v.fresh.mesh.position.y = 0.052 + Math.sin(time * 1.4 + t.i * 0.9) * 0.004;
+          v.fresh.mesh.position.y = SHORE.surface + Math.sin(time * 1.4) * SHORE.swell;
         }
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
@@ -9691,6 +10096,16 @@
       hud(true);
     },
     S,
+    shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks
+    // fresh water, for the checks: whether water passes between two tiles, and whether a tile's own water covers a point
+    // of the edge it shares with another (k: how far along the edge from its middle)
+    water: {
+      linked: waterLinked,
+      wet: (t, n, k = 0) => {
+        const e = edgeOf(t, n);
+        return !!t.v.fresh && t.v.fresh.F(e.x * 0.999 - e.uz * k, e.z * 0.999 + e.ux * k) < 0;
+      },
+    },
     get frames() {
       return PERF.frames;
     },

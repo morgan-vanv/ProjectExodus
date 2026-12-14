@@ -302,12 +302,13 @@ body.phone .catb,body.phone .tool,body.phone .comp,body.phone .key{min-height:40
 .tnode .tm{margin-left:auto;font:700 13px var(--mono);font-style:normal;min-width:16px;text-align:center}
 .tnode .tr{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:17px}
 .tnode .ti{display:flex;gap:4px}.tnode .ti svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.600;opacity:.85}
-.tc{font:500 12px var(--mono);color:var(--c);white-space:nowrap}.tc::before{content:'';display:inline-block;width:7px;height:7px;background:var(--c);margin:0 3px 0 5px;border-radius:1px}
+/* a project's costs on its card: the resource's own icon, as everywhere else, then the figure */
+.tc{font:500 12px var(--mono);color:var(--c);white-space:nowrap;display:inline-flex;align-items:center}.tc .ri{width:13px;height:13px;margin:0 2px 0 6px;flex:none}
 .tc.short{color:var(--bad);text-decoration:underline dotted}.tc.short::before{background:var(--bad)}
 .tnode.known,.lg.known{background:linear-gradient(#6a5526,#4f3f1c);border-color:#a8873c;color:#f3e2b4}.tnode.known .tm{color:#ffe9a8}
 .tnode.can,.lg.can{background:linear-gradient(#e9dcbb,#cdbd95);border-color:#fff3d6;color:#2a2011;box-shadow:0 0 14px rgba(255,233,168,.3)}
 .tnode.short,.lg.short{background:linear-gradient(#b3a585,#93866a);border-color:#cdbd95;color:#2a2011}
-.tnode.can .tc,.tnode.short .tc{color:#2a2011}.tnode.can .tc::before,.tnode.short .tc::before{outline:1px solid rgba(0,0,0,.35)}.tnode.short .tc.short{color:#8c1d10;font-weight:700}
+.tnode.can .tc,.tnode.short .tc{color:#2a2011}.tnode.can .tc .ri,.tnode.short .tc .ri{color:#2a2011!important}.tnode.short .tc.short .ri{color:#8c1d10!important}.tnode.active .tc .ri{color:#fff!important}.tnode.short .tc.short{color:#8c1d10;font-weight:700}
 .tnode.active{background:linear-gradient(#2f7fb0,#1f5f86);border-color:#9fd8ff;color:#fff}.tnode.active .tc{color:#fff}
 .tnode.queued,.lg.queued{border-color:#6fc3e0;box-shadow:inset 0 0 0 1px #6fc3e0}.tnode.queued .tm{color:#0c1114;background:#6fc3e0;border-radius:8px;padding:0 4px}
 .tnode.locked,.lg.locked{background:#221f1c;border-color:rgba(241,228,200,.1);color:#7c7468}.tnode.locked .tbadge{filter:saturate(.35) brightness(.8)}.tnode.locked .tc{opacity:.55}
@@ -451,8 +452,9 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .beacon.edge i,.mark.edge{clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}.mark.edge{width:24px;height:28px;background:var(--amber-hi);color:transparent;filter:drop-shadow(0 0 8px #e8a33d)}
 .toast.go{pointer-events:auto;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}.toast.go:hover{background:#231c15}.toast.go .caps{flex:none;font-size:10.5px;color:var(--amber-hi)}
 #card .link.show{color:var(--amber-hi);font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;padding:0}
-.gtabs{display:flex;gap:4px;margin:10px 0 12px;border-bottom:1px solid rgba(241,228,200,.14)}
-.gtab{min-height:40px;padding:0 16px;font:14px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.gtab:hover{color:var(--ink)}.gtab.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+.gtabs{display:flex;gap:6px;margin:10px 0 12px;border-bottom:2px solid var(--amber)}
+/* the guide's tabs are buttons and look like them: boxed, lit on hover, and the open one filled */
+.gtab{min-height:40px;padding:0 18px;font:14px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.24);border-bottom:none;border-radius:4px 4px 0 0;margin-bottom:-1px;cursor:pointer;transition:background .12s,color .12s}.gtab:hover{background:rgba(241,228,200,.16);color:#fff}.gtab.on{background:var(--amber);border-color:var(--amber);color:#1b140a;font-weight:700}
 .ghow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ghow section,.gfams section{padding:12px 14px;border:1px solid rgba(241,228,200,.14);background:rgba(241,228,200,.03)}
 .ghow h3,.gfams h3{margin:6px 0 4px;font-size:19px;font-weight:500;color:var(--ink)}.ghow p{margin:0;font-size:15px;line-height:1.35;color:var(--ink-dim)}
 .hexfig{display:block;width:150px;max-width:100%;height:auto;margin:0 auto}
@@ -714,6 +716,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 <div id="devPanel" class="panel"><div id="devGrip" title="Drag to resize"></div><div class="devHead"><b>DEV</b><button data-dev="off" title="Turn dev mode off">×</button></div>
   <label><input type="checkbox" data-dev="free" checked> Free build</label>
   <label><input type="checkbox" data-dev="full"> Stores always full</label>
+  <label><input type="checkbox" data-dev="big"> Big stores (10k each)</label>
   <button data-dev="unlock">Unlock all research</button>
   <button data-dev="finish">Finish research</button>
   <button data-dev="fill">Fill resources</button>

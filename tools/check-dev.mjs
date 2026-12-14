@@ -1,4 +1,4 @@
-// Browser check: typing "uganda" opens dev mode; building is free; the panel's buttons work; a grown camp shows on its card.
+// Browser check: typing "uganda" opens dev mode; building is free; the panel's buttons work.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -75,6 +75,18 @@ export default async function (p, expect) {
     return { food: st.res.food, cap: S.capOf(st, 'food'), timber: st.res.timber };
   });
   expect(kept.food >= kept.cap - 1 && kept.timber > 0, `dev: stores always full keeps them topped up (${JSON.stringify(kept)})`);
+  // big stores: every cap is at least ten thousand, and fill reaches it
+  await p.check('[data-dev="big"]');
+  await p.click('[data-dev="fill"]');
+  const big = await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    return { cap: S.capOf(st, 'steel'), steel: st.res.steel, food: st.res.food };
+  });
+  expect(
+    big.cap >= 10000 && big.steel >= 10000 && big.food >= 10000,
+    `dev: big stores hold 10k of each, and fill fills them (${JSON.stringify(big)})`,
+  );
+  await p.uncheck('[data-dev="big"]');
   await p.uncheck('[data-dev="full"]');
   await p.selectOption('#devEvent', 'traders');
   await p.click('[data-dev="event"]');
@@ -93,6 +105,25 @@ export default async function (p, expect) {
   await p.click('[data-dev="skip"]');
   const t1 = await p.evaluate(() => window.__tidefall.st.t);
   expect(t1 > t0, `dev: skip moves time on (${t0} to ${t1})`);
+  {
+    // a starving colony: skipping five minutes never ends the run
+    await p.evaluate(() => {
+      const { st } = window.__tidefall;
+      st.dilemma = null;
+      st.res.food = 0;
+      st.hunger = 1;
+    });
+    const s0 = await p.evaluate(() => window.__tidefall.st.t);
+    await p.click('[data-dev="skip"]');
+    const s1 = await p.evaluate(() => {
+      const { st } = window.__tidefall;
+      return { t: st.t, over: !!st.over, pop: st.pop, safe: !!(st.dev && st.dev.safe) };
+    });
+    expect(
+      !s1.over && s1.pop >= 1 && !s1.safe && s1.t > s0,
+      `dev: skipping with no food does not end the run (${JSON.stringify(s1)}, from ${s0})`,
+    );
+  }
   await p.fill('#devName', 'later');
   await p.keyboard.press('Enter');
   await p.fill('#devName', 'later');
