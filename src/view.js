@@ -5507,6 +5507,7 @@
     $('sKnow').innerHTML = `${Math.floor(st.res.know)} ${trend(net('know'))}`;
     $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
+    coach(started && canTech && !rs && !st.over);
     $('clock').textContent = fmtT(st.t);
     $('tideMini').textContent =
       `${$('tideName').textContent}${$('tideRate').textContent ? ' ' + $('tideRate').textContent : ''} · sea ${st.sea.toFixed(1)}`;
@@ -7504,6 +7505,48 @@
   // ---------- research ----------
   const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
+  // ---- the first research: a big arrow to the button, once ever ----
+  const COACH_KEY = 'tidefall-coach-research';
+  let coachSeen = (() => {
+    try {
+      return !!(store && store.getItem(COACH_KEY));
+    } catch (err) {
+      return false;
+    }
+  })();
+  function coachDone() {
+    coachSeen = true;
+    $('coach').hidden = $('coachArrow').hidden = true;
+    try {
+      if (store) store.setItem(COACH_KEY, '1');
+    } catch (err) {
+      /* it may show once more */
+    }
+  }
+  function coach(want) {
+    const card = $('coach'),
+      arrow = $('coachArrow');
+    if (coachSeen) return;
+    if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
+    // hidden while it cannot be acted on, or while something else has the screen
+    if (!want || document.querySelector('.veil.show')) {
+      card.hidden = arrow.hidden = true;
+      return;
+    }
+    const r = $('techBtn').getBoundingClientRect();
+    if (!r.width) return;
+    card.hidden = arrow.hidden = false;
+    const aw = arrow.offsetWidth;
+    arrow.style.left = `${Math.round(r.left + r.width / 2 - aw / 2)}px`;
+    arrow.style.top = `${Math.round(r.bottom + 6)}px`;
+    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left + r.width / 2 - card.offsetWidth + 40)))}px`;
+    card.style.top = `${Math.round(r.bottom + 6 + arrow.offsetHeight + 18)}px`;
+  }
+  $('coachGo').onclick = () => {
+    coachDone();
+    $('techBtn').click();
+  };
+  $('coachX').onclick = coachDone;
   // ---------- research: a tree read left to right, lanes top to bottom ----------
   const TT = { w: 252, h: 62, gapX: 76, pitch: 88, left: 28, top: 40, rowsMax: 5, rowsMin: 3, chrome: 330, tier: 0.05, links: 0.15 };
   const LANE_ICON = {

@@ -514,6 +514,14 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
+#coachArrow{position:fixed;z-index:9;width:56px;height:78px;pointer-events:none;animation:coachBob 1s ease-in-out infinite;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+#coachArrow svg{width:100%;height:100%;fill:var(--amber-hi);stroke:#1a1006;stroke-width:2}
+@keyframes coachBob{0%,100%{transform:translateY(0)}50%{transform:translateY(12px)}}
+#coach{position:fixed;z-index:9;width:300px;padding:12px 14px;border:1px solid var(--amber);border-top:3px solid var(--amber);font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#coach b{font-size:18px;color:var(--amber-hi);font-weight:500}
+#coach p{margin:6px 0 10px;line-height:1.4}
+#coach .row{display:flex;gap:12px;align-items:center}
+#coach kbd{margin-left:6px;padding:0 5px;border:1px solid currentColor;border-radius:3px;font-size:.8em;opacity:.75;background:none;color:inherit}
 .trow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}
 #tip .num{font-size:16px}
 .card.xwide{width:min(1280px,100%)}
@@ -613,6 +621,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <aside id="insp" class="panel" hidden></aside>
 </div>
 <aside id="colony" class="panel" hidden></aside>
+<div id="coachArrow" hidden><svg viewBox="0 0 64 90" aria-hidden="true"><path d="M32 4 L58 36 H42 V86 H22 V36 H6 Z"/></svg></div>
+<div id="coach" class="panel" hidden role="dialog" aria-label="Research is ready">
+  <b>Research is ready</b>
+  <p>Your lab has made enough knowledge for a project. Research unlocks new buildings and upgrades.</p>
+  <div class="row"><button class="cta" id="coachGo">Open research <kbd>R</kbd></button><button class="link" id="coachX">Got it</button></div>
+</div>
 <div id="tip" class="panel"></div>
 <div id="sumtip" class="panel"></div>
 <div id="flowtip" class="panel"></div>
