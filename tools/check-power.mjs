@@ -57,7 +57,7 @@ export default async function (p) {
     await p.evaluate(() => JSON.stringify(window.__tidefall.st.power)),
   );
   await p.screenshot({ path: 'power-1.png' });
-  await p.keyboard.press('p');
+  await p.keyboard.press('g');
   await p.waitForTimeout(200);
   await p.hover('.tool[data-t="reactor"]');
   await p.waitForTimeout(300);

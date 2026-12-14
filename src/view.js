@@ -5804,7 +5804,7 @@
       : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
-    const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + cat;
+    const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + trayState();
     if (tsig !== sigTools) {
       sigTools = tsig;
       buildTools();
@@ -5813,6 +5813,7 @@
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
+      b.classList.toggle('nofit', !!sel && !tool && !fitsHere(ty, sel)); // with a tile picked out, what cannot go on it steps back
       b.classList.toggle('nudge', ty === 'habitat' && st.arrived === false && S.afford(st, cost)); // not a rule, a suggestion
       const c = b.querySelector('.c'),
         h = costHtml(cost);
@@ -5877,18 +5878,46 @@
 
   // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
-  const CATS = {
-    Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'storehouse', 'hole', 'pub', 'rail', 'tunnel', 'station'],
-    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'bore'],
-    Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
-    Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
-    Industry: ['smelter', 'factory', 'arc', 'drill'],
-    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
-    Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
-    Ship: ['cryo', 'pad'],
-  };
-  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
+  // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
+  // A row with no name is a tab's only row. '~' in a row marks where the things that go on the sea begin.
+  const TRAY = [
+    {
+      name: 'Resources',
+      key: 'f',
+      rows: [
+        ['Food', ['farm', 'pasture', 'mill', 'greenhouse', '~', 'dock', 'boat', 'reef']],
+        ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', '~', 'platform', 'rig']],
+      ],
+    },
+    { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill']]] },
+    { name: 'Town', key: 't', rows: [['', ['habitat', 'pub', 'lab']]] },
+    {
+      name: 'Logistics',
+      key: 'g',
+      rows: [
+        ['Power', ['wheel', 'burner', 'dam', 'oilplant', 'turbine', 'reactor', 'fusion', 'substation', '~', 'tidal']],
+        ['Storage', ['storehouse', 'hole']],
+        ['Rail', ['rail', 'tunnel', 'station']],
+      ],
+    },
+    {
+      name: 'Land',
+      key: 'l',
+      rows: [
+        ['Ground', ['fill', 'level', 'levee', 'pump', 'reclaim']], // shaping the island
+        ['Water', ['channel', 'pond', 'unriver', 'irrigate']],
+        ['Nature', ['plant', 'marsh', '~', 'kelp']], // healing it
+        ['Clean-up', ['treat', 'remediate', 'capture']],
+      ],
+    },
+    { name: 'Ship', key: 'h', rows: [['', ['cryo', 'pad']]] },
+  ];
+  const SEA_MARK = '~';
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1].filter(ty => ty !== SEA_MARK))])), // everything in each tab
+    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
+    TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food',
@@ -5897,28 +5926,86 @@
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
+  // The tray shows its tabs and, at rest, one row of the tab in use: the row last built from. Pointing at a tab opens the
+  // whole of it above the bar, every row at once, so nothing is ever behind a second click; a click holds it open. On a
+  // phone there is no pointing, and no room for every row: the rows of a tab are a strip of names, one shown at a time.
+  const rowOf = {}; // the row each tab last built from
+  let peek = null, // the tab being pointed at
+    pinned = false, // the tab in use is pinned open
+    foldAt = 0;
+  const rowsOf = c =>
+    TAB[c].rows
+      .map(([name, list], i) => ({ name, i, list: list.filter(ty => ty === SEA_MARK || open(ty)) }))
+      .filter(r => r.list.some(ty => ty !== SEA_MARK));
+  const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
+  const small = () => document.body.classList.contains('phone');
+  const trayState = () => [cat, peek, pinned, rowOf[cat], small()].join();
+  // would this go on the tile, if you could pay for it
+  const fitsHere = (ty, t) => {
+    let ok;
+    if (LW[ty]) ok = S.canWork(st, ty, t);
+    else if (wrongSide(ty, t)) return false;
+    else if (t.b) ok = t.b.type === S.siteFor(ty, t) ? S.canUpgrade(st, t) : { ok: false };
+    else ok = S.canPlace(st, ty, t);
+    return ok.ok || /^Need (\d|room)/.test(ok.why || '');
+  };
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
-      if (c) cat = c;
+      if (c)
+        ((cat = c),
+          (rowOf[c] = rowWith(
+            c,
+            CATS[c].find(ty => techOf(ty) === fresh),
+          )));
     }
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
+    if (peek && !cats.includes(peek)) peek = null;
+    const shown = peek || cat,
+      rows = rowsOf(shown),
+      at = rows.find(r => r.i === rowOf[shown]) || rows[0],
+      whole = !small() && (peek || pinned) && rows.length > 1,
+      button = ty => {
+        if (ty === SEA_MARK) return '<span class="tsea" title="These go on the sea">Sea</span>';
+        const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
+        const isNew = fresh && techOf(ty) === fresh;
+        return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+      },
+      // a row's tools; the mark for the sea is dropped where nothing stands on one side of it
+      tools = r =>
+        r.list
+          .filter((ty, i, l) => ty !== SEA_MARK || (i > 0 && i < l.length - 1))
+          .map(button)
+          .join(''),
+      hasNew = r => !!fresh && r.list.some(ty => ty !== SEA_MARK && techOf(ty) === fresh);
     $('tools').innerHTML =
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div><div class="trow">` +
-      CATS[cat]
-        .filter(open)
-        .map(ty => {
-          const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
-          const isNew = fresh && techOf(ty) === fresh;
-          return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
-        })
-        .join('') +
-      '</div>';
-    for (const b of $('tools').querySelectorAll('.catb'))
+      (whole
+        ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
+        : (small() && rows.length > 1
+            ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
+            : '') + `<div class="trow">${tools(at)}</div>`) +
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${k === shown && k !== cat ? ' peek' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
+    $('tools').classList.toggle('open', !!whole);
+    for (const b of $('tools').querySelectorAll('.catb')) {
       b.onclick = () => {
+        pinned = b.dataset.cat === cat ? !pinned : true; // a click holds the tab open; a second lets it go
         cat = b.dataset.cat;
+        peek = null;
         fresh = null;
+        buildTools();
+        hud();
+      };
+      b.onpointerenter = e => {
+        if (e.pointerType !== 'mouse' || peek === b.dataset.cat || (!peek && pinned && b.dataset.cat === cat)) return;
+        peek = b.dataset.cat;
+        buildTools();
+        hud();
+      };
+    }
+    for (const b of $('tools').querySelectorAll('.trowb'))
+      b.onclick = () => {
+        rowOf[cat] = +b.dataset.row;
         buildTools();
         hud();
       };
@@ -5935,16 +6022,35 @@
       };
     }
   }
-  // A group's letter opens it; the same letter again steps through what is in it.
+  // the tab that was only being looked at folds away a moment after the pointer leaves the tray
+  $('tools').onpointerleave = () => {
+    clearTimeout(foldAt);
+    foldAt = setTimeout(() => {
+      if (!peek) return;
+      peek = null;
+      buildTools();
+      hud();
+    }, 260);
+  };
+  $('tools').onpointerenter = () => clearTimeout(foldAt);
+  // Escape lets an opened tab go
+  function unfold() {
+    if (!peek && !pinned) return;
+    peek = null;
+    pinned = false;
+    buildTools();
+  }
+  // A tab's letter opens it; the same letter again steps through everything in it, row by row.
   function catKey(k) {
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
     const list = CATS[c].filter(open);
     if (cat !== c) {
       cat = c;
+      peek = null;
       fresh = null;
-      buildTools();
-      setTool(list[0]);
+      const at = rowsOf(c).find(r => r.i === rowOf[c]) || rowsOf(c)[0];
+      setTool(at.list.find(ty => ty !== SEA_MARK));
     } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
     hud();
     return true;
@@ -6094,10 +6200,13 @@
     if (t !== tool) snd('tick');
     tool = t;
     $('tip').style.display = 'none';
-    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) {
+    if (t) {
+      // the tray follows the tool: its tab is the one in use, and its row the one that tab shows at rest
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
-      if (c && c !== cat) {
+      if (c && (c !== cat || rowOf[c] !== rowWith(c, t))) {
         cat = c;
+        rowOf[c] = rowWith(c, t);
+        if (peek === c) peek = null;
         buildTools();
       }
     }
@@ -8684,6 +8793,7 @@
       }
     } else if (e.key === 'Escape') {
       setTool(null);
+      unfold();
       sel = null;
       renderInsp();
       for (const id of ['techVeil', 'boardVeil']) veil(id, false);

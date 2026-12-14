@@ -32,7 +32,7 @@ export default async function (p) {
   });
   await p.waitForTimeout(700);
   console.log('all groups:', await cats());
-  await p.keyboard.press('p');
+  await p.keyboard.press('g');
   await p.waitForTimeout(200);
   await p.hover('.tool[data-t="burner"]');
   await p.waitForTimeout(200);

@@ -68,7 +68,7 @@ export default async function (p) {
   await p.keyboard.press('l');
   await p.waitForTimeout(200);
   console.log('land tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));
-  await p.keyboard.press('p');
+  await p.keyboard.press('g');
   await p.hover('.tool[data-t="substation"]');
   await p.waitForTimeout(300);
   console.log(

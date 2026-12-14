@@ -1991,8 +1991,8 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
-  const groups = eval('(' + /const CATS = (\{[\s\S]*?\n  \});/.exec(view)[1] + ')'),
-    inTray = [].concat(...Object.values(groups)),
+  const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
+    inTray = tray.flatMap(tab => tab.rows.flatMap(r => r[1])).filter(x => x !== '~'),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -2009,6 +2009,14 @@ for (const id of Object.keys(S.EVENTS)) {
     check(new RegExp('\\b' + k + ":\\s*'").test(icons), `registry: land work ${k} has an icon`);
   }
   for (const k of inTray) check(S.DEFS[k] || S.LANDWORK[k], `registry: the tray's ${k} exists`);
+  check(
+    new Set(tray.map(tab => tab.key)).size === tray.length && !tray.some(tab => 'wasdrc'.includes(tab.key)),
+    'tray: every tab has a letter of its own, and none that moves the island or opens a panel',
+  );
+  check(
+    tray.every(tab => tab.rows.length === 1 || tab.rows.every(r => r[0])),
+    'tray: a tab with more than one row names every row',
+  );
   for (const k of Object.keys(S.FAMILIES))
     check(
       new RegExp('\\b' + k + ': 0x').test(/const FAMCOL = \{([^}]*)\}/.exec(view)[1]),
@@ -3505,38 +3513,29 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log('land works checked');
 }
-// the tray: nine tabs, by what you are trying to do
+// the tray: six tabs, each a few named rows
 {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
-    groups = eval('(' + /const CATS = (\{[\s\S]*?\n  \});/.exec(view)[1] + ')');
+    tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
+    row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1];
   check(
-    Object.keys(groups).join() === 'Food,Town,Materials,Power,Fuel,Industry,Land,Ecology,Ship',
-    `tray: the tabs in order (${Object.keys(groups).join()})`,
+    tray.map(x => x.name).join() === 'Resources,Industry,Town,Logistics,Land,Ship',
+    `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
-    Object.values(groups).every(g => g.length <= 9) && groups.Land.length === 9 && groups.Ecology.length === 6,
-    `tray: no tab holds more than nine (${Object.entries(groups)
-      .map(([k, g]) => k + ' ' + g.length)
-      .join(', ')})`,
+    tray.every(x => x.rows.length <= 4 && x.rows.every(r => r[1].filter(k => k !== '~').length <= 9)),
+    'tray: no tab has more than four rows, and no row more than nine things',
   );
   check(
-    groups.Ship.join() === 'cryo,pad' &&
-      groups.Materials.includes('bore') &&
-      groups.Land.includes('pump') &&
-      groups.Food.includes('reef') &&
-      groups.Ecology.includes('capture') &&
-      groups.Ecology.includes('kelp'),
-    'tray: the bore is with materials, the sea pump with the land, the reef with food, capture and kelp with ecology',
-  );
-  const lab = k => (S.DEFS[k] || S.LANDWORK[k]).short || (S.DEFS[k] || S.LANDWORK[k]).name;
-  check(
-    lab('factory') === 'Electronics' &&
-      lab('burner') === 'Steam engine' &&
-      lab('storehouse') === 'Storehouse' &&
-      lab('reclaim') === 'Fill marsh' &&
-      lab('level') === 'Cut down',
-    'tray: the renames',
+    row('Ship', '').join() === 'cryo,pad' &&
+      row('Resources', 'Stone and ore').includes('bore') &&
+      row('Resources', 'Food').join().endsWith('~,dock,boat,reef') &&
+      row('Logistics', 'Power').includes('substation') &&
+      row('Land', 'Ground').includes('pump') &&
+      row('Land', 'Clean-up').includes('capture') &&
+      row('Land', 'Nature').join().endsWith('~,kelp'),
+    "tray: things are where a player would look, and the sea's things stand after the mark",
   );
 }
 // one table of worth: a trading ship's prices and the score's points are the same numbers
