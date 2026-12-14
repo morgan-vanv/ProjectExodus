@@ -1544,6 +1544,9 @@
     wall: 1.8, // how far out the unseen wall round the deep stands, in board radii: under the solid part of the mist
     deep: 0x071a26,
   };
+  // Where a tile's column stands. The last ring of the board goes on down past the top of the first ring of the shelf, so
+  // the cliff at the edge of the board is solid and nothing shows through under it.
+  const footOf = t => (Math.max(Math.abs(t.q), Math.abs(t.r), Math.abs(t.q + t.r)) >= NN ? BOT - SHELF.falls[0] - 1 : BOT);
   function shelf() {
     const sea = st.list.filter(t => t.terrain === 'sea'),
       top = sea.length ? Math.min(...sea.map(topY)) : BOT + 1,
@@ -1891,7 +1894,7 @@
         opacity: FRESH.clear,
         vertexColors: true, // darker where the water is deep: see the shore
         shininess: 80,
-        specular: 0xbfe6f5,
+        specular: 0x35606c,
         flatShading: true,
         depthWrite: false,
       });
@@ -2283,7 +2286,7 @@
   function reshape(t) {
     const top = topY(t),
       v = t.v;
-    ground.place(v.gi, t.x, t.z, top, BOT, v.turn);
+    ground.place(v.gi, t.x, t.z, top, footOf(t), v.turn);
     v.decor.position.y = top;
     if (t.b) {
       const bv = views.get(t.b.id);
@@ -4018,7 +4021,7 @@
       decor.position.set(t.x, top, t.z);
       // gi: which instance of the ground this tile is; turn: which of six ways its painted top faces
       t.v = { gi: gi++, turn: Math.floor(hash(t, 43) * 6), decor, wet: t.flooded ? 1 : 0, tint: new THREE.Color(1, 1, 1), kind: 'meadow' };
-      ground.place(t.v.gi, t.x, t.z, top, BOT, t.v.turn);
+      ground.place(t.v.gi, t.x, t.z, top, footOf(t), t.v.turn);
       {
         const k = new THREE.Mesh(GEO.hex, stainMat[0]);
         k.scale.set(1.03, 0.004, 1.03);
