@@ -24,7 +24,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
 #hud,#labels,#badges,#tip,#sumtip,#flowtip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
-#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
+#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
 #lefttop{grid-column:1;grid-row:1/3;align-self:start;display:flex;flex-direction:column;gap:10px;width:316px;pointer-events:none}#lefttop>*{pointer-events:auto}
@@ -537,6 +537,8 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #tools{flex-direction:column;align-items:center;gap:4px}
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}
 .catb.srch{margin-left:6px;font-size:14px;padding:3px 8px 5px}
+/* a narrow window: the tabs wrap onto a second line inside the tray, never under the ship panel */
+.cats{flex-wrap:wrap;row-gap:2px}#bar,#tools{min-width:0;max-width:100%}
 .subs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;align-items:center}
 .subb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px 3px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14);border-radius:10px}
 .subb:hover{color:var(--ink);border-color:rgba(241,228,200,.3)}
