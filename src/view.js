@@ -927,10 +927,12 @@
   // (from the grass outside to the water's edge).
   const POND = { r: 0.72, neck: 0.78 }; // how wide a pond is, and how wide the neck between two that lie together
   // Is a pond's water joined to the water on the tile beside it? To a river that runs into it or was dug off it, always;
-  // and to any river or pond beside it that lies level with it, so that water put down next to water is one water.
+  // to any river or pond beside it that lies level with it, so that water put down next to water is one water; and to a
+  // river that stands above it, which falls into it.
   function joined(pond, n) {
     if (!n || n.flooded || !(n.river || n.terrain === 'lake')) return false;
     if (n.river && (n.down === pond.i || n.from === pond.i || pond.from === n.i)) return true;
+    if (n.river && topY(n) > topY(pond)) return true; // a river above a pond spills down into it
     return Math.abs(topY(n) - topY(pond)) < 0.12;
   }
   const SPRING = {
@@ -1715,6 +1717,19 @@
           before = main ? main[Math.round(PATH_STEPS * 0.6) - 2] : MID;
         // Where two streams meet their banks would cross: a round pool stands there, brim-full to the top of the banks, so
         // the water of one runs into the water of the other and no bank lies across either.
+        // water going over the edge of the tile toward `e`, down `drop` from a surface at height `from`: the river's own
+        // water, a little paler, with the same pattern running down it
+        const fall = (e, drop, from) => {
+          if (drop <= 0.1) return;
+          const fm = wm.clone();
+          fm.map = FLOW.out();
+          fm.userData.fall = true;
+          t.v.fresh.m.push(fm);
+          const f = part(d, 'box', fm, RIVER_W, drop + from - 0.05, 0.05, e.ux * 0.86, from - (drop + from - 0.05) / 2, e.uz * 0.86);
+          f.rotation.y = Math.atan2(e.ux, e.uz);
+          f.castShadow = false;
+          f.renderOrder = 1;
+        };
         const pool = (at, r = RIVER_W / 2 + CONFLUENCE) => {
           loose('disc', 0x5d5140, r, RIVER_BRIM, r, at.x, RIVER_BRIM / 2, at.z);
           const m = wm.clone();
@@ -1740,22 +1755,9 @@
         for (const n of offs.filter(n => n.terrain === 'lake')) {
           const e = edge(n);
           pool({ x: e.x * 0.5, z: e.z * 0.5 }, Math.hypot(e.x, e.z) * 0.53);
+          fall(e, topY(t) - topY(n), RIVER_BRIM); // and spills over the edge if the pond lies below
         }
-        if (to) {
-          const { ux, uz } = out;
-          const drop = topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to));
-          if (drop > 0.1) {
-            // the fall is the river's own water, a little paler, with the same pattern running down it
-            const fm = wm.clone();
-            fm.map = FLOW.out();
-            fm.userData.fall = true;
-            t.v.fresh.m.push(fm);
-            const f = part(d, 'box', fm, RIVER_W, drop, 0.05, ux * 0.86, 0.05 - drop / 2, uz * 0.86);
-            f.rotation.y = Math.atan2(ux, uz);
-            f.castShadow = false;
-            f.renderOrder = 1;
-          }
-        }
+        if (to) fall(out, topY(t) - (to.terrain === 'sea' || to.flooded ? st.sea * H - 0.07 : topY(to)), 0.05);
       }
       for (const n of S.nbrs(st, t)) {
         if (!n || n.flooded || n.river || n.terrain === 'lake' || !lake) continue;

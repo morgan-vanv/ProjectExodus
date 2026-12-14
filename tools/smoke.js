@@ -2338,6 +2338,29 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     fill();
     check(S.canWork(g, 'channel', course[0]).ok, 'fill a river: a channel can be dug at the spring to bring the water back');
+    {
+      // a pond can be dug into a river: the river runs through it, and the stretch below is fed from the pond
+      const g3 = S.create(4);
+      S.settle(g3);
+      for (const k of Object.keys(S.TECH)) g3.tech[k] = true;
+      for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      const r3 = g3.list.filter(t => t.river),
+        c3 = [];
+      for (let c = r3.find(t => !r3.some(u => u.down === t.i)); c && c.river; c = g3.list[c.down]) c3.push(c);
+      const at = c3[2],
+        below = c3[3];
+      check(
+        S.canWork(g3, 'pond', at).ok && S.work(g3, 'pond', at) && at.terrain === 'lake' && !at.river,
+        'pond in a river: a stretch of river can be dug into a pond',
+      );
+      check(c3[1].down === at.i && below.river && below.from === at.i, 'pond in a river: the river runs into it and on out of it');
+      for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      const plan = S.fillPlan(g3, c3[1]);
+      check(
+        !plan.dry.includes(below),
+        'pond in a river: the stretch below the pond is fed by the pond, and does not dry when the river above is filled',
+      );
+    }
     // the mouth: only a pond above it
     const g2 = S.create(3);
     S.settle(g2);

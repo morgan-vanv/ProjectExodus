@@ -4886,7 +4886,8 @@
       if (t.terrain !== 'barren' || t.b || t.river) return no('Only bare, dry ground can be irrigated');
       if (!waterWithin(st, t, WATER_REACH)) return no(`Needs a river or a pond within ${WATER_REACH} tiles`);
     } else if (id === 'pond') {
-      if (t.b || t.river || kf || t.levee || t.rail || !open) return no('Needs empty open ground');
+      if (t.b) return no(t.river ? 'Remove what stands in the river first' : 'Needs empty open ground');
+      if (kf || t.levee || t.rail || !open) return no('Needs empty open ground'); // a stretch of river will do: the river then runs through the pond
     } else if (id === 'level') {
       if (t.terrain !== 'peak' && t.terrain !== 'hill') return no('Only a hill or a peak can be cut down');
       if (t.terrain === 'peak' && !has(st, CUT_PEAK)) return no(`Cutting down a peak needs research: ${TECH[CUT_PEAK].name}`);
@@ -4978,6 +4979,14 @@
       t.terrain = 'meadow';
       t.soil = 1;
     } else if (id === 'pond') {
+      if (t.river) {
+        // dug into a river: what ran into this stretch now runs into the pond, and the stretch below is fed from the pond
+        const below = t.down >= 0 ? st.list[t.down] : null;
+        if (below && below.river) below.from = t.i;
+        t.down = -1;
+        t.from = -1;
+        for (const n of nbrs(st, t)) if (n) st.events.push({ type: 'redraw', tile: n });
+      }
       makePond(st, t);
     } else if (id === 'level') {
       if (t.terrain === 'peak') {
