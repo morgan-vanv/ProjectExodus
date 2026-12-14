@@ -8,15 +8,15 @@ export default async function (p, expect) {
   await p.evaluate(() => window.__tidefall.settle());
   await p.waitForTimeout(500);
   const fits = await p.evaluate(() =>
-    ['tide', 'ship', 'stores', 'ctl', 'bar'].filter(id => {
+    ['warmBtn', 'seaBtn', 'ship', 'stores', 'ctl', 'bar'].filter(id => {
       const r = document.getElementById(id).getBoundingClientRect();
       return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
     }),
   );
   expect(!fits.length, 'every panel is on the screen: ' + fits.join(', '));
   expect(
-    await p.evaluate(() => document.body.classList.contains('phone') && document.getElementById('tide').classList.contains('min')),
-    'a phone is known for one, and the world panel starts folded',
+    await p.evaluate(() => document.body.classList.contains('phone') && document.getElementById('tide').hidden),
+    'a phone is known for one, and the world panel starts closed',
   );
   const cdp = await p.context().newCDPSession(p),
     touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) }),
