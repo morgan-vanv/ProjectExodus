@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .clim{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 12px 8px 10px;border-left:4px solid var(--good);color:var(--ink);overflow:hidden;transition:border-color .6s,box-shadow .6s}
 .clim:hover{border-color:var(--amber)}.clim[aria-expanded="true"]{background:rgba(232,163,61,.1)}
 .clim .ci svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px}
+.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px;min-height:1.2em}
 .clim .dot{position:absolute;top:7px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--amber-hi);box-shadow:0 0 0 3px rgba(232,163,61,.25);animation:dotPing 1.6s ease-in-out infinite}
 @keyframes dotPing{0%,100%{box-shadow:0 0 0 2px rgba(232,163,61,.35)}50%{box-shadow:0 0 0 6px rgba(232,163,61,0)}}
 #warmBtn.cooling{border-left-color:#6fc3a8}#warmBtn.cooling .ci{color:#8fd6bb;animation:coolPulse 3s ease-in-out infinite}
@@ -95,6 +95,8 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .cta:hover{background:var(--amber-hi)}
 /* stores */
 #stores{grid-column:2;grid-row:1;justify-self:center;align-self:start;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;align-items:center}
+/* research: the third of the three, the same size; the line along its foot is how far the project in hand has come */
+#techBtn{border-left-color:var(--amber)}#techBtn .ci{color:var(--amber-hi)}#techBtn .rb{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(241,228,200,.1)}#techBtn .rb i{display:block;height:100%;background:var(--amber-hi);width:0}#techBtn.ping .ci,#techBtn.ping b{color:#1a1006}#techBtn b small{font-size:.75em;opacity:.7}
 #techBtn.ping{background:var(--amber);color:#1a1006;border-color:var(--amber);animation:ping 1.4s ease-in-out infinite}#techBtn.ping .caps{color:#1a1006}
 @keyframes ping{50%{box-shadow:0 0 0 6px rgba(232,163,61,.25)}}
 .store{display:flex;flex-direction:column;min-width:64px}
@@ -549,7 +551,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
 #techBtn.coached{animation:coached 1.4s ease-in-out infinite}
 @keyframes coached{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 calc(9px*var(--ui,1)) rgba(232,163,61,0)}}
-#coach::before{content:'';position:absolute;top:-9px;left:50%;margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom-color:var(--amber)}
+#coach::before{content:'';position:absolute;top:-9px;left:28px;border:8px solid transparent;border-top:0;border-bottom-color:var(--amber)}
 #coach{position:fixed;z-index:9;width:calc(340px*var(--ui,1));max-width:calc(100vw - 16px);padding:calc(10px*var(--ui,1)) calc(14px*var(--ui,1));border:2px solid var(--amber);border-top:4px solid var(--amber);font-size:calc(15px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #coach b{display:block;font-size:calc(19px*var(--ui,1));color:var(--amber-hi);font-weight:500;line-height:1.2}
 #coach p{margin:.3em 0 .6em;line-height:1.35}
@@ -557,6 +559,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #coach .cta{font-size:calc(13px*var(--ui,1));padding:.45em .9em}
 #coach .link{font-size:calc(13px*var(--ui,1))}
 #coach kbd{margin-left:6px;padding:0 5px;border:1px solid currentColor;border-radius:3px;font-size:.8em;opacity:.75;background:none;color:inherit}
+#done{position:fixed;z-index:9;width:calc(330px*var(--ui,1));padding:calc(10px*var(--ui,1)) calc(14px*var(--ui,1));border:2px solid var(--good);border-top:4px solid var(--good);font-size:calc(14px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.6);animation:doneIn .25s ease-out}
+@keyframes doneIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#done .caps{color:var(--good);font-size:.8em}#done h3{margin:2px 0 6px;font-size:1.3em;font-weight:500}
+#done .un{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;width:100%;text-align:left;padding:4px 6px;border:1px solid transparent;color:var(--ink)}#done .un:hover{border-color:var(--amber);background:rgba(232,163,61,.08)}
+#done .un svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;grid-row:1/3}#done .un b{font-weight:500}#done .un small{color:var(--ink-dim);line-height:1.3}
+#done .x{position:absolute;top:6px;right:8px;color:var(--ink-dim)}#done p{margin:0;color:var(--ink-dim);line-height:1.35}
 .tnone{font-size:13px;padding:6px 10px}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
 .trow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}
 #tip .num{font-size:16px}
@@ -603,6 +611,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <div id="clockRow"><span class="caps">Time</span><span class="num" id="clock">0:00</span></div>
   <button id="warmBtn" class="clim panel" aria-expanded="false" aria-controls="tide"><span class="ci" data-ico="sun"></span><span class="cl"><span class="caps">Warming</span><b id="warmBtnVal">Steady</b></span><i class="dot" hidden></i></button>
   <button id="seaBtn" class="clim panel" aria-expanded="false" aria-controls="seaPop"><span class="ci" data-ico="waves"></span><span class="cl"><span class="caps">The sea</span><b id="seaBtnVal">level 0.0</b></span><i class="dot" hidden></i></button>
+  <button id="techBtn" class="clim panel" title="Open research (R)"><span class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3"/></svg></span><span class="cl"><span class="caps" id="techCap">Research</span><b class="num" id="sKnow"></b></span><span class="rb"><i id="techBar"></i></span></button>
   <section id="tide" class="panel pop" hidden>
     <div class="ghead"><span class="caps">The world</span><span id="tideMini"></span></div>
     <h1><span id="tideName">Steady</span><span id="tideRate"></span></h1>
@@ -630,7 +639,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     <div id="shipWords" class="dim" style="font-size:14.5px"></div>
     <button class="cta" id="boardBtn" hidden>Board and launch</button>
   </section>
-  <div id="topmid"><section id="stores" class="panel"></section><button id="techBtn" title="Open research (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3"/></svg><span class="caps" id="techCap">Research</span><span class="v num" id="sKnow"></span><span class="rb"><i id="techBar"></i></span></button></div>
+  <div id="topmid"><section id="stores" class="panel"></section></div>
   <nav id="ctl">
     <div class="seg" id="timeSeg" role="group" aria-label="Time">
       <button id="pauseBtn" title="Pause or resume (Space)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -659,6 +668,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <aside id="insp" class="panel" hidden></aside>
 </div>
 <aside id="colony" class="panel" hidden></aside>
+<div id="done" class="panel" hidden role="status"></div>
 <div id="coach" class="panel" hidden role="dialog" aria-label="Research is ready">
   <b>Research is ready</b>
   <p>Your lab can start a project. Research unlocks new buildings.</p>

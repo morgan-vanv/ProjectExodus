@@ -5,6 +5,8 @@ const S = Sim;
 // some other rule. They keep that room. Storage itself is tested with the real figures in its own block at the end.
 const REAL_CAP = Object.fromEntries(Object.keys(S.RES).map(r => [r, S.RES[r].cap]));
 for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
+// Labs make knowledge only while a project is in hand. Tests that use a lab as any powered site give it one that never ends.
+const busy = st => (st.research = { id: 'arcology', got: 0, need: 1e12 });
 let fails = 0;
 const check = (ok, msg) => {
   if (!ok) {
@@ -160,8 +162,9 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(S.commission(st, 'hull') && st.ship.comp.hull.on, 'ship: the hull can be commissioned');
   delete st.tech.grid;
+  delete st.tech.arcology;
+  busy(st); // grid waits behind a project in hand, so what it will cost is held back from the pad
   st.queue = ['grid'];
-  st.res.know = 0;
   st.res.steel = 280;
   for (let k = 0; k < 800; k++) {
     S.tick(st, 0.25);
@@ -172,7 +175,7 @@ for (const id of Object.keys(S.EVENTS)) {
     `ship: the hull takes steel once commissioned (${Math.round(st.ship.comp.hull.got.steel || 0)})`,
   );
   check(
-    st.res.steel >= S.TECH.grid.cost.steel + st.keep.steel - 1,
+    st.res.steel >= S.techCost(st, 'grid').steel + st.keep.steel - 1,
     `ship: steel for the queued project is left alone (${Math.round(st.res.steel)} kept)`,
   );
   st.res.timber = 290;
@@ -689,6 +692,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(12);
   S.settle(st);
+  busy(st); // labs work only on a project in hand: give them one that never ends
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
   };
@@ -1474,6 +1478,7 @@ for (const id of Object.keys(S.EVENTS)) {
   {
     const s2 = S.create(19);
     S.settle(s2);
+    busy(s2); // labs work only on a project in hand: give them one that never ends
     for (const k in s2.res) s2.res[k] = 290;
     s2.tech.construction = true;
     s2.tech.steam = true;
@@ -1765,6 +1770,7 @@ for (const id of Object.keys(S.EVENTS)) {
   ]) {
     const st = S.create(seed, map);
     S.settle(st);
+    busy(st); // labs work only on a project in hand: give them one that never ends
     powerUp(st);
     st.tech.substations = true;
     st.tech.construction = true;
@@ -1873,6 +1879,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'isle');
   S.settle(st);
+  busy(st); // labs work only on a project in hand: give them one that never ends
   powerUp(st);
   for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey', 'oilpower']) st.tech[id] = true;
   st.pop = 80;
@@ -4269,5 +4276,52 @@ for (const id of Object.keys(S.EVENTS)) {
   console.log(`event cards checked: ${shown} effects shown`);
 }
 // A plantation grows into a grove in place; a foresters camp does not grow
+// Research: labs feed the project in hand; with nothing in hand they bank nothing; prices grow with what is known
+{
+  const st = S.create(5, Object.keys(S.MAPS)[0]);
+  S.settle(st);
+  for (const k in st.res) st.res[k] = 290;
+  st.pop = 20;
+  powerUp(st); // power everywhere, so the lab only waits on a project
+  const lab = S.place(
+    st,
+    'lab',
+    st.list.find(x => S.canPlace(st, 'lab', x).ok),
+  );
+  S.setPriority(st, 'lab', 3);
+  st.res.know = 0;
+  for (let i = 0; i < 40; i++) S.tick(st, 0.25);
+  check(
+    lab.out === 0 && lab.status === 'noproject' && st.res.know === 0,
+    `research: with nothing in hand the lab banks nothing (${lab.status}, ${st.res.know})`,
+  );
+  const id = Object.keys(S.TECH).find(k => !S.whyNotResearch(st, k));
+  const c = S.techCost(st, id),
+    timber0 = st.res.timber;
+  st.res.know = 0;
+  check(S.startResearch(st, id), `research: a project starts with no knowledge banked (${id})`);
+  check(
+    st.res.timber === timber0 - (c.timber || 0) && st.research.need === c.know,
+    'research: its goods are paid at the start, its knowledge is the work',
+  );
+  let n = 0;
+  while (st.research && n++ < 4000) {
+    S.tick(st, 0.25);
+    for (const k in st.res) if (k !== 'know') st.res[k] = Math.max(st.res[k], 200); // fed and fuelled: only the knowledge is the test
+  }
+  check(st.tech[id] && n > 10, `research: the labs fill it, and it is done (${n} ticks)`);
+  const base = S.TECH.mining.cost.know,
+    k0 = S.techCost(st, 'mining').know;
+  const known = Object.keys(st.tech).filter(k => st.tech[k] && S.TECH[k]).length;
+  check(
+    k0 === Math.ceil(base * (1 + S.RESEARCH_GROWTH * known) - 1e-9),
+    `research: price grows by ${S.RESEARCH_GROWTH * 100}% of base for each project known (${base} to ${k0})`,
+  );
+  // a project saved under the old clock comes back as the same share of its knowledge
+  st.research = { id: 'mining', left: S.TECH.mining.time / 4 };
+  const s2 = S.deserialize(S.serialize(st));
+  check(s2 && s2.research && Math.abs(s2.research.got / s2.research.need - 0.75) < 0.01, 'research: an old save keeps its progress');
+  console.log('research checked');
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

@@ -10,8 +10,14 @@ export default async function (p, expect) {
     p.evaluate(() => !document.getElementById('coach').hidden && document.getElementById('techBtn').classList.contains('coached'));
   expect(!(await shown()), 'no note before anything can be researched');
   await p.evaluate(() => {
-    const { st } = window.__tidefall;
-    st.res.know = 120;
+    // research is possible once there is a lab to do the work and a project whose goods can be paid
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(st.res)) st.res[k] = Math.max(st.res[k], 200);
+    S.place(
+      st,
+      'lab',
+      st.list.find(t => S.canPlace(st, 'lab', t).ok),
+    );
   });
   await p.waitForTimeout(1200);
   expect(await shown(), 'the pulse and its note appear once research is possible');
@@ -19,12 +25,12 @@ export default async function (p, expect) {
     const b = document.getElementById('techBtn').getBoundingClientRect(),
       a = document.getElementById('coach').getBoundingClientRect();
     return {
-      dx: Math.round(a.left + a.width / 2 - (b.left + b.width / 2)),
+      dx: Math.round(a.left - b.left),
       dy: Math.round(a.top - b.bottom),
       pulse: document.getElementById('techBtn').classList.contains('coached'),
     };
   });
-  expect(Math.abs(place.dx) < 4 && place.dy >= 0 && place.dy < 30, `the note sits centred under the button (${JSON.stringify(place)})`);
+  expect(Math.abs(place.dx) < 4 && place.dy >= 0 && place.dy < 30, `the note sits under the button (${JSON.stringify(place)})`);
   await p.screenshot({ path: 'coach-1.png' });
   await p.click('#coachGo');
   await p.waitForTimeout(400);

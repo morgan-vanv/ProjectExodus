@@ -4247,6 +4247,39 @@
     setTimeout(() => el.classList.add('out'), 8200);
     setTimeout(() => el.remove(), 8800);
   }
+  // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
+  // one puts it in hand. It goes by itself after a while, or with its ×.
+  let doneAt = 0;
+  function showDone(id) {
+    const el = $('done'),
+      t = TECH[id],
+      un = Object.keys(DEFS)
+        .filter(k => DEFS[k].tech === id)
+        .concat(Object.keys(LW).filter(k => LW[k].tech === id));
+    const first = text => (/^(?:.*?[.!?](?=\s|$))/.exec(text || '') || [text || ''])[0];
+    el.innerHTML =
+      `<button class="x" aria-label="Close">×</button><span class="caps">Research complete</span><h3>${esc(t.name)}</h3>` +
+      (un.length
+        ? un
+            .slice(0, 3)
+            .map(
+              k =>
+                `<button class="un" data-t="${k}" title="Pick it up"><svg viewBox="0 0 24 24"><path d="${ICON[k] || ''}"/></svg><b>${esc((LW[k] || DEFS[k]).name)}</b><small>${esc(first(gistOf(k, (LW[k] || DEFS[k]).blurb)))}</small></button>`,
+            )
+            .join('')
+        : `<p>${esc(first(t.blurb))}</p>`);
+    el.hidden = false;
+    const r = $('techBtn').getBoundingClientRect();
+    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
+    el.style.top = `${Math.round(r.bottom + 10)}px`;
+    clearTimeout(doneAt);
+    doneAt = setTimeout(() => (el.hidden = true), 12000);
+  }
+  $('done').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]');
+    if (b) setTool(b.dataset.t);
+    $('done').hidden = true;
+  });
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
@@ -4670,7 +4703,7 @@
         const un = e.unlocks;
         snd('research');
         logLine(`Research complete: ${TECH[e.id].name}.`);
-        reward('Research complete', TECH[e.id].name, un.length ? `Unlocked: ${un.join(', ')}` : TECH[e.id].blurb);
+        showDone(e.id);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -5506,10 +5539,11 @@
         ? 'The grid carries power to every site.'
         : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
-      canTech = S.canResearchAny(st);
+      canTech = S.canResearchAny(st) && st.bld.some(b => b.type === 'lab'); // nothing to nudge toward until there is a lab to do the work
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
-    $('sKnow').innerHTML = `${Math.floor(st.res.know)} ${trend(net('know'))}`;
-    $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
+    // the button: the project in hand and how far it has come, or that the labs are waiting for one
+    $('sKnow').innerHTML = rs ? `${Math.floor(rs.got)}<small>/${rs.need}</small>` : st.bld.some(b => b.type === 'lab') ? 'idle' : '';
+    $('techBar').style.width = rs ? `${rsLeft().frac * 100}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
     coach(started && canTech && !rs && !st.over);
     $('clock').textContent = fmtT(st.t);
@@ -7171,6 +7205,8 @@
         return `Short of ${Object.keys(d.inp)
           .map(r => RES[r].name.toLowerCase())
           .join(' or ')}.`;
+      case 'noproject':
+        return 'Idle: nothing is being researched. Pick a project (R): a lab banks nothing while it waits.';
       case 'nothing':
         return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still':
@@ -7723,12 +7759,19 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('insp').hidden)
+    if (
+      !(want || coachForce) ||
+      document.querySelector('.veil.show') ||
+      !$('menu').hidden ||
+      drawer ||
+      !$('insp').hidden ||
+      !$('done').hidden
+    )
       return coachShow(false); // a site's card is open: the note steps aside rather than cover it
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
-    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left + r.width / 2 - card.offsetWidth / 2)))}px`;
+    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left)))}px`;
     card.style.top = `${Math.round(r.bottom + 14)}px`;
   }
   $('coachGo').onclick = () => {
@@ -7885,23 +7928,40 @@
     return { pos, eraX, eraW, rows, width: TT.left * 2 + C.n * step - TT.gapX, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
   }
   // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
+  // A project's price: what it costs now, growing with every project known. Its knowledge is not paid up front, it is the
+  // labs' work once it starts; only its goods can be short.
+  const costOf = k => (st.tech[k] ? TECH[k].cost : S.techCost(st, k));
+  const goodsShort = (k, r, q) => r !== 'know' && st.res[r] < q;
+  const goodsOnly = c => Object.fromEntries(Object.entries(c).filter(([r]) => r !== 'know'));
+  // what is left of the project in hand, in knowledge and in time at the labs' pace
+  const rsLeft = () => {
+    const rs = st.research;
+    if (!rs) return null;
+    const left = Math.max(0, rs.need - rs.got),
+      rate = (st.rates.know && st.rates.know.made) || 0;
+    return { left, frac: rs.got / rs.need, secs: rate > 0 ? left / rate : Infinity };
+  };
+  const leftText = () => {
+    const l = rsLeft();
+    return l ? `${Math.ceil(l.left)} knowledge to go${isFinite(l.secs) ? `, about ${fmtT(l.secs)}` : ', and no lab working'}` : '';
+  };
   function techKind(k) {
     const s = S.techState(st, k);
     if (s === 'known') return 'known';
     if (s === 'active') return 'active';
     if (st.queue.includes(k)) return 'queued';
     if (s === 'locked') return 'locked';
-    return S.missing(st, TECH[k].cost) ? 'short' : 'can';
+    return S.missing(st, goodsOnly(costOf(k))) ? 'short' : 'can';
   }
   const techUnlocks = k =>
     Object.keys(DEFS)
       .filter(d => DEFS[d].tech === k)
       .concat(Object.keys(LW).filter(d => LW[d].tech === k));
   const techChips = k =>
-    Object.entries(TECH[k].cost)
+    Object.entries(costOf(k))
       .map(
         ([r, q]) =>
-          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`,
+          `<span class="tc${techKind(k) !== 'known' && goodsShort(k, r, q) ? ' short' : ''}" style="--c:${RCOL[r]}" title="${r === 'know' ? 'Knowledge: the labs work it off once the project starts' : RES[r].name}">${rico(r)}${q}</span>`,
       )
       .join('');
   // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
@@ -7949,9 +8009,9 @@
         costs =
           kind === 'known' || kind === 'locked'
             ? ''
-            : Object.entries(t.cost)
-                .map(([r, q]) => (st.res[r] < q ? 0 : 1))
-                .join('');
+            : Object.entries(costOf(k))
+                .map(([r, q]) => (goodsShort(k, r, q) ? 0 : 1))
+                .join('') + Object.keys(st.tech).length;
       const unmet = kind === 'locked' || kind === 'queued' ? t.pre.filter(x => !st.tech[x]) : [];
       const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '') + unmet.join();
       if (s === n.sig) continue; // nothing about this card has changed
@@ -7976,14 +8036,14 @@
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
-    if (rs && techEls.node[rs.id]) techEls.node[rs.id].bar.style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
+    if (rs && techEls.node[rs.id]) techEls.node[rs.id].bar.style.width = `${rsLeft().frac * 100}%`;
     const blk = !st.research ? S.queueBlock(st) : null,
       wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     const status =
-      `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round(st.rates.know.made * 60)} a minute)</span> · ` +
+      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute · ` +
       (rs
-        ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left`
+        ? `Working on <b>${TECH[rs.id].name}</b>, ${leftText()}`
         : wait
           ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>`
           : 'The lab is free') +
@@ -8102,11 +8162,11 @@
       un = techUnlocks(k),
       path = S.techPath(st, k).filter(x => x !== k);
     // Three things, in three columns, each said once: what it is, what you get, and what it costs with the one thing to do.
-    const lack = Object.entries(t.cost).filter(([r, q]) => st.res[r] < q),
-      costs = Object.entries(t.cost)
+    const lack = Object.entries(costOf(k)).filter(([r, q]) => goodsShort(k, r, q)),
+      costs = Object.entries(costOf(k))
         .map(
           ([r, q]) =>
-            `<span class="tcost${kind !== 'known' && st.res[r] < q ? ' short' : ''}" title="${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
+            `<span class="tcost${kind !== 'known' && goodsShort(k, r, q) ? ' short' : ''}" title="${r === 'know' ? 'Knowledge: the labs work it off once it starts, at their pace' : `${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}, paid when it starts`}`}">${rico(r)}${q}</span>`,
         )
         .join(''),
       unmet = t.all
@@ -8117,7 +8177,7 @@
       kind === 'known'
         ? ['good', 'Known', '']
         : kind === 'active'
-          ? ['amber', `In progress · ${fmtT(st.research.left)} left`, '']
+          ? ['amber', `In progress · ${leftText()}`, '']
           : kind === 'queued'
             ? ['amber', `Queued, number ${st.queue.indexOf(k) + 1}`, 'Click to take it off the queue, with anything waiting on it.']
             : kind === 'can'
@@ -8162,7 +8222,7 @@
     el.innerHTML =
       `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3 title="${t.blurb}">${t.name}</h3><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>` +
       `<div class="td2"><span class="caps">${head}</span><div class="gets${un.length + parts.length + (t.gives || []).length > 3 ? ' tight' : ''}">${rows}</div>${now ? `<small class="tnow">${now}</small>` : ''}</div>` +
-      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div>${
+      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}</div>${
         next.length ? `<small>Leads to ${next.map(x => TECH[x].name).join(', ')}</small>` : ''
       }</div>`;
   }
@@ -9506,6 +9566,7 @@
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
     nothing: ['nothing in reach', 'Nothing left in reach', 'bad'],
+    noproject: ['no project', 'Nothing to research', 'warn'],
     still: ['standing still', 'Standing still', 'warn'],
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
@@ -9568,7 +9629,7 @@
       const r = BURNS[b.type] || 'fuel';
       out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
     }
-    for (const k of ['nowater', 'still'])
+    for (const k of ['nowater', 'still', 'noproject'])
       // a full store is ordinary: the stock in the top bar says so, and nothing else does
       if (s0 === k) out.push({ word: BADGE[k][0], text: BADGE[k][1], fix: describe(b), stop: k === 'nowater' });
     return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));

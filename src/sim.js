@@ -4482,7 +4482,8 @@
   }
   function devFinish(st) {
     if (!st.research) return false;
-    st.research.left = 0;
+    st.research.got = st.research.need;
+    st.res.know = Math.max(st.res.know, 0);
     tick(st, 0.01);
     return true;
   }
@@ -5002,6 +5003,33 @@
     if (st.research && st.research.id === id) return 'active';
     return techNeeds(id).every(p => st.tech[p]) ? 'open' : 'locked';
   }
+  // Research. A project's price grows with every project already known, knowledge and goods alike, so the middle of the
+  // tree does not come in a rush. The goods are paid when it starts; the knowledge is the work: while a project is in
+  // hand everything the labs make goes into it, and it is done when it is full. With nothing in hand the labs stand idle.
+  const RESEARCH_GROWTH = 0.06; // a project costs this much more of its base for every project already known: about ×4 by the end
+  const knownCount = st => Object.keys(st.tech).filter(k => st.tech[k] && TECH[k]).length;
+  const techCost = (st, id) => scale(TECH[id].cost, 1 + RESEARCH_GROWTH * knownCount(st));
+  const goodsOf = cost => Object.fromEntries(Object.entries(cost).filter(([r]) => r !== 'know')); // what is paid at the start
+  const researchLeft = st => (st.research ? Math.max(0, st.research.need - st.research.got) : 0);
+  function finishResearch(st) {
+    const id = st.research.id;
+    st.tech[id] = true;
+    st.research = null;
+    if (anyTier(st, 'learning', 2)) gain(st, 'know', Math.round(TECH[id].cost.know * 0.15));
+    stepQueue(st);
+    st.events.push({
+      type: 'researched',
+      id,
+      unlocks: Object.keys(DEFS)
+        .filter(k => DEFS[k].tech === id)
+        .map(k => DEFS[k].name)
+        .concat(
+          Object.keys(LANDWORK)
+            .filter(k => LANDWORK[k].tech === id)
+            .map(k => LANDWORK[k].name),
+        ),
+    });
+  }
   function whyNotResearch(st, id) {
     const s = techState(st, id),
       t = TECH[id];
@@ -5015,12 +5043,13 @@
             .map(p => TECH[p].name)
             .join(' and ')}`;
     if (st.research) return `Busy with ${TECH[st.research.id].name}`;
-    return missing(st, t.cost);
+    return missing(st, goodsOf(techCost(st, id)));
   }
   function startResearch(st, id) {
     if (!TECH[id] || whyNotResearch(st, id)) return false;
-    pay(st, TECH[id].cost);
-    st.research = { id, left: TECH[id].time };
+    const c = techCost(st, id);
+    pay(st, goodsOf(c));
+    st.research = { id, got: 0, need: c.know || 1 };
     st.events.push({ type: 'log', text: `Research begins: ${TECH[id].name}.` });
     return true;
   }
@@ -5048,12 +5077,12 @@
   }
   // The queued project that is ready but for its cost, if any: what it is short of, and which of those you make none of.
   function queueBlock(st) {
-    const id = st.queue.find(k => techNeeds(k).every(p => st.tech[p]) && missing(st, TECH[k].cost));
+    const id = st.queue.find(k => techNeeds(k).every(p => st.tech[p]) && missing(st, goodsOf(techCost(st, k))));
     if (!id) return null;
-    const short = Object.entries(TECH[id].cost)
+    const short = Object.entries(goodsOf(techCost(st, id)))
       .filter(([r, q]) => st.res[r] < q)
       .map(([r]) => r);
-    return { id, why: missing(st, TECH[id].cost), short, dry: short.filter(r => !(st.rates[r] && st.rates[r].made > 0)) };
+    return { id, why: missing(st, goodsOf(techCost(st, id))), short, dry: short.filter(r => !(st.rates[r] && st.rates[r].made > 0)) };
   }
   // Asking for a queued project again takes it, and everything waiting on it, back off the queue.
   function queueResearch(st, id) {
@@ -5651,6 +5680,10 @@
       b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
+      if (b.type === 'lab' && !st.research) {
+        b.out = 0; // nothing to research: the lab stands idle, and banks nothing
+        b.issue = 'noproject';
+      } else if (b.type === 'lab' && b.issue === 'noproject') b.issue = null;
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd'))
         b.status = 'nothing';
@@ -6409,7 +6442,7 @@
   const held = (st, r) => {
     const b = queueBlock(st),
       id = b ? b.id : st.queue[0];
-    return (st.keep[r] || 0) + (id ? TECH[id].cost[r] || 0 : 0);
+    return (st.keep[r] || 0) + (id && r !== 'know' ? techCost(st, id)[r] || 0 : 0);
   };
   // Start or pause work on one part of the ship ('seats' for the extra cabin rings).
   function commission(st, c) {
@@ -6540,28 +6573,6 @@
             st.events.push({ type: 'burned', tile: t });
           }
         }
-      }
-    }
-    if (st.research) {
-      st.research.left -= dt;
-      if (st.research.left <= 0) {
-        const id = st.research.id;
-        st.tech[id] = true;
-        st.research = null;
-        if (anyTier(st, 'learning', 2)) gain(st, 'know', Math.round(TECH[id].cost.know * 0.15));
-        stepQueue(st);
-        st.events.push({
-          type: 'researched',
-          id,
-          unlocks: Object.keys(DEFS)
-            .filter(k => DEFS[k].tech === id)
-            .map(k => DEFS[k].name)
-            .concat(
-              Object.keys(LANDWORK)
-                .filter(k => LANDWORK[k].tech === id)
-                .map(k => LANDWORK[k].name),
-            ),
-        });
       }
     }
     recompute(st);
@@ -6722,6 +6733,13 @@
         else if (st.res[r] < c - Math.max(1, c * 0.01)) st.full[r] = false; // crews go back the moment there is room: the stock sits at full, it does not drain to nine-tenths first
       }
       st.rates[r] = { made: made[r] / dt, used: used[r] / dt };
+    }
+    // the labs' knowledge goes into the project in hand
+    if (st.research) {
+      const take = Math.min(st.res.know, researchLeft(st));
+      st.res.know -= take;
+      st.research.got += take;
+      if (researchLeft(st) <= 1e-9) finishResearch(st);
     }
     // smoothed a little, so that the breakdown does not flicker from tick to tick: units a second, by kind of site
     const was = st.flow || { made: {}, used: {} };
@@ -7052,6 +7070,12 @@
         if (st.tech) delete st.tech[old];
       }
       if (Array.isArray(st.queue)) st.queue = st.queue.filter(k => TECH[k]);
+      // a project saved under the old clock becomes the same share of its knowledge
+      if (st.research && TECH[st.research.id] && st.research.got === undefined) {
+        const t = TECH[st.research.id],
+          need = t.cost.know || 1;
+        st.research = { id: st.research.id, need, got: need * Math.max(0, Math.min(1, 1 - (st.research.left || 0) / (t.time || 1))) };
+      }
       if (st.research && !TECH[st.research.id]) st.research = null;
       st.rnd = () => rand(st);
       recompute(st);
@@ -7250,6 +7274,9 @@
     whyNotResearch,
     startResearch,
     canResearchAny,
+    techCost,
+    researchLeft,
+    RESEARCH_GROWTH,
     machineCost,
     whyNotMachine,
     buyMachine,

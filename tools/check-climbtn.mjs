@@ -1,5 +1,5 @@
-// Browser check: warming and the sea are two buttons that open the old panels; the research bar sits under the
-// resources; the ship is bottom right; a change since a button was opened puts a dot on it.
+// Browser check: warming, the sea and research are three buttons of one size down the left; warming and the sea open
+// the old panels; the ship is bottom right; a change since a button was opened puts a dot on it.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -7,13 +7,18 @@ export default async function (p, expect) {
   await p.evaluate(() => window.__tidefall.settle());
   await p.waitForTimeout(800);
   const R = id => p.evaluate(id => document.getElementById(id).getBoundingClientRect().toJSON(), id);
-  const stores = await R('stores'),
+  const warm = await R('warmBtn'),
+    sea = await R('seaBtn'),
     tech = await R('techBtn'),
     ship = await R('ship'),
     vw = p.viewportSize();
   expect(
-    tech.top >= stores.bottom - 1 && Math.abs(tech.left + tech.width / 2 - (stores.left + stores.width / 2)) < 3,
-    `research sits centred under the resources (${JSON.stringify({ tech, stores })})`,
+    [sea, tech].every(
+      r => Math.abs(r.width - warm.width) < 1 && Math.abs(r.height - warm.height) < 1 && Math.abs(r.left - warm.left) < 1,
+    ) &&
+      warm.bottom <= sea.top &&
+      sea.bottom <= tech.top,
+    `warming, the sea and research are one column of buttons the same size (${JSON.stringify({ warm, sea, tech })})`,
   );
   expect(ship.right > vw.width - 40 && ship.bottom > vw.height - 60, `the ship panel is bottom right (${JSON.stringify(ship)})`);
   const hidden = id => p.evaluate(id => document.getElementById(id).hidden, id);

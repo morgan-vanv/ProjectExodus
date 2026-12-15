@@ -70,6 +70,9 @@ export default async function (p, expect) {
   await p.screenshot({ path: 'card-3.png' });
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
   await p.waitForTimeout(900);
-  expect(await p.evaluate(() => !!document.querySelector('.toast.won')), 'finishing research raises a reward toast');
+  expect(
+    await p.evaluate(() => !document.getElementById('done').hidden && /Pub/.test(document.getElementById('done').innerText)),
+    'finishing research shows a card saying what it gave',
+  );
   await p.screenshot({ path: 'card-2.png' });
 }
