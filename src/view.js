@@ -6139,7 +6139,8 @@
     levee: () => 'A sea wall round one tile: the sea must rise further to take it.',
     pump: () => 'Keeps its tile and the tiles beside it dry against a higher sea, while it has power and a crew.',
     reclaim: () => 'Fills a grown marsh to make open ground you can build on.',
-    level: () => 'Cuts a hill down to open ground, or a peak down to a hill, for its stone.',
+    level: () =>
+      'Takes an empty tile down a step. A hill comes down to bare ground and gives its stone; with Deep survey, a peak comes down to a hill.',
     channel: () => 'Extends a river onto a tile beside a river or a pond, or starts one from a spring. It flows downhill from there.',
     pond: () => 'Turns open ground into still fresh water, for the farms and homes beside it. Cheap on a spring.',
     irrigate: () => 'Turns bare, dry ground into meadow. Needs a river or pond within three tiles.',
@@ -8220,7 +8221,31 @@
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
     const floor = Math.round(S.THIN.floor * 100);
-    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('pairs', 'What goes with what')}</div>`;
+    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('world', 'The world')}${tab('guide', 'Field guide')}</div>`;
+    // A tick means one thing everywhere in this window: you have this on your island now.
+    const tick = (on, what) =>
+      `<i class="gtick${on ? ' on' : ''}" title="${on ? 'You have this' : 'Not yet'}${what ? ': ' + what : ''}">${on ? '✓' : ''}</i>`;
+    const sites = st ? st.bld.filter(b => b.tile && !b.tile.flooded) : [],
+      around = b => S.nbrs(st, b.tile).filter(Boolean),
+      isFresh = n => !n.flooded && (n.river || n.terrain === 'lake'),
+      isSea = n => n.terrain === 'sea' || n.flooded,
+      // what the land gives each kind of site: [what, the gain, whether a tile is it]
+      LAND = {
+        farm: [
+          ['River', `+${S.WATERED.river}%`, n => !n.flooded && n.river],
+          ['Pond', `+${S.WATERED.pond}%`, n => !n.flooded && n.terrain === 'lake'],
+        ],
+        habitat: [
+          ['The sea', `+${S.SEASIDE} rooms`, isSea],
+          ['Fresh water', '+1 room', isFresh],
+          ['Forest', '+½ room', n => n.terrain === 'forest'],
+        ],
+        camp: [['Forest', '', n => n.terrain === 'forest']],
+      };
+    LAND.plantation = LAND.farm;
+    // is some site of this kind standing beside what `is` picks out
+    const has = (ty, is) => sites.some(b => b.type === ty && around(b).some(is)),
+      beside = (ty, other) => has(ty, n => n.b && n.b.type === other && !n.flooded);
     if (guideTab === 'start') {
       // The whole game in one sentence and three steps: you build, the world answers, you answer back. One picture, one
       // claim and a few facts each; the detail is where the player will use it, and each step says where.
@@ -8272,7 +8297,7 @@
             fact('sun', 'People and industry warm the world. Forest cools it.'),
             fact('waves', 'Warm enough, and the sea starts to rise.'),
           ],
-          'Watch the Warming and The sea buttons, top left.',
+          '<button class="link" data-tab="world">See The world</button>',
         ) +
         step(
           3,
@@ -8283,121 +8308,193 @@
             fact('fill', 'Raise ground, wall the shore, plant forest and marsh, clean what you polluted.'),
             fact('pad', 'Build the ship, choose who boards, and launch. That ends the game.'),
           ],
-          'The ship panel, on the left, names the next step.',
+          '<button class="link" data-tab="world">See how</button>',
         ) +
         '</div>';
     } else if (guideTab === 'place') {
+      // How a site's number is made. One sum, and under it a line for each thing in the sum, in the same order.
       const G = '#8fb04a',
         M = '#b89858',
         T = '#c9b037',
         W = '#4f9fb5',
-        F = '#5c8a3c';
-      const beside = 1 + (S.WATERED.river + S.NEAR) / 100,
-        alone = 16;
+        F = '#5c8a3c',
+        alone = 16,
+        add = [S.WATERED.river, S.NEAR, S.LIFT],
+        near = 1 + add.reduce((a, v) => a + v, 0) / 100,
+        fq = (v, label, cls) => `<span class="fq ${cls}">${v}<small>${label}</small></span>`,
+        cats = Object.keys(S.CATALYST),
+        got = {
+          land: Object.entries(LAND).some(([ty, rows]) => rows.some(r => has(ty, r[2]))),
+          near: sites.some(b => (S.LIKES[b.type] || []).some(l => l.pct === S.NEAR && !cats.includes(l.of) && beside(b.type, l.of))),
+          cat: sites.some(
+            b => cats.includes(b.type) && b.out > 0 && around(b).some(n => n.b && S.CATALYST[b.type].lifts.includes(n.b.type)),
+          ),
+          hub: sites.some(b => b.type === 'storehouse' && around(b).some(n => n.b && DEFS[n.b.type].out)),
+          club: !!st && st.clusters.length > 0,
+          crew: sites.some(b => DEFS[b.type].jobs && S.commutes(b.type) && (S.effect(st, b.type, b.tile, b.level).x || {}).housed > 0.001),
+        },
+        row = (on, fig, title, text, gain) =>
+          `<div class="grow">${tick(on, title.toLowerCase())}${fig}<b>${title}</b><span>${text}</span><em class="num good">${gain}</em></div>`,
+        fig = cells => hexFig(cells, 110, 64);
       h +=
-        `<p class="dim glead">Three kinds of neighbour, and two numbers: +${S.NEAR}% and +${S.LIFT}%. They add up for each site, and the total is then multiplied by a storehouse and by a cluster.</p>` +
-        '<div class="ghow">' +
-        `<section>${hexFig(
-          [
-            [-1, 0, null, W],
+        `<div class="gsum"><span class="caps">How a number is made: a farm</span><div class="eq">${fq(alone, 'alone', 'p')}${fq('×', '', 'op')}${fq(`(1 + ${add.map(v => v + '%').join(' + ')})`, 'a river, a pasture and a mill beside it', 'n')}${fq(`×${1 + S.HUB}`, 'a storehouse', 'h')}${fq(`×${S.CLUSTER_X[0]}`, 'a cluster', 'c')}${fq(`= ${Math.round(alone * near * (1 + S.HUB) * S.CLUSTER_X[0])}`, 'together', 't')}</div><p class="dim">What stands beside a site adds up. A storehouse and a cluster then multiply the lot. The same sum is on every tile while you place a building, and on a site's number once it is built.</p></div>` +
+        '<div class="grows">' +
+        row(
+          got.land,
+          fig([
+            [-1, 0, 'waves', W],
             [0, 0, 'farm', G],
-            [1, -1, null, W],
-            [0, 1, 'habitat', G],
-            [-1, 2, null, '#2f6f8f'],
-          ],
-          150,
-          150,
-        )}<h3>1. The land decides</h3><p>A farm or a plantation makes +${S.WATERED.river}% for each tile of river beside it and +${S.WATERED.pond}% for each pond; the sea gives them nothing. A home holds ${S.SEASIDE} more a level beside the sea, 1 more by fresh water, and ½ more for each forest tile. A camp works the forest it touches, the best three tiles in full.</p></section>` +
-        `<section>${hexFig(
-          [
-            [-1, 0, 'farm', G],
-            [0, 0, 'pasture', G],
-            [1, -1, 'mine', M],
-            [1, 0, 'smelter', M],
-          ],
-          170,
-          120,
-        )}<h3>2. Companions keep each other</h3><p>Sites that belong together make +${S.NEAR}% each: farms together, a farm and a pasture, a boat and a dock. A pasture also keeps the soil of the farms beside it. And a site that uses a stock makes +${S.NEAR}% for each neighbour that makes it: a smelter beside a mine, a kiln beside a camp. That runs one way, from the maker to the user.</p></section>` +
-        `<section>${hexFig(
-          [
-            [0, 0, 'sawmill', T],
-            [-1, 0, 'camp', F],
-            [1, -1, 'camp', F],
-            [0, 1, 'plantation', G],
-          ],
-          150,
-          130,
-        )}<h3>3. A catalyst multiplies</h3><p>A sawmill, a crane and a mill make nothing themselves. With a crew, each lifts every site of its kind that touches it by +${S.LIFT}% for each of its levels: timber for the sawmill, digging for the crane, food for the mill. Put one where it touches the most.</p></section>` +
-        `<section>${hexFig(
-          [
-            [0, 0, 'storehouse', T],
+          ]),
+          'The land',
+          'Rivers feed fields, and a pond half as well. The sea suits homes. Forest feeds camps.',
+          `river +${S.WATERED.river}%`,
+        ) +
+        row(
+          got.near,
+          fig([
             [-1, 0, 'mine', M],
-            [1, -1, 'smelter', M],
-            [0, 1, 'kiln', M],
-          ],
-          150,
-          130,
-        )}<h3>4. A storehouse joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes. Only good things travel through it: smoke, crowding and power do not.</p></section>` +
-        `<section>${hexFig(
-          [
-            [-1, 0, 'mine', M, hex('metal')],
-            [0, 0, 'smelter', M, hex('metal')],
-            [1, -1, 'quarry', M, hex('metal')],
-          ],
-          150,
-          110,
-        )}<h3>5. Three make a cluster</h3><p>${S.CLUSTER_AT[0]} touching sites of one family make ×${S.CLUSTER_X[0]}. ${S.CLUSTER_AT[1]} make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own, listed below.</p></section>` +
+            [0, 0, 'smelter', M],
+          ]),
+          'Neighbours',
+          'Sites that belong together, and anything that makes what a site uses.',
+          `+${S.NEAR}% each`,
+        ) +
+        row(
+          got.cat,
+          fig([
+            [-1, 0, 'camp', F],
+            [0, 0, 'sawmill', T],
+            [1, -1, 'camp', F],
+          ]),
+          'A catalyst',
+          'A mill, a sawmill or a crane lifts everything of its kind that touches it.',
+          `+${S.LIFT}% a level`,
+        ) +
+        row(
+          got.crew,
+          fig([
+            [-1, 0, 'habitat', G],
+            [0, 0, 'farm', G],
+          ]),
+          'A crew in reach',
+          'Homes near the work count as one more neighbour. Nothing is lost if they are not.',
+          `up to +${S.WALK.bonus}%`,
+        ) +
+        row(
+          got.hub,
+          fig([
+            [-1, 0, 'mine', M],
+            [0, 0, 'storehouse', T],
+            [1, -1, 'kiln', M],
+          ]),
+          'A storehouse',
+          'Everything touching it counts as beside everything else touching it.',
+          `×${1 + S.HUB}`,
+        ) +
+        row(
+          got.club,
+          fig([
+            [-1, 0, 'farm', G, hex('fields')],
+            [0, 0, 'farm', G, hex('fields')],
+            [1, -1, 'pasture', G, hex('fields')],
+          ]),
+          'A cluster',
+          `${S.CLUSTER_AT[0]} of one family touching. ${S.CLUSTER_AT[1]} for more, and each family adds a gift of its own.`,
+          `×${S.CLUSTER_X[0]}, ×${S.CLUSTER_X[1]}`,
+        ) +
         '</div>' +
-        `<div class="gsum"><span class="caps">Put together: a farm</span><div class="eq"><span class="fq p">${alone}<small>alone</small></span><span class="fq n">×${beside}<small>a river and a pasture</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(alone * beside * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built. A crew that lives within reach adds up to +${S.WALK.bonus}% more.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> makes up to +${S.WALK.bonus}%; nothing is lost if it lives further off. Reach is one tile, then more with Commons and Guilds, and a station at each end of a line of track joins homes to sites far away.</li><li><b>Power is local.</b> It reaches only the sites beside its source, and a substation carries it further. A site with no power works as level 1.</li><li><b>What lasts.</b> A camp never runs out, but forest worked without rest thins to ${floor}% and gives ${floor}% of its timber. A farm wears out its soil unless a pasture stands beside it. An ore vein lasts for ever; coal, oil, uranium and helium run out.</li></ul>` +
-        '<div class="caps" style="margin-top:16px">The clusters, by family</div><div class="gfams">';
+        `<div class="caps" style="margin-top:18px">Clusters</div><table class="gclub"><tr><th>Family</th><th>${S.CLUSTER_AT[0]} together <span class="num">×${S.CLUSTER_X[0]}</span></th><th>${S.CLUSTER_AT[1]} together <span class="num">×${S.CLUSTER_X[1]}</span></th><th>Yours</th></tr>`;
       for (const [k, Fm] of Object.entries(S.FAMILIES)) {
+        const types = Fm.types.filter(open);
+        if (!types.length) continue;
         const have = st ? st.clusters.filter(c => c.fam === k) : [],
           best = Math.max(0, ...have.map(c => c.tier)),
-          size = Math.max(0, ...have.map(c => c.tiles.length)),
-          next = best < 2 ? S.CLUSTER_AT[best] : 0;
+          size = Math.max(0, ...have.map(c => c.tiles.length));
         h +=
-          `<section style="--c:${hex(k)}"><h3>${Fm.name}</h3><div class="gset">${Fm.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
-          Fm.tiers
-            .map(
-              (t, i) =>
-                `<p class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} together · ${t.name}${best > i ? ' ✓' : ''}</span><span class="num">×${S.CLUSTER_X[i]}</span><br>${t.perk}</p>`,
-            )
-            .join('') +
-          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(Fm.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(Fm.tiers[0].name)}.`}</div></section>`;
+          `<tr style="--c:${hex(k)}"><td><b>${Fm.name}</b><div class="gset">${types.map(ico).join('')}</div></td>` +
+          Fm.tiers.map((t, i) => `<td>${tick(best > i, t.name)} <b>${t.name}</b><small>${t.perk}</small></td>`).join('') +
+          `<td class="num">${best >= 2 ? 'the largest' : size ? `${size} of ${S.CLUSTER_AT[best]}` : 'none yet'}</td></tr>`;
       }
-      h += '</div>';
+      h +=
+        '</table>' +
+        `<p class="dim gnote"><b>Power is local.</b> It reaches only the sites beside its source, and a substation carries it further. A site with no power works as level 1. Only good things travel through a storehouse: smoke, crowding and power do not.</p>`;
+    } else if (guideTab === 'world') {
+      // What you do to the island, what it does back, and the two ways to answer.
+      const warm = st ? st.warm : 0,
+        used = k => !!(st && st.did && st.did[k]),
+        LANDS = TAB.Land.rows,
+        act = k => {
+          const d = LW[k],
+            on = used(k) || (k === 'levee' && !!st && st.list.some(t => t.levee));
+          return `<div class="gact${on ? ' on' : ''}">${tick(on, d.name)}<svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg><b>${d.short || d.name}</b><span>${gistOf(k, d.blurb)}</span></div>`;
+        };
+      h +=
+        '<div class="gworld">' +
+        `<section><h3>${pic('treat')}What you do to it</h3><ul class="gfacts"><li><b>Pollution.</b> Industry pollutes the ground out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer, and a meadow polluted for long withers to bare ground.</li><li><b>It travels.</b> Water carries it to the sea, and in time to the whole ocean. Forest and marsh beside it soak it up.</li><li><b>Warming.</b> People, industry and what you use up warm the world. Forest, marsh and kelp cool it.</li></ul></section>` +
+        `<section><h3>${pic('sun')}What it does back</h3><div class="gscale"><i style="width:${Math.min(100, warm)}%"></i>${S.THRESHOLDS.map(
+          t => `<span style="left:${t.at}%" class="${warm >= t.at ? 'on' : ''}"><b>${t.at}</b>${t.name}</span>`,
+        ).join(
+          '',
+        )}</div><p class="dim">${st ? `The world stands at <b class="num">${Math.floor(warm)}</b>.` : ''} Warming brings dry spells first, then a rising sea that takes the low ground a step at a time.</p><ul class="gfacts">${S.THRESHOLDS.map(
+          t => `<li>${tick(warm >= t.at, t.name)}<b>${t.name}, from ${t.at}.</b> ${t.desc}</li>`,
+        ).join('')}</ul></section>` +
+        '</div>' +
+        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land tab of the build tray. Ticked once you have used it.</p>` +
+        LANDS.map(([name, list]) =>
+          list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
+            ? `<div class="gacts"><span class="caps">${name}</span>${list
+                .filter(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
+                .map(act)
+                .join('')}</div>`
+            : '',
+        ).join('') +
+        (LANDS.some(([, list]) => list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech))))
+          ? ''
+          : '<p class="faint gnote">Nothing unlocked yet: Masonry and Replanting open the first of them.</p>') +
+        `<div class="caps" style="margin-top:16px">Answer two: the ship</div><p class="dim gnote">${st ? shipStep() : 'Research the launch pad, build it on high ground, then build the ship a part at a time.'} Launching ends the game: whoever is aboard is saved.</p><div class="gparts">${
+          st
+            ? `<span>${tick(!!st.pad, 'launch pad')} Launch pad</span>` +
+              COMP_ORDER.map(c => `<span>${tick(st.ship.comp[c].done, COMPONENTS[c].name)} ${COMPONENTS[c].name}</span>`).join('')
+            : ''
+        }</div>`;
     } else {
-      const land = (ty, what, gain, why) =>
-        open(ty)
-          ? `<div>${ico(ty)} <span class="faint">←</span> <span class="gi">${what}</span> <span class="num good">${gain}</span> <span class="faint">${why}</span></div>`
-          : '';
-      h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
-      h +=
-        '<div class="caps" style="margin-top:10px">The land</div><div class="pairs">' +
-        ['farm', 'plantation']
-          .map(
-            ty =>
-              land(ty, 'River', `+${S.WATERED.river}%`, 'for each tile beside it') +
-              land(ty, 'Pond', `+${S.WATERED.pond}%`, 'for each tile beside it'),
-          )
-          .join('') +
-        land('habitat', 'The sea', `+${S.SEASIDE} rooms`, 'a level') +
-        land('habitat', 'River or pond', '+1 room', 'a level') +
-        land('habitat', 'Forest', '+½ room', 'for each tile beside it') +
-        land('camp', 'Forest', 'its timber', 'the best three tiles in full, the rest at half') +
-        '</div>';
-      h +=
-        '<div class="caps" style="margin-top:14px">Neighbours</div><p class="dim">Each neighbour listed adds its figure for every level it has. ← runs one way; ↔ is good for both.</p><div class="pairs">';
-      const seen = new Set();
-      for (const [a, b, pct, ta, tb] of S.PAIRS) {
-        if (!open(a) || !open(b)) continue;
-        const key = a + '|' + b;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
-      }
-      h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
+      // Every building you can build, where the tray keeps it: what it does, everything it wants beside it, and what
+      // you have made of it so far. A chip lights once that pairing is standing on the island.
+      h += '<input id="pairQ" type="search" placeholder="Filter, for example: farm, river, timber" aria-label="Filter the field guide">';
+      const fams = Object.entries(S.FAMILIES),
+        entry = ty => {
+          const d = DEFS[ty],
+            n = sites.filter(b => S.siteFor(b.type, b.tile) === ty || b.type === ty).length,
+            chip = (on, text, gain) => `<span class="gchip${on ? ' on' : ''}">${text}${gain ? ` <em>${gain}</em>` : ''}</span>`,
+            seen = new Set(),
+            likes = (S.LIKES[ty] || []).filter(l => open(l.of) && !seen.has(l.of) && seen.add(l.of)),
+            fam = fams.find(([, Fm]) => Fm.types.includes(ty));
+          return (
+            `<section class="gent${n ? ' built' : ''}"><h3><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${d.name}<span class="gbuilt">${n ? `${tick(true, 'built')} ${n} built` : 'not built yet'}</span></h3><p>${gistOf(ty, d.blurb)}</p><div class="gchips">` +
+            (LAND[ty] || []).map(([what, gain, is]) => chip(has(ty, is), what, gain)).join('') +
+            likes.map(l => chip(beside(ty, l.of), DEFS[l.of].name, `+${l.pct}%`)).join('') +
+            (S.CATALYST[ty]
+              ? S.CATALYST[ty].lifts
+                  .filter(open)
+                  .map(k => chip(beside(k, ty), `lifts ${DEFS[k].name}`, `+${S.CATALYST[ty].pct}%`))
+                  .join('')
+              : '') +
+            (fam
+              ? chip(
+                  !!st && st.clusters.some(c => c.fam === fam[0] && c.tiles.some(t => t.b && t.b.type === ty)),
+                  `${fam[1].tiers[0].name} cluster`,
+                  `×${S.CLUSTER_X[0]}`,
+                )
+              : '') +
+            '</div></section>'
+          );
+        };
+      for (const t of TRAY)
+        for (const [name, list] of t.rows) {
+          const shown = list.filter(ty => DEFS[ty] && open(ty));
+          if (!shown.length) continue;
+          h += `<div class="ggroup"><div class="caps">${t.name}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
+        }
     }
     $('guideBody').innerHTML = h;
   }
@@ -8418,7 +8515,8 @@
   $('guideBody').addEventListener('input', ev => {
     if (ev.target.id !== 'pairQ') return;
     const q = ev.target.value.trim().toLowerCase();
-    for (const row of $('guideBody').querySelectorAll('.pairs > div')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
+    for (const row of $('guideBody').querySelectorAll('.gent')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
+    for (const g of $('guideBody').querySelectorAll('.ggroup')) g.hidden = ![...g.querySelectorAll('.gent')].some(e => !e.hidden);
   });
   $('guideClose').onclick = () => veil('guideVeil', false);
   $('card').addEventListener('click', ev => {

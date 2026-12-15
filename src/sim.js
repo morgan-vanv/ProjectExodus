@@ -4880,6 +4880,7 @@
   function work(st, id, t) {
     if (!canWork(st, id, t).ok) return false;
     pay(st, workCost(st, id, t));
+    (st.did = st.did || {})[id] = true; // which land works this colony has ever done: How to play ticks them off
     if (id === 'pond' || id === 'channel') t.spring = false; // tapped
     if (id === 'plant') {
       t.terrain = 'forest';
