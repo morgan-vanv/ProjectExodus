@@ -1,5 +1,5 @@
-// Browser check: warming, the sea and research are three buttons of one size down the left; warming and the sea open
-// the old panels; the ship is bottom right; a change since a button was opened puts a dot on it.
+// Browser check: research, warming and the sea are three buttons of one width down the left, research first; warming and
+// the sea open the old panels; the ship is bottom right; a change since a button was opened puts a dot on it.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -13,12 +13,11 @@ export default async function (p, expect) {
     ship = await R('ship'),
     vw = p.viewportSize();
   expect(
-    [sea, tech].every(
-      r => Math.abs(r.width - warm.width) < 1 && Math.abs(r.height - warm.height) < 1 && Math.abs(r.left - warm.left) < 1,
-    ) &&
+    [sea, tech].every(r => Math.abs(r.width - warm.width) < 1 && Math.abs(r.left - warm.left) < 1) &&
+      tech.bottom <= warm.top &&
       warm.bottom <= sea.top &&
-      sea.bottom <= tech.top,
-    `warming, the sea and research are one column of buttons the same size (${JSON.stringify({ warm, sea, tech })})`,
+      tech.height >= warm.height,
+    `research, warming and the sea are one column of buttons, research first and no smaller (${JSON.stringify({ warm, sea, tech })})`,
   );
   expect(ship.right > vw.width - 40 && ship.bottom > vw.height - 60, `the ship panel is bottom right (${JSON.stringify(ship)})`);
   const hidden = id => p.evaluate(id => document.getElementById(id).hidden, id);
@@ -50,4 +49,46 @@ export default async function (p, expect) {
   await p.click('#warmBtn');
   await p.waitForTimeout(200);
   expect(!(await dot()), 'opening it clears the dot');
+  // the Research button says where research stands: nothing chosen, waiting on goods, in hand
+  const btn = () =>
+    p.evaluate(() => ({
+      cls: document.getElementById('techBtn').className,
+      text: document.getElementById('techBtn').innerText.replace(/\s+/g, ' '),
+      icon: !!document.querySelector('#techNote svg, #techNote .ri'),
+    }));
+  await p.evaluate(() => {
+    const { st } = window.__tidefall;
+    st.research = null;
+    st.queue = [];
+    st.res.know = 12;
+  });
+  await p.waitForTimeout(900);
+  const idle = await btn();
+  expect(
+    /\bping\b/.test(idle.cls) && /Choose a project/.test(idle.text) && /12\/\d+ stored/.test(idle.text) && idle.icon,
+    'with nothing chosen it says so, shows what is stored with the knowledge mark, and breathes: ' + JSON.stringify(idle),
+  );
+  await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    st.res.timber = 5;
+    st.res.stone = 0;
+    S.queueResearch(st, 'mining');
+  });
+  await p.waitForTimeout(900);
+  const wait = await btn();
+  expect(
+    !/\bping\b/.test(wait.cls) && /Next: Mining/i.test(wait.text) && /Needs\s*\d+/.test(wait.text),
+    'with a project queued and unpaid it names the project and what it still needs: ' + JSON.stringify(wait),
+  );
+  await p.evaluate(() => {
+    const { st } = window.__tidefall;
+    st.res.timber = 300;
+    st.res.stone = 300;
+  });
+  await p.waitForTimeout(1200);
+  const hand = await btn();
+  expect(
+    !/\bping\b/.test(hand.cls) && /Mining \d+\/\d+/i.test(hand.text),
+    'in hand it names the project and how full it is: ' + JSON.stringify(hand),
+  );
 }

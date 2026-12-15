@@ -111,9 +111,11 @@
     habitat: {
       name: 'Habitat',
       cost: { timber: 50 },
+      need: 1,
+      needBy: [0, 0, 1], // only a tower draws power
       on: LAND,
       blurb:
-        'Shelter for four a level. Better beside fresh water, forest and other habitats, and best of all beside the sea, which is the first ground the sea takes.',
+        'A cottage for four, a block for ten, a tower for twenty. More rooms beside fresh water, forest and other homes, and most of all beside the sea, which is the first ground the sea takes. People are slow to move into a home that is poor to live in.',
     },
     farm: {
       name: 'Farm',
@@ -312,7 +314,7 @@
       on: LAND,
       tech: 'carpentry',
       blurb:
-        'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +50% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A camp beside a working sawmill wastes less: its forest thins half as fast. A storehouse carries the timber bonus to the sites around the storehouse too.',
+        'Every foresters camp, plantation and grove it touches makes +50% timber for each level of the sawmill. A camp beside it also wastes less, so its forest thins half as fast, and a kiln it touches makes +25% fuel. It needs a crew. A storehouse carries the timber bonus to the sites around the storehouse too.',
     },
     crane: {
       name: 'Crane',
@@ -322,7 +324,7 @@
       on: LAND,
       tech: 'construction',
       blurb:
-        'Put it among your diggings. While it has a crew, each mine, quarry, coal mine, uranium mine or deep drill it touches makes +50% for each level of the crane, and a smelter it touches makes +25%. It lifts nothing out of the ground itself.',
+        'Every mine, quarry, coal mine, uranium mine and deep drill it touches makes +50% for each level of the crane. A smelter it touches makes +25%. It needs a crew, so put it among your diggings.',
     },
     mill: {
       name: 'Mill',
@@ -332,7 +334,7 @@
       on: LAND,
       tech: 'rotation',
       blurb:
-        'Put it among your fields. While it has a crew, each farm or pasture it touches makes +50% food for each level of the mill, and a biofuel still it touches makes +25%. It grows nothing itself.',
+        'Every farm and pasture it touches makes +50% food for each level of the mill. A biofuel still it touches makes +25%. It needs a crew, so put it among your fields.',
     },
     wheel: {
       name: 'Water wheel',
@@ -761,6 +763,23 @@
     },
   };
   const PUB = { food: 30 / 60, lift: 75, mood: 0.1, moodMax: 0.4 };
+  // Homes. Three sizes, each with one rule of its own: a cottage loves the land; a block counts the homes beside it in
+  // full, where a cottage counts them at half; a tower draws power, and needs Urbanism. What the land and the neighbours
+  // give a home is multiplied by its size, so the best ground is worth building tall on.
+  // How a home is to live in is its own: what stands at its door, for and against (`comfort`). A home is good, poor or
+  // bad by the sum. That only ever touches who arrives: people come to a poor home half as fast, to a bad one a quarter
+  // as fast and only until it is half full. Nobody moves out or leaves the island because of it.
+  const HOME = {
+    names: ['Cottage', 'Block', 'Tower'],
+    rooms: [4, 10, 20],
+    top: 'apartments', // the project a tower needs
+    comfort: { forest: 0.1, water: 0.05, sea: 0.05, pub: 0.2, town: 0.05, industry: -0.1, bare: -0.1, foul: -0.3, dark: -0.4 },
+    poor: -0.05,
+    bad: -0.2,
+    tell: 90, // seconds before the same cause is spoken of again
+    pace: { good: 1, poor: 0.5, bad: 0.25 },
+    fill: { good: 1, poor: 1, bad: 0.5 },
+  };
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
     { name: 'Pub', lift: 75, reach: 1, food: 30 / 60, fuel: 0, tech: null },
@@ -999,20 +1018,9 @@
       side: 'society',
       row: 0,
       pre: [],
-      cost: { know: 20, timber: 30 },
-      time: 8,
-      gives: [['+1', 'room in every habitat level']],
-      now: st => {
-        const h = sitesOf(st, 'habitat');
-        return h.length
-          ? `You have ${howMany(h.length, 'habitat')}: +${howMany(
-              h.reduce((a, b) => a + b.level, 0),
-              'room',
-            )} now.`
-          : 'You have no habitats yet.';
-      },
+      cost: { timber: 30 },
       blurb:
-        'Every habitat level shelters one more. Unlocks the sawmill: with a crew, every foresters camp it touches makes +50% timber for each level of the sawmill, and thins its forest half as fast.',
+        'Unlocks the sawmill: with a crew, every foresters camp it touches makes +50% timber for each level of the sawmill, and thins its forest half as fast.',
     },
     rotation: {
       name: 'Crop rotation',
@@ -1020,8 +1028,7 @@
       side: 'ecology',
       row: 0,
       pre: [],
-      cost: { know: 20 },
-      time: 8,
+      cost: {},
       blurb: 'Unlocks the mill: with a crew, every farm and pasture it touches makes +50% food for each level of the mill.',
     },
     charcoal: {
@@ -1030,8 +1037,7 @@
       side: 'industry',
       row: 0,
       pre: [],
-      cost: { know: 20 },
-      time: 8,
+      cost: {},
       blurb: 'Unlocks the charcoal kiln, which turns timber into fuel.',
     },
     mining: {
@@ -1040,8 +1046,7 @@
       side: 'industry',
       row: 1,
       pre: [],
-      cost: { know: 20, timber: 40 },
-      time: 8,
+      cost: { timber: 40 },
       gives: [['Ore veins and coal seams', 'shown under the hills']],
       blurb: 'Shows the ore veins and coal seams under the hills, and unlocks the mine and the coal mine.',
     },
@@ -1051,8 +1056,7 @@
       side: 'society',
       row: 0,
       pre: ['carpentry'],
-      cost: { know: 50, timber: 50 },
-      time: 12,
+      cost: { timber: 50 },
       blurb:
         'Unlocks the fishing boat, which works the open sea and cannot be drowned, and the tidal mill: steady power from the shallows, for as long as the coast stays where it is.',
     },
@@ -1062,8 +1066,7 @@
       side: 'ecology',
       row: 0,
       pre: ['rotation'],
-      cost: { know: 50, timber: 30 },
-      time: 12,
+      cost: { timber: 30 },
       blurb: 'Plant saplings on open ground. They take a long time to become forest.',
     },
     steam: {
@@ -1072,8 +1075,7 @@
       side: 'industry',
       row: 0,
       pre: ['charcoal'],
-      cost: { know: 50, fuel: 15 },
-      time: 12,
+      cost: { fuel: 15 },
       blurb: 'Unlocks the steam engine: power anywhere, from fuel.',
     },
     smelting: {
@@ -1082,8 +1084,7 @@
       side: 'industry',
       row: 1,
       pre: ['charcoal', 'mining'],
-      cost: { know: 50, fuel: 25, ore: 30 },
-      time: 12,
+      cost: { fuel: 25, ore: 30 },
       blurb: 'Unlocks the smelter, which burns fuel and ore into steel.',
     },
     masonry: {
@@ -1092,8 +1093,7 @@
       side: 'industry',
       row: 2,
       pre: ['mining'],
-      cost: { know: 50 },
-      time: 12,
+      cost: {},
       blurb: 'Unlocks the quarry, and stone.',
     },
     construction: {
@@ -1102,8 +1102,7 @@
       side: 'society',
       row: 0,
       pre: ['smelting', 'masonry'],
-      cost: { know: 100, steel: 20 },
-      time: 16,
+      cost: { steel: 20 },
       gives: [['Level 3', 'for every site']],
       now: st => {
         const k = sitesOf(st).filter(b => b.level === 2).length;
@@ -1117,8 +1116,7 @@
       side: 'ecology',
       row: 0,
       pre: ['replant'],
-      cost: { know: 100, timber: 40 },
-      time: 16,
+      cost: { timber: 40 },
       blurb: 'Terrace farms onto the hills, and irrigate bare, dry ground near water into meadow.',
     },
     biofuel: {
@@ -1127,8 +1125,7 @@
       side: 'ecology',
       row: 1,
       pre: ['drilling'],
-      cost: { know: 100, food: 40 },
-      time: 16,
+      cost: { food: 40 },
       blurb: 'Unlocks the biofuel still, the clean way to fuel.',
     },
     electronics: {
@@ -1137,8 +1134,7 @@
       side: 'industry',
       row: 0,
       pre: ['construction'],
-      cost: { know: 100, steel: 30 },
-      time: 16,
+      cost: { steel: 30 },
       blurb: 'Unlocks the electronics works.',
     },
     drilling: {
@@ -1147,8 +1143,7 @@
       side: 'industry',
       row: 1,
       pre: ['steam', 'smelting'],
-      cost: { know: 100, steel: 20 },
-      time: 16,
+      cost: { steel: 20 },
       gives: [['Oil', 'shown under the land']],
       blurb: 'Finds the oil under the land, and unlocks the oil well and the refinery.',
     },
@@ -1158,8 +1153,7 @@
       side: 'industry',
       row: 2,
       pre: ['smelting', 'masonry'],
-      cost: { know: 100, stone: 40, steel: 10 },
-      time: 16,
+      cost: { stone: 40, steel: 10 },
       blurb: 'Move earth: sea walls, and ground raised or lowered.',
     },
     waterworks: {
@@ -1168,8 +1162,7 @@
       side: 'ecology',
       row: 4,
       pre: ['earthworks'],
-      cost: { know: 100, stone: 40 },
-      time: 16,
+      cost: { stone: 40 },
       blurb: 'Move water: channels and ponds, and marsh drained into open ground. A spring can be tapped.',
     },
     rocketry: {
@@ -1178,8 +1171,7 @@
       side: 'space',
       row: 0,
       pre: ['substations'],
-      cost: { know: 180, steel: 60 },
-      time: 20,
+      cost: { steel: 60 },
       blurb: 'Unlocks the launch pad and the hull.',
     },
     medicine: {
@@ -1188,8 +1180,7 @@
       side: 'society',
       row: 1,
       pre: ['commons'],
-      cost: { know: 100, food: 60 },
-      time: 16,
+      cost: { food: 60 },
       gives: [
         ['Faster births', 'children arrive sooner when there is room and food'],
         ['Hardy crews', 'a crew works as well on ground its own site pollutes'],
@@ -1203,8 +1194,7 @@
       side: 'ecology',
       row: 1,
       pre: ['electronics'],
-      cost: { know: 180, elec: 15 },
-      time: 20,
+      cost: { elec: 15 },
       blurb: 'Unlocks the wind turbine, built from steel and electronics.',
     },
     automation: {
@@ -1213,8 +1203,7 @@
       side: 'industry',
       row: 1,
       pre: ['substations'],
-      cost: { know: 300, elec: 30 },
-      time: 26,
+      cost: { elec: 30 },
       blurb: 'Machines can take over the heavy work, and the ship can find its own way: unlocks navigation.',
     },
     offshore: {
@@ -1223,8 +1212,7 @@
       side: 'industry',
       row: 0,
       pre: ['oilpower', 'electronics'],
-      cost: { know: 180, elec: 15, steel: 20 },
-      time: 20,
+      cost: { elec: 15, steel: 20 },
       gives: [['Sea-bed oil', 'shown under the open water']],
       blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
     },
@@ -1234,8 +1222,7 @@
       side: 'space',
       row: 1,
       pre: ['rocketry'],
-      cost: { know: 300, elec: 30 },
-      time: 26,
+      cost: { elec: 30 },
       blurb: 'Unlocks the propulsion system.',
     },
     survey: {
@@ -1244,8 +1231,7 @@
       side: 'industry',
       row: 4,
       pre: ['substations'],
-      cost: { know: 180, elec: 10 },
-      time: 20,
+      cost: { elec: 10 },
       gives: [
         ['Helium', 'shown under the peaks'],
         ['Peak cutting', 'peaks can be lowered, not only hills'],
@@ -1258,8 +1244,7 @@
       side: 'space',
       row: 2,
       pre: ['rocketry', 'greenhouses'],
-      cost: { know: 300, elec: 40 },
-      time: 26,
+      cost: { elec: 40 },
       blurb: 'Unlocks life support.',
     },
     arc: {
@@ -1268,8 +1253,7 @@
       side: 'industry',
       row: 0,
       pre: ['substations'],
-      cost: { know: 300, elec: 30 },
-      time: 26,
+      cost: { elec: 30 },
       blurb: 'Unlocks the electric smelter: steel with no fuel and no smoke.',
     },
     pumps: {
@@ -1278,8 +1262,7 @@
       side: 'ecology',
       row: 2,
       pre: ['waterworks', 'electronics'],
-      cost: { know: 180, steel: 30 },
-      time: 20,
+      cost: { steel: 30 },
       blurb: 'Unlocks the sea pump, which holds a stretch of coast dry for as long as it runs.',
     },
     capture: {
@@ -1288,8 +1271,7 @@
       side: 'ecology',
       row: 0,
       pre: ['climate', 'remediation'],
-      cost: { know: 450, elec: 40, steel: 40 },
-      time: 32,
+      cost: { elec: 40, steel: 40 },
       blurb: 'Unlocks the carbon capture plant: strong, steady cooling for a great deal of power.',
     },
     seeding: {
@@ -1298,8 +1280,7 @@
       side: 'ecology',
       row: 1,
       pre: ['climate', 'cryo'],
-      cost: { know: 450, propellant: 20 },
-      time: 32,
+      cost: { propellant: 20 },
       gives: [['Cloud seeding', 'burn propellant to hold the warming still for five minutes']],
       blurb: 'Burn propellant to hold the warming still for five minutes. The same propellant the ship needs.',
     },
@@ -1309,8 +1290,7 @@
       side: 'ecology',
       row: 3,
       pre: ['replant', 'carpentry'],
-      cost: { know: 100, timber: 60 },
-      time: 16,
+      cost: { timber: 60 },
       blurb: 'Unlocks the tree plantation: timber without felling.',
     },
     biotech: {
@@ -1319,8 +1299,7 @@
       side: 'ecology',
       row: 4,
       pre: ['forestry', 'greenhouses'],
-      cost: { know: 300, elec: 40, food: 80 },
-      time: 26,
+      cost: { elec: 40, food: 80 },
       blurb: 'Unlocks the engineered grove: three times the timber, and more cooling than old forest.',
     },
     logistics: {
@@ -1329,8 +1308,7 @@
       side: 'industry',
       row: 2,
       pre: ['automation', 'fission'],
-      cost: { know: 450, steel: 150, elec: 100 },
-      time: 32,
+      cost: { steel: 150, elec: 100 },
       gives: [['Logistics hub', 'a warehouse upgrade: two tiles of reach, and spare power becomes output']],
       blurb:
         'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
@@ -1338,12 +1316,12 @@
     singularity: {
       name: 'Singularity containment',
       era: 5,
+      know: 4000, // the last project of all asks more than its era
       side: 'space',
       row: 0,
       pre: ['fusion'],
       all: true, // it follows everything: no other project may be left undone
-      cost: { know: 1500, elec: 400, helium: 200, uranium: 200 },
-      time: 60,
+      cost: { elec: 400, helium: 200, uranium: 200 },
       gives: [['No storage limits', 'every stock can grow without end, so the score can too']],
       blurb: 'The last project: it needs every other one first. Unlocks the miniature black hole, which takes the limit off every store.',
     },
@@ -1353,8 +1331,7 @@
       side: 'industry',
       row: 1,
       pre: ['fission', 'cryo'],
-      cost: { know: 450, elec: 120, helium: 60 },
-      time: 32,
+      cost: { elec: 120, helium: 60 },
       blurb: 'Unlocks the fusion reactor: the most power there is, on helium.',
     },
     dams: {
@@ -1363,8 +1340,7 @@
       side: 'ecology',
       row: 2,
       pre: ['waterworks'],
-      cost: { know: 100, stone: 40 },
-      time: 16,
+      cost: { stone: 40 },
       blurb: 'Unlocks the dam: five times a water wheel, and a pond behind it that no dry spell empties.',
     },
     oilpower: {
@@ -1373,8 +1349,7 @@
       side: 'industry',
       row: 1,
       pre: ['drilling'],
-      cost: { know: 180, steel: 30 },
-      time: 20,
+      cost: { steel: 30 },
       blurb: 'Unlocks the oil-fired plant: more than twice a steam engine, and far dirtier.',
     },
     reefs: {
@@ -1383,8 +1358,7 @@
       side: 'ecology',
       row: 2,
       pre: ['boats', 'landcare'],
-      cost: { know: 180, timber: 120 },
-      time: 20,
+      cost: { timber: 120 },
       blurb:
         'Tend the sea as you tend the land. Plant kelp on open sea: it cools like half a forest, takes no land, breaks down what pollutes the water around it, and boats beside it catch more. Sink a reef in open water: it becomes a shoal that survives warm seas twice as long as a wild one.',
     },
@@ -1394,8 +1368,7 @@
       side: 'ecology',
       row: 3,
       pre: ['dams', 'electronics'],
-      cost: { know: 180, elec: 60, steel: 60 },
-      time: 20,
+      cost: { elec: 60, steel: 60 },
       gives: [['×2', 'power from dams, water wheels and tidal mills']],
       now: st => {
         const w = sitesOf(st, 'dam', 'wheel', 'tidal'),
@@ -1410,8 +1383,7 @@
       side: 'industry',
       row: 2,
       pre: ['survey', 'substations'],
-      cost: { know: 300, elec: 80, steel: 80 },
-      time: 26,
+      cost: { elec: 80, steel: 80 },
       gives: [['Uranium', 'shown under the peaks']],
       blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
     },
@@ -1421,8 +1393,7 @@
       side: 'society',
       row: 0,
       pre: ['electronics', 'waterworks'],
-      cost: { know: 180, steel: 30 },
-      time: 20,
+      cost: { steel: 30 },
       blurb:
         'Unlocks the industrial greenhouse: a great deal of food under glass that no dry spell or warming touches. It likes what a farm likes, costs a lot to build, and draws more power the warmer the world gets.',
     },
@@ -1432,8 +1403,7 @@
       side: 'society',
       row: 2,
       pre: ['commons'],
-      cost: { know: 100 },
-      time: 16,
+      cost: {},
       gives: [
         ['×2', 'how fast crews gain experience'],
         ['+25%', 'for every working site beside a lab'],
@@ -1451,14 +1421,13 @@
       side: 'society',
       row: 0,
       pre: ['sanitation'],
-      cost: { know: 300, steel: 60 },
-      time: 26,
-      gives: [['Level 4', 'for habitats']],
+      cost: { steel: 60 },
+      gives: [['Tower', 'a block can be raised to a tower: 20 rooms, and it draws 1 power']],
       now: st => {
-        const k = sitesOf(st, 'habitat').filter(b => b.level === 3).length;
-        return k ? `${howMany(k, 'habitat')} at level 3 could go up now.` : 'None of your habitats is at level 3 yet.';
+        const k = sitesOf(st, 'habitat').filter(b => b.level === 2).length;
+        return k ? `${howMany(k, 'block')} could go up now.` : 'None of your homes is a block yet.';
       },
-      blurb: 'Habitats can be built to a fourth level.',
+      blurb: 'A block can be raised to a tower: twice the rooms on the same ground. A tower draws 1 power, and with none it is a bad home.',
     },
     recycling: {
       name: 'Recycling',
@@ -1466,8 +1435,7 @@
       side: 'ecology',
       row: 3,
       pre: ['treatment'],
-      cost: { know: 300, steel: 40 },
-      time: 26,
+      cost: { steel: 40 },
       gives: [
         ['100%', 'of what a site cost comes back when you remove it'],
         ['−25%', 'steel used by the electronics works'],
@@ -1480,8 +1448,7 @@
       side: 'industry',
       row: 3,
       pre: ['steam', 'smelting'],
-      cost: { know: 100, steel: 80 },
-      time: 16,
+      cost: { steel: 80 },
       gives: [['Warehouse', 'a storehouse upgrade: joined by track, warehouses work as one']],
       blurb:
         'A storehouse can be upgraded to a warehouse, which needs power. Lay track between warehouses, a tile at a time: joined, they work as one, and the longer the track the more everything on it makes. Also unlocks the station: the heart of a town, which joins the homes around it and carries their people to work along the same track.',
@@ -1492,8 +1459,7 @@
       side: 'industry',
       row: 2,
       pre: ['electronics'],
-      cost: { know: 180, steel: 40 },
-      time: 20,
+      cost: { steel: 40 },
       blurb:
         'Unlocks the substation, which joins the power sources and sites within its reach into one sub-grid, and is cabled to every other within six tiles.',
     },
@@ -1503,8 +1469,7 @@
       side: 'society',
       row: 2,
       pre: ['rail', 'guilds'],
-      cost: { know: 300, steel: 150 },
-      time: 26,
+      cost: { steel: 150 },
       gives: [
         ['Long-distance travel', 'people ride a rail line any distance'],
         ['Terminus', 'a station upgrade: three tiles of range, and its habitats hold double'],
@@ -1522,8 +1487,7 @@
       side: 'society',
       row: 2,
       pre: ['hsr', 'automation'],
-      cost: { know: 450, elec: 150, steel: 60 },
-      time: 32,
+      cost: { elec: 150, steel: 60 },
       gives: [['Island-wide commute', 'every site counts every home on the island as beside it']],
       now: st => `Your ${Math.floor(st.pop)} people could work at any site.`,
       blurb: 'Everyone can live anywhere. Every site counts every home on the island as beside it.',
@@ -1534,8 +1498,7 @@
       side: 'industry',
       row: 3,
       pre: ['arc', 'fission'],
-      cost: { know: 450, steel: 150, elec: 80 },
-      time: 32,
+      cost: { steel: 150, elec: 80 },
       blurb: 'Unlocks the deep drill: ore without end from under any hill, for a great deal of power and a large crew.',
     },
     treatment: {
@@ -1544,8 +1507,7 @@
       side: 'ecology',
       row: 3,
       pre: ['waterworks', 'electronics'],
-      cost: { know: 180, stone: 80, steel: 30 },
-      time: 20,
+      cost: { stone: 80, steel: 30 },
       blurb: 'Unlocks the treatment works, which catches much of the pollution from the sites around it.',
     },
     remediation: {
@@ -1554,8 +1516,7 @@
       side: 'ecology',
       row: 3,
       pre: ['treatment'],
-      cost: { know: 300, stone: 150, steel: 60 },
-      time: 26,
+      cost: { stone: 150, steel: 60 },
       blurb:
         'Clean polluted ground, a tile at a time and at great cost. Scarred ground comes back only part of the way, and a meltdown not at all.',
     },
@@ -1565,8 +1526,7 @@
       side: 'industry',
       row: 0,
       pre: ['fission'],
-      cost: { know: 450, elec: 40, steel: 40 },
-      time: 32,
+      cost: { elec: 40, steel: 40 },
       gives: [['Island-wide power', 'it reaches every site, not only those beside a source']],
       blurb: 'Power reaches every site on the island, not only the ones beside a source.',
     },
@@ -1576,8 +1536,7 @@
       side: 'space',
       row: 0,
       pre: ['rocketry', 'survey'],
-      cost: { know: 300, elec: 20, helium: 20 },
-      time: 26,
+      cost: { elec: 20, helium: 20 },
       blurb: 'Unlocks the propellant plant. Charcoal will not lift a ship; only propellant will.',
     },
     commons: {
@@ -1586,8 +1545,7 @@
       side: 'society',
       row: 1,
       pre: ['carpentry'],
-      cost: { know: 50, timber: 40 },
-      time: 12,
+      cost: { timber: 40 },
       gives: [
         ['2 tiles', 'people will walk to work, not one'],
         ['Better mood', 'every idle colonist lifts it a little'],
@@ -1601,9 +1559,13 @@
       side: 'society',
       row: 1,
       pre: ['medicine', 'waterworks'],
-      cost: { know: 180, stone: 60 },
-      time: 20,
-      gives: [['Clean homes', 'habitats keep their rooms on polluted ground and beside industry']],
+      cost: { stone: 60 },
+      gives: [
+        [
+          'Clean homes',
+          'homes keep their rooms on polluted ground and beside industry, and industry at the door no longer makes a home poor',
+        ],
+      ],
       blurb: 'Habitats no longer lose rooms to polluted ground or to industry next door.',
     },
     guilds: {
@@ -1612,8 +1574,7 @@
       side: 'society',
       row: 2,
       pre: ['schooling'],
-      cost: { know: 180, food: 80 },
-      time: 20,
+      cost: { food: 80 },
       gives: [
         ['×2', 'the bonus for an experienced crew'],
         ['3 tiles', 'people will walk to work'],
@@ -1626,8 +1587,7 @@
       side: 'society',
       row: 0,
       pre: ['apartments', 'greenhouses'],
-      cost: { know: 450, steel: 120, elec: 80 },
-      time: 32,
+      cost: { steel: 120, elec: 80 },
       gives: [
         ['½', 'the warming from each person'],
         ['−20%', 'food eaten'],
@@ -1641,8 +1601,7 @@
       side: 'ecology',
       row: 0,
       pre: ['wind', 'landcare'],
-      cost: { know: 180, timber: 60, food: 40 },
-      time: 20,
+      cost: { timber: 60, food: 40 },
       gives: [
         ['+50%', 'cooling from every forest'],
         ['Forecast', 'the gauge shows the warming ten minutes ahead'],
@@ -1655,7 +1614,11 @@
       blurb:
         'Every forest cools the world half as much again, and the gauge shows where the warming will stand in ten minutes. The way to carbon capture and cloud seeding.',
     },
-  };
+  }; // What a project asks of the labs. Each era asks about two and a half times the last, so the tree outruns a few small
+  // labs and has to be met with bigger ones. A project's goods are its own; its knowledge is its era's, unless it names one.
+  const ERA_KNOW = [20, 50, 125, 300, 700, 1500];
+  for (const t of Object.values(TECH)) t.cost = { know: t.know || ERA_KNOW[t.era], ...t.cost };
+
   const LANES = ['society', 'ecology', 'industry', 'space'];
 
   // The ship is the lifeboat: every part, and the pad, costs no more of any one good than a colony with a single storehouse can hold.
@@ -2799,15 +2762,25 @@
     return out.sort((a, b) => stnTier(b) - stnTier(a));
   };
   const nameOf = b =>
-    b.type === 'storehouse'
-      ? STORE_NAMES[Math.min(3, b.level) - 1]
-      : b.type === 'pub'
-        ? pubT(b.level).name
-        : b.type === 'station'
-          ? STN.names[Math.min(3, b.level) - 1]
-          : DEFS[b.type].name;
+    b.type === 'habitat'
+      ? HOME.names[Math.min(3, b.level) - 1]
+      : b.type === 'storehouse'
+        ? STORE_NAMES[Math.min(3, b.level) - 1]
+        : b.type === 'pub'
+          ? pubT(b.level).name
+          : b.type === 'station'
+            ? STN.names[Math.min(3, b.level) - 1]
+            : DEFS[b.type].name;
   const tierNames = type =>
-    type === 'storehouse' ? STORE_NAMES : type === 'pub' ? PUB_TIERS.map(x => x.name) : type === 'station' ? STN.names : null;
+    type === 'habitat'
+      ? HOME.names
+      : type === 'storehouse'
+        ? STORE_NAMES
+        : type === 'pub'
+          ? PUB_TIERS.map(x => x.name)
+          : type === 'station'
+            ? STN.names
+            : null;
   // the working pubs that reach a tile: touching it, or two tiles off for a festival hall
   // A hub carries a pub: one that touches a storehouse serves everything that storehouse links, and one in a station's range
   // serves everything in that range.
@@ -2831,7 +2804,7 @@
   const TRACK = { each: 0.05, max: 0.5 },
     SINK = { per: 60, reach: 2 }; // a line of track adds 5% a tile, to +50%; a logistics hub adds +100% for every 60 power it swallows, and reaches two tiles
   const eatRate = st => 0.1 * (has(st, 'arcology') ? 0.8 : 1); // food a person eats a second
-  const topLevel = (st, b) => DEFS[b.type].top || MAXLVL + (b.type === 'habitat' && has(st, 'apartments') ? 1 : 0);
+  const topLevel = (st, b) => DEFS[b.type].top || (b.type === 'habitat' && !has(st, HOME.top) ? 2 : MAXLVL);
   const SUB_CAP = [10, 20, 30]; // what a substation can hand on, by level. Its reach in tiles is its level.
   const CABLE = { reach: 6, steel: 10 };
   const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -2855,7 +2828,8 @@
   const holeOn = st => st.bld.some(b => b.type === 'hole' && b.tile && !b.tile.flooded && !b.down && b.out > 0.5);
   // dev mode's big stores hold at least ten thousand of everything
   const DEV_STORE = 1e4;
-  const capOf = (st, r) => (r !== 'know' && holeOn(st) ? UNLIMITED : Math.max(capUnder(st, r), st.dev && st.dev.big ? DEV_STORE : 0));
+  const capOf = (st, r) =>
+    r === 'know' ? knowCap(st) : holeOn(st) ? UNLIMITED : Math.max(capUnder(st, r), st.dev && st.dev.big ? DEV_STORE : 0);
   const capUnder = (st, r) =>
     RES[r].cap +
     (r === 'know' ? 0 : st.bld.reduce((a, b) => a + (b.type === 'storehouse' ? STORE_BY[tierOfStore(b) - 1] : 0), 0)) + // by the tier it is working at: a warehouse with no power holds what a storehouse does
@@ -2901,6 +2875,8 @@
       bld: [],
       tech: {},
       research: null,
+      bucket: {}, // the knowledge poured into each project that is not yet known
+      paid: {}, // the projects whose goods are already paid
       queue: [],
       events: [],
       buffs: [],
@@ -3707,12 +3683,13 @@
         village = tier ? 1 : 0;
       // homes beside it count in full, as do homes a station joins to it; homes joined only by a storehouse count for half
       const habW = hab.reduce((a, n) => a + (via.has(n) && via.get(n).b && via.get(n).b.type === 'storehouse' ? STN.store : wOf(n)), 0),
-        near = f.length + habW,
+        near = f.length + habW * (level >= 2 ? 2 : 1), // a block and a tower count the homes beside them in full, a cottage at half
         stop = stationsOver(st, tile)[0] || null,
-        plain = 4 + (has(st, 'carpentry') ? 1 : 0), // what a station multiplies: the habitat's own rooms, before anything around it
+        plain = HOME.rooms[0], // what a station multiplies: a cottage's own rooms, before anything around it
+        size = HOME.rooms[Math.min(3, level) - 1] / HOME.rooms[0], // a block is two and a half cottages, a tower five: so is all that the land gives it
         byStop = stop ? (STN.rooms[stnTier(stop) - 1] - 1) * plain : 0;
       val = Math.round(
-        LEVELUP[level - 1] *
+        size *
           Math.max(
             1,
             Math.round(
@@ -3728,23 +3705,27 @@
             ),
           ),
       );
-      if (level > 1) pips.push({ good: true, text: `level ${level}: ${LEVELUP[level - 1]} times the room of level 1` });
+      if (level > 1)
+        pips.push({
+          good: true,
+          text: `a ${HOME.names[Math.min(3, level) - 1].toLowerCase()}: ${size} times a cottage's rooms${level >= 3 ? ', and it draws 1 power' : ''}`,
+        });
       if (fw.length) {
-        pips.push({ good: true, text: '+1 room a level by fresh water' });
+        pips.push({ good: true, text: `+${size} room${size > 1 ? 's' : ''} by fresh water` });
         for (const n of fw) links.push({ i: n.i, good: true });
       }
       if (sea.length) {
-        pips.push({ good: true, text: `+${SEASIDE} rooms a level beside the sea` });
+        pips.push({ good: true, text: `+${SEASIDE * size} rooms beside the sea` });
         for (const n of sea) links.push({ i: n.i, good: true });
       }
       if (f.length) {
-        pips.push({ good: true, text: `+½ room a level for each forest beside it (${f.length})` });
+        pips.push({ good: true, text: `+${0.5 * size} room${size > 1 ? 's' : ''} for each forest beside it (${f.length})` });
         for (const n of f) links.push({ i: n.i, good: true });
       }
       if (hab.length) {
         pips.push({
           good: true,
-          text: `+½ room a level for each habitat beside it${hab.some(n => via.has(n)) ? ' or joined to it by a station, half that through a storehouse' : ''} (${hab.length})`,
+          text: `+${(level >= 2 ? 1 : 0.5) * size} room${(level >= 2 ? 1 : 0.5) * size > 1 ? 's' : ''} for each home beside it${hab.some(n => via.has(n)) ? ' or joined to it by a station, half that through a storehouse' : ''} (${hab.length})`,
         });
         for (const n of hab) links.push(via.has(n) ? { i: n.i, good: true, via: via.get(n).i } : { i: n.i, good: true });
       }
@@ -4446,8 +4427,8 @@
         why:
           DEFS[b.type].top === 1
             ? `A ${DEFS[b.type].name.toLowerCase()} cannot be upgraded`
-            : b.type === 'habitat' && !has(st, 'apartments')
-              ? `Level 4 needs research: ${TECH.apartments.name}`
+            : b.type === 'habitat' && !has(st, HOME.top)
+              ? `A tower needs research: ${TECH[HOME.top].name}`
               : `Level ${topLevel(st, b)} is as far as one site goes`,
       };
     if (b.type === 'pub' && b.level < MAXLVL) {
@@ -4459,7 +4440,8 @@
     if (b.type === 'storehouse' && b.level < MAXLVL) {
       const need = STORE_TECH[b.level];
       if (!has(st, need)) return { ok: false, why: `A ${STORE_NAMES[b.level].toLowerCase()} needs research: ${TECH[need].name}` };
-    } else if (b.level >= maxLevel(st) && b.level < MAXLVL) return { ok: false, why: 'Level 3 needs research: Construction' };
+    } else if (b.type !== 'habitat' && b.level >= maxLevel(st) && b.level < MAXLVL)
+      return { ok: false, why: 'Level 3 needs research: Construction' }; // a tower waits on Urbanism, above, and on nothing else
     const why = missing(st, upgradeCost(st, b));
     if (why) return { ok: false, why };
     return { ok: true };
@@ -4482,8 +4464,7 @@
   }
   function devFinish(st) {
     if (!st.research) return false;
-    st.research.got = st.research.need;
-    st.res.know = Math.max(st.res.know, 0);
+    (st.bucket = st.bucket || {})[st.research.id] = TECH[st.research.id].cost.know;
     tick(st, 0.01);
     return true;
   }
@@ -4881,6 +4862,7 @@
   function work(st, id, t) {
     if (!canWork(st, id, t).ok) return false;
     pay(st, workCost(st, id, t));
+    (st.did = st.did || {})[id] = true; // which land works this colony has ever done: How to play ticks them off
     if (id === 'pond' || id === 'channel') t.spring = false; // tapped
     if (id === 'plant') {
       t.terrain = 'forest';
@@ -4995,7 +4977,12 @@
   const canPlant = (st, t) => canWork(st, 'plant', t);
   const plant = (st, t) => work(st, 'plant', t);
 
-  // ---------- research: one project at a time, and it takes a while ----------
+  // ---------- research: one project in hand, filled by the labs ----------
+  // A project is a bucket. Its goods are paid when it is first taken up; its knowledge is the work, and everything the
+  // labs make while it is in hand goes into it. Put down for another, it keeps what it holds and is not paid for twice.
+  // With nothing in hand the labs fill a stash that holds as much as the dearest project that could be started next, so
+  // a little can be put by but knowledge never piles up while the colony waits on goods. Once everything is known there
+  // is nothing left to hold it back, and the stash has no limit.
   // what a project waits on: the ones before it, or, for the last of all, every other project
   const techNeeds = id => (TECH[id].all ? Object.keys(TECH).filter(k => k !== id) : TECH[id].pre);
   function techState(st, id) {
@@ -5003,20 +4990,50 @@
     if (st.research && st.research.id === id) return 'active';
     return techNeeds(id).every(p => st.tech[p]) ? 'open' : 'locked';
   }
-  // Research. A project's price grows with every project already known, knowledge and goods alike, so the middle of the
-  // tree does not come in a rush. The goods are paid when it starts; the knowledge is the work: while a project is in
-  // hand everything the labs make goes into it, and it is done when it is full. With nothing in hand the labs bank what
-  // they make, and the bank goes into the next project the moment it starts.
-  const RESEARCH_GROWTH = 0.06; // a project costs this much more of its base for every project already known: about ×4 by the end
-  const knownCount = st => Object.keys(st.tech).filter(k => st.tech[k] && TECH[k]).length;
-  const techCost = (st, id) => scale(TECH[id].cost, 1 + RESEARCH_GROWTH * knownCount(st));
-  const goodsOf = cost => Object.fromEntries(Object.entries(cost).filter(([r]) => r !== 'know')); // what is paid at the start
-  const researchLeft = st => (st.research ? Math.max(0, st.research.need - st.research.got) : 0);
+  const techGoods = id => Object.fromEntries(Object.entries(TECH[id].cost).filter(([r]) => r !== 'know')); // paid when it is taken up
+  const techPaid = (st, id) => !!(st.paid && st.paid[id]);
+  const poured = (st, id) => (st.bucket && st.bucket[id]) || 0; // the knowledge already in a project
+  const knowHeld = st => st.res.know + Object.values(st.bucket || {}).reduce((a, v) => a + v, 0); // put by, and poured into projects
+  const knowCap = st => {
+    const next = Object.keys(TECH).filter(k => !st.tech[k] && techNeeds(k).every(p => st.tech[p]));
+    return next.length ? Math.max(...next.map(k => TECH[k].cost.know)) : Infinity;
+  };
+  function whyNotResearch(st, id) {
+    const s = techState(st, id),
+      t = TECH[id];
+    if (s === 'known') return 'Already known';
+    if (s === 'active') return 'In progress';
+    if (s === 'locked')
+      return t.all
+        ? `After every other project: ${techNeeds(id).filter(p => !st.tech[p]).length} to go`
+        : `After ${t.pre
+            .filter(p => !st.tech[p])
+            .map(p => TECH[p].name)
+            .join(' and ')}`;
+    return techPaid(st, id) ? '' : missing(st, techGoods(id));
+  }
+  // Take a project up. Whatever was in hand is put down as it is.
+  function startResearch(st, id) {
+    if (!TECH[id] || whyNotResearch(st, id)) return false;
+    if (!techPaid(st, id)) {
+      pay(st, techGoods(id));
+      (st.paid = st.paid || {})[id] = true;
+    }
+    const was = st.research && st.research.id;
+    st.research = { id };
+    st.events.push({
+      type: 'log',
+      text: was ? `Research turns from ${TECH[was].name} to ${TECH[id].name}.` : `Research begins: ${TECH[id].name}.`,
+    });
+    return true;
+  }
   function finishResearch(st) {
     const id = st.research.id;
     st.tech[id] = true;
     st.research = null;
-    if (anyTier(st, 'learning', 2)) gain(st, 'know', Math.round(TECH[id].cost.know * 0.15));
+    if (st.bucket) delete st.bucket[id];
+    if (st.paid) delete st.paid[id];
+    if (anyTier(st, 'learning', 2)) give(st, 'know', Math.round(TECH[id].cost.know * 0.15));
     stepQueue(st);
     st.events.push({
       type: 'researched',
@@ -5031,28 +5048,24 @@
         ),
     });
   }
-  function whyNotResearch(st, id) {
-    const s = techState(st, id),
-      t = TECH[id];
-    if (s === 'known') return 'Already known';
-    if (s === 'active') return 'In progress';
-    if (s === 'locked')
-      return t.all
-        ? `After every other project: ${techNeeds(id).filter(p => !st.tech[p]).length} to go`
-        : `After ${t.pre
-            .filter(p => !st.tech[p])
-            .map(p => TECH[p].name)
-            .join(' and ')}`;
-    if (st.research) return `Busy with ${TECH[st.research.id].name}`;
-    return missing(st, goodsOf(techCost(st, id)));
-  }
-  function startResearch(st, id) {
-    if (!TECH[id] || whyNotResearch(st, id)) return false;
-    const c = techCost(st, id);
-    pay(st, goodsOf(c));
-    st.research = { id, got: 0, need: c.know || 1 };
-    st.events.push({ type: 'log', text: `Research begins: ${TECH[id].name}.` });
+  // Turn to another project now. The one that was in hand keeps what it holds and goes to the head of the queue, so the
+  // labs come back to it when this one is done.
+  function takeUp(st, id) {
+    const was = st.research && st.research.id;
+    if (was === id || !startResearch(st, id)) return false;
+    st.queue = st.queue.filter(k => k !== id);
+    if (was && !st.queue.includes(was)) st.queue.unshift(was);
     return true;
+  }
+  // the stash runs into the project in hand, and the project is done when it is full
+  function pourResearch(st) {
+    if (!st.research) return;
+    const id = st.research.id,
+      need = TECH[id].cost.know,
+      take = Math.min(st.res.know, need - poured(st, id));
+    st.res.know -= take;
+    (st.bucket = st.bucket || {})[id] = poured(st, id) + take;
+    if (poured(st, id) >= need - 1e-9) finishResearch(st);
   }
   // The queue: ask for any project and everything it stands on is lined up ahead of it.
   function techPath(st, id) {
@@ -5078,12 +5091,12 @@
   }
   // The queued project that is ready but for its cost, if any: what it is short of, and which of those you make none of.
   function queueBlock(st) {
-    const id = st.queue.find(k => techNeeds(k).every(p => st.tech[p]) && missing(st, goodsOf(techCost(st, k))));
+    const id = st.queue.find(k => techNeeds(k).every(p => st.tech[p]) && !techPaid(st, k) && missing(st, techGoods(k)));
     if (!id) return null;
-    const short = Object.entries(goodsOf(techCost(st, id)))
+    const short = Object.entries(techGoods(id))
       .filter(([r, q]) => st.res[r] < q)
       .map(([r]) => r);
-    return { id, why: missing(st, goodsOf(techCost(st, id))), short, dry: short.filter(r => !(st.rates[r] && st.rates[r].made > 0)) };
+    return { id, why: missing(st, techGoods(id)), short, dry: short.filter(r => !(st.rates[r] && st.rates[r].made > 0)) };
   }
   // Asking for a queued project again takes it, and everything waiting on it, back off the queue.
   function queueResearch(st, id) {
@@ -5112,7 +5125,11 @@
       .forEach(visit);
     return [...need];
   })();
-  const canResearchAny = st => !st.research && Object.keys(TECH).some(id => !whyNotResearch(st, id));
+  // is there a project to take up, and anything to fill it with: a lab, or something already put by
+  const canResearchAny = st =>
+    !st.research &&
+    (st.res.know >= 1 || st.bld.some(b => b.type === 'lab')) &&
+    Object.keys(TECH).some(id => techState(st, id) === 'open' && !whyNotResearch(st, id));
 
   // ---------- machines ----------
   const machineCost = st => scale(MACHINE.cost, MACHINE.growth ** st.machines);
@@ -5742,6 +5759,21 @@
       b.pgot = got;
       if (b.eff < b.level) b.status = 'nopower';
     }
+    // a tower draws power for its lights and lifts; without it, it is a dark and a bad home, but its rooms stand
+    for (const b of st.bld) {
+      if (b.type !== 'habitat') continue;
+      const want = powerNeed('habitat', b.level);
+      b.pneed = want;
+      b.status = b.down ? (b.storm > 0 ? 'storm' : 'awash') : 'ok';
+      b.lit = true;
+      if (b.down || !want) continue;
+      demand += want;
+      const got = takePower(b, want);
+      used += got;
+      b.pgot = got;
+      b.lit = got >= want - 0.01;
+      if (!b.lit) b.status = got > 0 || sourcesFor(st, b).length ? 'nopower' : 'unplugged';
+    }
     for (const b of stores)
       if (!b.down && b.eff >= 3) {
         b.sink = takePower(b, 1e9);
@@ -5954,7 +5986,60 @@
       for (const t of st.list) if (isWet(t) && t.poll < st.ocean) t.poll = st.ocean; // no water is cleaner than the ocean it is part of
     }
   }
+  // How a home is to live in: what stands at its door, for and against. `b` is the home, if it is built.
+  function homeComfort(st, tile, b, level) {
+    const C = HOME.comfort,
+      why = [],
+      f = (v, text) => v && why.push({ v, text });
+    if (nbrs(st, tile).some(liveForest)) f(C.forest, 'forest at the door');
+    if (freshTiles(st, tile).length) f(C.water, 'clean water by home');
+    if (nbrs(st, tile).some(n => n && (n.terrain === 'sea' || n.flooded))) f(C.sea, 'the sea at the door');
+    if (pubsFor(st, tile).some(p => p.out > 0 || p.id === -1)) f(C.pub, 'a pub near home');
+    if (b && b.tier) f(C.town, b.tier >= 2 ? 'a proper town' : 'a proper village');
+    if (tile.poll > 0.02) f(Math.max(C.foul, -tile.poll), 'polluted air at home');
+    if (!has(st, 'sanitation')) {
+      const ind = nbrs(st, tile).filter(n => n && n.b && !n.flooded && INDUSTRY.includes(n.b.type)).length;
+      if (ind) f(C.industry * ind, ind > 1 ? `industry at the door (${ind})` : 'industry at the door');
+    }
+    if (tile.terrain === 'barren') f(C.bare, 'bare ground');
+    const dark = !!(b && level >= 3 && b.lit === false); // whatever else it has, a tower with no light and no lifts is a bad home
+    if (dark) f(C.dark, 'no power: the tower is dark');
+    const v = why.reduce((a, x) => a + x.v, 0);
+    return { v, band: dark || v < HOME.bad ? 'bad' : v < HOME.poor ? 'poor' : 'good', why };
+  }
+  // how many a home will take of those who arrive: all its rooms, or half of them if it is a bad home
+  const homeRoom = b => Math.floor((b.rooms || 0) * HOME.fill[b.band || 'good']);
+  const liveHomes = st => st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && !b.down);
+  // the home the next arrival would go to: the best to live in that still has room for one
+  const homeFor = st =>
+    liveHomes(st)
+      .filter(b => (b.res || 0) < homeRoom(b))
+      .sort((x, y) => (y.comfort || 0) - (x.comfort || 0))[0] || null;
+  // Who lives where. The colony's people are counted once (`st.pop`); this keeps each home's share in step with that
+  // count when people come by boat, die or leave: newcomers take whatever rooms there are, the best homes first, and
+  // the worst homes empty first.
+  function lodge(st) {
+    const homes = liveHomes(st).sort((x, y) => (y.comfort || 0) - (x.comfort || 0)),
+      all = Math.floor(st.pop);
+    for (const b of st.bld) if (b.type === 'habitat' && !homes.includes(b)) b.res = 0;
+    let sum = 0;
+    for (const b of homes) sum += b.res = Math.max(0, Math.min(b.res || 0, b.rooms || 0));
+    for (let i = homes.length - 1; i >= 0 && sum > all; i--) {
+      const out = Math.min(homes[i].res, sum - all);
+      homes[i].res -= out;
+      sum -= out;
+    }
+    for (const b of homes) {
+      if (sum >= all) break;
+      const into = Math.min((b.rooms || 0) - b.res, all - sum);
+      b.res += into;
+      sum += into;
+    }
+    st.homeless = all - sum;
+  }
   // How people feel. It moves their output by a quarter either way, and decides whether children come or people leave.
+  // The colony's mood is the mood of its homes: what touches everyone (the table, hunger, grief), and then each home's
+  // own comfort, counted by how many live in it.
   function tickMood(st, dt) {
     const why = [];
     let m = 0.55;
@@ -5971,26 +6056,32 @@
     const homes = st.bld.filter(b => b.type === 'habitat');
     if (st.pop > st.house) f(-Math.min(0.4, (st.pop / Math.max(1, st.house) - 1) * 1.4), 'crowded homes');
     else if (st.pop <= st.house * 0.85) f(0.05, 'room to spare');
-    if (homes.length) {
-      f((0.1 * homes.filter(b => nbrs(st, b.tile).some(liveForest)).length) / homes.length, 'forest at the door');
-      f(-0.5 * Math.min(0.6, (homes.reduce((a, b) => a + b.tile.poll, 0) / homes.length) * 2), 'polluted air at home');
-      if (homes.some(b => b.tier >= 2)) f(0.08, 'a proper town');
-      else if (homes.some(b => b.tier)) f(0.05, 'a proper village');
+    // each home's own comfort, and what the homes come to between them
+    const share = new Map();
+    let heads = 0;
+    for (const b of liveHomes(st)) {
+      const c = homeComfort(st, b.tile, b, b.level),
+        n = Math.max(b.res || 0, 0.001); // an empty home still counts a little, so the first cottage has a mood
+      // say it when a home turns for the worse: once for each cause, and not again for a while
+      if (c.band !== 'good' && c.band !== (b.band || 'good') && !(c.band === 'poor' && b.band === 'bad')) {
+        const worst = c.why.slice().sort((x, y) => x.v - y.v)[0],
+          cause = worst ? worst.text.replace(/ \(\d+\)$/, '') : '',
+          told = (st.homeTold = st.homeTold || {});
+        if (cause && !(st.t - (told[cause] || -1e9) < HOME.tell)) {
+          told[cause] = st.t;
+          st.events.push({ type: 'home', band: c.band, cause, tile: b.tile });
+        }
+      }
+      b.comfort = c.v;
+      b.band = c.band;
+      b.why = c.why;
+      heads += n;
+      for (const x of c.why) share.set(x.text.replace(/ \(\d+\)$/, ''), (share.get(x.text.replace(/ \(\d+\)$/, '')) || 0) + x.v * n);
     }
+    for (const [text, v] of share) f(v / heads, text);
     f(-0.6 * st.hunger, 'hunger');
     st.grief = Math.max(0, st.grief - dt / 90);
     f(-0.05 * st.grief, 'grief');
-    {
-      // every home a pub serves, whether it touches it or a hub carries it there
-      const served = st.bld.some(b => b.type === 'pub' && b.out > 0)
-        ? st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && pubsFor(st, b.tile).length).length
-        : 0;
-      if (served) f(Math.min(PUB.moodMax, PUB.mood * served), 'a pub near home');
-    }
-    {
-      const byWater = st.bld.filter(b => b.type === 'habitat' && b.tile && !b.tile.flooded && freshTiles(st, b.tile).length).length;
-      if (byWater) f(Math.min(RIVER.moodMax, RIVER.mood * byWater), 'clean water by home');
-    }
     if (has(st, 'commons') && st.idle > 0) f(Math.min(0.2, 0.02 * st.idle), 'people with time to spare');
     for (const b of activeBuffs(st)) if (b.mood) f(b.mood, b.name.toLowerCase());
     m = Math.max(0, Math.min(1, m));
@@ -6056,6 +6147,15 @@
     return c.length ? c[Math.floor(st.rnd() * c.length)] : null;
   }
   function give(st, r, q) {
+    if (r === 'know') {
+      // a gift of knowledge is not the labs' work: it goes into the project in hand, and what is left over is put by
+      // whole, even past what the labs themselves could put by
+      const id = st.research && st.research.id,
+        into = id ? Math.min(q, TECH[id].cost.know - poured(st, id)) : 0;
+      if (into > 0) (st.bucket = st.bucket || {})[id] = poured(st, id) + into;
+      st.res.know += q - into;
+      return;
+    }
     if (resKnown(st, r)) gain(st, r, q);
     else gain(st, 'timber', q);
   }
@@ -6213,7 +6313,7 @@
       perMin = (r, type) => (((st.flow && st.flow.made[r]) || {})[type] || 0) * 60,
       count = type => st.bld.filter(b => b.type === type).length;
     for (const r of RKEYS) {
-      const n = Math.round(s2.res[r] - st.res[r]);
+      const n = Math.round(r === 'know' ? knowHeld(s2) - knowHeld(st) : s2.res[r] - st.res[r]);
       if (n) fx.push({ k: 'res', r, n });
     }
     if (Math.round(s2.pop - st.pop))
@@ -6439,7 +6539,7 @@
   const held = (st, r) => {
     const b = queueBlock(st),
       id = b ? b.id : st.queue[0];
-    return (st.keep[r] || 0) + (id && r !== 'know' ? techCost(st, id)[r] || 0 : 0);
+    return (st.keep[r] || 0) + (id && r !== 'know' && !techPaid(st, id) ? TECH[id].cost[r] || 0 : 0);
   };
   // Start or pause work on one part of the ship ('seats' for the extra cabin rings).
   function commission(st, c) {
@@ -6572,6 +6672,7 @@
         }
       }
     }
+    pourResearch(st);
     recompute(st);
 
     const made = {},
@@ -6712,7 +6813,13 @@
         for (const n of nbrs(st, t))
           if (liveForest(n)) {
             n.worked = true; // it does not grow back while it is being cut
-            if (n.stand > THIN.floor) n.stand = Math.max(THIN.floor, n.stand - THIN.rate * spare * frac * dt);
+            if (n.stand > THIN.floor) {
+              n.stand = Math.max(THIN.floor, n.stand - THIN.rate * spare * frac * dt);
+              if (n.stand <= THIN.floor && !b.thinTold) {
+                b.thinTold = true; // said once for a camp, the first time its forest is worked as thin as it goes
+                st.events.push({ type: 'thinned', tile: t });
+              }
+            }
           }
       }
       made[d.out] += e;
@@ -6725,18 +6832,13 @@
         st.res[r] = Math.max(st.res[r], Math.min(c, st.res[r] + made[r]));
         st.total[r] = (st.total[r] || 0) + st.res[r] - had;
       } // only what reaches the stores counts
-      if (r !== 'know') {
+      if (r === 'know')
+        st.full[r] = !st.research && st.res[r] >= c - 0.01; // the labs stand idle only with nothing in hand and no room to put more by
+      else {
         if (st.res[r] >= c - 0.01) st.full[r] = true;
         else if (st.res[r] < c - Math.max(1, c * 0.01)) st.full[r] = false; // crews go back the moment there is room: the stock sits at full, it does not drain to nine-tenths first
       }
       st.rates[r] = { made: made[r] / dt, used: used[r] / dt };
-    }
-    // the labs' knowledge goes into the project in hand
-    if (st.research) {
-      const take = Math.min(st.res.know, researchLeft(st));
-      st.res.know -= take;
-      st.research.got += take;
-      if (researchLeft(st) <= 1e-9) finishResearch(st);
     }
     // smoothed a little, so that the breakdown does not flicker from tick to tick: units a second, by kind of site
     const was = st.flow || { made: {}, used: {} };
@@ -6761,11 +6863,15 @@
         st.events.push({ type: 'spill', tile: b.tile, text: 'The oil rig spills. A slick spreads over the water around it.' });
       }
     tickMood(st, dt);
-    T.birth += dt * (0.5 + st.mood);
+    lodge(st);
+    // Arrivals go to the best home that has room, and come as fast as that home is good to live in.
+    const next = homeFor(st);
+    T.birth += dt * (0.5 + st.mood) * (next ? HOME.pace[next.band || 'good'] : 1);
     if (T.birth >= (has(st, 'medicine') ? 13 : 20) * (anyTier(st, 'homes', 2) ? 0.67 : 1)) {
       T.birth = 0;
-      if (st.pop > 0 && st.pop < st.house && st.hunger === 0 && st.mood > 0.3 && st.res.food > 10 + 2 * st.pop) {
+      if (next && st.pop > 0 && st.pop < st.house && st.hunger === 0 && st.mood > 0.3 && st.res.food > 10 + 2 * st.pop) {
         st.pop++;
+        next.res = (next.res || 0) + 1;
         st.stats.born++;
         st.events.push({ type: 'born' });
       }
@@ -7067,13 +7173,18 @@
         if (st.tech) delete st.tech[old];
       }
       if (Array.isArray(st.queue)) st.queue = st.queue.filter(k => TECH[k]);
-      // a project saved under the old clock becomes the same share of its knowledge
-      if (st.research && TECH[st.research.id] && st.research.got === undefined) {
-        const t = TECH[st.research.id],
-          need = t.cost.know || 1;
-        st.research = { id: st.research.id, need, got: need * Math.max(0, Math.min(1, 1 - (st.research.left || 0) / (t.time || 1))) };
-      }
+      for (const b of st.bld) if (b.type === 'habitat' && b.level > MAXLVL) b.level = MAXLVL; // what was a fourth level is a tower
       if (st.research && !TECH[st.research.id]) st.research = null;
+      if (!st.bucket) st.res.know = Math.min(st.res.know, knowCap(st)); // a pile banked under the old rules: the stash keeps what it can hold
+      st.bucket = st.bucket || {};
+      st.paid = st.paid || {};
+      // a project saved under the old clock was paid for, and holds the same share of its knowledge
+      if (st.research && st.research.left !== undefined) {
+        const id = st.research.id;
+        st.paid[id] = true;
+        st.bucket[id] = TECH[id].cost.know * 0.5;
+        st.research = { id };
+      }
       st.rnd = () => rand(st);
       recompute(st);
       return st;
@@ -7269,11 +7380,20 @@
     queueBlock,
     techState,
     whyNotResearch,
+    takeUp,
+    techGoods,
+    techPaid,
+    poured,
+    knowCap,
+    knowHeld,
+    HOME,
+    homeComfort,
+    homeRoom,
+    homeFor,
+    lodge,
+    ERA_KNOW,
     startResearch,
     canResearchAny,
-    techCost,
-    researchLeft,
-    RESEARCH_GROWTH,
     machineCost,
     whyNotMachine,
     buyMachine,

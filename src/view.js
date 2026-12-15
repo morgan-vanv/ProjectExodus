@@ -2733,16 +2733,144 @@
     return m;
   }
   // A small house: walls, a pitched roof with eaves, a door, lit windows, and a chimney if it has a hearth.
-  function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
+  // Parts set out about a point and turned with it: what a house, a row or a tower is built from.
+  const seat = (g, x, z, yaw) => {
     const c = Math.cos(yaw),
-      s = Math.sin(yaw),
-      at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c],
-      put = (geo, col, sx, sy, sz, lx, y, lz) => {
-        const [px, pz] = at(lx, lz),
-          m = part(g, geo, col, sx, sy, sz, px, y, pz);
-        m.rotation.y = yaw;
-        return m;
-      };
+      s = Math.sin(yaw);
+    return (geo, col, sx, sy, sz, lx, y, lz) => {
+      const m = part(g, geo, col, sx, sy, sz, x + lx * c + lz * s, y, z - lx * s + lz * c);
+      m.rotation.y = yaw;
+      return m;
+    };
+  };
+  // The colours every home is built in, so a cottage, a block and a tower read as one family.
+  const HOME_LOOK = { wall: 0xf2e6cc, wall2: 0xe9dcc0, roof: 0xb5533a, roof2: 0x9c4630, stone: 0x8f8674, wood: 0x6b4a2e, lamp: 0xffcf86 };
+  // A terrace: `n` houses of two floors under one long roof, wall to wall, each with its own door, windows and chimney.
+  // The doors are on its long side, which faces the way it is turned.
+  function terrace(g, x, z, w, l, h, yaw, wall, roof, n) {
+    const put = seat(g, x, z, yaw),
+      L = HOME_LOOK,
+      each = l / n;
+    put('box', L.stone, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
+    put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('gable', roof, w + 0.1, w * 0.6, l + 0.08, 0, 0.04 + h, 0);
+    put('box', L.roof2, w + 0.012, 0.02, l + 0.012, 0, 0.04 + h * 0.5, 0); // the line between the floors
+    for (let i = 0; i < n; i++) {
+      const lz = -l / 2 + each * (i + 0.5),
+        f = w / 2 + 0.005;
+      put('box', L.wood, 0.02, h * 0.34, 0.06, f, 0.04 + h * 0.17, lz - each * 0.2); // its door
+      put('box', L.stone, 0.05, 0.02, 0.09, f + 0.02, 0.03, lz - each * 0.2).castShadow = false; // and step
+      put('box', glow(L.lamp), 0.02, 0.07, 0.07, f, 0.04 + h * 0.26, lz + each * 0.2).castShadow = false;
+      for (const dz of [-0.2, 0.2]) put('box', glow(L.lamp), 0.02, 0.07, 0.06, f, 0.04 + h * 0.76, lz + each * dz).castShadow = false;
+      put('box', glow(L.lamp), 0.02, 0.06, 0.06, -f, 0.04 + h * 0.76, lz).castShadow = false; // a back window
+      if (i) put('box', L.wall2 === wall ? L.wall : L.wall2, 0.014, h, 0.02, f, 0.04 + h / 2, lz - each / 2); // the wall they share
+      put('box', 0x9a8f80, 0.06, w * 0.42, 0.06, -w * 0.12, 0.04 + h + w * 0.36, lz); // chimney
+      put('box', 0x6f675c, 0.08, 0.022, 0.08, -w * 0.12, 0.04 + h + w * 0.58, lz);
+    }
+  }
+  // What stands on a home's tile at each size. A cottage: a hamlet about a yard, with its garden. A block: two terraces
+  // face to face across a cobbled court. A tower: one tall house of many floors over a small square, with its own
+  // transformer, because it runs on power.
+  const HOMES = [
+    g => {
+      const L = HOME_LOOK;
+      cottage(g, -0.2, -0.14, 0.42, 0.34, 0.24, 0, L.wall, L.roof, true);
+      cottage(g, 0.34, 0.2, 0.3, 0.3, 0.2, Math.PI / 2, L.wall2, L.roof2, true);
+      cottage(g, -0.36, 0.42, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false); // a thatched shed
+      for (let i = 0; i < 4; i++) part(g, 'cyl', 0xcbbf9f, 0.05, 0.012, 0.045, -0.1 + i * 0.07, 0.008, 0.14 + i * 0.1).castShadow = false; // the path
+      part(g, 'box', 0x7a5c3e, 0.26, 0.02, 0.2, 0.36, 0.012, -0.36); // the patch
+      for (let i = 0; i < 6; i++)
+        part(g, 'rock', i % 2 ? 0x6fb752 : 0x8fc24a, 0.035, 0.035, 0.035, 0.27 + (i % 3) * 0.09, 0.04, -0.41 + Math.floor(i / 3) * 0.1);
+      for (let i = 0; i < 5; i++) part(g, 'box', 0xa87440, 0.02, 0.09, 0.02, 0.2 + i * 0.08, 0.045, -0.5); // its fence
+      part(g, 'box', 0xa87440, 0.36, 0.015, 0.015, 0.36, 0.07, -0.5);
+      for (let i = 0; i < 3; i++)
+        part(g, 'cyl', 0xa87440, 0.03, 0.16, 0.03, 0.02, 0.035 + (i === 2 ? 0.05 : 0), -0.44 + (i === 2 ? 0.03 : i * 0.06)).rotation.z =
+          Math.PI / 2; // woodpile
+      part(g, 'cyl', 0x8a6238, 0.045, 0.09, 0.045, 0.12, 0.045, 0.02); // a water butt
+    },
+    g => {
+      const L = HOME_LOOK;
+      terrace(g, -0.36, -0.04, 0.3, 0.92, 0.36, 0, L.wall, L.roof, 4);
+      terrace(g, 0.4, -0.12, 0.28, 0.7, 0.36, Math.PI, L.wall2, L.roof2, 3);
+      // the court between them: cobbles, a well, a lamp, and washing on a line from one row to the other
+      for (let i = 0; i < 7; i++)
+        part(g, 'cyl', i % 2 ? 0xbdb39a : 0xa9a08a, 0.075, 0.012, 0.07, 0.02 + (i % 2) * 0.05 - 0.02, 0.014, -0.46 + i * 0.15).castShadow =
+          false;
+      part(g, 'cyl', 0x9a968c, 0.07, 0.08, 0.07, 0.03, 0.04, -0.1);
+      part(g, 'cyl', 0x49b4c6, 0.052, 0.01, 0.052, 0.03, 0.082, -0.1).castShadow = false;
+      for (const dx of [-0.06, 0.06]) part(g, 'box', L.wood, 0.016, 0.16, 0.016, 0.03 + dx, 0.12, -0.1);
+      part(g, 'gable', L.roof2, 0.18, 0.05, 0.12, 0.03, 0.2, -0.1);
+      beam(g, 0x4a4640, 0.04, 0, 0.3, 0.04, 0.3, 0.3, 0.018); // the lamp
+      part(g, 'puff', glow(L.lamp), 0.03, 0.03, 0.03, 0.04, 0.32, 0.3).castShadow = false;
+      beam(g, 0xd8d2c4, -0.2, 0.3, -0.34, 0.25, 0.3, -0.34, 0.006);
+      [0xe6e0d0, 0xc9553a, 0x7fa8c9, 0xe6e0d0].forEach(
+        (c, i) => (part(g, 'box', c, 0.06, 0.07, 0.008, -0.13 + i * 0.1, 0.262, -0.34).castShadow = false),
+      );
+      for (const [x, z] of [
+        [-0.14, 0.34],
+        [0.2, -0.42],
+      ]) {
+        part(g, 'cyl', 0x8a6238, 0.04, 0.05, 0.04, x, 0.025, z); // a tub of green by a door
+        part(g, 'rock', 0x6fb752, 0.045, 0.045, 0.045, x, 0.075, z);
+      }
+      for (let i = 0; i < 3; i++) part(g, 'box', L.wood, 0.02, 0.07, 0.02, 0.3 + i * 0.09, 0.035, 0.36); // a fence closing the short row's end
+      part(g, 'box', L.wood, 0.22, 0.014, 0.014, 0.39, 0.06, 0.36);
+    },
+    g => {
+      const L = HOME_LOOK,
+        x = -0.14,
+        z = -0.12,
+        w = 0.46,
+        floors = 6,
+        fh = 0.165,
+        base = 0.14,
+        top = base + floors * fh;
+      part(g, 'cyl', 0xbdb39a, 0.72, 0.016, 0.72, 0, 0.012, 0).castShadow = false; // the square it stands in
+      part(g, 'box', L.stone, w + 0.1, base, w + 0.1, x, base / 2, z); // a stone foot, with the way in
+      part(g, 'box', L.wood, 0.1, 0.1, 0.02, x, 0.05, z + w / 2 + 0.056);
+      part(g, 'box', L.roof2, 0.2, 0.014, 0.1, x, 0.12, z + w / 2 + 0.09); // the porch over the door
+      part(g, 'box', L.wall, w, floors * fh, w, x, base + (floors * fh) / 2, z);
+      for (let f = 0; f < floors; f++) {
+        const y = base + fh * (f + 0.55);
+        if (f) part(g, 'box', L.wall2, w + 0.014, 0.016, w + 0.014, x, base + fh * f, z); // a line at every floor
+        for (const d of [-0.12, 0.12]) {
+          part(g, 'box', glow(L.lamp), 0.07, 0.08, 0.02, x + d, y, z + w / 2 + 0.004).castShadow = false;
+          part(g, 'box', glow(L.lamp), 0.07, 0.08, 0.02, x + d, y, z - w / 2 - 0.004).castShadow = false;
+          part(g, 'box', glow(L.lamp), 0.02, 0.08, 0.07, x + w / 2 + 0.004, y, z + d).castShadow = false;
+          part(g, 'box', glow(L.lamp), 0.02, 0.08, 0.07, x - w / 2 - 0.004, y, z + d).castShadow = false;
+        }
+        if (f % 2 === 0) part(g, 'box', L.roof, 0.3, 0.035, 0.05, x, base + fh * f + 0.03, z + w / 2 + 0.03); // balconies, every other floor
+      }
+      part(g, 'box', L.wall2, w + 0.05, 0.03, w + 0.05, x, top + 0.015, z); // the eaves
+      part(g, 'box', L.wall, w * 0.62, 0.12, w * 0.62, x, top + 0.09, z); // the house on the roof
+      part(g, 'box', glow(L.lamp), 0.12, 0.05, 0.02, x, top + 0.09, z + w * 0.31 + 0.004).castShadow = false;
+      part(g, 'roof', L.roof, w * 0.52, 0.16, w * 0.52, x, top + 0.23, z).rotation.y = Math.PI / 4; // and the same red roof as a cottage
+      part(g, 'cyl', 0x8a6238, 0.055, 0.09, 0.055, x + w * 0.36, top + 0.075, z - w * 0.34); // a water tank
+      beam(g, 0x55524c, x - w * 0.36, top + 0.03, z - w * 0.34, x - w * 0.36, top + 0.34, z - w * 0.34, 0.012); // an aerial
+      part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, x - w * 0.36, top + 0.35, z - w * 0.34).castShadow = false;
+      // at its foot: a row of shops with rooms over them, the transformer that feeds it, trees and a bench
+      terrace(g, 0.44, 0.06, 0.24, 0.5, 0.26, Math.PI, L.wall2, L.roof2, 2);
+      transformer(g, -0.5, 0.42);
+      for (const [tx, tz, k] of [
+        [0.1, 0.5, 1],
+        [0.42, -0.42, 0.85],
+      ]) {
+        part(g, 'cyl', 0x7a5a3a, 0.02, 0.14 * k, 0.02, tx, 0.07 * k, tz);
+        part(g, 'ball', 0x5fa64a, 0.1 * k, 0.1 * k, 0.1 * k, tx, 0.2 * k, tz);
+      }
+      part(g, 'box', L.wood, 0.16, 0.014, 0.05, -0.16, 0.05, 0.42); // the bench
+      for (const dx of [-0.06, 0.06]) part(g, 'box', L.wood, 0.014, 0.04, 0.05, -0.16 + dx, 0.022, 0.42);
+      for (const [lx, lz] of [
+        [0.2, 0.22],
+        [-0.46, -0.44],
+      ]) {
+        beam(g, 0x4a4640, lx, 0, lz, lx, 0.26, lz, 0.016);
+        part(g, 'puff', glow(L.lamp), 0.026, 0.026, 0.026, lx, 0.28, lz).castShadow = false;
+      }
+    },
+  ];
+  function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
+    const put = seat(g, x, z, yaw);
     put('box', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
     put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
     put('gable', roof, w + 0.1, w * 0.62, l + 0.1, 0, 0.04 + h, 0);
@@ -2760,8 +2888,8 @@
     const ty = b.type;
     let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
     if (ty === 'habitat') {
-      // a hamlet: two cottages and a shed about a yard, with a vegetable patch, a woodpile and a path to the door
-      // a yard of trodden earth under it all, and a lane out to the edge of the tile
+      // A yard of trodden earth and a lane out to the edge of the tile. What stands on it goes by the home's size, and
+      // is raised with it (`HOMES`, in `setPips`).
       for (const [seed, r, y, m] of [
         [130, 0.74, 0.006, YARD],
         [131, 0.4, 0.01, YARD_WORN],
@@ -2775,19 +2903,6 @@
       }
       for (let i = 0; i < 5; i++)
         part(g, 'box', i % 2 ? 0xb39a72 : 0xa88f68, 0.16, 0.012, 0.13, 0.06 + i * 0.02, 0.012, 0.42 + i * 0.12).castShadow = false;
-      cottage(g, -0.2, -0.14, 0.42, 0.34, 0.24, 0, 0xf2e6cc, 0xb5533a, true);
-      cottage(g, 0.34, 0.2, 0.3, 0.3, 0.2, Math.PI / 2, 0xe9dcc0, 0x9c4630, true);
-      cottage(g, -0.36, 0.42, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false); // a thatched shed
-      for (let i = 0; i < 4; i++) part(g, 'cyl', 0xcbbf9f, 0.05, 0.012, 0.045, -0.1 + i * 0.07, 0.008, 0.14 + i * 0.1).castShadow = false; // the path
-      part(g, 'box', 0x7a5c3e, 0.26, 0.02, 0.2, 0.36, 0.012, -0.36); // the patch
-      for (let i = 0; i < 6; i++)
-        part(g, 'rock', i % 2 ? 0x6fb752 : 0x8fc24a, 0.035, 0.035, 0.035, 0.27 + (i % 3) * 0.09, 0.04, -0.41 + Math.floor(i / 3) * 0.1);
-      for (let i = 0; i < 5; i++) part(g, 'box', 0xa87440, 0.02, 0.09, 0.02, 0.2 + i * 0.08, 0.045, -0.5); // its fence
-      part(g, 'box', 0xa87440, 0.36, 0.015, 0.015, 0.36, 0.07, -0.5);
-      for (let i = 0; i < 3; i++)
-        part(g, 'cyl', 0xa87440, 0.03, 0.16, 0.03, 0.02, 0.035 + (i === 2 ? 0.05 : 0), -0.44 + (i === 2 ? 0.03 : i * 0.06)).rotation.z =
-          Math.PI / 2; // woodpile
-      part(g, 'cyl', 0x8a6238, 0.045, 0.09, 0.045, 0.12, 0.045, 0.02); // a water butt
     } else if (ty === 'farm') {
       // a field in strips, with the crop standing in rows, a red barn, a silo and a scarecrow
       part(g, 'cyl', 0x8a6a3a, 0.82, 0.04, 0.82, 0, 0.02, 0).rotation.y = 0.26;
@@ -3874,7 +3989,6 @@
   // the story (a farm, a pasture, a wheel), or that have nowhere to put it (a boat, a rig), are in none.
   const FAMILY = {};
   for (const [fam, types] of Object.entries({
-    home: ['habitat'],
     food: ['mill', 'dock', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
     industry: ['smelter', 'arc', 'refinery', 'kiln', 'quarry', 'mine', 'pit', 'drill', 'umine', 'factory', 'sawmill', 'crane', 'well'],
     power: ['burner', 'oilplant', 'reactor', 'fusion', 'dam', 'substation'],
@@ -3886,15 +4000,6 @@
     [0.54, -0.42],
   ];
   const GROWS = {
-    // homes: another cottage, then another and a well
-    home: [
-      (g, x, z) => cottage(g, x, z, 0.24, 0.24, 0.17, 0.4, 0xf2e6cc, 0xb5533a, true),
-      (g, x, z) => {
-        cottage(g, x, z, 0.24, 0.24, 0.17, -0.6, 0xe9dcc0, 0x9c4630, true);
-        part(g, 'cyl', 0x9a968c, 0.05, 0.07, 0.05, x - 0.24, 0.035, z + 0.06);
-        part(g, 'cyl', 0x49b4c6, 0.038, 0.01, 0.038, x - 0.24, 0.072, z + 0.06).castShadow = false;
-      },
-    ],
     // food and timber: a thatched store, then a second with the harvest stacked by it
     food: [
       (g, x, z) => cottage(g, x, z, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false),
@@ -3983,6 +4088,8 @@
         part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3);
         part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3);
       }
+    } else if (v.b.type === 'habitat') {
+      HOMES[Math.min(HOMES.length, n) - 1](v.extras);
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -4000,6 +4107,10 @@
     }
     bake(v.extras, []);
     bake(v.pips, []);
+    // a home's windows: lit when somebody lives there, and dark in a tower with no power
+    v.windows =
+      v.b.type === 'habitat' ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material) : null;
+    v.home = null;
     shadowDirty = true;
   }
 
@@ -4677,6 +4788,22 @@
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
+      } else if (e.type === 'home') {
+        const n =
+            st.bld.filter(b => b.type === 'habitat' && b.band === e.band && (b.why || []).some(w => w.v < 0 && w.text.startsWith(e.cause)))
+              .length || 1,
+          dark = /dark/.test(e.cause);
+        note(
+          dark
+            ? `${n > 1 ? `${n} towers have` : 'A tower has'} no power. A dark tower is a bad home: people are slow to move in.`
+            : `${n > 1 ? `${n} homes are` : 'A home is'} ${e.band}: ${e.cause}. People are ${e.band === 'bad' ? 'very slow' : 'slow'} to move in.`,
+          e.band === 'bad' ? 'bad' : 'warn',
+        );
+      } else if (e.type === 'thinned') {
+        note(
+          'The forest by a foresters camp is worked thin: it gives half its timber now. A sawmill beside the camp slows the thinning.',
+          'warn',
+        );
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
@@ -5403,12 +5530,18 @@
     const pop = Math.floor(st.pop),
       per = v => (v >= 10 ? Math.round(v) : v.toFixed(1)),
       town = st.clusters.some(c => c.fam === 'homes' && c.tier >= 2),
-      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood), // seconds between births
+      next = S.homeFor(st), // where the next to arrive would live: how good a home it is sets how soon they come
+      band = (next && next.band) || 'good',
+      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood) / S.HOME.pace[band], // seconds between arrivals
+      homes = st.bld.filter(b => b.type === 'habitat' && !b.tile.flooded),
+      empty = k => homes.filter(b => (b.band || 'good') === k).reduce((a, b) => a + Math.max(0, S.homeRoom(b) - (b.res || 0)), 0),
+      shut = homes.filter(b => b.band === 'bad').reduce((a, b) => a + Math.max(0, b.rooms - Math.max(b.res || 0, S.homeRoom(b))), 0),
       need = 10 + 2 * st.pop,
       why = [];
     if (st.arrived === false) why.push('nobody lives here yet: build a habitat');
     else {
       if (st.pop >= st.house) why.push('no spare rooms');
+      else if (!next) why.push('the only rooms left are in bad homes');
       if (st.hunger > 0) why.push('people are hungry');
       if (st.mood <= 0.3) why.push('people are too unhappy');
       if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
@@ -5429,7 +5562,7 @@
       `<div class="fh">${rico('people', '#f1e4c8')}<b>Colonists</b><span class="num">${pop}<small> in ${st.house} rooms</small></span></div>` +
       `<div class="fs"><span class="caps">In</span><b class="good">+${per(births)}</b></div>` +
       (births
-        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>`
+        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>${band !== 'good' ? `<div class="fr faint sub">${band === 'bad' ? 'A quarter' : 'Half'} as fast: the rooms left are in ${band} homes.</div>` : ''}`
         : `<div class="fr faint">No births: ${why.join(', ')}.</div>`) +
       `<div class="fs"><span class="caps">Out</span><b class="${loss ? 'bad' : ''}">−${per(loss)}</b></div>` +
       (out.length
@@ -5441,6 +5574,21 @@
             .join('')
         : '<div class="fr faint">Nobody is dying or leaving.</div>') +
       `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.01 ? 'bad' : n > 0.01 ? 'good' : ''}">${n > 0.01 ? 'Growing' : n < -0.01 ? 'Shrinking' : 'Holding'}${Math.abs(n) > 0.01 ? ` ${n > 0 ? '+' : '−'}${per(Math.abs(n))} a minute` : ''}</b></div>` +
+      (homes.length
+        ? `<div class="fs"><span class="caps">Empty rooms</span><b>${empty('good') + empty('poor') + empty('bad')}</b></div>` +
+          [
+            ['good', 'In good homes'],
+            ['poor', 'In poor homes'],
+            ['bad', 'In bad homes'],
+          ]
+            .filter(([k]) => empty(k) > 0)
+            .map(
+              ([k, t]) =>
+                `<div class="fr"><span>${t}</span><b class="${k === 'good' ? 'good' : k === 'bad' ? 'bad' : ''}">${empty(k)}</b></div>`,
+            )
+            .join('') +
+          (shut ? `<div class="fr faint sub">${shut} more in bad homes that nobody will take.</div>` : '')
+        : '') +
       `<div class="fs"><span class="caps">Mood</span><b class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw} · work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%</b></div>` +
       st.moodWhy
         .slice()
@@ -5539,16 +5687,42 @@
         ? 'The grid carries power to every site.'
         : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
-      canTech = S.canResearchAny(st) && st.bld.some(b => b.type === 'lab'); // nothing to nudge toward until there is a lab to do the work
-    $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
-    // the button: the project in hand and how far it has come, or that the labs are waiting for one
-    $('sKnow').innerHTML = rs
-      ? `${Math.floor(rs.got)}<small>/${rs.need}</small>`
-      : st.bld.some(b => b.type === 'lab')
-        ? `${Math.floor(st.res.know)}<small> banked</small>`
-        : '';
-    $('techBar').style.width = rs ? `${rsLeft().frac * 100}%` : '0';
-    $('techBtn').classList.toggle('ping', canTech);
+      canTech = S.canResearchAny(st);
+    {
+      // The Research button always says where research stands and what to do about it. In hand: the project and how full it
+      // is, and what comes after. Waiting: the project that is next and the goods it still needs before it can begin.
+      // Nothing chosen: it says so, and breathes gently until something is.
+      const stash = Math.floor(st.res.know),
+        hold = S.knowCap(st),
+        labs = st.bld.some(b => b.type === 'lab'),
+        blk = rs ? null : S.queueBlock(st),
+        next = st.queue.find(k => !blk || k !== blk.id),
+        putBy = `<span class="tstore">${rico('know')}${stash}${isFinite(hold) ? `/${hold}` : ''} stored</span>${labs && stash >= hold ? ' · <span class="bad">labs idle: no room to store more</span>' : ''}`,
+        idle = !rs && !blk && (labs || canTech || stash >= 1);
+      const cap = rs ? TECH[rs.id].name : blk ? `Next: ${TECH[blk.id].name}` : 'Research',
+        val = rs
+          ? `${techFill(rs.id)} ${trend(net('know'))}`
+          : blk
+            ? `<span class="tneed">Needs ${blk.short.map(r => `<span class="bad">${rico(r)}${Math.ceil(TECH[blk.id].cost[r] - st.res[r])}</span>`).join(' ')}</span>`
+            : idle
+              ? '<span class="tword">Choose a project</span>'
+              : '<span class="tword">No lab yet</span>',
+        note = rs
+          ? next
+            ? `then ${TECH[next].name}${st.queue.length > 1 ? ` and ${st.queue.length - 1} more` : ''}`
+            : 'nothing queued after it'
+          : blk
+            ? `${blk.dry.length ? `you make no ${blk.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet · ` : ''}${putBy}`
+            : labs || stash >= 1
+              ? putBy
+              : '';
+      if ($('techCap').textContent !== cap) $('techCap').textContent = cap;
+      if ($('sKnow').innerHTML !== val) $('sKnow').innerHTML = val;
+      if ($('techNote').innerHTML !== note) $('techNote').innerHTML = note;
+      $('techBar').style.width = rs ? `${Math.min(100, (S.poured(st, rs.id) / TECH[rs.id].cost.know) * 100)}%` : '0';
+      $('techBtn').classList.toggle('ping', idle);
+      $('techBtn').classList.toggle('wait', !!blk);
+    }
     coach(started && canTech && !rs && !st.over);
     $('clock').textContent = fmtT(st.t);
     $('tideMini').textContent =
@@ -5918,7 +6092,9 @@
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
       else if (starved) h = 'A power source is overloaded. Upgrade it, or put another beside the hungry site.';
-      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are habitats and food to spare.';
+      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are homes and food to spare.';
+      else if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
+        h = 'The only rooms left are in bad homes, and nobody will take them. Click a home with a red mark to see why.';
       else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or upgrade a site.`;
       else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
       const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
@@ -5979,6 +6155,8 @@
     Land: { Water: ['channel', 'unriver', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
     Ecology: { Grow: ['plant', 'marsh', 'kelp'], Clean: ['treat', 'remediate', 'capture'] },
   };
+  // a tab as rows, [name, list]: its groups, or the whole tab as one unnamed row
+  const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]) : [['', CATS[c]]]);
   const SUB_MIN = 6; // a tab shows its groups once it holds this many things
   // each tab remembers the group last picked in it, across reloads; a first visit opens on its first group
   const GROUP_KEY = 'tidefall-tray-groups';
@@ -6164,14 +6342,13 @@
   const pm = v => Math.round(v * 60);
   const GIST = {
     habitat: () =>
-      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes; best by the sea, where the water comes first.',
+      'A cottage for 4, a block for 10, a tower for 20. More rooms by fresh water, forest and other homes; most by the sea. People are slow to move into a poor home: keep industry and pollution from the door.',
     farm: () =>
       'Steady food from open ground. Best by a river (a pond gives half as much, the sea nothing). Its soil wears out unless a pasture stands beside it.',
     pasture: () => 'Keeps a herd: more food than a farm, and the farms beside it never wear out their soil. It must stand on a herd.',
     dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
-    mill: () =>
-      `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew; grows nothing itself.`,
+    mill: () => `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew.`,
     greenhouse: () =>
       'A great deal of food under glass. It likes what a farm likes, and no dry spell or warming touches it. Costly, and it draws more power the warmer the world gets.',
     reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
@@ -6187,12 +6364,11 @@
     camp: () =>
       'Steady timber from the forest beside it: put it where three or more forest tiles touch it. Worked without rest, the forest thins and gives less.',
     sawmill: () =>
-      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew; cuts nothing itself.`,
+      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
     mine: () =>
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
-    crane: () =>
-      `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+    crane: () => `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew.`,
     plantation: () =>
       `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
     grove: () =>
@@ -6231,7 +6407,8 @@
     levee: () => 'A sea wall round one tile: the sea must rise further to take it.',
     pump: () => 'Keeps its tile and the tiles beside it dry against a higher sea, while it has power and a crew.',
     reclaim: () => 'Fills a grown marsh to make open ground you can build on.',
-    level: () => 'Cuts a hill down to open ground, or a peak down to a hill, for its stone.',
+    level: () =>
+      'Takes an empty tile down a step. A hill comes down to bare ground and gives its stone; with Deep survey, a peak comes down to a hill.',
     channel: () => 'Extends a river onto a tile beside a river or a pond, or starts one from a spring. It flows downhill from there.',
     pond: () => 'Turns open ground into still fresh water, for the farms and homes beside it. Cheap on a spring.',
     irrigate: () => 'Turns bare, dry ground into meadow. Needs a river or pond within three tiles.',
@@ -7200,7 +7377,9 @@
       case 'waiting':
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
-        return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
+        return d.out === 'know'
+          ? 'Nothing is being researched, and the labs have stored all the knowledge they can. Pick a project (R).'
+          : `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
       case 'idle':
         return 'Standing empty. There is no one to work it.';
       case 'nofuel':
@@ -7217,7 +7396,7 @@
     const short = b.status === 'nopower' ? ' Short of power.' : '';
     switch (b.type) {
       case 'habitat':
-        return `Shelters ${e.val}.`;
+        return `Home to ${b.res || 0} of ${e.val}.`;
       case 'farm':
         return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
       case 'pasture':
@@ -7556,6 +7735,7 @@
       }</div>`;
       if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
       h += `<p>${describe(b)}</p>`;
+      if (b.type === 'habitat') h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
       if (d.jobs)
@@ -7570,6 +7750,11 @@
           b.level >= S.topLevel(st, b)
             ? ''
             : `<button class="build up${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${svg('up')}<span>${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+                if (b.type === 'habitat') {
+                  const a = S.effect(st, b.type, t, b.level).val,
+                    z = S.effect(st, b.type, t, b.level + 1).val;
+                  return `<br><small class="good">${a} → ${z} rooms</small>${b.level === 2 ? `<br><small style="color:var(--amber)">A tower draws 1 power. With none it is a bad home.</small>` : ''}`;
+                }
                 const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
                   z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
@@ -7930,40 +8115,26 @@
     return { pos, eraX, eraW, rows, width: TT.left * 2 + C.n * step - TT.gapX, height: TT.top + per * TT.pitch + TT.pitch / 2 + 8 };
   }
   // known, active, queued, can (ready and paid for), short (ready, cannot pay yet), locked
-  // A project's price: what it costs now, growing with every project known. Its knowledge is not paid up front, it is the
-  // labs' work once it starts; only its goods can be short.
-  const costOf = k => (st.tech[k] ? TECH[k].cost : S.techCost(st, k));
-  const goodsShort = (k, r, q) => r !== 'know' && st.res[r] < q;
-  const goodsOnly = c => Object.fromEntries(Object.entries(c).filter(([r]) => r !== 'know'));
-  // what is left of the project in hand, in knowledge and in time at the labs' pace
-  const rsLeft = () => {
-    const rs = st.research;
-    if (!rs) return null;
-    const left = Math.max(0, rs.need - rs.got),
-      rate = (st.rates.know && st.rates.know.made) || 0;
-    return { left, frac: rs.got / rs.need, secs: rate > 0 ? left / rate : Infinity };
-  };
-  const leftText = () => {
-    const l = rsLeft();
-    return l ? `${Math.ceil(l.left)} knowledge to go${isFinite(l.secs) ? `, about ${fmtT(l.secs)}` : ', and no lab working'}` : '';
-  };
   function techKind(k) {
     const s = S.techState(st, k);
     if (s === 'known') return 'known';
     if (s === 'active') return 'active';
     if (st.queue.includes(k)) return 'queued';
     if (s === 'locked') return 'locked';
-    return S.missing(st, goodsOnly(costOf(k))) ? 'short' : 'can';
+    return S.whyNotResearch(st, k) ? 'short' : 'can';
   }
+  // how full a project is, as words: the knowledge poured into it of what it asks
+  const techFill = k => `${Math.floor(S.poured(st, k))}/${TECH[k].cost.know}`;
   const techUnlocks = k =>
     Object.keys(DEFS)
       .filter(d => DEFS[d].tech === k)
       .concat(Object.keys(LW).filter(d => LW[d].tech === k));
   const techChips = k =>
-    Object.entries(costOf(k))
-      .map(
-        ([r, q]) =>
-          `<span class="tc${techKind(k) !== 'known' && goodsShort(k, r, q) ? ' short' : ''}" style="--c:${RCOL[r]}" title="${r === 'know' ? 'Knowledge: the labs work it off once the project starts' : RES[r].name}">${rico(r)}${q}</span>`,
+    Object.entries(TECH[k].cost)
+      .map(([r, q]) =>
+        r === 'know'
+          ? `<span class="tc" style="--c:${RCOL[r]}" title="Knowledge: the labs fill it while the project is in hand">${rico(r)}${S.poured(st, k) >= 1 && !st.tech[k] ? techFill(k) : q}</span>`
+          : `<span class="tc${techKind(k) !== 'known' && !S.techPaid(st, k) && st.res[r] < q ? ' short' : ''}${S.techPaid(st, k) ? ' paid' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}${S.techPaid(st, k) ? ': paid' : ''}">${rico(r)}${q}</span>`,
       )
       .join('');
   // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
@@ -8011,9 +8182,9 @@
         costs =
           kind === 'known' || kind === 'locked'
             ? ''
-            : Object.entries(costOf(k))
-                .map(([r, q]) => (goodsShort(k, r, q) ? 0 : 1))
-                .join('') + Object.keys(st.tech).length;
+            : Object.entries(t.cost)
+                .map(([r, q]) => (st.res[r] < q ? 0 : 1))
+                .join('');
       const unmet = kind === 'locked' || kind === 'queued' ? t.pre.filter(x => !st.tech[x]) : [];
       const s = kind + costs + (kind === 'queued' ? st.queue.indexOf(k) : '') + unmet.join();
       if (s === n.sig) continue; // nothing about this card has changed
@@ -8038,17 +8209,23 @@
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
-    if (rs && techEls.node[rs.id]) techEls.node[rs.id].bar.style.width = `${rsLeft().frac * 100}%`;
+    // every project shows how full it is, in hand or put down
+    for (const k in techEls.node) {
+      const w = st.tech[k] ? '' : `${Math.min(100, (S.poured(st, k) / TECH[k].cost.know) * 100)}%`;
+      if (techEls.node[k].bar.style.width !== w) techEls.node[k].bar.style.width = w;
+    }
     const blk = !st.research ? S.queueBlock(st) : null,
       wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     const status =
-      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? `, ${Math.floor(st.res.know)} banked` : ''} · ` +
+      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? ` <span class="faint">(${rico('know')}${Math.floor(st.res.know)} stored)</span>` : ''} · ` +
       (rs
-        ? `Working on <b>${TECH[rs.id].name}</b>, ${leftText()}`
+        ? `Working on <b>${TECH[rs.id].name}</b>, ${techFill(rs.id)}`
         : wait
           ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>`
-          : 'The lab is free') +
+          : isFinite(S.knowCap(st))
+            ? `Nothing in hand: the labs can store ${rico('know')}${S.knowCap(st)} and no more`
+            : 'Everything is known: the labs store all they make') +
       (st.queue.filter(k => !blk || k !== blk.id).length
         ? ` · then ${st.queue
             .filter(k => !blk || k !== blk.id)
@@ -8164,11 +8341,13 @@
       un = techUnlocks(k),
       path = S.techPath(st, k).filter(x => x !== k);
     // Three things, in three columns, each said once: what it is, what you get, and what it costs with the one thing to do.
-    const lack = Object.entries(costOf(k)).filter(([r, q]) => goodsShort(k, r, q)),
-      costs = Object.entries(costOf(k))
-        .map(
-          ([r, q]) =>
-            `<span class="tcost${kind !== 'known' && goodsShort(k, r, q) ? ' short' : ''}" title="${r === 'know' ? 'Knowledge: the labs work it off once it starts, at their pace' : `${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}, paid when it starts`}`}">${rico(r)}${q}</span>`,
+    const paid = S.techPaid(st, k),
+      lack = paid ? [] : Object.entries(S.techGoods(k)).filter(([r, q]) => st.res[r] < q),
+      costs = Object.entries(t.cost)
+        .map(([r, q]) =>
+          r === 'know'
+            ? `<span class="tcost" title="Knowledge: the labs fill it while the project is in hand. ${kind === 'known' ? '' : `It holds ${Math.floor(S.poured(st, k))}.`}">${rico(r)}${kind === 'known' ? q : techFill(k)}</span>`
+            : `<span class="tcost${kind !== 'known' && !paid && st.res[r] < q ? ' short' : ''}${paid ? ' paid' : ''}" title="${RES[r].name}${kind === 'known' ? '' : paid ? ': paid' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
         )
         .join(''),
       unmet = t.all
@@ -8179,11 +8358,19 @@
       kind === 'known'
         ? ['good', 'Known', '']
         : kind === 'active'
-          ? ['amber', `In progress · ${leftText()}`, '']
+          ? ['amber', `In hand · ${techFill(k)} knowledge`, 'Everything the labs make goes into it.']
           : kind === 'queued'
             ? ['amber', `Queued, number ${st.queue.indexOf(k) + 1}`, 'Click to take it off the queue, with anything waiting on it.']
             : kind === 'can'
-              ? ['good', st.research ? 'Ready · click to queue it next' : 'Ready · click to begin', '']
+              ? [
+                  'good',
+                  st.research ? 'Ready · click to turn to it now' : 'Ready · click to begin',
+                  st.research
+                    ? `${TECH[st.research.id].name} keeps what it holds, and the labs come back to it after.`
+                    : paid
+                      ? 'It keeps what it holds.'
+                      : '',
+                ]
               : kind === 'short'
                 ? [
                     'bad',
@@ -8249,7 +8436,8 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
-      if (S.queueResearch(st, b.dataset.k)) {
+      // a project that could start now is taken up at once; anything else is queued, with what it stands on
+      if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
         drainEvents();
         renderTech();
@@ -8314,8 +8502,8 @@
     $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
-  // ---------- the guide: families, their clusters, and who likes whom ----------
-  let guideTab = 'how';
+  // ---------- how to play: the rules, placement and its clusters, and who likes whom ----------
+  let guideTab = 'start';
   const an = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
   // a few hexes with pictures on them, for showing a rule at a glance: [[q, r, building, colour, ringed]]
   function hexFig(cells, w, hgt) {
@@ -8333,118 +8521,373 @@
           `<polygon points="${pts(cx, cy, 0.96)}" fill="${col}" />` +
           (ring ? `<polygon points="${pts(cx, cy, 0.8)}" fill="none" stroke="${ring}" stroke-width="3" />` : '') +
           (ty
-            ? `<path d="${ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
+            ? `<path d="${ICON[ty] || EXTRA_ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
             : '')
         );
       })
       .join('')}</svg>`;
   }
+  // How to play: one window. "Start here" is the few things to know before the first building; "Placement" is the game's
+  // one big idea, what stands beside what, with the clusters under it; the list is every pairing, to look things up in.
+  // Every figure is read from the rules, so the page cannot fall behind them.
   function renderGuide() {
     const ico = ty =>
       `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
-    const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
+    const open = ty => !st || !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
     const hex = k => '#' + FAMCOL[k].toString(16).padStart(6, '0');
+    const pic = k => `<i class="hi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || EXTRA_ICON[k] || ''}"/></svg></i>`;
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
-    let h = `<div class="gtabs" role="tablist">${tab('how', 'How it works')}${tab('fam', 'Families')}${tab('pairs', 'Good neighbours')}</div>`;
-    if (guideTab === 'how') {
+    const floor = Math.round(S.THIN.floor * 100);
+    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('world', 'The world')}${tab('guide', 'Field guide')}</div>`;
+    // A tick means one thing everywhere in this window: you have this on your island now.
+    const tick = (on, what) =>
+      `<i class="gtick${on ? ' on' : ''}" title="${on ? 'You have this' : 'Not yet'}${what ? ': ' + what : ''}">${on ? '✓' : ''}</i>`;
+    const sites = st ? st.bld.filter(b => b.tile && !b.tile.flooded) : [],
+      around = b => S.nbrs(st, b.tile).filter(Boolean),
+      isFresh = n => !n.flooded && (n.river || n.terrain === 'lake'),
+      isSea = n => n.terrain === 'sea' || n.flooded,
+      // what the land gives each kind of site: [what, the gain, whether a tile is it]
+      LAND = {
+        farm: [
+          ['River', `+${S.WATERED.river}%`, n => !n.flooded && n.river],
+          ['Pond', `+${S.WATERED.pond}%`, n => !n.flooded && n.terrain === 'lake'],
+        ],
+        habitat: [
+          ['The sea', `+${S.SEASIDE} rooms, and a better home`, isSea],
+          ['Fresh water', '+1 room, and a better home', isFresh],
+          ['Forest', '+½ room, and a better home', n => n.terrain === 'forest'],
+        ],
+        camp: [['Forest', '', n => n.terrain === 'forest']],
+      };
+    LAND.plantation = LAND.farm;
+    // is some site of this kind standing beside what `is` picks out
+    const has = (ty, is) => sites.some(b => b.type === ty && around(b).some(is)),
+      beside = (ty, other) => has(ty, n => n.b && n.b.type === other && !n.flooded);
+    if (guideTab === 'start') {
+      // The whole game in one sentence and three steps: you build, the world answers, you answer back. One picture, one
+      // claim and a few facts each; the detail is where the player will use it, and each step says where.
+      const G = '#8fb04a',
+        W = '#4f9fb5',
+        M = '#b89858',
+        H = '#d98a4a',
+        V = '#9a8fd0',
+        fact = (k, text) => `<li>${pic(k)}<span>${text}</span></li>`,
+        step = (n, fig, title, claim, facts, foot) =>
+          `<section><span class="gn">${n}</span>${fig}<h3>${title}</h3><p>${claim}</p><ul>${facts.join('')}</ul><div class="gfoot">${foot}</div></section>`;
+      h +=
+        '<p class="glede">Build well, and the island changes. Then shape it to last, or leave it.</p><div class="gstart">' +
+        step(
+          1,
+          `<div class="gfig">${hexFig(
+            [
+              [-1, 0, 'farm', G],
+              [0, 0, 'pasture', G],
+              [1, -1, 'waves', W],
+            ],
+            150,
+            90,
+          )}<b class="good">+${S.WATERED.river + S.NEAR}%</b></div>`,
+          'Placement matters',
+          'A building alone is weak. What stands beside it decides what it makes.',
+          [
+            fact('cursor', 'Pick a building: every tile shows what it would make there, and the best glow.'),
+            fact('hexes', 'Neighbours, a storehouse and a cluster multiply each other.'),
+            fact('people', 'A site wants its crew housed within reach, and power from a source beside it.'),
+          ],
+          '<button class="link" data-tab="place">See Placement</button>',
+        ) +
+        step(
+          2,
+          `<div class="gfig">${hexFig(
+            [
+              [-1, 0, 'smelter', M],
+              [0, 0, 'sun', H],
+              [1, -1, 'waves', W],
+            ],
+            150,
+            90,
+          )}</div>`,
+          'The world answers',
+          'Everything you build pushes back on the island.',
+          [
+            fact('treat', 'Industry pollutes the ground around it, and it stays.'),
+            fact('sun', 'People and industry warm the world. Forest cools it.'),
+            fact('waves', 'Warm enough, and the sea starts to rise.'),
+          ],
+          '<button class="link" data-tab="world">See The world</button>',
+        ) +
+        step(
+          3,
+          `<div class="gfig">${hexFig([[0, 0, 'levee', G]], 60, 60)}<span class="gor">or</span>${hexFig([[0, 0, 'pad', V]], 60, 60)}</div>`,
+          'Shape it, or leave',
+          'Two ways to answer back, and you can work on both.',
+          [
+            fact('fill', 'Raise ground, wall the shore, plant forest and marsh, clean what you polluted.'),
+            fact('pad', 'Build the ship, choose who boards, and launch. That ends the game.'),
+          ],
+          '<button class="link" data-tab="world">See how</button>',
+        ) +
+        '</div>';
+    } else if (guideTab === 'place') {
+      // How a site's number is made. One sum, and under it a line for each thing in the sum, in the same order.
       const G = '#8fb04a',
         M = '#b89858',
-        T = '#c9b037';
+        T = '#c9b037',
+        W = '#4f9fb5',
+        F = '#5c8a3c',
+        alone = 16,
+        add = [S.WATERED.river, S.NEAR, S.LIFT],
+        near = 1 + add.reduce((a, v) => a + v, 0) / 100,
+        fq = (v, label, cls) => `<span class="fq ${cls}">${v}<small>${label}</small></span>`,
+        cats = Object.keys(S.CATALYST),
+        got = {
+          land: Object.entries(LAND).some(([ty, rows]) => rows.some(r => has(ty, r[2]))),
+          near: sites.some(b => (S.LIKES[b.type] || []).some(l => l.pct === S.NEAR && !cats.includes(l.of) && beside(b.type, l.of))),
+          cat: sites.some(
+            b => cats.includes(b.type) && b.out > 0 && around(b).some(n => n.b && S.CATALYST[b.type].lifts.includes(n.b.type)),
+          ),
+          hub: sites.some(b => b.type === 'storehouse' && around(b).some(n => n.b && DEFS[n.b.type].out)),
+          club: !!st && st.clusters.length > 0,
+          crew: sites.some(b => DEFS[b.type].jobs && S.commutes(b.type) && (S.effect(st, b.type, b.tile, b.level).x || {}).housed > 0.001),
+        },
+        row = (on, fig, title, text, gain) =>
+          `<div class="grow">${tick(on, title.toLowerCase())}${fig}<b>${title}</b><span>${text}</span><em class="num good">${gain}</em></div>`,
+        fig = cells => hexFig(cells, 110, 64);
       h +=
-        '<div class="ghow">' +
-        `<section>${hexFig(
-          [
-            [-1, 0, 'farm', G],
+        `<div class="gsum"><span class="caps">How a number is made: a farm</span><div class="eq">${fq(alone, 'alone', 'p')}${fq('×', '', 'op')}${fq(`(1 + ${add.map(v => v + '%').join(' + ')})`, 'a river, a pasture and a mill beside it', 'n')}${fq(`×${1 + S.HUB}`, 'a storehouse', 'h')}${fq(`×${S.CLUSTER_X[0]}`, 'a cluster', 'c')}${fq(`= ${Math.round(alone * near * (1 + S.HUB) * S.CLUSTER_X[0])}`, 'together', 't')}</div><p class="dim">What stands beside a site adds up. A storehouse and a cluster then multiply the lot. The same sum is on every tile while you place a building, and on a site's number once it is built.</p></div>` +
+        '<div class="grows">' +
+        row(
+          got.land,
+          fig([
+            [-1, 0, 'waves', W],
             [0, 0, 'farm', G],
-            [1, -1, 'pasture', G],
-          ],
-          150,
-          110,
-        )}<h3>1. Neighbours add up</h3><p>A site makes more for what stands beside it. Each pairing has a figure, and they add together.</p></section>` +
-        `<section>${hexFig(
-          [
-            [0, 0, 'storehouse', T],
+          ]),
+          'The land',
+          'Rivers feed fields, and a pond half as well. The sea suits homes. Forest feeds camps. A home with industry or pollution at its door is a poor one, and people are slow to move in.',
+          `river +${S.WATERED.river}%`,
+        ) +
+        row(
+          got.near,
+          fig([
             [-1, 0, 'mine', M],
-            [1, -1, 'smelter', M],
-            [0, 1, 'kiln', M],
-          ],
-          150,
-          130,
-        )}<h3>2. A hub joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes.</p></section>` +
-        `<section>${hexFig(
-          [
-            [-1, 0, 'mine', M, hex('metal')],
-            [0, 0, 'smelter', M, hex('metal')],
-            [1, -1, 'quarry', M, hex('metal')],
-          ],
-          150,
-          110,
-        )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
+            [0, 0, 'smelter', M],
+          ]),
+          'Neighbours',
+          'Sites that belong together, and anything that makes what a site uses.',
+          `+${S.NEAR}% each`,
+        ) +
+        row(
+          got.cat,
+          fig([
+            [-1, 0, 'camp', F],
+            [0, 0, 'sawmill', T],
+            [1, -1, 'camp', F],
+          ]),
+          'A catalyst',
+          'A mill, a sawmill or a crane lifts everything of its kind that touches it.',
+          `+${S.LIFT}% a level`,
+        ) +
+        row(
+          got.crew,
+          fig([
+            [-1, 0, 'habitat', G],
+            [0, 0, 'farm', G],
+          ]),
+          'A crew in reach',
+          'Homes near the work count as one more neighbour. Nothing is lost if they are not.',
+          `up to +${S.WALK.bonus}%`,
+        ) +
+        row(
+          got.hub,
+          fig([
+            [-1, 0, 'mine', M],
+            [0, 0, 'storehouse', T],
+            [1, -1, 'kiln', M],
+          ]),
+          'A storehouse',
+          'Everything touching it counts as beside everything else touching it.',
+          `×${1 + S.HUB}`,
+        ) +
+        row(
+          got.club,
+          fig([
+            [-1, 0, 'farm', G, hex('fields')],
+            [0, 0, 'farm', G, hex('fields')],
+            [1, -1, 'pasture', G, hex('fields')],
+          ]),
+          'A cluster',
+          `${S.CLUSTER_AT[0]} of one family touching. ${S.CLUSTER_AT[1]} for more, and each family adds a gift of its own.`,
+          `×${S.CLUSTER_X[0]}, ×${S.CLUSTER_X[1]}`,
+        ) +
         '</div>' +
-        `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>What a site uses, made next door:</b> +${S.NEAR}% for each neighbour that makes it. A smelter beside a mine, a kiln beside a camp.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
-    } else if (guideTab === 'fam') {
-      h += '<div class="gfams">';
-      for (const [k, F] of Object.entries(S.FAMILIES)) {
-        const have = st.clusters.filter(c => c.fam === k),
+        `<div class="caps" style="margin-top:18px">Clusters</div><table class="gclub"><tr><th>Family</th><th>${S.CLUSTER_AT[0]} together <span class="num">×${S.CLUSTER_X[0]}</span></th><th>${S.CLUSTER_AT[1]} together <span class="num">×${S.CLUSTER_X[1]}</span></th><th>Yours</th></tr>`;
+      for (const [k, Fm] of Object.entries(S.FAMILIES)) {
+        const types = Fm.types.filter(open);
+        if (!types.length) continue;
+        const have = st ? st.clusters.filter(c => c.fam === k) : [],
           best = Math.max(0, ...have.map(c => c.tier)),
-          size = Math.max(0, ...have.map(c => c.tiles.length)),
-          next = best < 2 ? S.CLUSTER_AT[best] : 0;
+          size = Math.max(0, ...have.map(c => c.tiles.length));
         h +=
-          `<section style="--c:${hex(k)}"><h3>${F.name}</h3><div class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
-          F.tiers
-            .map(
-              (t, i) =>
-                `<p class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} together · ${t.name}${best > i ? ' ✓' : ''}</span><span class="num">×${S.CLUSTER_X[i]}</span><br>${t.perk}</p>`,
-            )
-            .join('') +
-          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
+          `<tr style="--c:${hex(k)}"><td><b>${Fm.name}</b><div class="gset">${types.map(ico).join('')}</div></td>` +
+          Fm.tiers.map((t, i) => `<td>${tick(best > i, t.name)} <b>${t.name}</b><small>${t.perk}</small></td>`).join('') +
+          `<td class="num">${best >= 2 ? 'the largest' : size ? `${size} of ${S.CLUSTER_AT[best]}` : 'none yet'}</td></tr>`;
       }
       h +=
-        '</div><div class="caps" style="margin-top:14px">Made next door</div><p class="dim">A site that turns one stock into another makes +' +
-        S.NEAR +
-        '% for each neighbour that makes what it uses. It runs one way: the maker gains nothing from the user.</p><div class="gchains">' +
-        Object.entries(S.USES)
-          .filter(([k]) => open(k))
-          .map(([k, stocks]) => `<div><b>${DEFS[k].name}</b> ${stocks.map(r => S.RES[r].name.toLowerCase()).join(', ')}</div>`)
-          .join('') +
-        '</div>';
+        '</table>' +
+        `<p class="dim gnote"><b>Power is local.</b> It reaches only the sites beside its source, and a substation carries it further. A site with no power works as level 1. Only good things travel through a storehouse: smoke, crowding and power do not.</p>`;
+    } else if (guideTab === 'world') {
+      // What you do to the island, what it does back, and the two ways to answer.
+      const warm = st ? st.warm : 0,
+        used = k => !!(st && st.did && st.did[k]),
+        LANDS = trayRows('Land').concat(trayRows('Ecology')),
+        act = k => {
+          const d = LW[k],
+            on = used(k) || (k === 'levee' && !!st && st.list.some(t => t.levee));
+          return `<div class="gact${on ? ' on' : ''}">${tick(on, d.name)}<svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg><b>${d.short || d.name}</b><span>${gistOf(k, d.blurb)}</span></div>`;
+        };
+      h +=
+        '<div class="gworld">' +
+        `<section><h3>${pic('treat')}What you do to it</h3><ul class="gfacts"><li><b>Pollution.</b> Industry pollutes the ground out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer, and a meadow polluted for long withers to bare ground.</li><li><b>It travels.</b> Water carries it to the sea, and in time to the whole ocean. Forest and marsh beside it soak it up.</li><li><b>Warming.</b> People, industry and what you use up warm the world. Forest, marsh and kelp cool it.</li></ul></section>` +
+        `<section><h3>${pic('sun')}What it does back</h3><div class="gscale"><i style="width:${Math.min(100, warm)}%"></i>${S.THRESHOLDS.map(
+          t => `<span style="left:${t.at}%" class="${warm >= t.at ? 'on' : ''}"><b>${t.at}</b>${t.name}</span>`,
+        ).join(
+          '',
+        )}</div><p class="dim">${st ? `The world stands at <b class="num">${Math.floor(warm)}</b>.` : ''} Warming brings dry spells first, then a rising sea that takes the low ground a step at a time.</p><ul class="gfacts">${S.THRESHOLDS.map(
+          t => `<li>${tick(warm >= t.at, t.name)}<b>${t.name}, from ${t.at}.</b> ${t.desc}</li>`,
+        ).join('')}</ul></section>` +
+        '</div>' +
+        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Ecology tab of the build tray. Ticked once you have used it.</p>` +
+        LANDS.map(([name, list]) =>
+          list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
+            ? `<div class="gacts"><span class="caps">${name}</span>${list
+                .filter(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
+                .map(act)
+                .join('')}</div>`
+            : '',
+        ).join('') +
+        (LANDS.some(([, list]) => list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech))))
+          ? ''
+          : '<p class="faint gnote">Nothing unlocked yet: Masonry and Replanting open the first of them.</p>') +
+        `<div class="caps" style="margin-top:16px">Answer two: the ship</div><p class="dim gnote">${st ? shipStep() : 'Research the launch pad, build it on high ground, then build the ship a part at a time.'} Launching ends the game: whoever is aboard is saved.</p><div class="gparts">${
+          st
+            ? `<span>${tick(!!st.pad, 'launch pad')} Launch pad</span>` +
+              COMP_ORDER.map(c => `<span>${tick(st.ship.comp[c].done, COMPONENTS[c].name)} ${COMPONENTS[c].name}</span>`).join('')
+            : ''
+        }</div>`;
     } else {
-      h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
+      // Every building you can build, where the tray keeps it: what it does, everything it wants beside it, and what
+      // you have made of it so far. A chip lights once that pairing is standing on the island.
       h +=
-        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each neighbour listed adds its figure for every level it has. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
-      const seen = new Set();
-      for (const [a, b, pct, ta, tb] of S.PAIRS) {
-        if (!open(a) || !open(b)) continue;
-        const key = a + '|' + ta;
-        if (seen.has(key) && !tb) {
-          continue;
+        '<input id="pairQ" type="search" placeholder="Search anything here: farm, river, timber, +50%, not built" aria-label="Search the field guide"><p id="pairNone" class="faint gnote" hidden>Nothing here matches that.</p>';
+      const fams = Object.entries(S.FAMILIES),
+        entry = ty => {
+          const d = DEFS[ty],
+            n = sites.filter(b => S.siteFor(b.type, b.tile) === ty || b.type === ty).length,
+            chip = (on, text, gain) => `<span class="gchip${on ? ' on' : ''}">${text}${gain ? ` <em>${gain}</em>` : ''}</span>`,
+            seen = new Set(),
+            likes = (S.LIKES[ty] || []).filter(l => open(l.of) && !seen.has(l.of) && seen.add(l.of)),
+            fam = fams.find(([, Fm]) => Fm.types.includes(ty));
+          return (
+            `<section class="gent${n ? ' built' : ''}"><h3><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${d.name}<span class="gbuilt">${n ? `${tick(true, 'built')} ${n} built` : 'not built yet'}</span></h3><p>${gistOf(ty, d.blurb)}</p><div class="gchips">` +
+            (LAND[ty] || []).map(([what, gain, is]) => chip(has(ty, is), what, gain)).join('') +
+            (ty === 'habitat'
+              ? chip(
+                  sites.some(b => b.type === ty && (b.band || 'good') === 'good' && b.band),
+                  'A good home',
+                  'fills fastest',
+                ) +
+                chip(
+                  sites.some(b => b.type === ty && b.level >= 2),
+                  'Block',
+                  'homes beside it count in full',
+                ) +
+                (S.has(st, S.HOME.top)
+                  ? chip(
+                      sites.some(b => b.type === ty && b.level >= 3),
+                      'Tower',
+                      '20 rooms, draws 1 power',
+                    )
+                  : '')
+              : '') +
+            likes.map(l => chip(beside(ty, l.of), DEFS[l.of].name, `+${l.pct}%`)).join('') +
+            (S.CATALYST[ty]
+              ? S.CATALYST[ty].lifts
+                  .filter(open)
+                  .map(k => chip(beside(k, ty), `lifts ${DEFS[k].name}`, `+${S.CATALYST[ty].pct}%`))
+                  .join('')
+              : '') +
+            (fam
+              ? chip(
+                  !!st && st.clusters.some(c => c.fam === fam[0] && c.tiles.some(t => t.b && t.b.type === ty)),
+                  `${fam[1].tiers[0].name} cluster`,
+                  `×${S.CLUSTER_X[0]}`,
+                )
+              : '') +
+            '</div></section>'
+          );
+        };
+      for (const c of Object.keys(CATS))
+        for (const [name, list] of trayRows(c)) {
+          const shown = list.filter(ty => DEFS[ty] && open(ty));
+          if (!shown.length) continue;
+          h += `<div class="ggroup"><div class="caps">${c}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
         }
-        seen.add(key);
-        h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
-      }
-      h += `<div>${ico('storehouse')} <span class="faint">→ any producer</span> <span class="num good">×${1 + S.HUB}, ×${1 + 2 * S.HUB}, ×${1 + 3 * S.HUB}</span> <span class="faint">and it links everything around it</span></div></div>`;
     }
     $('guideBody').innerHTML = h;
   }
-  $('guideBtn').onclick = () => {
+  // open it on a tab: the one asked for, or the one it was last left on
+  function openGuide(to) {
+    if (to) guideTab = to;
     renderGuide();
     veil('guideVeil', true);
-  };
+  }
+  $('guideBtn').onclick = () => openGuide();
+  $('helpBtn').onclick = () => openGuide('start');
   $('guideBody').addEventListener('click', ev => {
     const b = ev.target.closest('[data-tab]');
     if (!b) return;
     guideTab = b.dataset.tab;
     renderGuide();
   });
+  // The field guide's filter. Every word typed has to be found somewhere in an entry: its name, what it does, any chip
+  // on it, or the heading it stands under. A word is found if some word of the entry holds it, or is one slip away from
+  // it (a letter wrong, missing, extra or swapped), so "sawmil", "frest" and "pastuer" still find what was meant.
+  const slip = (a, b) => {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0,
+      j = 0,
+      miss = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) (i++, j++);
+      else if (++miss > 1) return false;
+      else if (a[i + 1] === b[j] && a[i] === b[j + 1])
+        ((i += 2), (j += 2)); // swapped
+      else if (a.length > b.length) i++;
+      else if (a.length < b.length) j++;
+      else (i++, j++);
+    }
+    return miss + (a.length - i) + (b.length - j) <= 1;
+  };
+  const found = (word, words) =>
+    words.some(w => w.includes(word) || (word.length >= 4 && (slip(word, w) || slip(word, w.slice(0, word.length)))));
+  const wordsOf = text => text.toLowerCase().match(/[a-z0-9½%+×.]+/g) || [];
   $('guideBody').addEventListener('input', ev => {
     if (ev.target.id !== 'pairQ') return;
-    const q = ev.target.value.trim().toLowerCase();
-    for (const row of $('guideBody').querySelectorAll('.pairs > div')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
+    const q = wordsOf(ev.target.value);
+    for (const g of $('guideBody').querySelectorAll('.ggroup')) {
+      const head = wordsOf(g.querySelector('.caps').textContent);
+      let any = false;
+      for (const row of g.querySelectorAll('.gent')) {
+        const words = head.concat(wordsOf(row.innerHTML.replace(/<[^>]*>/g, ' '))); // each piece of the entry apart, not run together
+        row.hidden = !q.every(w => found(w, words));
+        any = any || !row.hidden;
+      }
+      g.hidden = !any;
+    }
+    $('pairNone').hidden = !!$('guideBody').querySelector('.gent:not([hidden])');
   });
   $('guideClose').onclick = () => veil('guideVeil', false);
-  $('helpBtn').onclick = () => veil('helpVeil', true);
   $('card').addEventListener('click', ev => {
     const b = ev.target.closest('[data-show]');
     if (b && st.list[+b.dataset.show]) fly(st.list[+b.dataset.show]);
@@ -8545,8 +8988,7 @@
   };
   for (const el of document.querySelectorAll('[data-ico]'))
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[el.dataset.ico] || EXTRA_ICON[el.dataset.ico] || ''}"/></svg>`;
-  $('howBtn').onclick = () => veil('helpVeil', true);
-  $('helpClose').onclick = () => veil('helpVeil', false);
+  $('howBtn').onclick = () => openGuide('start');
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
   const PHONE_UI = 0.65;
   const SIZES = [
@@ -9264,6 +9706,13 @@
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
   // what it would foul, and whether it is one of the best places for the tool in hand.
   function tipContext(type, t) {
+    if (type === 'habitat') {
+      const c = S.homeComfort(st, t, null, 1);
+      return homeHtml(c.band, c.why) + tipContextRest(type, t);
+    }
+    return tipContextRest(type, t);
+  }
+  function tipContextRest(type, t) {
     const out = [],
       cm = S.commute(st, type, t, 1),
       rip = S.ripple(st, type, t, 1),
@@ -9572,6 +10021,36 @@
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
+  const BAND = {
+    good: ['A good home', 'People move in as they come.'],
+    poor: ['A poor home', 'People move in half as fast.'],
+    bad: ['A bad home', 'People move in a quarter as fast, and only until it is half full.'],
+  };
+  const homeHtml = (band, why, b) =>
+    `<div class="home ${band}"><div class="hb"><b>${BAND[band][0]}</b><small>${BAND[band][1]}</small></div>${
+      why.length
+        ? `<div class="chips">${why
+            .slice()
+            .sort((x, y) => x.v - y.v)
+            .map(w => `<span class="chip ${w.v > 0 ? 'good' : 'bad'}">${w.v > 0 ? '+' : '−'} ${esc(w.text)}</span>`)
+            .join('')}</div>`
+        : ''
+    }${b && band === 'bad' && (b.res || 0) > S.homeRoom(b) ? '<small class="dim">Those who live here already are staying.</small>' : ''}</div>`;
+  // what to do about the worst thing at a home's door
+  const homeFix = why => {
+    const w = why.slice().sort((x, y) => x.v - y.v)[0],
+      t = w ? w.text : '';
+    return /dark/.test(t)
+      ? 'Put a power source or a substation beside it.'
+      : /polluted/.test(t)
+        ? 'Move what fouls the ground, or plant forest to clean it.'
+        : /industry/.test(t)
+          ? `Move the industry away, or research ${S.TECH.sanitation.name}.`
+          : /bare/.test(t)
+            ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
+            : 'A pub, forest or fresh water beside it would help.';
+  };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
   function causesOf(b) {
     const d = DEFS[b.type],
@@ -9629,6 +10108,19 @@
     if (s0 === 'nofuel') {
       const r = BURNS[b.type] || 'fuel';
       out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
+    }
+    if (b.type === 'habitat' && b.band && b.band !== 'good' && !out.some(c => c.k === 'power')) {
+      const w = (b.why || []).slice().sort((x, y) => x.v - y.v)[0];
+      out.push({
+        word: b.band === 'bad' ? 'bad home' : 'poor home',
+        text: `${BAND[b.band][0]}${w ? `: ${w.text}` : ''}`,
+        fix: `${BAND[b.band][1]} ${homeFix(b.why || [])}`,
+        stop: b.band === 'bad',
+      });
+    } else if (b.type === 'habitat' && out.some(c => c.k === 'power')) {
+      const c = out.find(c => c.k === 'power');
+      c.text = 'No power: the tower is dark';
+      c.fix = `A bad home until it has power. ${BAND.bad[1]} It needs 1: put a power source or a substation beside it.`;
     }
     for (const k of ['nowater', 'still'])
       // a full store is ordinary: the stock in the top bar says so, and nothing else does
@@ -10052,7 +10544,7 @@
         if (v.level) v.born = 0.6;
         setPips(v);
       }
-      const size = 1 + 0.15 * (b.level - 1);
+      const size = b.type === 'habitat' ? 1 : 1 + 0.15 * (b.level - 1); // a home's size is in its model
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
@@ -10067,6 +10559,13 @@
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
       // is short. Not working: dark and still.
+      if (v.windows) {
+        const home = (b.res || 0) > 0 && b.lit !== false;
+        if (v.home !== home) {
+          v.home = home;
+          for (const m of v.windows) m.visible = home;
+        }
+      }
       if (v.lit && v.on !== b.out > 0) {
         v.on = b.out > 0;
         for (const m of v.lit) m.visible = v.on;

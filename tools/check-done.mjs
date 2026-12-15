@@ -1,5 +1,5 @@
 // Browser check: when a project finishes, a small card under the research button says what each new thing is for, and a
-// click on one puts it in hand. Labs make knowledge only into a project; the button shows how far it has come.
+// click on one puts it in hand.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -20,13 +20,12 @@ export default async function (p, expect) {
     return k;
   });
   await p.waitForTimeout(600);
-  const btn = await p.evaluate(() => document.getElementById('sKnow').textContent);
-  expect(/^\d+\/\d+$/.test(btn.replace(/\s/g, '')), `the research button shows how far the project has come (${btn})`);
-  await p.evaluate(() => {
-    const { st } = window.__tidefall;
-    st.research.got = st.research.need - 0.001;
-    st.res.know = 1;
-  });
+  const btn = await p.evaluate(() => document.getElementById('techBtn').innerText);
+  expect(
+    btn.toLowerCase().includes((await p.evaluate(k => window.__tidefall.S.TECH[k].name, id)).toLowerCase()),
+    `the research button names the project in hand (${btn})`,
+  );
+  await p.evaluate(() => window.__tidefall.S.devFinish(window.__tidefall.st));
   await p.waitForTimeout(1500);
   const card = await p.evaluate(() => {
     const el = document.getElementById('done');
