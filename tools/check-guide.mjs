@@ -70,6 +70,28 @@ export default async function (p, expect) {
     all >= 3 && river >= 1 && river < all && guide.includes(`River +${S.river}%`),
     `the field guide holds what can be built now, and filters (${river} of ${all})`,
   );
+  const hits = async q => {
+    await p.fill('#pairQ', q);
+    await p.waitForTimeout(120);
+    return p.evaluate(() =>
+      [...document.querySelectorAll('#guideBody .gent')]
+        .filter(r => !r.hidden)
+        .map(r => r.querySelector('h3').childNodes[1].textContent.trim()),
+    );
+  };
+  const typo = await hits('habtat'),
+    chip = await hits('sea rooms'),
+    head = await hits('town'),
+    none = await hits('zzzz');
+  expect(
+    typo.join() === 'Habitat' &&
+      chip.includes('Habitat') &&
+      head.includes('Habitat') &&
+      !none.length &&
+      !(await p.evaluate(() => document.getElementById('pairNone').hidden)),
+    `the search forgives a slip and reads everything on the page: names, chips and headings (${JSON.stringify({ typo, chip, head, none })})`,
+  );
+  await p.fill('#pairQ', '');
   expect(
     !/\bchains?\b|Sawmills|Kelp forests|Reef building|\b33%|\+100%|cut down/i.test([start, place, world, guide].join(' ')),
     'nothing in it names a rule the game no longer has',

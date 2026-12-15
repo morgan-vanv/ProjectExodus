@@ -8460,7 +8460,8 @@
     } else {
       // Every building you can build, where the tray keeps it: what it does, everything it wants beside it, and what
       // you have made of it so far. A chip lights once that pairing is standing on the island.
-      h += '<input id="pairQ" type="search" placeholder="Filter, for example: farm, river, timber" aria-label="Filter the field guide">';
+      h +=
+        '<input id="pairQ" type="search" placeholder="Search anything here: farm, river, timber, +50%, not built" aria-label="Search the field guide"><p id="pairNone" class="faint gnote" hidden>Nothing here matches that.</p>';
       const fams = Object.entries(S.FAMILIES),
         entry = ty => {
           const d = DEFS[ty],
@@ -8512,11 +8513,42 @@
     guideTab = b.dataset.tab;
     renderGuide();
   });
+  // The field guide's filter. Every word typed has to be found somewhere in an entry: its name, what it does, any chip
+  // on it, or the heading it stands under. A word is found if some word of the entry holds it, or is one slip away from
+  // it (a letter wrong, missing, extra or swapped), so "sawmil", "frest" and "pastuer" still find what was meant.
+  const slip = (a, b) => {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0,
+      j = 0,
+      miss = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) (i++, j++);
+      else if (++miss > 1) return false;
+      else if (a[i + 1] === b[j] && a[i] === b[j + 1])
+        ((i += 2), (j += 2)); // swapped
+      else if (a.length > b.length) i++;
+      else if (a.length < b.length) j++;
+      else (i++, j++);
+    }
+    return miss + (a.length - i) + (b.length - j) <= 1;
+  };
+  const found = (word, words) =>
+    words.some(w => w.includes(word) || (word.length >= 4 && (slip(word, w) || slip(word, w.slice(0, word.length)))));
+  const wordsOf = text => text.toLowerCase().match(/[a-z0-9½%+×.]+/g) || [];
   $('guideBody').addEventListener('input', ev => {
     if (ev.target.id !== 'pairQ') return;
-    const q = ev.target.value.trim().toLowerCase();
-    for (const row of $('guideBody').querySelectorAll('.gent')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
-    for (const g of $('guideBody').querySelectorAll('.ggroup')) g.hidden = ![...g.querySelectorAll('.gent')].some(e => !e.hidden);
+    const q = wordsOf(ev.target.value);
+    for (const g of $('guideBody').querySelectorAll('.ggroup')) {
+      const head = wordsOf(g.querySelector('.caps').textContent);
+      let any = false;
+      for (const row of g.querySelectorAll('.gent')) {
+        const words = head.concat(wordsOf(row.innerHTML.replace(/<[^>]*>/g, ' '))); // each piece of the entry apart, not run together
+        row.hidden = !q.every(w => found(w, words));
+        any = any || !row.hidden;
+      }
+      g.hidden = !any;
+    }
+    $('pairNone').hidden = !!$('guideBody').querySelector('.gent:not([hidden])');
   });
   $('guideClose').onclick = () => veil('guideVeil', false);
   $('card').addEventListener('click', ev => {
