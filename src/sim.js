@@ -312,7 +312,7 @@
       on: LAND,
       tech: 'carpentry',
       blurb:
-        'Makes no timber of its own. While it has a crew, each foresters camp, plantation or grove it touches makes +50% timber for each level of the sawmill, and a kiln it touches makes +25% fuel. A camp beside a working sawmill wastes less: its forest thins half as fast. A storehouse carries the timber bonus to the sites around the storehouse too.',
+        'Every foresters camp, plantation and grove it touches makes +50% timber for each level of the sawmill. A camp beside it also wastes less, so its forest thins half as fast, and a kiln it touches makes +25% fuel. It needs a crew. A storehouse carries the timber bonus to the sites around the storehouse too.',
     },
     crane: {
       name: 'Crane',
@@ -322,7 +322,7 @@
       on: LAND,
       tech: 'construction',
       blurb:
-        'Put it among your diggings. While it has a crew, each mine, quarry, coal mine, uranium mine or deep drill it touches makes +50% for each level of the crane, and a smelter it touches makes +25%. It lifts nothing out of the ground itself.',
+        'Every mine, quarry, coal mine, uranium mine and deep drill it touches makes +50% for each level of the crane. A smelter it touches makes +25%. It needs a crew, so put it among your diggings.',
     },
     mill: {
       name: 'Mill',
@@ -332,7 +332,7 @@
       on: LAND,
       tech: 'rotation',
       blurb:
-        'Put it among your fields. While it has a crew, each farm or pasture it touches makes +50% food for each level of the mill, and a biofuel still it touches makes +25%. It grows nothing itself.',
+        'Every farm and pasture it touches makes +50% food for each level of the mill. A biofuel still it touches makes +25%. It needs a crew, so put it among your fields.',
     },
     wheel: {
       name: 'Water wheel',

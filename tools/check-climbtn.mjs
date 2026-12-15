@@ -1,4 +1,4 @@
-// Browser check: warming, the sea and research are three buttons of one size down the left; warming and the sea open
+// Browser check: research, warming and the sea are three buttons of one width down the left, research first; warming and the sea open
 // the old panels; the ship sits under them; a change since a button was opened puts a dot on it.
 export default async function (p, expect) {
   await p.click('#beginBtn');
@@ -13,14 +13,13 @@ export default async function (p, expect) {
     ship = await R('ship'),
     vw = p.viewportSize();
   expect(
-    [sea, tech].every(
-      r => Math.abs(r.width - warm.width) < 1 && Math.abs(r.height - warm.height) < 1 && Math.abs(r.left - warm.left) < 1,
-    ) &&
+    [sea, tech].every(r => Math.abs(r.width - warm.width) < 1 && Math.abs(r.left - warm.left) < 1) &&
+      tech.bottom <= warm.top &&
       warm.bottom <= sea.top &&
-      sea.bottom <= tech.top,
-    `warming, the sea and research are one column of buttons the same size (${JSON.stringify({ warm, sea, tech })})`,
+      tech.height >= warm.height,
+    `research, warming and the sea are one column of buttons, research first and no smaller (${JSON.stringify({ warm, sea, tech })})`,
   );
-  expect(ship.top >= tech.bottom && Math.abs(ship.left - tech.left) < 1, `the ship panel sits under them (${JSON.stringify(ship)})`);
+  expect(ship.top >= sea.bottom && Math.abs(ship.left - tech.left) < 1, `the ship panel sits under them (${JSON.stringify(ship)})`);
   const hidden = id => p.evaluate(id => document.getElementById(id).hidden, id);
   expect((await hidden('tide')) && (await hidden('seaPop')), 'both popovers start closed');
   expect(!(await p.evaluate(() => !document.querySelector('#warmBtn .dot').hidden)), 'no dot at the start of a run');

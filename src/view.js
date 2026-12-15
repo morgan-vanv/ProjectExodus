@@ -6080,8 +6080,7 @@
     pasture: () => 'Keeps a herd: more food than a farm, and the farms beside it never wear out their soil. It must stand on a herd.',
     dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
-    mill: () =>
-      `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew; grows nothing itself.`,
+    mill: () => `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew.`,
     greenhouse: () =>
       'A great deal of food under glass. It likes what a farm likes, and no dry spell or warming touches it. Costly, and it draws more power the warmer the world gets.',
     reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
@@ -6097,12 +6096,11 @@
     camp: () =>
       'Steady timber from the forest beside it: put it where three or more forest tiles touch it. Worked without rest, the forest thins and gives less.',
     sawmill: () =>
-      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew; cuts nothing itself.`,
+      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
     mine: () =>
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
-    crane: () =>
-      `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew; digs nothing itself.`,
+    crane: () => `Boosts the mines, quarries, coal mines and drills touching it: +${S.CATALYST.crane.pct}% each, per level. Needs a crew.`,
     plantation: () =>
       `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
     grove: () =>
@@ -8185,8 +8183,8 @@
     $('techScroll').scrollLeft = live.length ? Math.max(0, Math.min(...live) - TT.left - (TT.w + TT.gapX)) : 0;
   }
   $('techClose').onclick = () => veil('techVeil', false);
-  // ---------- the guide: families, their clusters, and who likes whom ----------
-  let guideTab = 'how';
+  // ---------- how to play: the rules, placement and its clusters, and who likes whom ----------
+  let guideTab = 'start';
   const an = name => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
   // a few hexes with pictures on them, for showing a rule at a glance: [[q, r, building, colour, ringed]]
   function hexFig(cells, w, hgt) {
@@ -8210,29 +8208,115 @@
       })
       .join('')}</svg>`;
   }
+  // How to play: one window. "Start here" is the few things to know before the first building; "Placement" is the game's
+  // one big idea, what stands beside what, with the clusters under it; the list is every pairing, to look things up in.
+  // Every figure is read from the rules, so the page cannot fall behind them.
   function renderGuide() {
     const ico = ty =>
       `<span class="gi" title="${DEFS[ty].name}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${DEFS[ty].name}</span>`;
-    const open = ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
+    const open = ty => !st || !DEFS[ty].tech || S.has(st, DEFS[ty].tech);
     const hex = k => '#' + FAMCOL[k].toString(16).padStart(6, '0');
+    const pic = k => `<i class="hi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || EXTRA_ICON[k] || ''}"/></svg></i>`;
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
-    let h = `<div class="gtabs" role="tablist">${tab('how', 'How it works')}${tab('fam', 'Families')}${tab('pairs', 'Good neighbours')}</div>`;
-    if (guideTab === 'how') {
+    const card = (k, title, lead, more) =>
+      `<section>${pic(k)}<h3>${title}</h3><p>${lead}</p><details><summary>More</summary><p>${more}</p></details></section>`;
+    const floor = Math.round(S.THIN.floor * 100);
+    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('pairs', 'What goes with what')}</div>`;
+    if (guideTab === 'start') {
+      h +=
+        '<div class="helpgrid">' +
+        card(
+          'cursor',
+          'Read the island',
+          'Pick a building. Every tile shows what it would make there. The best glow.',
+          'Point at a tile for why. Click a site you already have with the same tool to upgrade it. Click any site to see its number; point at the number for how it adds up.',
+        ) +
+        card(
+          'hexes',
+          'Where you build is the game',
+          'A site alone is weak. What stands beside it, a storehouse and a cluster multiply each other.',
+          'The Placement tab shows how, and the last tab lists what goes with what.',
+        ) +
+        card(
+          'people',
+          'Crews live near work',
+          `A site whose crew has homes within reach makes up to +${S.WALK.bonus}%. Nothing is lost if they live further off.`,
+          'Reach is one tile, then more with Commons and Guilds. A station at each end of a line of track joins homes to sites far away. A crew gains experience the longer its site keeps working, and makes more. Colony (C) sets who gets crew first.',
+        ) +
+        card(
+          'burner',
+          'Power is local',
+          'It reaches only the sites beside its source. A substation carries it further.',
+          'A site with no power works as level 1. A red ϟ over a site says it is short.',
+        ) +
+        card(
+          'camp',
+          'What lasts and what runs out',
+          `A camp never runs out, but forest worked without rest thins to ${floor}%, and gives ${floor}% of its timber. A farm wears out its soil unless a pasture stands beside it.`,
+          'An ore vein lasts for ever. Coal, oil, uranium and helium run out. Felling a forest or hunting a shoal by hand gives a lot once, and it is gone for a long time. Research (R) finds what is under the hills, the peaks and the sea.',
+        ) +
+        card(
+          'sun',
+          'You warm the world',
+          `People, industry and what you use up warm it. Forest cools it. Past ${S.TIP1} it starts to warm itself; past ${S.TIP2} there is no return.`,
+          'Warming brings dry spells, then a rising sea. Sea walls, raised ground and marsh hold it back for a while. The Warming and The sea buttons show where things stand, and wear a dot when something has changed.',
+        ) +
+        card(
+          'treat',
+          'Industry pollutes the ground',
+          'Out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer.',
+          'Forest and marsh beside it soak it up. Water carries it to the sea, and in time to the whole ocean. A meadow polluted for long withers to bare ground. Scarred ground never fully heals.',
+        ) +
+        card(
+          'pad',
+          'The ship is the way out',
+          'Build it on high ground, choose who boards, and launch. That ends the game.',
+          'It flies on propellant made from fuel and helium, and nothing else. The ship panel on the left always says what the next step is.',
+        ) +
+        '</div>';
+    } else if (guideTab === 'place') {
       const G = '#8fb04a',
         M = '#b89858',
-        T = '#c9b037';
+        T = '#c9b037',
+        W = '#4f9fb5',
+        F = '#5c8a3c';
+      const beside = 1 + (S.WATERED.river + S.NEAR) / 100,
+        alone = 16;
       h +=
+        `<p class="dim glead">Three kinds of neighbour, and two numbers: +${S.NEAR}% and +${S.LIFT}%. They add up for each site, and the total is then multiplied by a storehouse and by a cluster.</p>` +
         '<div class="ghow">' +
         `<section>${hexFig(
           [
-            [-1, 0, 'farm', G],
+            [-1, 0, null, W],
             [0, 0, 'farm', G],
-            [1, -1, 'pasture', G],
+            [1, -1, null, W],
+            [0, 1, 'habitat', G],
+            [-1, 2, null, '#2f6f8f'],
           ],
           150,
-          110,
-        )}<h3>1. Neighbours add up</h3><p>A site makes more for what stands beside it. Each pairing has a figure, and they add together.</p></section>` +
+          150,
+        )}<h3>1. The land decides</h3><p>A farm or a plantation makes +${S.WATERED.river}% for each tile of river beside it and +${S.WATERED.pond}% for each pond; the sea gives them nothing. A home holds ${S.SEASIDE} more a level beside the sea, 1 more by fresh water, and ½ more for each forest tile. A camp works the forest it touches, the best three tiles in full.</p></section>` +
+        `<section>${hexFig(
+          [
+            [-1, 0, 'farm', G],
+            [0, 0, 'pasture', G],
+            [1, -1, 'mine', M],
+            [1, 0, 'smelter', M],
+          ],
+          170,
+          120,
+        )}<h3>2. Companions keep each other</h3><p>Sites that belong together make +${S.NEAR}% each: farms together, a farm and a pasture, a boat and a dock. A pasture also keeps the soil of the farms beside it. And a site that uses a stock makes +${S.NEAR}% for each neighbour that makes it: a smelter beside a mine, a kiln beside a camp. That runs one way, from the maker to the user.</p></section>` +
+        `<section>${hexFig(
+          [
+            [0, 0, 'sawmill', T],
+            [-1, 0, 'camp', F],
+            [1, -1, 'camp', F],
+            [0, 1, 'plantation', G],
+          ],
+          150,
+          130,
+        )}<h3>3. A catalyst multiplies</h3><p>A sawmill, a crane and a mill make nothing themselves. With a crew, each lifts every site of its kind that touches it by +${S.LIFT}% for each of its levels: timber for the sawmill, digging for the crane, food for the mill. Put one where it touches the most.</p></section>` +
         `<section>${hexFig(
           [
             [0, 0, 'storehouse', T],
@@ -8242,7 +8326,7 @@
           ],
           150,
           130,
-        )}<h3>2. A hub joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes.</p></section>` +
+        )}<h3>4. A storehouse joins them</h3><p>Everything touching a storehouse counts as beside everything else touching it, and producers there make ×${1 + S.HUB}. A station does the same for homes. Only good things travel through it: smoke, crowding and power do not.</p></section>` +
         `<section>${hexFig(
           [
             [-1, 0, 'mine', M, hex('metal')],
@@ -8251,47 +8335,53 @@
           ],
           150,
           110,
-        )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
+        )}<h3>5. Three make a cluster</h3><p>${S.CLUSTER_AT[0]} touching sites of one family make ×${S.CLUSTER_X[0]}. ${S.CLUSTER_AT[1]} make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own, listed below.</p></section>` +
         '</div>' +
-        `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>What a site uses, made next door:</b> +${S.NEAR}% for each neighbour that makes it. A smelter beside a mine, a kiln beside a camp.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
-    } else if (guideTab === 'fam') {
-      h += '<div class="gfams">';
-      for (const [k, F] of Object.entries(S.FAMILIES)) {
-        const have = st.clusters.filter(c => c.fam === k),
+        `<div class="gsum"><span class="caps">Put together: a farm</span><div class="eq"><span class="fq p">${alone}<small>alone</small></span><span class="fq n">×${beside}<small>a river and a pasture</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(alone * beside * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built. A crew that lives within reach adds up to +${S.WALK.bonus}% more.</p></div>` +
+        '<div class="caps" style="margin-top:16px">The clusters, by family</div><div class="gfams">';
+      for (const [k, Fm] of Object.entries(S.FAMILIES)) {
+        const have = st ? st.clusters.filter(c => c.fam === k) : [],
           best = Math.max(0, ...have.map(c => c.tier)),
           size = Math.max(0, ...have.map(c => c.tiles.length)),
           next = best < 2 ? S.CLUSTER_AT[best] : 0;
         h +=
-          `<section style="--c:${hex(k)}"><h3>${F.name}</h3><div class="gset">${F.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
-          F.tiers
+          `<section style="--c:${hex(k)}"><h3>${Fm.name}</h3><div class="gset">${Fm.types.filter(open).map(ico).join('') || '<span class="faint">nothing unlocked yet</span>'}</div>` +
+          Fm.tiers
             .map(
               (t, i) =>
                 `<p class="${best > i ? 'have' : ''}"><span class="caps">${S.CLUSTER_AT[i]} together · ${t.name}${best > i ? ' ✓' : ''}</span><span class="num">×${S.CLUSTER_X[i]}</span><br>${t.perk}</p>`,
             )
             .join('') +
-          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
+          `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(Fm.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(Fm.tiers[0].name)}.`}</div></section>`;
       }
-      h +=
-        '</div><div class="caps" style="margin-top:14px">Made next door</div><p class="dim">A site that turns one stock into another makes +' +
-        S.NEAR +
-        '% for each neighbour that makes what it uses. It runs one way: the maker gains nothing from the user.</p><div class="gchains">' +
-        Object.entries(S.USES)
-          .filter(([k]) => open(k))
-          .map(([k, stocks]) => `<div><b>${DEFS[k].name}</b> ${stocks.map(r => S.RES[r].name.toLowerCase()).join(', ')}</div>`)
-          .join('') +
-        '</div>';
+      h += '</div>';
     } else {
+      const land = (ty, what, gain, why) =>
+        open(ty)
+          ? `<div>${ico(ty)} <span class="faint">←</span> <span class="gi">${what}</span> <span class="num good">${gain}</span> <span class="faint">${why}</span></div>`
+          : '';
       h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
       h +=
-        '<div class="caps" style="margin-top:10px">Good neighbours</div><p class="dim">Each neighbour listed adds its figure for every level it has. They add up without limit, and the total is then multiplied by a storehouse and by a cluster.</p><div class="pairs">';
+        '<div class="caps" style="margin-top:10px">The land</div><div class="pairs">' +
+        ['farm', 'plantation']
+          .map(
+            ty =>
+              land(ty, 'River', `+${S.WATERED.river}%`, 'for each tile beside it') +
+              land(ty, 'Pond', `+${S.WATERED.pond}%`, 'for each tile beside it'),
+          )
+          .join('') +
+        land('habitat', 'The sea', `+${S.SEASIDE} rooms`, 'a level') +
+        land('habitat', 'River or pond', '+1 room', 'a level') +
+        land('habitat', 'Forest', '+½ room', 'for each tile beside it') +
+        land('camp', 'Forest', 'its timber', 'the best three tiles in full, the rest at half') +
+        '</div>';
+      h +=
+        '<div class="caps" style="margin-top:14px">Neighbours</div><p class="dim">Each neighbour listed adds its figure for every level it has. ← runs one way; ↔ is good for both.</p><div class="pairs">';
       const seen = new Set();
       for (const [a, b, pct, ta, tb] of S.PAIRS) {
         if (!open(a) || !open(b)) continue;
-        const key = a + '|' + ta;
-        if (seen.has(key) && !tb) {
-          continue;
-        }
+        const key = a + '|' + b;
+        if (seen.has(key)) continue;
         seen.add(key);
         h += `<div>${ico(a)} <span class="faint">${tb ? '↔' : '←'}</span> ${ico(b)} <span class="num good">+${Math.round(pct * S.ADJ)}%</span> <span class="faint">${ta}</span></div>`;
       }
@@ -8299,10 +8389,14 @@
     }
     $('guideBody').innerHTML = h;
   }
-  $('guideBtn').onclick = () => {
+  // open it on a tab: the one asked for, or the one it was last left on
+  function openGuide(to) {
+    if (to) guideTab = to;
     renderGuide();
     veil('guideVeil', true);
-  };
+  }
+  $('guideBtn').onclick = () => openGuide();
+  $('helpBtn').onclick = () => openGuide('start');
   $('guideBody').addEventListener('click', ev => {
     const b = ev.target.closest('[data-tab]');
     if (!b) return;
@@ -8315,7 +8409,6 @@
     for (const row of $('guideBody').querySelectorAll('.pairs > div')) row.hidden = !!q && !row.textContent.toLowerCase().includes(q);
   });
   $('guideClose').onclick = () => veil('guideVeil', false);
-  $('helpBtn').onclick = () => veil('helpVeil', true);
   $('card').addEventListener('click', ev => {
     const b = ev.target.closest('[data-show]');
     if (b && st.list[+b.dataset.show]) fly(st.list[+b.dataset.show]);
@@ -8416,8 +8509,7 @@
   };
   for (const el of document.querySelectorAll('[data-ico]'))
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[el.dataset.ico] || EXTRA_ICON[el.dataset.ico] || ''}"/></svg>`;
-  $('howBtn').onclick = () => veil('helpVeil', true);
-  $('helpClose').onclick = () => veil('helpVeil', false);
+  $('howBtn').onclick = () => openGuide('start');
   // the menu, and how large the interface is drawn: it follows the window, times a size you choose
   const PHONE_UI = 0.65;
   const SIZES = [
