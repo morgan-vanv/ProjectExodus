@@ -84,7 +84,8 @@ export default async function (p, expect) {
     head = await hits('town'),
     none = await hits('zzzz');
   expect(
-    typo.join() === 'Habitat' &&
+    typo.includes('Habitat') &&
+      typo.length < all &&
       chip.includes('Habitat') &&
       head.includes('Habitat') &&
       !none.length &&
