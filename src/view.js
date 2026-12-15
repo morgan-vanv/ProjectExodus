@@ -4644,6 +4644,22 @@
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
+      } else if (e.type === 'home') {
+        const n =
+            st.bld.filter(b => b.type === 'habitat' && b.band === e.band && (b.why || []).some(w => w.v < 0 && w.text.startsWith(e.cause)))
+              .length || 1,
+          dark = /dark/.test(e.cause);
+        note(
+          dark
+            ? `${n > 1 ? `${n} towers have` : 'A tower has'} no power. A dark tower is a bad home: people are slow to move in.`
+            : `${n > 1 ? `${n} homes are` : 'A home is'} ${e.band}: ${e.cause}. People are ${e.band === 'bad' ? 'very slow' : 'slow'} to move in.`,
+          e.band === 'bad' ? 'bad' : 'warn',
+        );
+      } else if (e.type === 'thinned') {
+        note(
+          'The forest by a foresters camp is worked thin: it gives half its timber now. A sawmill beside the camp slows the thinning.',
+          'warn',
+        );
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
@@ -5370,12 +5386,18 @@
     const pop = Math.floor(st.pop),
       per = v => (v >= 10 ? Math.round(v) : v.toFixed(1)),
       town = st.clusters.some(c => c.fam === 'homes' && c.tier >= 2),
-      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood), // seconds between births
+      next = S.homeFor(st), // where the next to arrive would live: how good a home it is sets how soon they come
+      band = (next && next.band) || 'good',
+      every = ((S.has(st, 'medicine') ? 13 : 20) * (town ? 0.67 : 1)) / (0.5 + st.mood) / S.HOME.pace[band], // seconds between arrivals
+      homes = st.bld.filter(b => b.type === 'habitat' && !b.tile.flooded),
+      empty = k => homes.filter(b => (b.band || 'good') === k).reduce((a, b) => a + Math.max(0, S.homeRoom(b) - (b.res || 0)), 0),
+      shut = homes.filter(b => b.band === 'bad').reduce((a, b) => a + Math.max(0, b.rooms - Math.max(b.res || 0, S.homeRoom(b))), 0),
       need = 10 + 2 * st.pop,
       why = [];
     if (st.arrived === false) why.push('nobody lives here yet: build a habitat');
     else {
       if (st.pop >= st.house) why.push('no spare rooms');
+      else if (!next) why.push('the only rooms left are in bad homes');
       if (st.hunger > 0) why.push('people are hungry');
       if (st.mood <= 0.3) why.push('people are too unhappy');
       if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
@@ -5396,7 +5418,7 @@
       `<div class="fh">${rico('people', '#f1e4c8')}<b>Colonists</b><span class="num">${pop}<small> in ${st.house} rooms</small></span></div>` +
       `<div class="fs"><span class="caps">In</span><b class="good">+${per(births)}</b></div>` +
       (births
-        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>`
+        ? `<div class="fr"><span>Births</span><b class="good">one every ${Math.round(every)}s</b></div>${band !== 'good' ? `<div class="fr faint sub">${band === 'bad' ? 'A quarter' : 'Half'} as fast: the rooms left are in ${band} homes.</div>` : ''}`
         : `<div class="fr faint">No births: ${why.join(', ')}.</div>`) +
       `<div class="fs"><span class="caps">Out</span><b class="${loss ? 'bad' : ''}">−${per(loss)}</b></div>` +
       (out.length
@@ -5408,6 +5430,21 @@
             .join('')
         : '<div class="fr faint">Nobody is dying or leaving.</div>') +
       `<div class="fs net"><span class="caps">Net</span><b class="${n < -0.01 ? 'bad' : n > 0.01 ? 'good' : ''}">${n > 0.01 ? 'Growing' : n < -0.01 ? 'Shrinking' : 'Holding'}${Math.abs(n) > 0.01 ? ` ${n > 0 ? '+' : '−'}${per(Math.abs(n))} a minute` : ''}</b></div>` +
+      (homes.length
+        ? `<div class="fs"><span class="caps">Empty rooms</span><b>${empty('good') + empty('poor') + empty('bad')}</b></div>` +
+          [
+            ['good', 'In good homes'],
+            ['poor', 'In poor homes'],
+            ['bad', 'In bad homes'],
+          ]
+            .filter(([k]) => empty(k) > 0)
+            .map(
+              ([k, t]) =>
+                `<div class="fr"><span>${t}</span><b class="${k === 'good' ? 'good' : k === 'bad' ? 'bad' : ''}">${empty(k)}</b></div>`,
+            )
+            .join('') +
+          (shut ? `<div class="fr faint sub">${shut} more in bad homes that nobody will take.</div>` : '')
+        : '') +
       `<div class="fs"><span class="caps">Mood</span><b class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw} · work at ${Math.round((0.75 + 0.5 * st.mood) * 100)}%</b></div>` +
       st.moodWhy
         .slice()
@@ -5905,7 +5942,9 @@
       else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
       else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
       else if (starved) h = 'A power source is overloaded. Upgrade it, or put another beside the hungry site.';
-      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are habitats and food to spare.';
+      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are homes and food to spare.';
+      else if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
+        h = 'The only rooms left are in bad homes, and nobody will take them. Click a home with a red mark to see why.';
       else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or upgrade a site.`;
       else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
       const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
@@ -6105,7 +6144,7 @@
   const pm = v => Math.round(v * 60);
   const GIST = {
     habitat: () =>
-      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes; best by the sea, where the water comes first.',
+      'A cottage for 4, a block for 10, a tower for 20. More rooms by fresh water, forest and other homes; most by the sea. People are slow to move into a poor home: keep industry and pollution from the door.',
     farm: () =>
       'Steady food from open ground. Best by a river (a pond gives half as much, the sea nothing). Its soil wears out unless a pasture stands beside it.',
     pasture: () => 'Keeps a herd: more food than a farm, and the farms beside it never wear out their soil. It must stand on a herd.',
@@ -7157,7 +7196,7 @@
     const short = b.status === 'nopower' ? ' Short of power.' : '';
     switch (b.type) {
       case 'habitat':
-        return `Shelters ${e.val}.`;
+        return `Home to ${b.res || 0} of ${e.val}.`;
       case 'farm':
         return `Feeds about ${Math.round((e.val * b.out * vb) / S.eatRate(st))} colonists${pct}.${short}`;
       case 'pasture':
@@ -7496,6 +7535,7 @@
       }</div>`;
       if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
       h += `<p>${describe(b)}</p>`;
+      if (b.type === 'habitat') h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
       if (d.jobs)
@@ -7510,6 +7550,11 @@
           b.level >= S.topLevel(st, b)
             ? ''
             : `<button class="build up${u.ok ? '' : ' no'}" data-a="up" title="${esc(u.why || '')}">${svg('up')}<span>${S.tierNames(b.type) ? `Raise to a ${S.tierNames(b.type)[b.level].toLowerCase()}` : `Upgrade to level ${b.level + 1}`} ${u.ok || /Need/.test(u.why) ? costHtml(S.upgradeCost(st, b)) : `<small class="faint">${esc(u.why)}</small>`}${(() => {
+                if (b.type === 'habitat') {
+                  const a = S.effect(st, b.type, t, b.level).val,
+                    z = S.effect(st, b.type, t, b.level + 1).val;
+                  return `<br><small class="good">${a} → ${z} rooms</small>${b.level === 2 ? `<br><small style="color:var(--amber)">A tower draws 1 power. With none it is a bad home.</small>` : ''}`;
+                }
                 const a = yieldText(b.type, S.effect(st, b.type, t, b.level).potential),
                   z = yieldText(b.type, S.effect(st, b.type, t, b.level + 1).potential);
                 return a && z && a !== z ? `<br><small class="good">${a} → ${z} ${yieldUnit(b.type)}</small>` : '';
@@ -8289,9 +8334,9 @@
           ['Pond', `+${S.WATERED.pond}%`, n => !n.flooded && n.terrain === 'lake'],
         ],
         habitat: [
-          ['The sea', `+${S.SEASIDE} rooms`, isSea],
-          ['Fresh water', '+1 room', isFresh],
-          ['Forest', '+½ room', n => n.terrain === 'forest'],
+          ['The sea', `+${S.SEASIDE} rooms, and a better home`, isSea],
+          ['Fresh water', '+1 room, and a better home', isFresh],
+          ['Forest', '+½ room, and a better home', n => n.terrain === 'forest'],
         ],
         camp: [['Forest', '', n => n.terrain === 'forest']],
       };
@@ -8399,7 +8444,7 @@
             [0, 0, 'farm', G],
           ]),
           'The land',
-          'Rivers feed fields, and a pond half as well. The sea suits homes. Forest feeds camps.',
+          'Rivers feed fields, and a pond half as well. The sea suits homes. Forest feeds camps. A home with industry or pollution at its door is a poor one, and people are slow to move in.',
           `river +${S.WATERED.river}%`,
         ) +
         row(
@@ -8526,6 +8571,25 @@
           return (
             `<section class="gent${n ? ' built' : ''}"><h3><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg>${d.name}<span class="gbuilt">${n ? `${tick(true, 'built')} ${n} built` : 'not built yet'}</span></h3><p>${gistOf(ty, d.blurb)}</p><div class="gchips">` +
             (LAND[ty] || []).map(([what, gain, is]) => chip(has(ty, is), what, gain)).join('') +
+            (ty === 'habitat'
+              ? chip(
+                  sites.some(b => b.type === ty && (b.band || 'good') === 'good' && b.band),
+                  'A good home',
+                  'fills fastest',
+                ) +
+                chip(
+                  sites.some(b => b.type === ty && b.level >= 2),
+                  'Block',
+                  'homes beside it count in full',
+                ) +
+                (S.has(st, S.HOME.top)
+                  ? chip(
+                      sites.some(b => b.type === ty && b.level >= 3),
+                      'Tower',
+                      '20 rooms, draws 1 power',
+                    )
+                  : '')
+              : '') +
             likes.map(l => chip(beside(ty, l.of), DEFS[l.of].name, `+${l.pct}%`)).join('') +
             (S.CATALYST[ty]
               ? S.CATALYST[ty].lifts
@@ -9416,6 +9480,13 @@
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
   // what it would foul, and whether it is one of the best places for the tool in hand.
   function tipContext(type, t) {
+    if (type === 'habitat') {
+      const c = S.homeComfort(st, t, null, 1);
+      return homeHtml(c.band, c.why) + tipContextRest(type, t);
+    }
+    return tipContextRest(type, t);
+  }
+  function tipContextRest(type, t) {
     const out = [],
       cm = S.commute(st, type, t, 1),
       rip = S.ripple(st, type, t, 1),
@@ -9724,6 +9795,36 @@
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
+  const BAND = {
+    good: ['A good home', 'People move in as they come.'],
+    poor: ['A poor home', 'People move in half as fast.'],
+    bad: ['A bad home', 'People move in a quarter as fast, and only until it is half full.'],
+  };
+  const homeHtml = (band, why, b) =>
+    `<div class="home ${band}"><div class="hb"><b>${BAND[band][0]}</b><small>${BAND[band][1]}</small></div>${
+      why.length
+        ? `<div class="chips">${why
+            .slice()
+            .sort((x, y) => x.v - y.v)
+            .map(w => `<span class="chip ${w.v > 0 ? 'good' : 'bad'}">${w.v > 0 ? '+' : '−'} ${esc(w.text)}</span>`)
+            .join('')}</div>`
+        : ''
+    }${b && band === 'bad' && (b.res || 0) > S.homeRoom(b) ? '<small class="dim">Those who live here already are staying.</small>' : ''}</div>`;
+  // what to do about the worst thing at a home's door
+  const homeFix = why => {
+    const w = why.slice().sort((x, y) => x.v - y.v)[0],
+      t = w ? w.text : '';
+    return /dark/.test(t)
+      ? 'Put a power source or a substation beside it.'
+      : /polluted/.test(t)
+        ? 'Move what fouls the ground, or plant forest to clean it.'
+        : /industry/.test(t)
+          ? `Move the industry away, or research ${S.TECH.sanitation.name}.`
+          : /bare/.test(t)
+            ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
+            : 'A pub, forest or fresh water beside it would help.';
+  };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
   function causesOf(b) {
     const d = DEFS[b.type],
@@ -9781,6 +9882,19 @@
     if (s0 === 'nofuel') {
       const r = BURNS[b.type] || 'fuel';
       out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
+    }
+    if (b.type === 'habitat' && b.band && b.band !== 'good' && !out.some(c => c.k === 'power')) {
+      const w = (b.why || []).slice().sort((x, y) => x.v - y.v)[0];
+      out.push({
+        word: b.band === 'bad' ? 'bad home' : 'poor home',
+        text: `${BAND[b.band][0]}${w ? `: ${w.text}` : ''}`,
+        fix: `${BAND[b.band][1]} ${homeFix(b.why || [])}`,
+        stop: b.band === 'bad',
+      });
+    } else if (b.type === 'habitat' && out.some(c => c.k === 'power')) {
+      const c = out.find(c => c.k === 'power');
+      c.text = 'No power: the tower is dark';
+      c.fix = `A bad home until it has power. ${BAND.bad[1]} It needs 1: put a power source or a substation beside it.`;
     }
     for (const k of ['nowater', 'still'])
       // a full store is ordinary: the stock in the top bar says so, and nothing else does

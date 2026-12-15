@@ -766,17 +766,27 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   S.upgrade(st, hab.tile);
   fill();
-  S.upgrade(st, hab.tile);
-  fill();
-  check(hab.level === 3 && !S.canUpgrade(st, hab.tile).ok, 'apartments: three levels without it');
+  const noTower = S.canUpgrade(st, hab.tile);
+  check(
+    hab.level === 2 && !noTower.ok && /tower needs research/i.test(noTower.why),
+    `homes: a block is as far as a home goes without Urbanism (${noTower.why})`,
+  );
   st.tech.apartments = true;
   fill();
   st.res.timber = 400;
-  const r3 = S.effect(st, 'habitat', hab.tile, 3).val;
+  const r2 = S.effect(st, 'habitat', hab.tile, 2).val;
   check(
-    S.upgrade(st, hab.tile) && hab.level === 4 && S.effect(st, 'habitat', hab.tile, 4).val > r3 && !S.canUpgrade(st, hab.tile).ok,
-    'apartments: a fourth level for habitats, and no fifth',
+    S.upgrade(st, hab.tile) &&
+      hab.level === 3 &&
+      Math.abs(S.effect(st, 'habitat', hab.tile, 3).val - 2 * r2) <= 1 &&
+      !S.canUpgrade(st, hab.tile).ok,
+    'homes: Urbanism lets a block become a tower, twice the rooms, and that is the top',
   );
+  check(
+    S.nameOf(hab) === 'Tower' && S.powerNeed('habitat', 3) === 1 && S.powerNeed('habitat', 2) === 0,
+    'homes: a tower draws 1 power, a cottage and a block none',
+  );
+
   check(S.topLevel(st, g) === 3, 'apartments: only habitats');
   st.pop = 60;
   st.idle = 0;
@@ -3682,8 +3692,8 @@ for (const id of Object.keys(S.EVENTS)) {
   const h0 = S.effect(st, 'habitat', inland, 1).val,
     h1 = S.effect(st, 'habitat', bySea, 1);
   check(
-    h1.pips.some(p => /\+2 rooms a level beside the sea/.test(p.text)) && S.SEASIDE === 2,
-    `homes: two more rooms a level beside the sea (${h1.val} against ${h0})`,
+    h1.pips.some(p => /\+2 rooms beside the sea/.test(p.text)) && S.SEASIDE === 2,
+    `homes: two more rooms for a cottage beside the sea (${h1.val} against ${h0})`,
   );
   // soil: it wears under a farm, a pasture beside it keeps it, and the mill has nothing to do with it
   const herd = st.list.find(
@@ -4416,6 +4426,152 @@ for (const id of Object.keys(S.EVENTS)) {
     'cards: teaching is +50% from labs for three minutes',
   );
   console.log(`event cards checked: ${shown} effects shown`);
+}
+// Homes: three sizes, each home good, poor or bad to live in, and that only ever slows who arrives
+{
+  const st = S.create(11, 'island');
+  S.settle(st);
+  for (const k of Object.keys(S.TECH)) st.tech[k] = true;
+  st.tech.sanitation = false;
+  const rich = () => {
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
+  };
+  rich();
+  const nb = t => S.nbrs(st, t).filter(Boolean),
+    open = t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.flooded,
+    plain = t =>
+      open(t) &&
+      nb(t).length === 6 &&
+      nb(t).every(n => !['forest', 'sea', 'lake', 'barren'].includes(n.terrain) && !n.river && !n.b && !n.flooded);
+  check(
+    S.HOME.names.join() === 'Cottage,Block,Tower' && S.HOME.rooms.join() === '4,10,20' && S.tierNames('habitat') === S.HOME.names,
+    'homes: a cottage for 4, a block for 10, a tower for 20',
+  );
+  for (const x of st.bld.filter(x => x.type === 'habitat')) S.demolish(st, x); // the founders' cottage: these tests count their own homes
+  const a = st.list.find(plain);
+  check(
+    [1, 2, 3].map(l => S.effect(st, 'habitat', a, l).val).join() === '4,10,20',
+    `homes: on plain ground a home is worth its own rooms (${[1, 2, 3].map(l => S.effect(st, 'habitat', a, l).val)})`,
+  );
+  st.tech.carpentry = false;
+  const bare = S.effect(st, 'habitat', a, 1).val;
+  st.tech.carpentry = true;
+  check(S.effect(st, 'habitat', a, 1).val === bare && !S.TECH.carpentry.gives, 'homes: Carpentry adds no rooms now');
+  // a block counts the home beside it in full, a cottage at half
+  S.place(st, 'habitat', a);
+  const b = nb(a).find(open);
+  const c1 = S.effect(st, 'habitat', b, 1),
+    c2 = S.effect(st, 'habitat', b, 2);
+  check(
+    c1.pips.some(p => /\+0.5 room for each home beside it/.test(p.text)) &&
+      c2.pips.some(p => /\+2.5 rooms for each home beside it/.test(p.text)),
+    `homes: a cottage counts a neighbour at half, a block in full (${c1.val}, ${c2.val})`,
+  );
+  // comfort: good on plain ground, poor with industry at the door, bad on foul ground
+  const home = st.bld.find(x => x.tile === a);
+  for (let k = 0; k < 8; k++) S.tick(st, 0.25);
+  check(home.band === 'good' && S.homeRoom(home) === home.rooms, `homes: a cottage on clean ground is a good home (${home.comfort})`);
+  const k1 = nb(a).filter(open)[1];
+  S.place(st, 'kiln', k1);
+  for (let k = 0; k < 8; k++) S.tick(st, 0.25);
+  check(
+    st.events.some(e => e.type === 'home' && e.band === 'poor' && e.cause === 'industry at the door' && e.tile === a),
+    'homes: the colony is told when a home turns poor, and why',
+  );
+  check(
+    home.band === 'poor' && home.why.some(w => /industry at the door/.test(w.text)),
+    `homes: industry at the door makes it a poor home (${home.comfort})`,
+  );
+  check(S.homeRoom(home) === home.rooms && S.HOME.pace.poor === 0.5, 'homes: a poor home fills all its rooms, at half the pace');
+  st.tech.sanitation = true;
+  S.tick(st, 0.25);
+  check(home.band === 'good', 'homes: Sanitation takes the industry off the doorstep');
+  a.poll = 0.5;
+  S.tick(st, 0.25);
+  check(
+    home.band === 'bad' && S.homeRoom(home) === Math.floor(home.rooms / 2) && S.HOME.pace.bad === 0.25,
+    `homes: foul ground makes it a bad home: a quarter the pace, and only half its rooms fill (${S.homeRoom(home)} of ${home.rooms})`,
+  );
+  // nobody is put out of a home that turns bad
+  st.pop = home.rooms;
+  home.res = home.rooms;
+  const dead = st.stats.exposure || 0;
+  for (let k = 0; k < 40; k++) {
+    a.poll = 0.5;
+    rich();
+    S.tick(st, 0.25);
+  }
+  check(
+    home.res === home.rooms && Math.floor(st.pop) === home.rooms && (st.stats.exposure || 0) === dead,
+    `homes: those who live in a home that turns bad stay, and nobody dies of it (${home.res} ${st.pop} ${home.rooms} mood ${st.mood})`,
+  );
+  // arrivals go to the best home with room, and a bad home is passed over once it is half full
+  a.poll = 0;
+  const far = st.list.find(
+    t => open(t) && S.hexDist(t, a) > 1 && !nb(t).some(n => n.b || n.river || n.flooded || ['sea', 'lake'].includes(n.terrain)),
+  );
+  for (const n of nb(far)) if (n.terrain === 'forest') n.terrain = 'meadow'; // nothing at its door, for or against
+  rich();
+  if (!far || !S.canPlace(st, 'habitat', far).ok) console.log('far', !!far, far && S.canPlace(st, 'habitat', far));
+  S.place(st, 'habitat', far);
+  const h2 = st.bld.find(x => x.tile === far);
+  a.poll = 0.5;
+  st.pop = 2;
+  home.res = 2;
+  h2.res = 0;
+  S.tick(st, 0.25);
+  check(S.homeFor(st) === h2, 'homes: the next to arrive goes to the good home, not the bad one');
+  h2.tile.poll = 0.5;
+  st.pop = 4;
+  home.res = 2;
+  h2.res = 2;
+  a.poll = 0.5;
+  S.tick(st, 0.25);
+  const pop0 = st.pop;
+  for (let k = 0; k < 400; k++) {
+    a.poll = h2.tile.poll = 0.5;
+    rich();
+    st.mood = 0.6;
+    S.tick(st, 0.25);
+  }
+  check(
+    S.homeFor(st) === null && Math.floor(st.pop) === Math.floor(pop0),
+    `homes: bad homes half full take nobody more (${st.pop} of ${st.house})`,
+  );
+  a.poll = h2.tile.poll = 0;
+  for (let k = 0; k < 400; k++) {
+    a.poll = h2.tile.poll = 0;
+    rich();
+    st.mood = 0.6;
+    S.tick(st, 0.25);
+  }
+  check(st.pop > pop0, `homes: cleaned up, people come again (${pop0} to ${st.pop})`);
+  // a tower with no power is a bad home, and keeps its rooms
+  S.upgrade(st, far);
+  rich();
+  S.upgrade(st, far);
+  for (let k = 0; k < 4; k++) S.tick(st, 0.25);
+  check(
+    h2.level === 3 && h2.status === 'unplugged' && h2.band === 'bad' && h2.rooms >= 20,
+    `homes: a dark tower is a bad home with all its rooms (${h2.band}, ${h2.rooms})`,
+  );
+  const pw = nb(far).find(open);
+  S.place(st, 'burner', pw);
+  st.pop = 12;
+  for (let k = 0; k < 12; k++) {
+    rich();
+    S.tick(st, 0.25);
+  }
+  check(h2.lit === true && h2.status === 'ok' && h2.band !== 'bad', `homes: with power beside it the tower is lit (${h2.band})`);
+  // the count of who lives where follows the colony's count
+  st.pop = 3;
+  S.lodge(st);
+  check(st.bld.filter(x => x.type === 'habitat').reduce((n, x) => n + x.res, 0) === 3, 'homes: who lives where adds up to the colony');
+  // an old save's fourth level is a tower
+  h2.level = 4;
+  const back = S.deserialize(S.serialize(st));
+  check(back.bld.find(x => x.type === 'habitat' && x.tile.i === far.i).level === 3, 'homes: a fourth level from an old save is a tower');
 }
 // A plantation grows into a grove in place; a foresters camp does not grow
 console.log(`${ran} decision options run, ${fails} failures`);
