@@ -590,6 +590,8 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
 #techBtn.coached{animation:coached 1.4s ease-in-out infinite}
 @keyframes coached{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 9px rgba(232,163,61,0)}}
+/* a project's goods, once paid, step back: only its knowledge is left to fill */
+.tc.paid,.tcost.paid{opacity:.45}#techBtn small{font-size:12px;color:var(--ink-dim);margin-left:2px}
 #coach::before{content:'';position:absolute;top:-9px;left:26px;border:8px solid transparent;border-top:0;border-bottom-color:var(--amber)}
 #coach{position:fixed;z-index:9;width:300px;background:#1b1712;padding:12px 14px;border:1px solid var(--amber);border-top:3px solid var(--amber);font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
 #coach b{font-size:18px;color:var(--amber-hi);font-weight:500}

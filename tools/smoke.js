@@ -16,10 +16,12 @@ const check = (ok, msg) => {
 const powerUp = st => {
   for (const id of ['rail', 'logistics', 'grid', 'steam', 'charcoal']) st.tech[id] = true;
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   const t = st.list.find(t => S.canPlace(st, 'burner', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && (n.b || n.rail)));
   const b = S.place(st, 'burner', t);
   S.setPriority(st, 'burner', 3);
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   st.pop = Math.max(st.pop, 40);
   return b;
 };
@@ -44,6 +46,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const st = S.create(5);
     S.settle(st);
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
     for (const t in S.TECH) st.tech[t] = true;
     st.pop = 30;
     st.warm = 30;
@@ -54,6 +57,7 @@ for (const id of Object.keys(S.EVENTS)) {
     };
     put('reactor');
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
     for (const ty of ['habitat', 'habitat', 'lab', 'mine', 'quarry', 'burner', 'camp', 'smelter', 'farm', 'farm']) put(ty);
     const herd = st.list.find(t => t.feat === 'herd');
     if (herd) S.place(st, 'pasture', herd);
@@ -71,6 +75,7 @@ for (const id of Object.keys(S.EVENTS)) {
     if (reach) reach.poll = 0.5;
     for (let k = 0; k < 20; k++) S.tick(st, 0.25);
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
     const t = E.setup ? E.setup(st) : null;
     if (E.setup && t === false) {
       check(false, `${id}: no place to happen on the test island`);
@@ -95,6 +100,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(3);
   S.settle(st);
   for (const k in st.res) st.res[k] = 500;
+  st.res.know = 0;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 40;
   let spot = null;
@@ -117,6 +123,7 @@ for (const id of Object.keys(S.EVENTS)) {
     powerUp(st);
     S.upgrade(st, h);
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
     S.upgrade(st, h);
     S.tick(st, 0.25);
     const l3 = S.effect(st, 'smelter', b, 1);
@@ -143,6 +150,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(2);
   S.settle(st);
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 60;
   const pad = st.list.find(t => S.canPlace(st, 'pad', t).ok);
@@ -172,8 +180,8 @@ for (const id of Object.keys(S.EVENTS)) {
     `ship: the hull takes steel once commissioned (${Math.round(st.ship.comp.hull.got.steel || 0)})`,
   );
   check(
-    st.res.steel >= S.TECH.grid.cost.steel + st.keep.steel - 1,
-    `ship: steel for the queued project is left alone (${Math.round(st.res.steel)} kept)`,
+    S.techPaid(st, 'grid') || st.tech.grid,
+    'ship: the queued project took its steel and is in hand, with no knowledge needed to begin',
   );
   st.res.timber = 290;
   const boatSea = st.list.find(t => t.flooded && !t.feat && !t.b),
@@ -198,6 +206,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(4);
   S.settle(st);
   for (const k in st.res) st.res[k] = 500;
+  st.res.know = 0;
   for (const t in S.TECH) st.tech[t] = true;
   st.pop = 60;
   st.noCommute = true; // levels are measured here, not housing
@@ -218,6 +227,7 @@ for (const id of Object.keys(S.EVENTS)) {
       );
       if (c) S.place(st, 'camp', c);
       for (const k in st.res) st.res[k] = 290;
+      st.res.know = 0;
     }
     const spots = st.list
       .filter(t => S.canPlace(st, ty, t).ok)
@@ -289,6 +299,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(3);
   S.settle(st);
   for (const k in st.res) st.res[k] = 900;
+  st.res.know = 0;
   for (const t in S.TECH) if (t !== 'grid') st.tech[t] = true;
   st.pop = 60;
   // a row of five that touches itself nowhere but end to end: tried from every tile until one is found
@@ -402,6 +413,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(9);
   S.settle(st);
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   st.tech.mining = true;
   st.tech.landcare = true;
   st.tech.replant = true;
@@ -434,6 +446,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.earthworks = true;
   st.tech.waterworks = true;
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   const elev0b = shore.elev;
   check(
     S.work(st, 'reclaim', shore) && !S.grownMarsh(shore) && /settling/.test(S.canPlace(st, 'habitat', shore).why),
@@ -449,12 +462,14 @@ for (const id of Object.keys(S.EVENTS)) {
     `reclaim: five minutes later it is open ground (${shore.terrain})`,
   );
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   const shal = st.list.find(t => t.terrain === 'sea' && S.canWork(st, 'marsh', t).ok);
   check(
     !!shal && S.work(st, 'marsh', shal) && shal.terrain === 'marsh' && !shal.flooded && S.groundLevel(shal) > st.sea,
     'marsh: planted in the shallows it pushes the shoreline out',
   );
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   st.tech.boats = true;
   const dk = S.nbrs(st, shal).find(n => n && S.canPlace(st, 'dock', n).ok);
   if (dk) {
@@ -469,11 +484,13 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(4);
   S.settle(st);
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   for (const id in S.TECH) st.tech[id] = true;
   st.pop = 80;
   st.house = 120;
   const base = S.warming(st).absorb;
-  for (const k in st.res) st.res[k] = 3000; // carbon capture is a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // carbon capture is a landmark
   const spot = st.list.find(t => S.canPlace(st, 'capture', t).ok && t.terrain === 'meadow' && !S.nbrs(st, t).some(n => n && n.b));
   for (let k = 0; k < 2; k++) {
     const far = st.list.find(
@@ -481,7 +498,8 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     S.place(st, 'burner', far);
   }
-  for (const k in st.res) st.res[k] = 3000; // carbon capture is a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // carbon capture is a landmark
   const c = S.place(st, 'capture', spot);
   S.setPriority(st, 'capture', 3);
   S.tick(st, 0.25);
@@ -526,6 +544,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const shore = st.list.find(t => S.canPlace(st, 'pump', t).ok && S.nbrs(st, t).some(S.isWater)),
     lvl = S.floodLevel(shore);
   for (const k in st.res) st.res[k] = 290;
+  st.res.know = 0;
   const p = S.place(st, 'pump', shore);
   S.setPriority(st, 'pump', 3);
   S.tick(st, 0.25);
@@ -601,6 +620,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 3000;
+    st.res.know = 0;
   };
   fill();
   for (const id in S.TECH) if (id !== 'grid' && id !== 'hydro') st.tech[id] = true;
@@ -613,7 +633,8 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const n of S.nbrs(st, shal)) if (n && n.terrain !== 'sea') n.flooded = true;
   S.tick(st, 0.25);
   check(tm.pcap === 1, `tidal: a third of that once the coast has moved away (${tm.pcap})`);
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const riv = st.list.filter(t => S.canPlace(st, 'dam', t).ok && S.upstream(st, t))[0],
     up = S.upstream(st, riv);
   fill();
@@ -633,7 +654,8 @@ for (const id of Object.keys(S.EVENTS)) {
   check(dam.pcap === 20, 'dams: a dry spell does not stop a dam');
   st.fx.drought = false;
   fill();
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const op = S.place(
     st,
     'oilplant',
@@ -645,7 +667,8 @@ for (const id of Object.keys(S.EVENTS)) {
   const seam = st.list.find(t => t.feat === 'uranium');
   check(!!seam && seam.ore === 300, 'uranium: there is a seam on every island');
   fill();
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const spot = st.list.find(t => S.canPlace(st, 'reactor', t).ok && !S.nbrs(st, t).some(n => n && n.b) && S.floodLevel(t) - st.sea > 2);
   const r = S.place(st, 'reactor', spot);
   S.setPriority(st, 'reactor', 3);
@@ -691,6 +714,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
   };
   fill();
   for (const id of [
@@ -986,6 +1010,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 3000;
+    st.res.know = 0;
   };
   fill();
   for (const id of ['construction', 'masonry']) st.tech[id] = true;
@@ -1047,6 +1072,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.house = 300;
   const fill = () => {
     for (const k in st.res) st.res[k] = 5000;
+    st.res.know = 0;
   };
   let n = 0,
     bad = '';
@@ -1108,6 +1134,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 3000;
+    st.res.know = 0;
   };
   fill();
   st.tech.carpentry = true;
@@ -1159,6 +1186,7 @@ for (const id of Object.keys(S.EVENTS)) {
     S.settle(s3);
     const fl = () => {
       for (const k in s3.res) s3.res[k] = 290;
+      s3.res.know = 0;
     };
     fl();
     s3.tech.carpentry = true;
@@ -1198,6 +1226,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
   };
   fill();
   for (const id in S.TECH) if (id !== 'grid') st.tech[id] = true;
@@ -1269,7 +1298,8 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   fill();
   st.res.helium = 200;
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const ft = st.list.find(t => S.canPlace(st, 'fusion', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
     f = S.place(st, 'fusion', ft);
   S.setPriority(st, 'fusion', 3);
@@ -1325,6 +1355,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
   };
   fill();
   st.tech.commons = true;
@@ -1413,6 +1444,7 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   st.tech.arcology = st.tech.construction = true;
   for (const k in st.res) st.res[k] = 5000;
+  st.res.know = 0;
   S.upgrade(st, pt);
   fill();
   st.res.fuel = 500;
@@ -1475,6 +1507,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const s2 = S.create(19);
     S.settle(s2);
     for (const k in s2.res) s2.res[k] = 290;
+    s2.res.know = 0;
     s2.tech.construction = true;
     s2.tech.steam = true;
     s2.pop = 30;
@@ -1488,6 +1521,7 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     const lab = S.place(s2, 'lab', lt);
     for (const k in s2.res) s2.res[k] = 290;
+    s2.res.know = 0;
     const eng = S.place(
       s2,
       'burner',
@@ -1496,8 +1530,10 @@ for (const id of Object.keys(S.EVENTS)) {
     S.setPriority(s2, 'lab', 3);
     S.setPriority(s2, 'burner', 3);
     for (const k in s2.res) s2.res[k] = 290;
+    s2.res.know = 0;
     S.upgrade(s2, lt);
     for (const k in s2.res) s2.res[k] = 290;
+    s2.res.know = 0;
     s2.res.timber = 500;
     S.upgrade(s2, lt);
     S.tick(s2, 0.25);
@@ -1513,6 +1549,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 3000;
+    st.res.know = 0;
   };
   fill();
   st.tech.masonry = true;
@@ -1550,6 +1587,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 3000;
+    st.res.know = 0;
   };
   fill();
   for (const id of ['mining', 'smelting', 'electronics', 'charcoal', 'steam']) st.tech[id] = true;
@@ -1606,6 +1644,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
+    st.res.know = 0;
   };
   fill();
   st.pop = 60;
@@ -1687,6 +1726,7 @@ for (const id of Object.keys(S.EVENTS)) {
   powerUp(st);
   st.pop = 80;
   for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  st.res.know = 0;
   st.tech.construction = true;
   const vals = [1, 2, 3].map(
       l =>
@@ -1710,9 +1750,11 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   check(lab.cap === 4, 'labs: a new lab asks for four');
   for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  st.res.know = 0;
   S.upgrade(st, lab.tile);
   check(lab.level === 2 && lab.cap === 8 && S.crewOf(st, lab) === 8, `labs: level 2 asks for eight (${lab.cap})`);
   for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  st.res.know = 0;
   S.upgrade(st, lab.tile);
   check(lab.level === 3 && lab.cap === 16, `labs: level 3 asks for sixteen (${lab.cap})`);
   check(/4, then 8, then 16/.test(S.DEFS.lab.blurb), 'words: the lab card states its crews');
@@ -1727,6 +1769,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 40;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   const k = S.place(
@@ -1772,6 +1815,7 @@ for (const id of Object.keys(S.EVENTS)) {
     st.pop = 60;
     const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 5000;
+      st.res.know = 0;
     };
     fill();
     for (const x of st.bld.filter(x => S.SOURCES.includes(x.type))) S.demolish(st, x); // only the engine placed below may power anything
@@ -1878,6 +1922,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 80;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   const oil = st.list.find(t => t.flooded && t.feat === 'oil');
@@ -1963,6 +2008,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.construction = true;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   for (const ty of ['wheel', 'tidal']) {
@@ -2058,6 +2104,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.noCommute = true;
   const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 5000;
+      st.res.know = 0;
     },
     d = S.hexDist;
   fill();
@@ -2300,6 +2347,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
     const fill = () => {
       for (const k of Object.keys(g.res)) g.res[k] = 3000;
+      g.res.know = 0;
     };
     fill();
     const rv = g.list.filter(t => t.river),
@@ -2344,6 +2392,7 @@ for (const id of Object.keys(S.EVENTS)) {
       S.settle(g3);
       for (const k of Object.keys(S.TECH)) g3.tech[k] = true;
       for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      g3.res.know = 0;
       check(
         g3.list.filter(t => t.river && !t.flooded && !t.b && !t.feat).every(t => S.canWork(g3, 'pond', t).ok),
         'pond in a river: any open stretch will do, whatever ground it crosses',
@@ -2359,6 +2408,7 @@ for (const id of Object.keys(S.EVENTS)) {
       );
       check(c3[1].down === at.i && below.river && below.from === at.i, 'pond in a river: the river runs into it and on out of it');
       for (const k of Object.keys(g3.res)) g3.res[k] = 3000;
+      g3.res.know = 0;
       const plan = S.fillPlan(g3, c3[1]);
       check(
         !plan.dry.includes(below),
@@ -2370,6 +2420,7 @@ for (const id of Object.keys(S.EVENTS)) {
     S.settle(g2);
     for (const k of Object.keys(S.TECH)) g2.tech[k] = true;
     for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+    g2.res.know = 0;
     const r2 = g2.list.filter(t => t.river),
       mouth = r2.find(t => t.down >= 0 && g2.list[t.down].terrain === 'sea'),
       p2 = S.fillPlan(g2, mouth);
@@ -2384,6 +2435,7 @@ for (const id of Object.keys(S.EVENTS)) {
       const before = g2.list.filter(t => t.river || t.terrain === 'lake').length;
       S.work(g2, 'channel', bank);
       for (const k of Object.keys(g2.res)) g2.res[k] = 3000;
+      g2.res.know = 0;
       const p3 = S.fillPlan(g2, bank);
       check(
         S.work(g2, 'unriver', bank) &&
@@ -2402,6 +2454,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
     const fill = () => {
       for (const k of Object.keys(g.res)) g.res[k] = 5000;
+      g.res.know = 0;
     };
     fill();
     const sea = g.list.filter(t => t.terrain === 'sea' && !t.feat),
@@ -2507,6 +2560,7 @@ for (const id of Object.keys(S.EVENTS)) {
     // bare grows nothing until it is watered or planted back, which scarred ground never is
     const g = S.create(5);
     for (const k of Object.keys(g.res)) g.res[k] = 3000;
+    g.res.know = 0;
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
     const free = t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.flooded,
       m = g.list.find(t => free(t) && S.canPlace(g, 'farm', t).ok),
@@ -2566,6 +2620,7 @@ for (const id of Object.keys(S.EVENTS)) {
     check(S.techState(g, 'singularity') === 'open', 'black hole: its project opens when every other is known');
     g.tech.singularity = true;
     for (const k of Object.keys(g.res)) g.res[k] = 5000;
+    g.res.know = 0;
     const spot = g.list.find(t => S.canPlace(g, 'hole', t).ok),
       h = spot && S.place(g, 'hole', spot);
     check(h && !g.list.some(t => S.canPlace(g, 'hole', t).ok), 'black hole: only one');
@@ -2587,6 +2642,7 @@ for (const id of Object.keys(S.EVENTS)) {
       const g = S.create(11, map);
       g.tech.mining = true;
       for (const k of Object.keys(g.res)) g.res[k] = 500;
+      g.res.know = 0;
       const home = g.list[g.home],
         hills = g.list.filter(t => t.terrain === 'hill' && !t.b && !t.flooded),
         plain = hills.find(t => !t.feat),
@@ -2733,6 +2789,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 80;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   const d = S.hexDist,
@@ -2820,6 +2877,7 @@ for (const id of Object.keys(S.EVENTS)) {
     st.pop = 80;
     const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 5000;
+      st.res.know = 0;
     };
     fill();
     const d = S.hexDist,
@@ -2952,6 +3010,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.noCommute = true;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 9000;
+    st.res.know = 0;
   };
   fill();
   // five wind turbines on platforms, all touching
@@ -3047,6 +3106,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.noCommute = true;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 9000;
+    st.res.know = 0;
   };
   fill();
   check(
@@ -3080,7 +3140,8 @@ for (const id of Object.keys(S.EVENTS)) {
     `families: a habitat, a pub and a station make a Village (${hb.combo})`,
   );
   // the deep drill: on any hill, never runs out, and takes a lot of power
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const hill = st.list.find(x => S.canPlace(st, 'drill', x).ok);
   hill.ore = 0;
   hill.feat = null;
@@ -3101,7 +3162,8 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.deepmine = true;
   const dr = S.place(st, 'drill', hill);
   fill();
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const srcs = S.nbrs(st, hill)
     .filter(x => (x && S.canPlace(st, 'reactor', x).ok) || (x && S.canPlace(st, 'oilplant', x).ok))
     .slice(0, 2);
@@ -3163,13 +3225,15 @@ for (const id of Object.keys(S.EVENTS)) {
   st.noCommute = true;
   const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 9000;
+      st.res.know = 0;
     },
     d = S.hexDist;
   fill();
   const open = x => x && !x.b && !x.flooded && !x.river && (x.terrain === 'meadow' || x.terrain === 'barren');
   const spot = st.list.find(x => S.canPlace(st, 'smelter', x).ok && S.nbrs(st, x).filter(open).length >= 3),
     full = S.plumeOf(st, 'smelter', spot, 1).find(o => o.t === spot).c;
-  for (const k in st.res) st.res[k] = 3000; // enough for a landmark
+  for (const k in st.res) st.res[k] = 3000;
+  st.res.know = 0; // enough for a landmark
   const tw = S.place(st, 'treat', S.nbrs(st, spot).find(open));
   tw.out = 1;
   const cut = S.plumeOf(st, 'smelter', spot, 1).find(o => o.t === spot).c;
@@ -3281,6 +3345,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st2);
   st2.tech.reefs = true;
   for (const k of Object.keys(st2.res)) st2.res[k] = 9000;
+  st2.res.know = 0;
   const rt = st2.list.find(x => S.canWork(st2, 'reef', x).ok),
     wild = st2.list.find(x => x.feat === 'shoal' && !x.reef);
   S.work(st2, 'reef', rt);
@@ -3340,6 +3405,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 40;
   st.noCommute = true;
   for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  st.res.know = 0;
   const by = st.list.find(x => S.canPlace(st, 'smelter', x).ok && S.freshTiles(st, x).length),
     dry = st.list.find(x => S.canPlace(st, 'smelter', x).ok && !S.nbrs(st, x).some(n => n && (n.river || n.terrain === 'lake')));
   const e1 = S.effect(st, 'smelter', by, 1),
@@ -3394,6 +3460,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.noCommute = true;
   const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 5000;
+      st.res.know = 0;
     },
     d = S.hexDist;
   fill();
@@ -3514,6 +3581,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   for (const k of Object.keys(S.TECH)) st.tech[k] = true;
   for (const k of Object.keys(st.res)) st.res[k] = 5000;
+  st.res.know = 0;
   const flat = st.list.find(
       t => t.terrain === 'meadow' && !t.b && !t.river && !t.feat && !t.herd && t.elev >= 3 && S.canWork(st, 'level', t).ok,
     ),
@@ -3558,6 +3626,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(g);
   for (const k of Object.keys(S.TECH)) g.tech[k] = true;
   for (const k of Object.keys(g.res)) g.res[k] = 5000;
+  g.res.know = 0;
   const mid = g.list.find(t => t.river && !t.b && t.down >= 0 && g.list[t.down].river && g.list.some(u => u.river && u.down === t.i)),
     up = g.list.find(u => u.river && u.down === mid.i);
   S.work(g, 'pond', mid);
@@ -3571,6 +3640,7 @@ for (const id of Object.keys(S.EVENTS)) {
   for (const k of Object.keys(S.TECH)) st.tech[k] = true;
   const rich = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
     st.pop = 60;
   };
   rich();
@@ -3642,6 +3712,7 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const k of Object.keys(S.TECH)) g.tech[k] = true;
     const fat = () => {
       for (const k of Object.keys(g.res)) g.res[k] = 5000;
+      g.res.know = 0;
       g.pop = 60;
     };
     const run = n => {
@@ -3696,6 +3767,75 @@ for (const id of Object.keys(S.EVENTS)) {
     'research: Sea gardens brings kelp and reefs, after Seafaring and Land care',
   );
 }
+// research: a project is a bucket the labs fill; the stash is small; prices climb by era
+{
+  const st = S.create(4);
+  S.settle(st);
+  const rich = () => {
+    for (const k of Object.keys(st.res)) if (k !== 'know') st.res[k] = 5000;
+    st.pop = 60;
+  };
+  rich();
+  const E = S.ERA_KNOW;
+  check(
+    E.every((v, i) => !i || (v / E[i - 1] >= 2 && v / E[i - 1] <= 3)) &&
+      Object.values(S.TECH).every(x => x.time === undefined && x.cost.know === (x.know || E[x.era])),
+    `research: each era asks two to three times the last of the labs, and no project has a clock (${E.join()})`,
+  );
+  const open = () => Object.keys(S.TECH).filter(k => S.techState(st, k) === 'open'),
+    cap = S.knowCap(st);
+  check(
+    cap === Math.max(...open().map(k => S.TECH[k].cost.know)) && S.capOf(st, 'know') === cap,
+    `research: the stash holds as much as the dearest project that could start (${cap})`,
+  );
+  // what the labs make with nothing in hand fills the stash and goes no further
+  st.res.know = 0;
+  for (let i = 0; i < 50; i++) S.gain(st, 'know', 3);
+  S.tick(st, 0.25);
+  check(
+    Math.abs(st.res.know - cap) < 1e-6 && st.full.know,
+    `research: with nothing in hand the labs put by ${cap} and stop (${st.res.know.toFixed(1)})`,
+  );
+  // taking a project up costs its goods and none of its knowledge; the stash runs into it
+  const [a, b] = open().sort((x, y) => S.TECH[y].cost.know - S.TECH[x].cost.know);
+  st.res.know = 5;
+  const t0 = st.res.timber;
+  check(!S.whyNotResearch(st, a) && S.startResearch(st, a) && S.techPaid(st, a), 'research: a project starts on its goods alone');
+  S.tick(st, 0.25);
+  check(S.poured(st, a) >= 5 && st.res.know < 1, `research: what was put by runs into the project in hand (${S.poured(st, a).toFixed(1)})`);
+  const paidA = t0 - st.res.timber,
+    heldA = S.poured(st, a);
+  // turning to another: the first keeps what it holds and waits at the head of the queue
+  rich();
+  check(
+    S.takeUp(st, b) && st.research.id === b && st.queue[0] === a && S.poured(st, a) === heldA,
+    'research: turning to another project keeps the first as it was, next in line',
+  );
+  const t1 = st.res.timber;
+  S.takeUp(st, a);
+  check(
+    st.research.id === a && st.res.timber === t1 && (S.TECH[a].cost.timber ? paidA > 0 : true),
+    'research: coming back to a project does not pay for it twice',
+  );
+  for (let i = 0; i < 4000 && !st.tech[a]; i++) (rich(), S.gain(st, 'know', 2), S.tick(st, 0.5)); // the labs' work, a little at a time
+  check(
+    st.tech[a] && !S.poured(st, a) && st.research && st.research.id === b,
+    'research: a full project is known, and the labs go back to the one that was put down',
+  );
+  // a gift goes into the project in hand, and the card says what it gives
+  const held = S.knowHeld(st);
+  st.dilemma = { id: 'scholars', ti: -1, expires: st.t + 60 };
+  const fx = S.optEffects(st, 0);
+  S.resolveDilemma(st, 0);
+  check(
+    fx[0] && fx[0].n === Math.round(S.knowHeld(st) - held) && fx[0].n > 0,
+    'research: a gift of knowledge is kept whole, in the project in hand or put by',
+  );
+  // everything known: nothing holds the stash back
+  for (const k of Object.keys(S.TECH)) st.tech[k] = true;
+  st.research = null;
+  check(S.knowCap(st) === Infinity, 'research: with everything known the stash has no limit');
+}
 // the tray: six tabs, each a few named rows
 {
   const fs = require('fs'),
@@ -3740,6 +3880,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(!S.tradeable(st).includes('know') && S.tradeable(st).includes('elec'), 'worth: knowledge is worth points and cannot be traded');
   st.dilemma = { id: 'traders', expires: st.t + 75, secs: 75, ti: -1 };
   for (const k of Object.keys(st.res)) st.res[k] = 200;
+  st.res.know = 0;
   st.res.know = 200;
   st.res.elec = 0;
   st.total = {};
@@ -3867,7 +4008,10 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.logistics = true;
   st.tech.construction = true;
   const c0 = S.capOf(st, 'timber');
-  check(c0 === 150 && S.capOf(st, 'know') === Infinity, `storage: with nothing built a stock holds 150 (${c0})`);
+  check(
+    c0 === 150 && S.capOf(st, 'know') === S.knowCap(st) && isFinite(S.knowCap(st)),
+    `storage: with nothing built a stock holds 150 (${c0})`,
+  );
   st.res.timber = 150;
   const spot = st.list.find(t => S.canPlace(st, 'storehouse', t).ok);
   const sh = S.place(st, 'storehouse', spot);
@@ -3901,6 +4045,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 60;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   const d = S.hexDist,
@@ -3968,6 +4113,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 200;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    st.res.know = 0;
   };
   fill();
   check(
@@ -4128,6 +4274,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 60;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 250;
+    st.res.know = 0;
   };
   fill();
   const lone = st.list.find(t => S.canPlace(st, 'kiln', t).ok && !S.nbrs(st, t).some(n => n && (n.b || n.terrain === 'forest'))),
@@ -4189,6 +4336,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.pop = 60;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 250;
+    st.res.know = 0;
   };
   fill();
   const spot = st.list.find(t => S.canPlace(st, 'smelter', t).ok && !S.nbrs(st, t).some(n => n && n.b)),
@@ -4229,6 +4377,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.settle(st);
   st.pop = 20;
   for (const k of Object.keys(st.res)) st.res[k] = 60;
+  st.res.know = 0;
   let shown = 0;
   for (const [id, E] of Object.entries(S.EVENTS)) {
     if (!E.decision || E.trade) continue;
@@ -4253,11 +4402,11 @@ for (const id of Object.keys(S.EVENTS)) {
   st.dilemma = { id: 'scholars', ti: -1, expires: st.t + 60 };
   const before = S.serialize(st),
     fx = S.optEffects(st, 0),
-    k0 = st.res.know;
+    k0 = S.knowHeld(st);
   check(S.serialize(st) === before, 'cards: working out an option leaves the colony as it was');
   S.resolveDilemma(st, 0);
   check(
-    fx.length === 1 && fx[0].k === 'res' && fx[0].r === 'know' && fx[0].n === Math.round(st.res.know - k0),
+    fx.length === 1 && fx[0].k === 'res' && fx[0].r === 'know' && fx[0].n === Math.round(S.knowHeld(st) - k0),
     `cards: the scholars' gift is shown as what it gives (${fx[0] && fx[0].n})`,
   );
   st.dilemma = { id: 'scholars', ti: -1, expires: st.t + 60 };

@@ -5508,8 +5508,13 @@
     const rs = st.research,
       canTech = S.canResearchAny(st);
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
-    $('sKnow').innerHTML = `${Math.floor(st.res.know)} ${trend(net('know'))}`;
-    $('techBar').style.width = rs ? `${(1 - rs.left / TECH[rs.id].time) * 100}%` : '0';
+    // in hand: how full the project is. Nothing in hand: what the labs have put by, of what the stash can hold.
+    const stash = Math.floor(st.res.know),
+      hold = S.knowCap(st);
+    $('sKnow').innerHTML = rs
+      ? `${techFill(rs.id)} ${trend(net('know'))}`
+      : `${stash}${isFinite(hold) ? `<small>/${hold} put by</small>` : ''}${st.bld.some(b => b.type === 'lab') && stash >= hold ? ' <small class="bad">full</small>' : ''}`;
+    $('techBar').style.width = rs ? `${Math.min(100, (S.poured(st, rs.id) / TECH[rs.id].cost.know) * 100)}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
     coach(started && canTech && !rs && !st.over);
     $('clock').textContent = fmtT(st.t);
@@ -7107,7 +7112,9 @@
       case 'waiting':
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
-        return `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
+        return d.out === 'know'
+          ? 'Nothing is being researched, and the labs have put by all they can. Pick a project (R).'
+          : `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
       case 'idle':
         return 'Standing empty. There is no one to work it.';
       case 'nofuel':
@@ -7823,17 +7830,20 @@
     if (s === 'active') return 'active';
     if (st.queue.includes(k)) return 'queued';
     if (s === 'locked') return 'locked';
-    return S.missing(st, TECH[k].cost) ? 'short' : 'can';
+    return S.whyNotResearch(st, k) ? 'short' : 'can';
   }
+  // how full a project is, as words: the knowledge poured into it of what it asks
+  const techFill = k => `${Math.floor(S.poured(st, k))}/${TECH[k].cost.know}`;
   const techUnlocks = k =>
     Object.keys(DEFS)
       .filter(d => DEFS[d].tech === k)
       .concat(Object.keys(LW).filter(d => LW[d].tech === k));
   const techChips = k =>
     Object.entries(TECH[k].cost)
-      .map(
-        ([r, q]) =>
-          `<span class="tc${techKind(k) !== 'known' && st.res[r] < q ? ' short' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}">${rico(r)}${q}</span>`,
+      .map(([r, q]) =>
+        r === 'know'
+          ? `<span class="tc" style="--c:${RCOL[r]}" title="Knowledge: the labs fill it while the project is in hand">${rico(r)}${S.poured(st, k) >= 1 && !st.tech[k] ? techFill(k) : q}</span>`
+          : `<span class="tc${techKind(k) !== 'known' && !S.techPaid(st, k) && st.res[r] < q ? ' short' : ''}${S.techPaid(st, k) ? ' paid' : ''}" style="--c:${RCOL[r]}" title="${RES[r].name}${S.techPaid(st, k) ? ': paid' : ''}">${rico(r)}${q}</span>`,
       )
       .join('');
   // The tree is built once for a window size. After that only what has changed is touched: a card's state, its costs, a line's colour.
@@ -7908,17 +7918,23 @@
         if (p.getAttribute('class') !== cls) p.setAttribute('class', cls);
       }
     }
-    if (rs && techEls.node[rs.id]) techEls.node[rs.id].bar.style.width = `${(1 - rs.left / TECH[rs.id].time) * 100}%`;
+    // every project shows how full it is, in hand or put down
+    for (const k in techEls.node) {
+      const w = st.tech[k] ? '' : `${Math.min(100, (S.poured(st, k) / TECH[k].cost.know) * 100)}%`;
+      if (techEls.node[k].bar.style.width !== w) techEls.node[k].bar.style.width = w;
+    }
     const blk = !st.research ? S.queueBlock(st) : null,
       wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     const status =
-      `<span class="tc" style="--c:${RCOL.know}">${Math.floor(st.res.know)}</span> knowledge <span class="faint">(${(st.rates.know.made - st.rates.know.used >= 0 ? '+' : '') + Math.round(st.rates.know.made * 60)} a minute)</span> · ` +
+      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? ` <span class="faint">(${Math.floor(st.res.know)} put by)</span>` : ''} · ` +
       (rs
-        ? `Working on <b>${TECH[rs.id].name}</b>, ${fmtT(rs.left)} left`
+        ? `Working on <b>${TECH[rs.id].name}</b>, ${techFill(rs.id)}`
         : wait
           ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>`
-          : 'The lab is free') +
+          : isFinite(S.knowCap(st))
+            ? `Nothing in hand: the labs can put by ${S.knowCap(st)} and no more`
+            : 'Everything is known: the labs put it all by') +
       (st.queue.filter(k => !blk || k !== blk.id).length
         ? ` · then ${st.queue
             .filter(k => !blk || k !== blk.id)
@@ -8034,11 +8050,13 @@
       un = techUnlocks(k),
       path = S.techPath(st, k).filter(x => x !== k);
     // Three things, in three columns, each said once: what it is, what you get, and what it costs with the one thing to do.
-    const lack = Object.entries(t.cost).filter(([r, q]) => st.res[r] < q),
+    const paid = S.techPaid(st, k),
+      lack = paid ? [] : Object.entries(S.techGoods(k)).filter(([r, q]) => st.res[r] < q),
       costs = Object.entries(t.cost)
-        .map(
-          ([r, q]) =>
-            `<span class="tcost${kind !== 'known' && st.res[r] < q ? ' short' : ''}" title="${RES[r].name}${kind === 'known' ? '' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
+        .map(([r, q]) =>
+          r === 'know'
+            ? `<span class="tcost" title="Knowledge: the labs fill it while the project is in hand. ${kind === 'known' ? '' : `It holds ${Math.floor(S.poured(st, k))}.`}">${rico(r)}${kind === 'known' ? q : techFill(k)}</span>`
+            : `<span class="tcost${kind !== 'known' && !paid && st.res[r] < q ? ' short' : ''}${paid ? ' paid' : ''}" title="${RES[r].name}${kind === 'known' ? '' : paid ? ': paid' : `: you have ${Math.floor(st.res[r])}`}">${rico(r)}${q}</span>`,
         )
         .join(''),
       unmet = t.all
@@ -8049,11 +8067,19 @@
       kind === 'known'
         ? ['good', 'Known', '']
         : kind === 'active'
-          ? ['amber', `In progress · ${fmtT(st.research.left)} left`, '']
+          ? ['amber', `In hand · ${techFill(k)} knowledge`, 'Everything the labs make goes into it.']
           : kind === 'queued'
             ? ['amber', `Queued, number ${st.queue.indexOf(k) + 1}`, 'Click to take it off the queue, with anything waiting on it.']
             : kind === 'can'
-              ? ['good', st.research ? 'Ready · click to queue it next' : 'Ready · click to begin', '']
+              ? [
+                  'good',
+                  st.research ? 'Ready · click to turn to it now' : 'Ready · click to begin',
+                  st.research
+                    ? `${TECH[st.research.id].name} keeps what it holds, and the labs come back to it after.`
+                    : paid
+                      ? 'It keeps what it holds.'
+                      : '',
+                ]
               : kind === 'short'
                 ? [
                     'bad',
@@ -8094,7 +8120,7 @@
     el.innerHTML =
       `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3 title="${t.blurb}">${t.name}</h3><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>` +
       `<div class="td2"><span class="caps">${head}</span><div class="gets${un.length + parts.length + (t.gives || []).length > 3 ? ' tight' : ''}">${rows}</div>${now ? `<small class="tnow">${now}</small>` : ''}</div>` +
-      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}<span class="ttime" title="How long the lab takes">${t.time}s</span></div>${
+      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}</div>${
         next.length ? `<small>Leads to ${next.map(x => TECH[x].name).join(', ')}</small>` : ''
       }</div>`;
   }
@@ -8119,7 +8145,8 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
-      if (S.queueResearch(st, b.dataset.k)) {
+      // a project that could start now is taken up at once; anything else is queued, with what it stands on
+      if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
         drainEvents();
         renderTech();

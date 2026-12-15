@@ -87,6 +87,7 @@ export default async function (p, expect) {
     const T = window.__tidefall,
       { st, S } = T;
     for (const k of Object.keys(st.res)) st.res[k] = 3000;
+    st.res.know = 0; // room for the lab's work: a lab with nowhere to put it stands idle for that reason first
     const spot = st.list.find(t => S.canPlace(st, 'lab', t).ok && !S.nbrs(st, t).some(n => n && n.b));
     S.place(st, 'lab', spot);
     T.select(spot);
