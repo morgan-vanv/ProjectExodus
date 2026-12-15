@@ -46,4 +46,45 @@ export default async function (p, expect) {
   await p.click('#warmBtn');
   await p.waitForTimeout(200);
   expect(!(await dot()), 'opening it clears the dot');
+  // the Research button says where research stands: nothing chosen, waiting on goods, in hand
+  const btn = () =>
+    p.evaluate(() => ({
+      cls: document.getElementById('techBtn').className,
+      text: document.getElementById('techBtn').innerText.replace(/\s+/g, ' '),
+    }));
+  await p.evaluate(() => {
+    const { st } = window.__tidefall;
+    st.research = null;
+    st.queue = [];
+    st.res.know = 12;
+  });
+  await p.waitForTimeout(900);
+  const idle = await btn();
+  expect(
+    /\bping\b/.test(idle.cls) && /Choose a project/.test(idle.text) && /12\/\d+ put by/.test(idle.text),
+    'with nothing chosen it says so, shows what is put by, and breathes: ' + JSON.stringify(idle),
+  );
+  await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    st.res.timber = 5;
+    st.res.stone = 0;
+    S.queueResearch(st, 'mining');
+  });
+  await p.waitForTimeout(900);
+  const wait = await btn();
+  expect(
+    !/\bping\b/.test(wait.cls) && /Next: Mining/i.test(wait.text) && /Needs\s*\d+/.test(wait.text),
+    'with a project queued and unpaid it names the project and what it still needs: ' + JSON.stringify(wait),
+  );
+  await p.evaluate(() => {
+    const { st } = window.__tidefall;
+    st.res.timber = 300;
+    st.res.stone = 300;
+  });
+  await p.waitForTimeout(1200);
+  const hand = await btn();
+  expect(
+    !/\bping\b/.test(hand.cls) && /Mining \d+\/\d+/i.test(hand.text),
+    'in hand it names the project and how full it is: ' + JSON.stringify(hand),
+  );
 }

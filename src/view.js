@@ -5507,15 +5507,41 @@
         : 'Power reaches only the sites right beside its source. Research Power grid to share it island-wide.');
     const rs = st.research,
       canTech = S.canResearchAny(st);
-    $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
-    // in hand: how full the project is. Nothing in hand: what the labs have put by, of what the stash can hold.
-    const stash = Math.floor(st.res.know),
-      hold = S.knowCap(st);
-    $('sKnow').innerHTML = rs
-      ? `${techFill(rs.id)} ${trend(net('know'))}`
-      : `${stash}${isFinite(hold) ? `<small>/${hold} put by</small>` : ''}${st.bld.some(b => b.type === 'lab') && stash >= hold ? ' <small class="bad">full</small>' : ''}`;
-    $('techBar').style.width = rs ? `${Math.min(100, (S.poured(st, rs.id) / TECH[rs.id].cost.know) * 100)}%` : '0';
-    $('techBtn').classList.toggle('ping', canTech);
+    {
+      // The Research button always says where research stands and what to do about it. In hand: the project and how full it
+      // is, and what comes after. Waiting: the project that is next and the goods it still needs before it can begin.
+      // Nothing chosen: it says so, and breathes gently until something is.
+      const stash = Math.floor(st.res.know),
+        hold = S.knowCap(st),
+        labs = st.bld.some(b => b.type === 'lab'),
+        blk = rs ? null : S.queueBlock(st),
+        next = st.queue.find(k => !blk || k !== blk.id),
+        putBy = `${stash}${isFinite(hold) ? `/${hold}` : ''} put by${labs && stash >= hold ? ' · <span class="bad">labs idle: the stash is full</span>' : ''}`,
+        idle = !rs && !blk && (labs || canTech || stash >= 1);
+      const cap = rs ? TECH[rs.id].name : blk ? `Next: ${TECH[blk.id].name}` : 'Research',
+        val = rs
+          ? `${techFill(rs.id)} ${trend(net('know'))}`
+          : blk
+            ? `<span class="tneed">Needs ${blk.short.map(r => `<span class="bad">${rico(r)}${Math.ceil(TECH[blk.id].cost[r] - st.res[r])}</span>`).join(' ')}</span>`
+            : idle
+              ? '<span class="tword">Choose a project</span>'
+              : '<span class="tword">No lab yet</span>',
+        note = rs
+          ? next
+            ? `then ${TECH[next].name}${st.queue.length > 1 ? ` and ${st.queue.length - 1} more` : ''}`
+            : 'nothing queued after it'
+          : blk
+            ? `${blk.dry.length ? `you make no ${blk.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet · ` : ''}${putBy}`
+            : labs || stash >= 1
+              ? putBy
+              : '';
+      if ($('techCap').textContent !== cap) $('techCap').textContent = cap;
+      if ($('sKnow').innerHTML !== val) $('sKnow').innerHTML = val;
+      if ($('techNote').innerHTML !== note) $('techNote').innerHTML = note;
+      $('techBar').style.width = rs ? `${Math.min(100, (S.poured(st, rs.id) / TECH[rs.id].cost.know) * 100)}%` : '0';
+      $('techBtn').classList.toggle('ping', idle);
+      $('techBtn').classList.toggle('wait', !!blk);
+    }
     coach(started && canTech && !rs && !st.over);
     $('clock').textContent = fmtT(st.t);
     $('tideMini').textContent =
