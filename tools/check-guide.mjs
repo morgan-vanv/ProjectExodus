@@ -27,14 +27,28 @@ export default async function (p, expect) {
       !(await p.evaluate(() => !!document.getElementById('helpVeil'))),
     'one window, called How to play',
   );
-  const start = await body();
+  const start = await body(),
+    words = start.split(' ').length;
   expect(
-    /thins to \d+%/.test(start) && /unless a pasture stands beside it/.test(start) && !/last for ever\. Taking/.test(start),
-    'Start here says what lasts as the rules now have it',
+    (await p.evaluate(() => [...document.querySelectorAll('#guideBody .gstart h3')].map(x => x.textContent).join())) ===
+      'Placement matters,The world answers,Shape it, or leave' && words < 190,
+    `Start here is one sentence and three steps, and short (${words} words)`,
   );
+  expect(
+    start.includes(`+${S.river + S.near}%`) && !(await p.evaluate(() => !!document.querySelector('#guideBody details'))),
+    "its picture carries the rules' own figure, and nothing is folded away",
+  );
+  await p.click('#guideBody .gstart [data-tab="place"]');
+  await p.waitForTimeout(150);
+  expect(/Placement\*/.test(await tabs()), 'its first step leads to Placement');
+  await p.click('#guideBody .gtab[data-tab="start"]');
   await p.click('#guideBody .gtab[data-tab="place"]');
   await p.waitForTimeout(150);
   const place = await body();
+  expect(
+    /thins to \d+%/.test(place) && /unless a pasture stands beside it/.test(place) && /Power is local/.test(place),
+    'Placement keeps what a site needs and what lasts, as the rules now have them',
+  );
   expect(
     (await p.evaluate(() => document.querySelectorAll('#guideBody .ghow section svg').length)) === 5 &&
       (await p.evaluate(() => document.querySelectorAll('#guideBody .gfams section').length)) === S.fams,

@@ -8202,7 +8202,7 @@
           `<polygon points="${pts(cx, cy, 0.96)}" fill="${col}" />` +
           (ring ? `<polygon points="${pts(cx, cy, 0.8)}" fill="none" stroke="${ring}" stroke-width="3" />` : '') +
           (ty
-            ? `<path d="${ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
+            ? `<path d="${ICON[ty] || EXTRA_ICON[ty]}" transform="translate(${cx - 10},${cy - 10}) scale(.83)" fill="none" stroke="#1a1006" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`
             : '')
         );
       })
@@ -8219,60 +8219,71 @@
     const pic = k => `<i class="hi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || EXTRA_ICON[k] || ''}"/></svg></i>`;
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
-    const card = (k, title, lead, more) =>
-      `<section>${pic(k)}<h3>${title}</h3><p>${lead}</p><details><summary>More</summary><p>${more}</p></details></section>`;
     const floor = Math.round(S.THIN.floor * 100);
     let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('pairs', 'What goes with what')}</div>`;
     if (guideTab === 'start') {
+      // The whole game in one sentence and three steps: you build, the world answers, you answer back. One picture, one
+      // claim and a few facts each; the detail is where the player will use it, and each step says where.
+      const G = '#8fb04a',
+        W = '#4f9fb5',
+        M = '#b89858',
+        H = '#d98a4a',
+        V = '#9a8fd0',
+        fact = (k, text) => `<li>${pic(k)}<span>${text}</span></li>`,
+        step = (n, fig, title, claim, facts, foot) =>
+          `<section><span class="gn">${n}</span>${fig}<h3>${title}</h3><p>${claim}</p><ul>${facts.join('')}</ul><div class="gfoot">${foot}</div></section>`;
       h +=
-        '<div class="helpgrid">' +
-        card(
-          'cursor',
-          'Read the island',
-          'Pick a building. Every tile shows what it would make there. The best glow.',
-          'Point at a tile for why. Click a site you already have with the same tool to upgrade it. Click any site to see its number; point at the number for how it adds up.',
+        '<p class="glede">Build well, and the island changes. Then shape it to last, or leave it.</p><div class="gstart">' +
+        step(
+          1,
+          `<div class="gfig">${hexFig(
+            [
+              [-1, 0, 'farm', G],
+              [0, 0, 'pasture', G],
+              [1, -1, 'waves', W],
+            ],
+            150,
+            90,
+          )}<b class="good">+${S.WATERED.river + S.NEAR}%</b></div>`,
+          'Placement matters',
+          'A building alone is weak. What stands beside it decides what it makes.',
+          [
+            fact('cursor', 'Pick a building: every tile shows what it would make there, and the best glow.'),
+            fact('hexes', 'Neighbours, a storehouse and a cluster multiply each other.'),
+            fact('people', 'A site wants its crew housed within reach, and power from a source beside it.'),
+          ],
+          '<button class="link" data-tab="place">See Placement</button>',
         ) +
-        card(
-          'hexes',
-          'Where you build is the game',
-          'A site alone is weak. What stands beside it, a storehouse and a cluster multiply each other.',
-          'The Placement tab shows how, and the last tab lists what goes with what.',
+        step(
+          2,
+          `<div class="gfig">${hexFig(
+            [
+              [-1, 0, 'smelter', M],
+              [0, 0, 'sun', H],
+              [1, -1, 'waves', W],
+            ],
+            150,
+            90,
+          )}</div>`,
+          'The world answers',
+          'Everything you build pushes back on the island.',
+          [
+            fact('treat', 'Industry pollutes the ground around it, and it stays.'),
+            fact('sun', 'People and industry warm the world. Forest cools it.'),
+            fact('waves', 'Warm enough, and the sea starts to rise.'),
+          ],
+          'Watch the Warming and The sea buttons, top left.',
         ) +
-        card(
-          'people',
-          'Crews live near work',
-          `A site whose crew has homes within reach makes up to +${S.WALK.bonus}%. Nothing is lost if they live further off.`,
-          'Reach is one tile, then more with Commons and Guilds. A station at each end of a line of track joins homes to sites far away. A crew gains experience the longer its site keeps working, and makes more. Colony (C) sets who gets crew first.',
-        ) +
-        card(
-          'burner',
-          'Power is local',
-          'It reaches only the sites beside its source. A substation carries it further.',
-          'A site with no power works as level 1. A red ϟ over a site says it is short.',
-        ) +
-        card(
-          'camp',
-          'What lasts and what runs out',
-          `A camp never runs out, but forest worked without rest thins to ${floor}%, and gives ${floor}% of its timber. A farm wears out its soil unless a pasture stands beside it.`,
-          'An ore vein lasts for ever. Coal, oil, uranium and helium run out. Felling a forest or hunting a shoal by hand gives a lot once, and it is gone for a long time. Research (R) finds what is under the hills, the peaks and the sea.',
-        ) +
-        card(
-          'sun',
-          'You warm the world',
-          `People, industry and what you use up warm it. Forest cools it. Past ${S.TIP1} it starts to warm itself; past ${S.TIP2} there is no return.`,
-          'Warming brings dry spells, then a rising sea. Sea walls, raised ground and marsh hold it back for a while. The Warming and The sea buttons show where things stand, and wear a dot when something has changed.',
-        ) +
-        card(
-          'treat',
-          'Industry pollutes the ground',
-          'Out to a fixed distance, and it stays. Crews, homes, herds and crops on it all suffer.',
-          'Forest and marsh beside it soak it up. Water carries it to the sea, and in time to the whole ocean. A meadow polluted for long withers to bare ground. Scarred ground never fully heals.',
-        ) +
-        card(
-          'pad',
-          'The ship is the way out',
-          'Build it on high ground, choose who boards, and launch. That ends the game.',
-          'It flies on propellant made from fuel and helium, and nothing else. The ship panel on the left always says what the next step is.',
+        step(
+          3,
+          `<div class="gfig">${hexFig([[0, 0, 'levee', G]], 60, 60)}<span class="gor">or</span>${hexFig([[0, 0, 'pad', V]], 60, 60)}</div>`,
+          'Shape it, or leave',
+          'Two ways to answer back, and you can work on both.',
+          [
+            fact('fill', 'Raise ground, wall the shore, plant forest and marsh, clean what you polluted.'),
+            fact('pad', 'Build the ship, choose who boards, and launch. That ends the game.'),
+          ],
+          'The ship panel, on the left, names the next step.',
         ) +
         '</div>';
     } else if (guideTab === 'place') {
@@ -8338,6 +8349,7 @@
         )}<h3>5. Three make a cluster</h3><p>${S.CLUSTER_AT[0]} touching sites of one family make ×${S.CLUSTER_X[0]}. ${S.CLUSTER_AT[1]} make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own, listed below.</p></section>` +
         '</div>' +
         `<div class="gsum"><span class="caps">Put together: a farm</span><div class="eq"><span class="fq p">${alone}<small>alone</small></span><span class="fq n">×${beside}<small>a river and a pasture</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(alone * beside * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built. A crew that lives within reach adds up to +${S.WALK.bonus}% more.</p></div>` +
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> makes up to +${S.WALK.bonus}%; nothing is lost if it lives further off. Reach is one tile, then more with Commons and Guilds, and a station at each end of a line of track joins homes to sites far away.</li><li><b>Power is local.</b> It reaches only the sites beside its source, and a substation carries it further. A site with no power works as level 1.</li><li><b>What lasts.</b> A camp never runs out, but forest worked without rest thins to ${floor}% and gives ${floor}% of its timber. A farm wears out its soil unless a pasture stands beside it. An ore vein lasts for ever; coal, oil, uranium and helium run out.</li></ul>` +
         '<div class="caps" style="margin-top:16px">The clusters, by family</div><div class="gfams">';
       for (const [k, Fm] of Object.entries(S.FAMILIES)) {
         const have = st ? st.clusters.filter(c => c.fam === k) : [],

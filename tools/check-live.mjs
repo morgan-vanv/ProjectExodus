@@ -6,8 +6,8 @@ export default async function (p, expect) {
   await p.click('#howBtn');
   await p.waitForTimeout(200);
   expect(
-    (await p.evaluate(() => document.querySelectorAll('#guideVeil.show .helpgrid section svg path[d^="M"]').length)) === 8,
-    'help is eight cards, each with a picture',
+    (await p.evaluate(() => document.querySelectorAll('#guideVeil.show .gstart section .hexfig').length)) >= 3,
+    'help opens on three steps, each with a picture',
   );
   await p.click('#guideClose');
   await p.click('#beginBtn');
