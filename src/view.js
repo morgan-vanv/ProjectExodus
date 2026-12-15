@@ -7723,7 +7723,8 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('insp').hidden)
+      return coachShow(false); // a site's card is open: the note steps aside rather than cover it
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
