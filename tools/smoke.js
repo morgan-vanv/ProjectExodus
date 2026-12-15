@@ -1131,8 +1131,8 @@ for (const id of Object.keys(S.EVENTS)) {
   S.tick(st, 0.25);
   const v1 = S.effect(st, 'camp', spot[0], 1);
   check(
-    S.DEFS.sawmill.jobs > 0 && mill.workers === S.DEFS.sawmill.jobs && Math.abs(v1.x.neighbours - v0.x.neighbours - 1) < 1e-9,
-    `sawmill: with its crew, a camp beside it gains 50% from the saws and 50% for the chain of two (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`,
+    S.DEFS.sawmill.jobs > 0 && mill.workers === S.DEFS.sawmill.jobs && Math.abs(v1.x.neighbours - v0.x.neighbours - S.LIFT / 100) < 1e-9,
+    `sawmill: with its crew, a camp beside it gains 50% from the saws (×${v0.x.neighbours.toFixed(2)} to ×${v1.x.neighbours.toFixed(2)})`,
   );
   check(
     S.effect(st, 'sawmill', spot[1], 1).pips.some(p => /lifts 1 timber site by 50%/.test(p.text)),
@@ -1152,10 +1152,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.upgrade(st, spot[1]);
   st.pop = 40;
   S.tick(st, 0.25);
-  check(
-    Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 1.5) < 1e-9,
-    'sawmill: 100% from the saws at level 2, and the chain',
-  );
+  check(Math.abs(S.effect(st, 'camp', spot[0], 1).x.neighbours - v0.x.neighbours - 1) < 1e-9, 'sawmill: 100% from the saws at level 2');
   // through a storehouse: a sawmill that touches only the storehouse still lifts the camps the storehouse touches, and its card counts them
   {
     const s3 = S.create(21);
@@ -1547,7 +1544,7 @@ for (const id of Object.keys(S.EVENTS)) {
     `rock: another quarry beside it takes that rock (×${x0.toFixed(2)} to ×${S.effect(st, 'quarry', q, 1).x.neighbours.toFixed(2)})`,
   );
 }
-// chains: each step beside the one before it; every site in the chain gains for each other step
+// what a site uses, made next door: a quarter for each neighbour that makes it, and it runs one way
 {
   const st = S.create(23);
   S.settle(st);
@@ -1576,37 +1573,31 @@ for (const id of Object.keys(S.EVENTS)) {
   const [m, sm, f] = row;
   S.place(st, 'mine', m);
   const m1 = S.effect(st, 'mine', m, 1).x.neighbours;
-  check(
-    S.effect(st, 'mine', m, 1).pips.some(p => /no chain yet .*a smelter has to touch it/.test(p.text)),
-    'chains: a first step says what has to touch it',
-  );
-  const rip = S.ripple(st, 'smelter', sm, 1);
   fill();
   S.place(st, 'smelter', sm);
-  const m2 = S.effect(st, 'mine', m, 1).x.neighbours,
-    s2 = S.effect(st, 'smelter', sm, 1);
+  for (let i = 0; i < 4; i++) (fill(), S.tick(st, 0.25));
+  const s2 = S.effect(st, 'smelter', sm, 1);
   check(
-    Math.abs(m2 - m1 - 0.5 - 0.25) < 1e-9 && s2.pips.some(p => /a chain of 2, ore to electronics \(1 more step/.test(p.text)),
-    `chains: two steps, +50% for the chain on top of +25% for the smelter beside it (×${m1.toFixed(2)} to ×${m2.toFixed(2)})`,
+    s2.pips.some(p => p.good && /\+25% ore made next door/.test(p.text)) && Math.abs(S.effect(st, 'mine', m, 1).x.neighbours - m1) < 1e-9,
+    `made next door: a smelter gains a quarter from the mine beside it, and the mine gains nothing from the smelter (${s2.pips.map(p => p.text).join(' | ')})`,
   );
-  const far = S.ripple(st, 'factory', f, 1).some(r => r.tile === m || r.i === m.i || (r.b && r.b.tile === m));
   fill();
   S.place(st, 'factory', f);
-  const m3 = S.effect(st, 'mine', m, 1).x.neighbours,
-    f3 = S.effect(st, 'factory', f, 1);
+  for (let i = 0; i < 4; i++) (fill(), S.tick(st, 0.25));
+  const f3 = S.effect(st, 'factory', f, 1);
   check(
-    Math.abs(m3 - m1 - 1 - 0.25) < 1e-9 && f3.pips.some(p => /a chain of 3, ore to electronics$/.test(p.text)),
-    `chains: three steps, as much again, though the mine does not touch the works (×${m3.toFixed(2)})`,
+    f3.pips.some(p => p.good && /\+25% steel made next door/.test(p.text)) &&
+      !f3.pips.some(p => p.good && /\+25% ore made next door/.test(p.text)), // their cluster carries the mine to it at half, and no more
+    `made next door: the works gains from the smelter it touches, and not a full share from a mine it does not (${f3.pips.map(p => p.text).join(' | ')})`,
   );
-  check(far, 'chains: the preview of placing the last step shows the gain at the first');
-  fill();
-  S.demolish(st, sm.b);
-  check(Math.abs(S.effect(st, 'mine', m, 1).x.neighbours - m1) < 1e-9, 'chains: take out the middle and the chain is broken');
   check(
-    S.PAIRS.some(p => p[0] === 'mine' && p[1] === 'smelter') &&
-      S.PAIRS.some(p => p[0] === 'factory' && p[1] === 'smelter') &&
-      S.PAIRS.some(p => p[0] === 'well' && p[1] === 'refinery'),
-    'chains: they are on top of the pair bonuses, which stay',
+    !S.CHAINS &&
+      S.USES.smelter.join() === 'ore,fuel' &&
+      S.USES.burner.join() === 'fuel' &&
+      S.USES.reactor.join() === 'uranium' &&
+      S.PAIRS.some(p => p[0] === 'kiln' && p[1] === 'camp' && p[2] === S.NEAR) &&
+      !S.PAIRS.some(p => (p[0] === 'mine' && p[1] === 'smelter') || (p[4] && p[1] === 'mine' && p[0] === 'smelter' && false)),
+    'made next door: it is read off what each site uses and makes, and runs one way',
   );
 }
 // storehouse, warehouse, logistics hub

@@ -6270,7 +6270,7 @@
     lastHoverKey = '';
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
-  // ×n for a storehouse, ◆ for a cluster, a chain mark with its length, and ▲ / ▼ for neighbours it would lift or hurt.
+  // ×n for a storehouse, ◆ for a cluster, and ▲ / ▼ for neighbours it would lift or hurt.
   // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
   const BEST_PLACES = 3;
   let ovSig = '',
@@ -6311,14 +6311,6 @@
       const up = rip.filter(r => r.pct > 0),
         down = rip.filter(r => r.pct < 0),
         lift = rip.reduce((a, r) => a + r.pct, 0);
-      const chain = Math.max(
-          0,
-          ...ef.pips.map(q => {
-            const m = /a chain of (\d)/.exec(q.text || '');
-            return m ? +m[1] : 0;
-          }),
-        ),
-        whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
       const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
@@ -6332,8 +6324,6 @@
         staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
         down: down.length,
         lift,
-        chain,
-        whole,
         text: same
           ? '▲'
           : own === -1
@@ -6363,7 +6353,6 @@
       d.why = [
         d.x.hub > 1.004 && 'a storehouse in reach',
         d.x.cluster > 1.004 && 'its cluster',
-        d.chain && `a chain of ${d.chain}`,
         d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
         d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
         d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
@@ -8243,7 +8232,7 @@
         )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
         '</div>' +
         `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>What a site uses, made next door:</b> +${S.NEAR}% for each neighbour that makes it. A smelter beside a mine, a kiln beside a camp.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
     } else if (guideTab === 'fam') {
       h += '<div class="gfams">';
       for (const [k, F] of Object.entries(S.FAMILIES)) {
@@ -8262,12 +8251,13 @@
           `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
       }
       h +=
-        '</div><div class="caps" style="margin-top:14px">Chains</div><p class="dim">Each step on a tile touching the one before. Every site in the chain makes +' +
-        S.CHAIN_PCT +
-        '% for each other step joined.</p><div class="gchains">' +
-        S.CHAINS.map(
-          c => `<div><b>${c.name}</b> ${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</div>`,
-        ).join('') +
+        '</div><div class="caps" style="margin-top:14px">Made next door</div><p class="dim">A site that turns one stock into another makes +' +
+        S.NEAR +
+        '% for each neighbour that makes what it uses. It runs one way: the maker gains nothing from the user.</p><div class="gchains">' +
+        Object.entries(S.USES)
+          .filter(([k]) => open(k))
+          .map(([k, stocks]) => `<div><b>${DEFS[k].name}</b> ${stocks.map(r => S.RES[r].name.toLowerCase()).join(', ')}</div>`)
+          .join('') +
         '</div>';
     } else {
       h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';

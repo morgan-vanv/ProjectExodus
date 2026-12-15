@@ -378,7 +378,7 @@
       on: ['hill'],
       tech: 'mining',
       blurb:
-        'Goes on an ore vein or a coal seam, and nowhere else. On a vein it digs 20 ore a minute a level for as long as it stands: a vein does not run out. On a seam it is a coal mine, and digs fuel until the seam is gone. The first level is dug by hand; each level above it needs power. Makes more for every rock tile around it that nothing else is digging. The first step of the chain to electronics.',
+        'Goes on an ore vein or a coal seam, and nowhere else. On a vein it digs 20 ore a minute a level for as long as it stands: a vein does not run out. On a seam it is a coal mine, and digs fuel until the seam is gone. The first level is dug by hand; each level above it needs power. Makes more for every rock tile around it that nothing else is digging.',
     },
     drill: {
       name: 'Deep drill',
@@ -437,7 +437,7 @@
       inp: { steel: 0.15, ore: 0.15 },
       on: LAND,
       tech: 'electronics',
-      blurb: 'Steel and ore into electronics. Wants a smelter and a lab beside it, and is the last step of the chain from the mine.',
+      blurb: 'Steel and ore into electronics. Wants what it uses made next door (a smelter, a mine) and a lab beside it.',
     },
     kiln: {
       name: 'Charcoal kiln',
@@ -712,39 +712,6 @@
     'pump',
     'pad',
   ];
-  // Chains: a line of production, each step beside the one before it. Every site in a chain makes half as much again for each other step it is joined to, on top of whatever its neighbours give it. Order matters; only sites that touch count.
-  const CHAINS = [
-    { name: 'ore to electronics', steps: [['mine'], ['smelter', 'arc'], ['factory']] },
-    { name: 'timber to charcoal', steps: [['camp', 'plantation', 'grove'], ['sawmill'], ['kiln']] },
-    { name: 'crude to power', steps: [['well', 'rig'], ['refinery'], ['oilplant']] },
-    { name: 'helium to the pad', steps: [['bore'], ['cryo'], ['pad']] },
-    { name: 'uranium to the reactor', steps: [['umine'], ['reactor']] },
-  ];
-  const CHAIN_PCT = 50;
-  const chainsOf = type => CHAINS.map(c => ({ c, i: c.steps.findIndex(g => g.includes(type)) })).filter(x => x.i >= 0);
-  // the steps of a chain joined to this tile, walking a step at a time through sites that touch
-  function chainAt(st, tile, type, c, i) {
-    const walk = dir => {
-      const found = [];
-      let layer = [tile];
-      for (let k = i + dir; k >= 0 && k < c.steps.length; k += dir) {
-        const next = [];
-        for (const t of layer)
-          for (const n of nbrs(st, t))
-            if (n && n.b && !n.flooded && c.steps[k].includes(n.b.type) && !(DEFS[n.b.type].service && !(n.b.out > 0)) && !next.includes(n))
-              next.push(n);
-        if (!next.length) break;
-        found.push(...next);
-        layer = next;
-      }
-      return found;
-    };
-    const up = walk(-1),
-      down = walk(1),
-      steps = new Set([i]);
-    for (const n of up.concat(down)) steps.add(c.steps.findIndex(g => g.includes(n.b.type)));
-    return { len: steps.size, tiles: up.concat(down) };
-  }
   // Lists and tables read off the definitions above, so a site is described in one place.
   const typesWith = flag => Object.keys(DEFS).filter(k => DEFS[k][flag]);
   const tableOf = flag => Object.fromEntries(typesWith(flag).map(k => [k, DEFS[k][flag]]));
@@ -878,23 +845,15 @@
     ['greenhouse', 'greenhouse', NEAR, 'greenhouses together'],
     ['greenhouse', 'farm', NEAR, 'fields beside the glass', 'glass beside the fields'],
     ['greenhouse', 'pasture', NEAR, 'manure from the pasture', 'fodder from the greenhouse'],
-    ['still', 'greenhouse', NEAR, 'crops from next door'],
-    ['still', 'farm', NEAR, 'crops from next door'],
     ['dock', 'habitat', NEAR, 'a market at the door'],
     ['dock', 'dock', NEAR, 'a working waterfront'],
     ['boat', 'dock', NEAR, 'lands its catch at the dock', 'boats landing their catch'],
     ['boat', 'boat', NEAR, 'boats working together'],
-    ['camp', 'kiln', NEAR, 'a kiln to take the offcuts', 'timber from the camp next door'],
     ['camp', 'sawmill', LIFT, 'a working sawmill'],
     ['plantation', 'sawmill', LIFT, 'a working sawmill'],
     ['grove', 'sawmill', LIFT, 'a working sawmill'],
     ['plantation', 'plantation', NEAR, 'rows together'],
     ['grove', 'lab', NEAR, 'a lab tuning the growth'],
-    ['mine', 'smelter', NEAR, 'a smelter at the pithead', 'ore straight from the mine'],
-    ['mine', 'arc', NEAR, 'a furnace at the pithead', 'ore straight from the mine'],
-    ['factory', 'smelter', NEAR, 'steel from next door', 'a works to take the steel'],
-    ['well', 'refinery', NEAR, 'piped straight to the refinery', 'crude piped straight in'],
-    ['bore', 'cryo', NEAR, 'piped straight to the plant', 'helium piped straight in'],
     ['kiln', 'sawmill', NEAR, 'offcuts from a working sawmill'],
     ['mine', 'crane', LIFT, 'a working crane'],
     ['quarry', 'crane', LIFT, 'a working crane'],
@@ -905,19 +864,25 @@
     ['greenhouse', 'mill', LIFT, 'a working mill'],
     ['pasture', 'mill', LIFT, 'a working mill'],
     ['still', 'mill', NEAR, 'chaff from a working mill'],
-    ['smelter', 'kiln', NEAR, 'fuel made next door', 'a smelter to feed'],
-    ['smelter', 'pit', NEAR, 'fuel dug next door', 'a smelter to feed'],
     ['factory', 'lab', NEAR, 'a lab next door', 'instruments from the works'],
-    ['cryo', 'refinery', NEAR, 'fuel made next door'],
-    ['cryo', 'pit', NEAR, 'fuel made next door'],
-    ['cryo', 'kiln', NEAR, 'fuel made next door'],
-    ['cryo', 'still', NEAR, 'fuel made next door'],
     ['lab', 'lab', NEAR, 'labs together'],
     ['lab', 'habitat', NEAR, 'minds nearby'],
     ['pad', 'storehouse', NEAR, 'a yard beside the pad'],
     ['pad', 'smelter', NEAR, 'a yard beside the pad'],
     ['pad', 'factory', NEAR, 'a yard beside the pad'],
   ];
+  // What it uses, made next door. A site that turns one stock into another, or burns one, does a quarter better for each
+  // neighbour that makes what it takes: a smelter beside a mine, a kiln beside a camp, an engine beside a refinery. It
+  // runs one way, from the maker to the user, and nobody keeps a list: it is read off what each site uses and makes.
+  const USES = Object.fromEntries(
+    Object.keys(DEFS)
+      .map(k => [k, [...Object.keys(DEFS[k].inp || {}), ...(DEFS[k].fire ? ['fuel'] : []), ...(k === 'reactor' ? ['uranium'] : [])]])
+      .filter(e => e[1].length),
+  );
+  for (const [user, stocks] of Object.entries(USES))
+    for (const stock of stocks)
+      for (const maker of Object.keys(DEFS))
+        if (DEFS[maker].out === stock && maker !== user) PAIRS.push([user, maker, NEAR, `${RES[stock].name.toLowerCase()} made next door`]);
   const LIKES = {};
   for (const [a, b, pct, ta, tb] of PAIRS) {
     (LIKES[a] = LIKES[a] || []).push({ of: b, pct, text: ta });
@@ -4107,21 +4072,6 @@
       for (const o of homes.concat(crews)) links.push({ i: o.t.i, good: false });
     }
     // what this kind of site likes beside it; likes with the same wording are counted together
-    for (const { c, i } of chainsOf(type)) {
-      const ch = chainAt(st, tile, type, c, i);
-      if (ch.len > 1) {
-        add(
-          CHAIN_PCT * (ch.len - 1),
-          `a chain of ${ch.len}, ${c.name}${ch.len < c.steps.length ? ` (${c.steps.length - ch.len} more step${c.steps.length - ch.len > 1 ? 's' : ''} to finish it)` : ''}`,
-          ch.tiles,
-        );
-      } else if (DEFS[type].out || type === 'pad')
-        pips.push({
-          good: true,
-          hint: true,
-          text: `no chain yet (${c.name}): ${/^[aeiou]/i.test(DEFS[c.steps[i > 0 ? i - 1 : i + 1][0]].name) ? 'an' : 'a'} ${DEFS[c.steps[i > 0 ? i - 1 : i + 1][0]].name.toLowerCase()} has to touch it`,
-        });
-    }
     if (type !== 'habitat') {
       const byText = new Map();
       for (const l of LIKES[type] || [])
@@ -4305,11 +4255,6 @@
     if (type === 'pub' && pubT(level || 1).reach > 1)
       for (const n of st.list)
         if (n !== tile && n.b && !n.flooded && !around.includes(n) && hexDist(n, tile) <= pubT(level).reach) around.push(n);
-    for (const { c } of chainsOf(type))
-      for (const n of nbrs(st, tile))
-        if (n && n.b && !n.flooded && c.steps.some(g => g.includes(n.b.type)))
-          for (const m of nbrs(st, n))
-            if (m && m !== tile && m.b && !m.flooded && !around.includes(m) && c.steps.some(g => g.includes(m.b.type))) around.push(m);
     for (const h of hubsNear(st, tile))
       for (const f of linkedBy(st, h)) if (f && f !== tile && f.b && !f.flooded && !around.includes(f)) around.push(f);
     const reach = clusterAt(st, tile, type);
@@ -7338,10 +7283,7 @@
     SINK,
     hubWorth,
     isWare,
-    CHAINS,
-    CHAIN_PCT,
-    chainsOf,
-    chainAt,
+    USES,
     ADJ,
     HUB,
     CLUSTER_X,
