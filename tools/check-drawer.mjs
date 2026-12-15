@@ -1,4 +1,4 @@
-// Browser check: the colony drawer opens below the research button, never over it, at every interface size.
+// Browser check: the colony drawer opens below the colony button, never over it, at every interface size.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -7,7 +7,7 @@ export default async function (p, expect) {
   await p.waitForTimeout(500);
   const gap = () =>
     p.evaluate(() => {
-      const a = document.getElementById('techBtn').getBoundingClientRect(),
+      const a = document.getElementById('colonyBtn').getBoundingClientRect(),
         b = document.getElementById('colony').getBoundingClientRect();
       return Math.round(b.top - a.bottom);
     });
@@ -16,7 +16,7 @@ export default async function (p, expect) {
   const g0 = await gap();
   console.log('normal', g0);
   await p.screenshot({ path: 'drawer-1.png' });
-  expect(g0 >= 0, `the drawer starts below the research button (gap ${g0}px)`);
+  expect(g0 >= 0, `the drawer starts below the colony button (gap ${g0}px)`);
   // every interface size
   for (let k = 0; k < 3; k++) {
     await p.evaluate(() => document.getElementById('sizeBtn').click());
@@ -27,7 +27,7 @@ export default async function (p, expect) {
     const g = await gap(),
       size = await p.evaluate(() => document.getElementById('sizeBtn').textContent);
     console.log(size, g);
-    expect(g >= 0, `${size}: the drawer starts below the research button (gap ${g}px)`);
+    expect(g >= 0, `${size}: the drawer starts below the colony button (gap ${g}px)`);
   }
   await p.screenshot({ path: 'drawer-2.png' });
 }

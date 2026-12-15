@@ -4126,6 +4126,7 @@
     $('devPanel').classList.toggle('show', !!st.dev);
     $('devPanel').querySelector('[data-dev="free"]').checked = !!(st.dev && st.dev.free);
     $('devPanel').querySelector('[data-dev="full"]').checked = !!(st.dev && st.dev.full);
+    $('devPanel').querySelector('[data-dev="big"]').checked = !!(st.dev && st.dev.big);
   }
   function loadGame() {
     const raw = store && store.getItem(SAVE_KEY),
@@ -5590,6 +5591,18 @@
     const cw = climateWatch(W, rate, w);
     $('tide').classList.toggle('hot', cw.hot);
     $('tide').classList.toggle('wet', cw.wet);
+    {
+      const wb = $('warmBtn'),
+        up = rate > 0.15,
+        down = rate < -0.15 && W > 0.5;
+      const v = `${$('tideName').textContent}${up ? ` ▲ ${rate.toFixed(1)}/min` : down ? ` ▼ ${(-rate).toFixed(1)}/min` : ''}`;
+      if ($('warmBtnVal').textContent !== v) $('warmBtnVal').textContent = v;
+      wb.classList.toggle('warming', up);
+      wb.classList.toggle('cooling', down);
+      for (let k = 1; k <= 3; k++) wb.classList.toggle('s' + k, stage === k);
+      wb.classList.toggle('hot', cw.hot);
+      climMark('warmBtn', `${up ? 'warming' : 'not'}|${W >= S.TIP2 ? 2 : W >= S.TIP1 ? 1 : 0}`); // steady and cooling are one: only warming starting or stopping, or a line crossed, is news
+    }
     $('tideWords').title =
       `Each minute: people +${(w.people * 60).toFixed(2)}, industry +${(w.industry * 60).toFixed(2)}, the planet itself +${(w.feedback * 60).toFixed(2)}, forest −${(w.absorb * 60).toFixed(2)}`;
     // the sea
@@ -5620,6 +5633,15 @@
           ? ''
           : ` Fish are ${fh < 0.5 ? 'dying off' : fh < 0.8 ? 'thinning' : 'starting to thin'}${foul >= 0.03 ? ', and the water is fouled' : ''}.`;
     $('seaState').textContent = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}`;
+    {
+      const left = rising && low ? (S.floodLevel(low.tile) - st.sea) / seaSpeed : Infinity,
+        v = `level ${st.sea.toFixed(1)}${rising ? ' ▲' : ''}${isFinite(left) ? ` · ${fmtT(left)}` : ''}`;
+      if ($('seaBtnVal').textContent !== v) $('seaBtnVal').textContent = v;
+      $('seaBtn').classList.toggle('rising', rising);
+      $('seaBtn').classList.toggle('danger', left < 120);
+      $('seaBtn').title = rising && low ? `The sea takes your ${DEFS[low.type].name.toLowerCase()} in ${fmtT(left)}` : 'The sea is holding';
+      climMark('seaBtn', String(half));
+    }
     $('seaLead').innerHTML =
       rising && low
         ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>`
@@ -7060,7 +7082,7 @@
     const el = $('colony');
     if (el.hidden || !el.offsetParent) return;
     // the drawer is scaled with the interface, so its top is in unscaled pixels
-    const top = ($('techBtn').getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (UI || 1) + 8;
+    const top = ($('colonyBtn').getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (UI || 1) + 8;
     if (Math.abs(parseFloat(el.style.top || 0) - top) > 0.5) el.style.top = `${Math.round(top)}px`;
   }
   addEventListener('resize', placeColony);
@@ -7639,7 +7661,7 @@
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
-    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.right - card.offsetWidth)))}px`;
+    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left)))}px`;
     card.style.top = `${Math.round(r.bottom + 14)}px`;
   }
   $('coachGo').onclick = () => {
@@ -8316,7 +8338,7 @@
   syncDevice();
   for (const m of [TOUCH, SMALL]) m.addEventListener('change', () => (syncDevice(), syncSize())); // syncSize is declared below, and only called later
   // The world panel and the ship panel fold to their heading on a click of it, and stay that way.
-  const FOLDS = { tide: 'tidefall-fold-world', ship: 'tidefall-fold-ship' };
+  const FOLDS = { ship: 'tidefall-fold-ship' };
   for (const [id, key] of Object.entries(FOLDS)) {
     const el = $(id),
       head = el.querySelector('.ghead');
@@ -8347,14 +8369,41 @@
     try {
       const kept = localStorage.getItem(key);
       if (kept) set(true);
-      else if (kept === null && id === 'tide' && isPhone()) el.classList.add('min'); // a phone has no room for it open; not remembered, so a larger screen still opens it
     } catch (e) {
       /* no storage */
     }
   }
   $('tide').addEventListener('click', ev => {
-    if (!ev.target.closest('button') && !$('tide').classList.contains('min')) $('tide').classList.toggle('open');
+    if (!ev.target.closest('button')) $('tide').classList.toggle('open');
   });
+  // ---- warming and the sea: two buttons, each opening what the old panel showed ----
+  // Each button always shows its number. A dot marks a change since it was last opened: warming turning to cooling or
+  // back, or a threshold crossed; the sea rising a step.
+  const CLIM = { warmBtn: 'tide', seaBtn: 'seaPop' };
+  const climSeen = {},
+    climNow = {};
+  function climOpen(btn) {
+    for (const [b, pop] of Object.entries(CLIM)) {
+      const on = b === btn && $(pop).hidden;
+      $(pop).hidden = !on;
+      $(b).setAttribute('aria-expanded', on);
+      if (on) {
+        climSeen[b] = climNow[b];
+        $(b).querySelector('.dot').hidden = true;
+      }
+    }
+  }
+  for (const b of Object.keys(CLIM)) $(b).onclick = () => climOpen($(b).getAttribute('aria-expanded') === 'true' ? null : b);
+  addEventListener('pointerdown', e => {
+    if (!e.target.closest('#lefttop')) climOpen(null);
+  });
+  // what each button is saying now, and whether it has changed since it was looked at
+  function climMark(b, sig) {
+    climNow[b] = sig;
+    if (climSeen[b] === undefined || !started) climSeen[b] = sig; // a new run starts with nothing to report
+    const dot = $(b).getAttribute('aria-expanded') !== 'true' && climSeen[b] !== sig;
+    if ($(b).querySelector('.dot').hidden === dot) $(b).querySelector('.dot').hidden = !dot;
+  }
   // every [data-ico] in the page is drawn from the same icons as the build tray
   const EXTRA_ICON = {
     sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500 19 19M5 19l1.500-1.500M17.500 6.500 19 5',
@@ -8473,6 +8522,7 @@
     $('devPanel').classList.toggle('show', on);
     $('devPanel').querySelector('[data-dev="free"]').checked = on;
     $('devPanel').querySelector('[data-dev="full"]').checked = false;
+    $('devPanel').querySelector('[data-dev="big"]').checked = false;
     toast(on ? 'Dev mode on. This run no longer counts as a score.' : 'Dev mode off.');
     hud(true);
     renderInsp();
@@ -8722,10 +8772,16 @@
       syncCtl();
       devNote(`Running at ${speed}×. Press 1 to go back.`);
     } else if (a === 'skip') {
+      // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      for (; n < 1200 && !st.dilemma && !st.over; n++) {
-        S.tick(st, 0.25);
-        if (n % 40 === 39) drainEvents();
+      st.dev = { ...(st.dev || {}), safe: true };
+      try {
+        for (; n < 1200 && !st.dilemma && !st.over; n++) {
+          S.tick(st, 0.25);
+          if (n % 40 === 39) drainEvents();
+        }
+      } finally {
+        delete st.dev.safe;
       }
       drainEvents();
       devNote(
@@ -8743,11 +8799,12 @@
     hud(true);
     renderInsp();
   });
-  // the run takes the panel's switches: free build, and stores kept full
+  // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
     st.dev = {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
+      big: $('devPanel').querySelector('[data-dev="big"]').checked,
     };
     st.devRun = true;
     if (st.dev.full) S.devFill(st);

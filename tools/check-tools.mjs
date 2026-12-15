@@ -46,6 +46,8 @@ export default async function (p) {
         .join(' '),
     ),
   );
+  await p.click('#warmBtn'); // seeding lives in the warming panel
+  await p.waitForTimeout(200);
   await p.click('#seedBtn');
   await p.waitForTimeout(600);
   console.log(

@@ -2853,7 +2853,9 @@
   // A working black hole takes the limit off every stock. The figure is finite so that sums with it stay sums.
   const UNLIMITED = 1e12;
   const holeOn = st => st.bld.some(b => b.type === 'hole' && b.tile && !b.tile.flooded && !b.down && b.out > 0.5);
-  const capOf = (st, r) => (r !== 'know' && holeOn(st) ? UNLIMITED : capUnder(st, r));
+  // dev mode's big stores hold at least ten thousand of everything
+  const DEV_STORE = 1e4;
+  const capOf = (st, r) => (r !== 'know' && holeOn(st) ? UNLIMITED : Math.max(capUnder(st, r), st.dev && st.dev.big ? DEV_STORE : 0));
   const capUnder = (st, r) =>
     RES[r].cap +
     (r === 'know' ? 0 : st.bld.reduce((a, b) => a + (b.type === 'storehouse' ? STORE_BY[tierOfStore(b) - 1] : 0), 0)) + // by the tier it is working at: a warehouse with no power holds what a storehouse does
@@ -5727,6 +5729,7 @@
   }
 
   function kill(st, n, cause) {
+    if (st.dev && st.dev.safe) return; // dev mode is skipping time: nobody dies of it
     n = Math.min(n, Math.floor(st.pop));
     if (n <= 0) return;
     st.pop -= n;
@@ -6852,7 +6855,7 @@
     recompute(st);
 
     // the colony runs until its people are gone or they leave on the ship
-    if (st.pop < 1 && st.arrived !== false) {
+    if (st.pop < 1 && st.arrived !== false && !(st.dev && st.dev.safe)) {
       st.pop = 0;
       st.over = { win: false };
       st.events.push({ type: 'over' });
