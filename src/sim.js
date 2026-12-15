@@ -5005,7 +5005,8 @@
   }
   // Research. A project's price grows with every project already known, knowledge and goods alike, so the middle of the
   // tree does not come in a rush. The goods are paid when it starts; the knowledge is the work: while a project is in
-  // hand everything the labs make goes into it, and it is done when it is full. With nothing in hand the labs stand idle.
+  // hand everything the labs make goes into it, and it is done when it is full. With nothing in hand the labs bank what
+  // they make, and the bank goes into the next project the moment it starts.
   const RESEARCH_GROWTH = 0.06; // a project costs this much more of its base for every project already known: about ×4 by the end
   const knownCount = st => Object.keys(st.tech).filter(k => st.tech[k] && TECH[k]).length;
   const techCost = (st, id) => scale(TECH[id].cost, 1 + RESEARCH_GROWTH * knownCount(st));
@@ -5680,10 +5681,6 @@
       b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
       if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
-      if (b.type === 'lab' && !st.research) {
-        b.out = 0; // nothing to research: the lab stands idle, and banks nothing
-        b.issue = 'noproject';
-      } else if (b.type === 'lab' && b.issue === 'noproject') b.issue = null;
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd'))
         b.status = 'nothing';

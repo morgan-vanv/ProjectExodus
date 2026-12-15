@@ -5,7 +5,7 @@ const S = Sim;
 // some other rule. They keep that room. Storage itself is tested with the real figures in its own block at the end.
 const REAL_CAP = Object.fromEntries(Object.keys(S.RES).map(r => [r, S.RES[r].cap]));
 for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
-// Labs make knowledge only while a project is in hand. Tests that use a lab as any powered site give it one that never ends.
+// A project in hand that never ends: it keeps the labs busy, and keeps a queued project waiting behind it.
 const busy = st => (st.research = { id: 'arcology', got: 0, need: 1e12 });
 let fails = 0;
 const check = (ok, msg) => {
@@ -692,7 +692,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(12);
   S.settle(st);
-  busy(st); // labs work only on a project in hand: give them one that never ends
+  busy(st); // a project in hand that never ends
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
   };
@@ -1478,7 +1478,7 @@ for (const id of Object.keys(S.EVENTS)) {
   {
     const s2 = S.create(19);
     S.settle(s2);
-    busy(s2); // labs work only on a project in hand: give them one that never ends
+    busy(s2); // a project in hand that never ends
     for (const k in s2.res) s2.res[k] = 290;
     s2.tech.construction = true;
     s2.tech.steam = true;
@@ -1770,7 +1770,7 @@ for (const id of Object.keys(S.EVENTS)) {
   ]) {
     const st = S.create(seed, map);
     S.settle(st);
-    busy(st); // labs work only on a project in hand: give them one that never ends
+    busy(st); // a project in hand that never ends
     powerUp(st);
     st.tech.substations = true;
     st.tech.construction = true;
@@ -1879,7 +1879,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'isle');
   S.settle(st);
-  busy(st); // labs work only on a project in hand: give them one that never ends
+  busy(st); // a project in hand that never ends
   powerUp(st);
   for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey', 'oilpower']) st.tech[id] = true;
   st.pop = 80;
@@ -4276,7 +4276,7 @@ for (const id of Object.keys(S.EVENTS)) {
   console.log(`event cards checked: ${shown} effects shown`);
 }
 // A plantation grows into a grove in place; a foresters camp does not grow
-// Research: labs feed the project in hand; with nothing in hand they bank nothing; prices grow with what is known
+// Research: labs feed the project in hand; with nothing in hand they bank; prices grow with what is known
 {
   const st = S.create(5, Object.keys(S.MAPS)[0]);
   S.settle(st);
@@ -4291,10 +4291,8 @@ for (const id of Object.keys(S.EVENTS)) {
   S.setPriority(st, 'lab', 3);
   st.res.know = 0;
   for (let i = 0; i < 40; i++) S.tick(st, 0.25);
-  check(
-    lab.out === 0 && lab.status === 'noproject' && st.res.know === 0,
-    `research: with nothing in hand the lab banks nothing (${lab.status}, ${st.res.know})`,
-  );
+  const banked = st.res.know;
+  check(lab.out > 0 && banked > 0, `research: with nothing in hand the lab banks what it makes (${banked.toFixed(2)})`);
   const id = Object.keys(S.TECH).find(k => !S.whyNotResearch(st, k));
   const c = S.techCost(st, id),
     timber0 = st.res.timber;
@@ -4310,6 +4308,17 @@ for (const id of Object.keys(S.EVENTS)) {
     for (const k in st.res) if (k !== 'know') st.res[k] = Math.max(st.res[k], 200); // fed and fuelled: only the knowledge is the test
   }
   check(st.tech[id] && n > 10, `research: the labs fill it, and it is done (${n} ticks)`);
+  {
+    // a bank goes into the next project the moment it starts
+    const next = Object.keys(S.TECH).find(k => !S.whyNotResearch(st, k));
+    st.res.know = 5;
+    S.startResearch(st, next);
+    S.tick(st, 0.25);
+    check(
+      st.research && st.research.got >= 5 && st.res.know < 1,
+      `research: what was banked goes into the next project (${st.research && st.research.got.toFixed(1)})`,
+    );
+  }
   const base = S.TECH.mining.cost.know,
     k0 = S.techCost(st, 'mining').know;
   const known = Object.keys(st.tech).filter(k => st.tech[k] && S.TECH[k]).length;

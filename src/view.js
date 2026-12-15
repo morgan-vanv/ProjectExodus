@@ -5542,7 +5542,11 @@
       canTech = S.canResearchAny(st) && st.bld.some(b => b.type === 'lab'); // nothing to nudge toward until there is a lab to do the work
     $('techCap').textContent = rs ? TECH[rs.id].name : 'Research';
     // the button: the project in hand and how far it has come, or that the labs are waiting for one
-    $('sKnow').innerHTML = rs ? `${Math.floor(rs.got)}<small>/${rs.need}</small>` : st.bld.some(b => b.type === 'lab') ? 'idle' : '';
+    $('sKnow').innerHTML = rs
+      ? `${Math.floor(rs.got)}<small>/${rs.need}</small>`
+      : st.bld.some(b => b.type === 'lab')
+        ? `${Math.floor(st.res.know)}<small> banked</small>`
+        : '';
     $('techBar').style.width = rs ? `${rsLeft().frac * 100}%` : '0';
     $('techBtn').classList.toggle('ping', canTech);
     coach(started && canTech && !rs && !st.over);
@@ -7205,8 +7209,6 @@
         return `Short of ${Object.keys(d.inp)
           .map(r => RES[r].name.toLowerCase())
           .join(' or ')}.`;
-      case 'noproject':
-        return 'Idle: nothing is being researched. Pick a project (R): a lab banks nothing while it waits.';
       case 'nothing':
         return b.type === 'pasture' ? 'The herd is gone.' : 'There is no forest left in reach. Move it, or replant.';
       case 'still':
@@ -8041,7 +8043,7 @@
       wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     const status =
-      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute · ` +
+      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? `, ${Math.floor(st.res.know)} banked` : ''} · ` +
       (rs
         ? `Working on <b>${TECH[rs.id].name}</b>, ${leftText()}`
         : wait
@@ -9566,7 +9568,6 @@
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
     nothing: ['nothing in reach', 'Nothing left in reach', 'bad'],
-    noproject: ['no project', 'Nothing to research', 'warn'],
     still: ['standing still', 'Standing still', 'warn'],
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
@@ -9629,7 +9630,7 @@
       const r = BURNS[b.type] || 'fuel';
       out.push({ ico: rico(r, '#fff'), text: `Out of ${RES[r].name.toLowerCase()}`, fix: 'It burns it to run.', stop: true });
     }
-    for (const k of ['nowater', 'still', 'noproject'])
+    for (const k of ['nowater', 'still'])
       // a full store is ordinary: the stock in the top bar says so, and nothing else does
       if (s0 === k) out.push({ word: BADGE[k][0], text: BADGE[k][1], fix: describe(b), stop: k === 'nowater' });
     return out.sort((x, y) => (y.stop ? 1 : 0) - (x.stop ? 1 : 0));
