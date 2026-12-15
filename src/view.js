@@ -4538,8 +4538,8 @@
                   ? `The sea bed is raised: ${S.DEPTH_NAME[S.depthOf(e.tile)].toLowerCase()} now.`
                   : 'The ground is raised by one.',
               channel: 'Fresh water runs down the new channel. It is river now.',
-              unriver: 'The river is blocked. What was below it has run dry.',
-              level: 'High ground is cut down for its stone.',
+              unriver: 'The water is filled in. What it fed has run dry.',
+              level: 'The ground comes down a step.',
               irrigate: 'Water is led onto the dry ground. It is meadow now.',
               pond: 'A pond is dug. Fresh water for what stands beside it.',
               reclaim: 'Stone and soil go into the marsh. It will carry a building in five minutes.',
@@ -5841,6 +5841,7 @@
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
+      b.classList.toggle('nofit', !!sel && !tool && !fitsHere(ty, sel)); // with a tile picked out, what cannot go on it steps back
       b.classList.toggle('nudge', ty === 'habitat' && st.arrived === false && S.afford(st, cost)); // not a rule, a suggestion
       const c = b.querySelector('.c'),
         h = costHtml(cost);
@@ -5903,16 +5904,15 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   const CATS = {
     Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
     Town: ['habitat', 'lab', 'storehouse', 'hole', 'pub', 'rail', 'tunnel', 'station'],
     Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'bore'],
     Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
-    Fuel: ['kiln', 'well', 'refinery', 'still', 'platform', 'rig'],
-    Industry: ['smelter', 'factory', 'arc', 'drill'],
-    Land: ['fill', 'levee', 'pump', 'reclaim', 'level', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
+    Fuel: ['kiln', 'well', 'refinery', 'still', 'rig'],
+    Industry: ['smelter', 'factory', 'arc', 'drill', 'platform'],
+    Land: ['fill', 'level', 'levee', 'pump', 'reclaim', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
     Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
     Ship: ['cryo', 'pad'],
   };
@@ -5937,7 +5937,7 @@
       Grid: ['dam', 'oilplant', 'turbine', 'substation'],
       Big: ['reactor', 'fusion'],
     },
-    Fuel: { 'Wood & crops': ['kiln', 'still'], Oil: ['well', 'refinery', 'platform', 'rig'] },
+    Fuel: { 'Wood & crops': ['kiln', 'still'], Oil: ['well', 'refinery', 'rig'] },
     Land: { Water: ['channel', 'unriver', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
     Ecology: { Grow: ['plant', 'marsh', 'kelp'], Clean: ['treat', 'remediate', 'capture'] },
   };
@@ -6126,9 +6126,10 @@
   const pm = v => Math.round(v * 60);
   const GIST = {
     habitat: () =>
-      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes.',
-    farm: () => 'Steady food from open ground. Best beside fresh water and other farms; the soil wears out unless it rests.',
-    pasture: () => 'Keeps a herd for steady food. It must stand on a herd, and lasts as long as the herd does.',
+      'Homes. Colonists live here, and a crew that lives within reach of its work makes more. Better by fresh water, forest and other homes; best by the sea, where the water comes first.',
+    farm: () =>
+      'Steady food from open ground. Best by a river (a pond gives half as much, the sea nothing). Its soil wears out unless a pasture stands beside it.',
+    pasture: () => 'Keeps a herd: more food than a farm, and the farms beside it never wear out their soil. It must stand on a herd.',
     dock: () => 'Fishes the shoals beside it for steady food. It goes on the shore, next to a shoal.',
     boat: () => 'Anchors on a shoal out at sea and fishes it. The sea cannot drown it.',
     mill: () =>
@@ -6145,8 +6146,10 @@
     tunnel: () => 'Track through a peak, where ordinary track cannot go. It carries on from track.',
     station: () =>
       `The heart of a town. Habitats in range hold ×${S.STN.rooms[0]} and share a pub; people who can walk to it ride the track to work.`,
-    camp: () => 'Steady timber from the forest beside it, taking only what grows back. More forest around it, more timber.',
-    sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew; cuts nothing itself.`,
+    camp: () =>
+      'Steady timber from the forest beside it: put it where three or more forest tiles touch it. Worked without rest, the forest thins and gives less.',
+    sawmill: () =>
+      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew; cuts nothing itself.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
     mine: () =>
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
@@ -6264,7 +6267,8 @@
     if (t !== tool) snd('tick');
     tool = t;
     $('tip').style.display = 'none';
-    if (t && !$('tools').querySelector(`.tool[data-t="${t}"]`)) {
+    if (t) {
+      // the tray follows the tool: its tab is the one in use, and its row the one that tab shows at rest
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
       if (c) {
         cat = c;
@@ -6342,7 +6346,7 @@
     lastHoverKey = '';
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
-  // ×n for a storehouse, ◆ for a cluster, a chain mark with its length, and ▲ / ▼ for neighbours it would lift or hurt.
+  // ×n for a storehouse, ◆ for a cluster, and ▲ / ▼ for neighbours it would lift or hurt.
   // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
   const BEST_PLACES = 3;
   let ovSig = '',
@@ -6383,14 +6387,6 @@
       const up = rip.filter(r => r.pct > 0),
         down = rip.filter(r => r.pct < 0),
         lift = rip.reduce((a, r) => a + r.pct, 0);
-      const chain = Math.max(
-          0,
-          ...ef.pips.map(q => {
-            const m = /a chain of (\d)/.exec(q.text || '');
-            return m ? +m[1] : 0;
-          }),
-        ),
-        whole = chain && !ef.pips.some(q => /more step/.test(q.text || ''));
       const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
       const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
       out.push({
@@ -6404,8 +6400,6 @@
         staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
         down: down.length,
         lift,
-        chain,
-        whole,
         text: same
           ? '▲'
           : own === -1
@@ -6435,7 +6429,6 @@
       d.why = [
         d.x.hub > 1.004 && 'a storehouse in reach',
         d.x.cluster > 1.004 && 'its cluster',
-        d.chain && `a chain of ${d.chain}`,
         d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
         d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
         d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
@@ -6522,7 +6515,7 @@
     if (key === lastHoverKey) return;
     clearLinks();
     lastHoverKey = key;
-    if (t && tool === 'unriver' && t.river) {
+    if (t && tool === 'unriver' && (t.river || t.terrain === 'lake')) {
       // what filling it would do, on the map: the ground that runs dry is tinted, the stretch that pools is ringed
       const plan = S.fillPlan(st, t),
         lay = (x, geo, mat) => {
@@ -6791,7 +6784,11 @@
       /\bshoals?\b/i,
       'A school of fish at sea. A dock on the shore beside it, or a boat on it, lands steady food. Fished too hard, it thins out.',
     ],
-    ['herd', /\bherds?\b/i, 'Wild animals grazing a tile. A pasture on it gives steady food for as long as the herd lasts.'],
+    [
+      'herd',
+      /\bherds?\b/i,
+      'Wild animals grazing a tile. A pasture on it gives more food than a farm for as long as the herd lasts, and keeps the soil of the farms beside it.',
+    ],
     ['coal', /\bcoal seams?\b|\bseams?\b/i, 'Coal under the ground. A mine on it digs fuel until the seam runs out.'],
     [
       'vein',
@@ -6817,7 +6814,11 @@
       /\bmarsh(es)?\b/i,
       'Reeds on the shore. Grown, it holds the sea back, cools the world, and helps docks and boats beside it. Nothing can be built on it.',
     ],
-    ['soil', /\bsoil\b/i, "How rich a farm's ground is. Farming wears it out; left to rest, it comes back."],
+    [
+      'soil',
+      /\bsoil\b/i,
+      "How rich a farm's ground is. Farming wears it out unless a pasture stands beside the farm; fresh water beside it brings it back.",
+    ],
     [
       'pollution',
       /\bpollut\w*\b|\bfoul\w*\b/i,
@@ -7702,10 +7703,15 @@
     }
     coach(true);
   }
+  // the note, and a slow pulse on the button it is about
+  const coachShow = on => {
+    $('coach').hidden = !on;
+    $('techBtn').classList.toggle('coached', on);
+  };
   function coachDone() {
     coachSeen = true;
     coachForce = false;
-    $('coach').hidden = $('coachArrow').hidden = true;
+    coachShow(false);
     try {
       if (store) store.setItem(COACH_KEY, '1');
     } catch (err) {
@@ -7713,23 +7719,16 @@
     }
   }
   function coach(want) {
-    const card = $('coach'),
-      arrow = $('coachArrow');
+    const card = $('coach');
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) {
-      card.hidden = arrow.hidden = true;
-      return;
-    }
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
-    card.hidden = arrow.hidden = false;
-    const aw = arrow.offsetWidth;
-    arrow.style.left = `${Math.round(r.left + r.width / 2 - aw / 2)}px`;
-    arrow.style.top = `${Math.round(r.bottom + 6)}px`;
+    coachShow(true);
     card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left + r.width / 2 - card.offsetWidth / 2)))}px`;
-    card.style.top = `${Math.round(r.bottom + 6 + arrow.offsetHeight + 10)}px`;
+    card.style.top = `${Math.round(r.bottom + 14)}px`;
   }
   $('coachGo').onclick = () => {
     coachDone();
@@ -8321,7 +8320,7 @@
         )}<h3>3. Three make a cluster</h3><p>Three touching sites of one family make ×${S.CLUSTER_X[0]}. Five make ×${S.CLUSTER_X[1]}. Each family adds a gift of its own.</p></section>` +
         '</div>' +
         `<div class="gsum"><span class="caps">Put together</span><div class="eq"><span class="fq p">13<small>alone</small></span><span class="fq n">×2<small>beside it</small></span><span class="fq h">×${1 + S.HUB}<small>store</small></span><span class="fq c">×${S.CLUSTER_X[0]}<small>cluster</small></span><span class="fq t">= ${Math.round(13 * 2 * (1 + S.HUB) * S.CLUSTER_X[0])}</span></div><p class="dim">The same sum is shown on every tile while you are placing a building, and on a site's number once it is built.</p></div>` +
-        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>A chain</b> is a row of production, each step touching the next: +${S.CHAIN_PCT}% for each other step joined.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
+        `<ul class="gmore"><li><b>A crew that lives within reach</b> is one more neighbour: up to +${S.WALK.bonus}%. Nothing is lost if it does not.</li><li><b>A sawmill, a crane and a mill</b> make nothing themselves and boost every site of their kind that touches them.</li><li><b>What a site uses, made next door:</b> +${S.NEAR}% for each neighbour that makes it. A smelter beside a mine, a kiln beside a camp.</li><li><b>Only good things travel</b> through a storehouse. Smoke, crowding and power do not.</li></ul>`;
     } else if (guideTab === 'fam') {
       h += '<div class="gfams">';
       for (const [k, F] of Object.entries(S.FAMILIES)) {
@@ -8340,12 +8339,13 @@
           `<div class="gprog">${best >= 2 ? 'You have the largest.' : size ? `Your largest is ${size} together: ${next - size} more for ${an(F.tiers[best].name)}.` : `None yet: ${S.CLUSTER_AT[0]} touching make ${an(F.tiers[0].name)}.`}</div></section>`;
       }
       h +=
-        '</div><div class="caps" style="margin-top:14px">Chains</div><p class="dim">Each step on a tile touching the one before. Every site in the chain makes +' +
-        S.CHAIN_PCT +
-        '% for each other step joined.</p><div class="gchains">' +
-        S.CHAINS.map(
-          c => `<div><b>${c.name}</b> ${c.steps.map(g => g.map(x => DEFS[x].name.toLowerCase()).join(' or ')).join(' → ')}</div>`,
-        ).join('') +
+        '</div><div class="caps" style="margin-top:14px">Made next door</div><p class="dim">A site that turns one stock into another makes +' +
+        S.NEAR +
+        '% for each neighbour that makes what it uses. It runs one way: the maker gains nothing from the user.</p><div class="gchains">' +
+        Object.entries(S.USES)
+          .filter(([k]) => open(k))
+          .map(([k, stocks]) => `<div><b>${DEFS[k].name}</b> ${stocks.map(r => S.RES[r].name.toLowerCase()).join(', ')}</div>`)
+          .join('') +
         '</div>';
     } else {
       h += '<input id="pairQ" type="search" placeholder="Filter by building, for example: farm" aria-label="Filter the list by building">';
@@ -8864,12 +8864,12 @@
     else if (a === 'import') $('devFile').click();
     else if (a === 'coach') {
       coachReplay();
-      devNote('The research arrow is showing, as on a first run.');
+      devNote('The research note is showing, as on a first run.');
     }
     hud(true);
     renderInsp();
   });
-  // the run takes the panel's switches: free build, and stores kept full
+  // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
     st.dev = {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
