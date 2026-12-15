@@ -5516,7 +5516,7 @@
         labs = st.bld.some(b => b.type === 'lab'),
         blk = rs ? null : S.queueBlock(st),
         next = st.queue.find(k => !blk || k !== blk.id),
-        putBy = `${stash}${isFinite(hold) ? `/${hold}` : ''} put by${labs && stash >= hold ? ' · <span class="bad">labs idle: the stash is full</span>' : ''}`,
+        putBy = `<span class="tstore">${rico('know')}${stash}${isFinite(hold) ? `/${hold}` : ''} stored</span>${labs && stash >= hold ? ' · <span class="bad">labs idle: no room to store more</span>' : ''}`,
         idle = !rs && !blk && (labs || canTech || stash >= 1);
       const cap = rs ? TECH[rs.id].name : blk ? `Next: ${TECH[blk.id].name}` : 'Research',
         val = rs
@@ -7139,7 +7139,7 @@
         return 'Nothing to haul or assemble right now. The crew is working elsewhere.';
       case 'full':
         return d.out === 'know'
-          ? 'Nothing is being researched, and the labs have put by all they can. Pick a project (R).'
+          ? 'Nothing is being researched, and the labs have stored all the knowledge they can. Pick a project (R).'
           : `The ${RES[d.out].name.toLowerCase()} store is full. The crew has been sent elsewhere.`;
       case 'idle':
         return 'Standing empty. There is no one to work it.';
@@ -7953,14 +7953,14 @@
       wait = blk ? blk.why : '';
     const dry = b => (b && b.dry.length ? ` You make no ${b.dry.map(r => RES[r].name.toLowerCase()).join(' or ')} yet.` : '');
     const status =
-      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? ` <span class="faint">(${Math.floor(st.res.know)} put by)</span>` : ''} · ` +
+      `Labs: <span class="tc" style="--c:${RCOL.know}">${Math.round(st.rates.know.made * 60)}</span> knowledge a minute${st.res.know >= 1 ? ` <span class="faint">(${rico('know')}${Math.floor(st.res.know)} stored)</span>` : ''} · ` +
       (rs
         ? `Working on <b>${TECH[rs.id].name}</b>, ${techFill(rs.id)}`
         : wait
           ? `<span class="bad">Waiting to start ${TECH[blk.id].name}: ${esc(wait).toLowerCase()}.${dry(blk)}</span>`
           : isFinite(S.knowCap(st))
-            ? `Nothing in hand: the labs can put by ${S.knowCap(st)} and no more`
-            : 'Everything is known: the labs put it all by') +
+            ? `Nothing in hand: the labs can store ${rico('know')}${S.knowCap(st)} and no more`
+            : 'Everything is known: the labs store all they make') +
       (st.queue.filter(k => !blk || k !== blk.id).length
         ? ` · then ${st.queue
             .filter(k => !blk || k !== blk.id)

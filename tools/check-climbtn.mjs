@@ -51,6 +51,7 @@ export default async function (p, expect) {
     p.evaluate(() => ({
       cls: document.getElementById('techBtn').className,
       text: document.getElementById('techBtn').innerText.replace(/\s+/g, ' '),
+      icon: !!document.querySelector('#techNote svg, #techNote .ri'),
     }));
   await p.evaluate(() => {
     const { st } = window.__tidefall;
@@ -61,8 +62,8 @@ export default async function (p, expect) {
   await p.waitForTimeout(900);
   const idle = await btn();
   expect(
-    /\bping\b/.test(idle.cls) && /Choose a project/.test(idle.text) && /12\/\d+ put by/.test(idle.text),
-    'with nothing chosen it says so, shows what is put by, and breathes: ' + JSON.stringify(idle),
+    /\bping\b/.test(idle.cls) && /Choose a project/.test(idle.text) && /12\/\d+ stored/.test(idle.text) && idle.icon,
+    'with nothing chosen it says so, shows what is stored with the knowledge mark, and breathes: ' + JSON.stringify(idle),
   );
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
