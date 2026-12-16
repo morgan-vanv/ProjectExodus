@@ -32,3 +32,21 @@ jobs:
           name: Tidefall-${{ github.sha }}
           path: preview.html
           retention-days: 14
+
+  refresh-pages:
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Refresh Pages only when main includes the slop preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/.github/workflows/deploy.yml?ref=main")
+          if grep -Fq 'slop:morgan-cooking-slop' <<< "$deploy"; then
+            gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+          else
+            echo 'The Pages deployment list does not yet include /slop/. The standalone artifact is ready.'
+          fi
