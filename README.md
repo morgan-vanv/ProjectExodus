@@ -19,7 +19,8 @@ Needs Node 22. The browser checks also need Google Chrome installed.
 npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html; open either in a browser
 npm test          # the rules test, under Node (about 25 seconds)
-npm run check     # every browser check, in headless Chrome (about four minutes)
+npm run check:quick  # the rules test and the eight core browser checks: for while you work (about two and a half minutes)
+npm run check     # every browser check, in headless Chrome (about eight minutes): once before a push
 npm run verify    # build, then both of the above: run it before opening a pull request
 npm run format    # Prettier (140 columns); run it before committing
 ```

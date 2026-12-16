@@ -61,7 +61,7 @@ export default async function (p, expect) {
     'opening a line is announced on the map: ' + fx.join(' | '),
   );
   await p.screenshot({ path: 'commute-0.png' });
-  await p.waitForTimeout(900);
+  await p.waitForFunction(() => document.querySelectorAll('#labels .lab .mw').length > 0, null, { timeout: 8000 }).catch(() => {});
   const chips = await p.evaluate(() => ({
     away: document.querySelectorAll('#labels .lab .mw').length, // tiles where the crew could live within reach: a bonus, marked on the tile
     all: document.querySelectorAll('#labels .lab').length,

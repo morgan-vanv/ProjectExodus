@@ -18,7 +18,7 @@ export default async function (p) {
     st.warm = 22;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(4000);
+  await p.waitForTimeout(2000);
   await p.screenshot({ path: `gauge-${tag}-1.png` });
   const read = () =>
     p.evaluate(() => {
@@ -73,7 +73,7 @@ export default async function (p) {
     st.warm = 66;
     (st.done || st.tech || {}).rocketry = true;
   });
-  await p.waitForTimeout(5000);
+  await p.waitForTimeout(2500);
   await p.screenshot({ path: `gauge-${tag}-2.png` });
   console.log('late:', JSON.stringify(await read()));
 }

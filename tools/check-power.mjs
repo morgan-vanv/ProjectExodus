@@ -44,7 +44,7 @@ export default async function (p) {
   });
   console.log(out);
   await p.click('.spd[data-s="2"]');
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(1750);
   console.log(
     'status:',
     await p.evaluate(() =>

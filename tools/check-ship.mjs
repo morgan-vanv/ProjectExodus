@@ -37,7 +37,7 @@ export default async function (p) {
       return out.join(' | ');
     }),
   );
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   await shot('hold');
   console.log(
     'before starting:',
@@ -47,7 +47,7 @@ export default async function (p) {
     ),
   );
   await p.click('#shipList [data-c="hull"]');
-  await p.waitForTimeout(3000);
+  await p.waitForTimeout(1500);
   console.log(
     'hull started:',
     await p.evaluate(() => {

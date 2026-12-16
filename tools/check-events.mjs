@@ -186,7 +186,7 @@ export default async function (p, expect) {
   expect(await T(() => !window.__tidefall.st.list[window.__home].b.wreck), 'the button rebuilds it');
   // an eclipse darkens the island
   await T(() => window.__tidefall.S.devEvent(window.__tidefall.st, 'eclipse'));
-  await p.waitForTimeout(3500);
+  await p.waitForFunction(() => +document.getElementById('dark').style.opacity > 0.3, null, { timeout: 8000 }).catch(() => {});
   const dark = await T(() => +document.getElementById('dark').style.opacity);
   expect(dark > 0.3, `an eclipse darkens the island (${dark})`);
   await T(() => (window.__tidefall.st.ev.active = null));
