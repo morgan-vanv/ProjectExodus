@@ -28,7 +28,7 @@ export default async function (p) {
     st.warm = 24;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(1750);
   console.log(
     'gauge:',
     await p.evaluate(() =>
@@ -46,6 +46,8 @@ export default async function (p) {
         .join(' '),
     ),
   );
+  await p.click('#warmBtn'); // seeding lives in the warming panel
+  await p.waitForTimeout(200);
   await p.click('#seedBtn');
   await p.waitForTimeout(600);
   console.log(
@@ -60,7 +62,9 @@ export default async function (p) {
     ),
   );
   await p.screenshot({ path: 'tools-1.png' });
-  await p.keyboard.press('e');
+  await p.keyboard.press('l');
+  await p.evaluate(() => window.__tidefall.showTool('capture')); // open its tab, as pointing at it would
+  await p.waitForTimeout(200);
   await p.hover('.tool[data-t="capture"]');
   await p.waitForTimeout(300);
   console.log('capture card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));

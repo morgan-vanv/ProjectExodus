@@ -70,13 +70,14 @@ export default async function (p) {
       { st, S } = T;
     T.setTool(null);
     for (const m of st.bld.filter(b => b.type === 'mine')) S.demolish(st, m);
+    for (const k of Object.keys(st.res)) st.res[k] = 3000; // the works is a landmark: it costs more than this check keeps
     const t = st.list.find(t => S.canPlace(st, 'factory', t).ok);
     S.place(st, 'factory', t);
     const src = S.nbrs(st, t).find(n => n && S.canPlace(st, 'burner', n).ok);
     S.place(st, 'burner', src);
     return T.screen(t);
   });
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   await p.mouse.move(fp[0], fp[1]);
   await p.mouse.move(fp[0] + 1, fp[1] + 1);
   await p.waitForTimeout(400);

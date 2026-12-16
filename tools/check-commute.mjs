@@ -57,20 +57,20 @@ export default async function (p, expect) {
   const fx = await p.evaluate(() => [...document.querySelectorAll('#labels .floatf')].map(e => e.textContent));
   console.log('floaters:', fx.join(' | '));
   expect(
-    fx.some(x => /Line open: 2 stations/.test(x)),
+    fx.some(x => /Rail line open: 2 stations/.test(x)),
     'opening a line is announced on the map: ' + fx.join(' | '),
   );
   await p.screenshot({ path: 'commute-0.png' });
-  await p.waitForTimeout(900);
+  await p.waitForFunction(() => document.querySelectorAll('#labels .lab .mw').length > 0, null, { timeout: 8000 }).catch(() => {});
   const chips = await p.evaluate(() => ({
-    away: document.querySelectorAll('#labels .lab.far').length,
+    away: document.querySelectorAll('#labels .lab .mw').length, // tiles where the crew could live within reach: a bonus, marked on the tile
     all: document.querySelectorAll('#labels .lab').length,
   }));
   console.log(JSON.stringify(made), JSON.stringify(chips));
   expect(made.stations && made.line === 2, 'two stations joined by track are one line: ' + JSON.stringify(made));
   expect(
-    chips.away > 5 && chips.away <= chips.all,
-    `the overlay dims the tiles where a crew would have to travel (${chips.away} of ${chips.all})`,
+    chips.away > 0 && chips.away <= chips.all,
+    `the overlay marks the tiles where a crew could live within reach (${chips.away} of ${chips.all})`,
   );
   await p.screenshot({ path: 'commute-1.png' });
   await p.evaluate(() => {
@@ -87,24 +87,29 @@ export default async function (p, expect) {
     const T = window.__tidefall,
       { st, S } = T;
     for (const k of Object.keys(st.res)) st.res[k] = 3000;
+    st.res.know = 0; // room for the lab's work: a lab with nowhere to put it stands idle for that reason first
     const spot = st.list.find(t => S.canPlace(st, 'lab', t).ok && !S.nbrs(st, t).some(n => n && n.b));
     S.place(st, 'lab', spot);
     T.select(spot);
   });
   await p.waitForTimeout(1200);
   const badge = await p.evaluate(() => ({
-    off: [...document.querySelectorAll('#labels .pbadge.off')].map(e => e.textContent),
+    off: [...document.querySelectorAll('#badges .badge.bad')].map(e =>
+      [...e.querySelectorAll('svg')].map(x => x.getAttribute('aria-label')).join('+'),
+    ),
     card: document.getElementById('insp').innerText,
   }));
   console.log(JSON.stringify(badge.off));
   expect(
-    badge.off.some(x => /needs 1/.test(x)) && /No power source beside it/.test(badge.card || ''),
+    badge.off.some(x => /power/.test(x)) && /No power source beside it/.test(badge.card || ''),
     'an unpowered lab wears a badge and its card says what to do: ' + JSON.stringify(badge.off),
   );
   await p.screenshot({ path: 'commute-3.png' });
   await p.keyboard.press('Escape');
   await p.keyboard.press('t');
   await p.waitForTimeout(400);
+  await p.evaluate(() => window.__tidefall.showTool('lab'));
+  await p.waitForTimeout(200);
   expect(
     (await p.evaluate(() => document.querySelectorAll('#tools .tool .pw').length)) >= 1,
     'tools that need power are marked in the tray',

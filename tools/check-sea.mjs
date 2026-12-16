@@ -48,7 +48,7 @@ export default async function (p) {
       return out.join(' | ');
     }),
   );
-  await p.waitForTimeout(3000);
+  await p.waitForTimeout(1500);
   console.log(
     await p.evaluate(() => {
       const { st, S } = window.__tidefall;

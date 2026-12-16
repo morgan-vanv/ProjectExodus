@@ -61,7 +61,7 @@ export default async function (p) {
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     st.ev.count = 3;
-    st.dilemma = { id: 'storm', expires: st.t + 50, ti: -1 };
+    st.dilemma = { id: 'castaways', expires: st.t + 50, ti: -1 };
   });
   await p.waitForTimeout(700);
   await shot('card');

@@ -53,7 +53,7 @@ export default async function (p) {
   await p.waitForTimeout(400);
   await p.keyboard.press('Escape');
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   console.log('landed:', JSON.stringify(await read()));
   // grow it by hand so the drawer and the alerts have something to say
   await p.evaluate(() => {
@@ -66,7 +66,7 @@ export default async function (p) {
       if (t) S.place(st, ty, t);
     }
   });
-  await p.waitForTimeout(3000);
+  await p.waitForTimeout(1500);
   await p.keyboard.press('c');
   await p.waitForTimeout(400);
   await p.screenshot({ path: `start-${tag}-2.png` });

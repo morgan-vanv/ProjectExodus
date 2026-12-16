@@ -44,7 +44,7 @@ export default async function (p) {
   });
   console.log(out);
   await p.click('.spd[data-s="2"]');
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(1750);
   console.log(
     'status:',
     await p.evaluate(() =>
@@ -57,8 +57,9 @@ export default async function (p) {
     await p.evaluate(() => JSON.stringify(window.__tidefall.st.power)),
   );
   await p.screenshot({ path: 'power-1.png' });
-  await p.keyboard.press('p');
+  await p.keyboard.press('g');
   await p.waitForTimeout(200);
+  await p.evaluate(() => window.__tidefall.showTool('reactor'));
   await p.hover('.tool[data-t="reactor"]');
   await p.waitForTimeout(300);
   console.log('tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));

@@ -26,7 +26,7 @@ export default async function (p) {
       return 'walls ' + n;
     }),
   );
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   console.log(
     await p.evaluate(() => {
       const { st, S } = window.__tidefall;
@@ -62,7 +62,7 @@ export default async function (p) {
   });
   await p.click('.spd[data-s="4"]');
   for (let i = 0; i < 12; i++) {
-    await p.waitForTimeout(2500);
+    await p.waitForTimeout(1250);
     const r = await p.evaluate(() => {
       const { st, S } = window.__tidefall;
       if (st.dilemma) S.resolveDilemma(st, S.EVENTS[st.dilemma.id].options.length - 1);

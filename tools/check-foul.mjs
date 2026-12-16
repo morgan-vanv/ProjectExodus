@@ -18,11 +18,12 @@ export default async function (p, expect) {
     st.res.steel = 500;
     for (const id of ['smelting', 'electronics', 'rocketry', 'mining', 'masonry', 'charcoal', 'steam']) st.tech[id] = true;
     st.tech.survey = true;
-    S.queueResearch(st, 'oilpower');
+    S.queueResearch(st, 'offshore');
+    if (st.research) st.research.left = 0.5; // the headless browser runs the clock slowly; the check is about what is drawn, not how long the lab takes
   });
   for (let i = 0; i < 40; i++) {
     await p.waitForTimeout(1000);
-    if (await p.evaluate(() => !!window.__tidefall.st.tech.oilpower)) break;
+    if (await p.evaluate(() => !!window.__tidefall.st.tech.offshore)) break;
   }
   await p.waitForTimeout(600);
   const after = await p.evaluate(() => {
@@ -31,7 +32,7 @@ export default async function (p, expect) {
   });
   expect(
     after.length > 0 && after.every(x => x),
-    `sea oil is drawn once Deep survey and Oil power are known (${after.filter(x => x).length} of ${after.length})`,
+    `sea oil is drawn once Offshore platforms is known (${after.filter(x => x).length} of ${after.length})`,
   );
   const seen = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
@@ -56,7 +57,7 @@ export default async function (p, expect) {
     return {
       stain: a.v.foul.visible,
       murk: b.v.foul.visible,
-      slick: !!(c.v.slick && c.v.slick.visible),
+      slick: c.slick > 0.06 && window.__tidefall.oil > 0, // the slick is one mesh for the whole sea: it has patches when there is oil
       spread: window.__tidefall.S.nbrs(st, a).filter(n => n && n.v.foul.visible).length,
     };
   });
