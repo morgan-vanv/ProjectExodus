@@ -390,20 +390,24 @@
         `
       #include <envmap_fragment>
       float shore = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).r;
-      float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
-      float glitter = smoothstep(0.89, 0.995, lace);
+      // In Phong, the two diffuse terms already include the material colour.
+      // Recover incident light so the white water cools and dims in a storm.
+      vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
+        / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
       float wash = shore;
       if (uDetail) {
+        float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+        float glitter = smoothstep(0.89, 0.995, lace);
         float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
         wash += shore * (0.085 * wave + 0.5 * (lace - 0.86));
         glitter *= smoothstep(0.15, 0.9, wave);
         float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        outgoingLight += vec3(0.035, 0.065, 0.075) * rim * rim;
+        outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
       }
       float foam = smoothstep(0.81, 0.97, wash)
         + 0.38 * (1.0 - smoothstep(0.015, 0.075, abs(wash - 0.63)));
-      outgoingLight += vec3(0.13, 0.23, 0.19) * shore + vec3(0.18, 0.17, 0.12) * glitter;
-      outgoingLight = mix(outgoingLight, vec3(0.85, 0.98, 0.94), foam * 0.78);
+      outgoingLight += lightTint * vec3(0.13, 0.23, 0.19) * shore;
+      outgoingLight = mix(outgoingLight, lightTint * vec3(0.85, 0.98, 0.94), foam * 0.78);
       diffuseColor.a += foam * 0.22;
     `,
       );
