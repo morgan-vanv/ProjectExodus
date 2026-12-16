@@ -50,6 +50,7 @@ export default async function (p, expect) {
       timeout: 20000,
     })
     .catch(() => {});
+  await p.waitForTimeout(1500); // let the glide come to rest
   const back = await T(() => ({ x: window.__tidefall.cam.target.x, z: window.__tidefall.cam.target.z }));
   expect(
     Math.hypot(back.x - far.x, back.z - far.z) < 0.3,
