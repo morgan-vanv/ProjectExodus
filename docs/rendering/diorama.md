@@ -4,6 +4,18 @@
 
 The starting point for this pass is `b4dbb710603145206f741cdc23917c95fed52e77`. The earlier rendering report in [README](README.md) covers the previous sprint. Work is linear on `morgan-cooking-slop`. The developer gallery is excluded from the two game builds and hosted preview.
 
+## Morning release · 97eadb2
+
+| Starting settlement | Same camera, new models |
+| --- | --- |
+| ![Original settlement](diorama/before-settlement-balanced-detail.webp) | ![New settlement with planted gardens, wheat and improved pasture](diorama/after-settlement-balanced-detail.webp) |
+
+[Inspect twelve model portraits](diorama/models.webp) · [Inspect the populated island](diorama/after-colony-balanced-normal.webp)
+
+The overnight run ended at its usage limit before publication. The morning recovery integrated the local commits and reviewed unfinished work in separate worktrees. The integrated build passed 43 browser checks before the industry, agriculture, port and pad additions. The final combined build passed eight targeted checks covering homes, markers, resource counts, settings, events, trade, sea and ship progression. The model gallery exercised 34 stages and 103 variants. Five repeated housing rebuilds held steady at 17 geometries and 10 textures. The fixture now excludes free research from ruins when testing the effects of a kiln without sanitation. Simulation and player interface files are unchanged.
+
+On the same Balanced camera and fixed clock, the settlement detail changed from 122 to 107 draws and 73,744 to 87,408 triangles. The wide colony changed from 573 to 478 draws and 136,094 to 160,368 triangles. This comparison freezes the simulation. The separate 4× test below includes changes during play.
+
 ## Art direction
 
 Read the coastline first, then the relief, then the settlement. Use broad changes in hue and value to distinguish vegetation, worked earth and water. Dark join lines and lighter cut edges should explain the change in height without outlining every flat seam. Snow follows the rock facets. Keep brick, clay, painted metal and timber distinct in shadow. Let a silhouette identify a site at distance 56. At 25 the working parts and the effects of damage should read. Use the close studies to check grounding, scale, overlaps, warm occupied windows and material transitions.
@@ -33,13 +45,13 @@ Open `dist/gallery.html` directly, or append `?model=lab&level=2&quality=high&ya
 
 | Pass | Owner and scope | Status and next action |
 | --- | --- | --- |
-| M1 | Integration and Review · stock, studies, comparison and level marks | In review. Inspect the island and populated pairs below and the gallery at all tiers. |
-| M2 | Terrain · elevation, biomes, vegetation, snow, water and finds | First relief pass integrated. Check vegetation movement, regrowth, shore joins and seams across edits. |
-| M3 | Habitats · homes, livestock, crops and glasshouses | In progress. Test legal settlement upgrades and lights. Check the cottage path at a coast. |
-| M4 | Integration · industry, maritime structures, logistics and technology | Observatory in the first slice. Continue with the extraction, machinery and energy families. |
+| M1 | Integration and Review · stock, studies, comparison and level marks | Integrated and checked. Preserve the gallery boot boundary and pip slot checks. |
+| M2 | Terrain · elevation, biomes, vegetation, snow, water and finds | Integrated beveled cliffs, snow, forest age, wind, meadow cover, reeds and dieback. Review close shore joins on mobile. |
+| M3 | Habitats · homes, livestock, crops and glasshouses | Integrated three residential stages, gated pastures, seeded crop rows and framed hydroponics. Continue with livestock motion. |
+| M4 | Integration · industry, maritime structures, logistics and technology | Integrated observatory, electronics works, mine, furnace, dock, fishing boat and trader. Next review energy and logistics. |
 | M5 | Review · inhabitants, transport, wakes and wildlife | Inspect independent animation, pauses and Low transitions. |
 | M6 | Integration · contamination, storms, damage and drowning | Exercise repair, cap remnants and verify they clear on reclamation and replacement. |
-| M7 | Integration · assembly and launch | Inspect independent component order, seats, launch and replay. |
+| M7 | Integration · assembly and launch | Integrated project-specific modules, service tower, plumbing, retracting arm and ignition jet. Follow up with exhaust and replay studies. |
 | M8 | Integration and independent reviewers · release | Run all tiers and the four-lane suite on the release tree, then check Actions and the served scripts. |
 
 ## M1 evidence
@@ -55,5 +67,6 @@ Full native Chromium on ANGLE OpenGL, GeForce RTX 3070, 1440 × 900, Balanced, s
 | --- | --- | --- | --- | --- | --- |
 | Sprint baseline | 125–133 | 587–591 | 108,200 / 138,266 | 356 | 6.48 / 3.93 |
 | M1 | 125–133 | 505–509 | 120,238 / 158,566 | 361 | 6.73 / 3.95 |
+| Morning release | 125–130 | 492–496 | 106,846 / 162,540 | 361 | 6.47 / 3.76 |
 
 The marker batch saves 89 submissions on the isolated 90-site test. One batch can include offscreen markers during close zooms. The fixture inspection checks their locations after upgrade, wreck, repair, demolition, pause and world replacement.
