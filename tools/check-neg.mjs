@@ -11,7 +11,8 @@ export default async function (p, expect) {
     const { st } = window.__tidefall;
     window.__keep = setInterval(() => (st.rates.timber = { made: 0, used: 0.5 }), 50);
   });
-  await p.waitForTimeout(1500);
+  // the colony works its rates out afresh every tick, so wait for a frame that reads ours
+  await p.waitForFunction(() => document.getElementById('st_timber').classList.contains('neg'), null, { timeout: 6000 }).catch(() => {});
   expect(await neg(), 'a falling stock glows red');
   await p.screenshot({ path: 'neg-1.png', clip: { x: 300, y: 0, width: 840, height: 120 } });
   await p.evaluate(() => {
@@ -19,7 +20,7 @@ export default async function (p, expect) {
     clearInterval(window.__keep);
     window.__keep = setInterval(() => (st.rates.timber = { made: 0.5, used: 0 }), 50);
   });
-  await p.waitForTimeout(1500);
+  await p.waitForFunction(() => !document.getElementById('st_timber').classList.contains('neg'), null, { timeout: 6000 }).catch(() => {});
   expect(!(await neg()), 'and stops once it is rising again');
   await p.evaluate(() => clearInterval(window.__keep));
 }

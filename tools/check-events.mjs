@@ -40,12 +40,16 @@ export default async function (p, expect) {
     const { st } = window.__tidefall;
     st.events.push({ type: 'note', kind: 'good', tile: st.list[window.__far], text: 'Something has happened over there.' });
   });
-  await p.waitForTimeout(1800);
+  await p.waitForFunction(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far]), null, { timeout: 8000 }).catch(() => {});
   expect(
     await T(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far])),
     'the camera brings a place that was off screen into view',
   );
-  await p.waitForTimeout(8500);
+  await p
+    .waitForFunction(h => Math.hypot(window.__tidefall.cam.target.x - h.x, window.__tidefall.cam.target.z - h.z) < 0.3, far, {
+      timeout: 20000,
+    })
+    .catch(() => {});
   const back = await T(() => ({ x: window.__tidefall.cam.target.x, z: window.__tidefall.cam.target.z }));
   expect(
     Math.hypot(back.x - far.x, back.z - far.z) < 0.3,
