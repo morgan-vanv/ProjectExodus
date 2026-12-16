@@ -783,8 +783,8 @@
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
     { name: 'Pub', lift: 75, reach: 1, food: 30 / 60, fuel: 0, tech: null },
-    { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'apartments' },
-    { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'arcology' },
+    { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'guilds' },
+    { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'apartments' },
   ];
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 },
@@ -1098,7 +1098,8 @@
       row: 2,
       pre: ['mining'],
       pay: [], // the way to stone asks no goods: a colony short of timber can still reach it
-      blurb: 'Unlocks the quarry, and stone.',
+      gives: [['Level 2', 'for every site, built in stone: a home becomes a block']],
+      blurb: 'Unlocks the quarry, and stone. With stone, every site can be raised to a second level, and a cottage to a block.',
     },
     construction: {
       name: 'Construction',
@@ -1107,12 +1108,12 @@
       row: 0,
       pre: ['smelting', 'masonry'],
       pay: ['steel', 'stone'],
-      gives: [['Level 3', 'for every site']],
+      gives: [['Level 3', 'for every site, built in steel']],
       now: st => {
         const k = sitesOf(st).filter(b => b.level === 2).length;
         return k ? `${howMany(k, 'site')} at level 2 could go up now.` : 'None of your sites is at level 2 yet.';
       },
-      blurb: 'Sites can reach level 3.',
+      blurb: 'Every site can be raised to a third level, built in steel.',
     },
     landcare: {
       name: 'Land care',
@@ -1187,12 +1188,6 @@
       row: 1,
       pre: ['commons', 'waterworks'],
       pay: ['food', 'stone'],
-      gives: [
-        ['Faster births', 'children arrive sooner when there is room and food'],
-        ['Hardy crews', 'a crew works as well on ground its own site pollutes'],
-      ],
-      blurb:
-        'Children arrive sooner when there is room and food, and the crew of a site that pollutes its own ground no longer works the worse for it.',
     },
     wind: {
       name: 'Wind power',
@@ -1330,8 +1325,6 @@
         ['Terminus', 'a station upgrade: three tiles of range, and its homes hold double'],
         ['Long-distance travel', 'people ride a rail line any distance'],
       ],
-      blurb:
-        'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
     },
     singularity: {
       name: 'Singularity containment',
@@ -1402,12 +1395,16 @@
       row: 0,
       pre: ['medicine'],
       pay: ['steel', 'stone'],
-      gives: [['Tower', 'a block can be raised to a tower: 20 rooms, and it draws 1 power']],
+      gives: [
+        ['Tower', 'a block can be raised to a tower: 20 rooms, and it draws 1 power'],
+        ['Festival hall', 'a tavern upgrade: it reaches two tiles'],
+      ],
       now: st => {
         const k = sitesOf(st, 'habitat').filter(b => b.level === 2).length;
         return k ? `${howMany(k, 'block')} could go up now.` : 'None of your homes is a block yet.';
       },
-      blurb: 'A block can be raised to a tower: twice the rooms on the same ground. A tower draws 1 power, and with none it is a bad home.',
+      blurb:
+        'A block can be raised to a tower: twice the rooms on the same ground. A tower draws 1 power, and with none it is a bad home. A tavern can be raised to a festival hall.',
     },
     rail: {
       name: 'Rail',
@@ -1513,18 +1510,15 @@
         ['×3', 'what an experienced crew is worth'],
         ['+25%', 'for every working site beside a lab'],
         ['3 tiles', 'people will walk to work'],
+        ['Tavern', 'a pub upgrade: it lifts the crews beside it by more'],
       ],
       era: 2,
       side: 'society',
       row: 2,
       pre: ['commons'],
       pay: ['food'],
-      gives: [
-        ['×2', 'the bonus for an experienced crew'],
-        ['3 tiles', 'people will walk to work'],
-      ],
       blurb:
-        'Crews learn their trade twice as fast, and an experienced crew is worth three times what it was. A lab teaches its neighbours: every working site beside a lab makes a quarter more. People will walk three tiles to work.',
+        'Crews learn their trade twice as fast, and an experienced crew is worth three times what it was. A lab teaches its neighbours: every working site beside a lab makes a quarter more. People will walk three tiles to work, and a pub can be raised to a tavern.',
     },
     arcology: {
       name: 'Arcologies',
@@ -1537,10 +1531,6 @@
       row: 0,
       pre: ['apartments', 'greenhouses'],
       pay: ['steel', 'elec'],
-      gives: [
-        ['½', 'the warming from each person'],
-        ['−20%', 'food eaten'],
-      ],
       now: st => `${Math.round(towered(st) * 100)}% of your people live in lit towers.`,
       blurb: 'A tower that closes its own loops. Everyone who lives in a lit tower warms the world half as much and eats a fifth less.',
     },
@@ -2514,9 +2504,17 @@
   const count = (st, type) => st.bld.filter(b => b.type === type).length;
   const levels = (st, type) => st.bld.reduce((n, b) => n + (b.type === type ? b.level : 0), 0);
   const placeCost = (st, type) => scale(DEFS[type].cost, WIDE_GROWTH ** count(st, type));
+  // What each level above the first is built in, and the project that opens it for every site. A site with named tiers
+  // (home, storehouse, pub, station) asks for its own project as well.
+  const UP_BUILT = ['stone', 'steel'],
+    UP_TECH = ['masonry', 'construction'];
+  const upExtra = type => Math.max(5, Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / 2 / 5) * 5);
   function upgradeCost(st, b) {
-    const c = scale(DEFS[b.type].cost, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level);
-    if (b.level >= 2) c.steel = (c.steel || 0) + 20;
+    const base = DEFS[b.type].cost,
+      c = scale(base, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level),
+      built = UP_BUILT[b.level - 1];
+    // a second level is built in stone and a third in steel: half of what the site first cost, in that
+    if (built) c[built] = (c[built] || 0) + upExtra(b.type);
     return c;
   }
   // power a site draws when fully staffed: by the level for most, nothing for the first level of a hand-dug site, and a steep table for labs
@@ -4366,6 +4364,8 @@
               ? `A tower needs research: ${TECH[HOME.top].name}`
               : `Level ${topLevel(st, b)} is as far as one site goes`,
       };
+    if (b.level === 1 && !has(st, UP_TECH[0]))
+      return { ok: false, why: `${b.type === 'habitat' ? 'A block' : 'Level 2'} needs research: ${TECH[UP_TECH[0]].name}` };
     if (b.type === 'pub' && b.level < MAXLVL) {
       const nx = PUB_TIERS[b.level];
       if (!has(st, nx.tech)) return { ok: false, why: `A ${nx.name.toLowerCase()} needs research: ${TECH[nx.tech].name}` };
@@ -7582,6 +7582,9 @@
     knowCap,
     knowHeld,
     HOME,
+    UP_BUILT,
+    UP_TECH,
+    upExtra,
     ERA_GOODS,
     TECH_MOVED,
     RARE,
