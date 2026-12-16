@@ -3372,10 +3372,14 @@
   ];
   function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
     const put = seat(g, x, z, yaw);
-    put('box', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
-    put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('chamfer', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
+    put('chamfer', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('chamfer', DIORAMA.pine, w + 0.089, 0.026, l + 0.086, 0, 0.037 + h, 0);
+    put('box', DIORAMA.cedar, 0.038, 0.036, l + 0.115, 0, 0.04 + h + w * 0.598, 0);
     put('gable', roof, w + 0.1, w * 0.62, l + 0.1, 0, 0.04 + h, 0);
     put('box', 0x6b4a2e, 0.07, h * 0.62, 0.02, w * 0.18, 0.04 + h * 0.31, l / 2 + 0.005); // door
+    put('box', DIORAMA.slate, 0.09, 0.098, 0.015, -w * 0.22, 0.04 + h * 0.58, l / 2);
+    put('box', DIORAMA.slate, 0.015, 0.098, 0.1, w / 2, 0.04 + h * 0.58, 0);
     put('box', glow(0xffcf86), 0.07, 0.07, 0.02, -w * 0.22, 0.04 + h * 0.58, l / 2 + 0.005);
     put('box', glow(0xffcf86), 0.02, 0.07, 0.08, w / 2 + 0.005, 0.04 + h * 0.58, 0);
     if (chimney) {
@@ -3383,6 +3387,7 @@
       put('box', 0x6f675c, 0.09, 0.025, 0.09, -w * 0.24, 0.04 + h + w * 0.6, -l * 0.2);
     }
   }
+  /*WORKS*/
   function model(b) {
     const g = new THREE.Group(),
       v = { g, b, born: 0, level: 0 };
@@ -4171,21 +4176,7 @@
         v.spin.add(h);
       }
     } else if (ty === 'lab') {
-      // an observatory: a white dome on a brick drum with a slot cut in it and a telescope looking out, a study built
-      // on at the side, and a mast for the instruments
-      part(g, 'cyl', 0x9a968c, 0.38, 0.05, 0.38, -0.06, 0.025, 0);
-      part(g, 'cyl', 0xb08a72, 0.3, 0.2, 0.3, -0.06, 0.15, 0);
-      part(g, 'cyl', 0x8a8479, 0.31, 0.025, 0.31, -0.06, 0.255, 0);
-      part(g, 'dome', 0xeef3f4, 0.29, 0.29, 0.29, -0.06, 0.26, 0);
-      const slot = part(g, 'box', 0x2a2f33, 0.07, 0.3, 0.3, -0.06, 0.41, 0.12); // the slot, running up over the top
-      slot.rotation.x = -0.75;
-      beam(g, 0xaab0b3, -0.06, 0.36, 0.06, -0.06, 0.6, 0.34, 0.05); // the telescope
-      part(g, 'cyl', glow(0x7fe0d8), 0.027, 0.01, 0.027, -0.06, 0.605, 0.345).castShadow = false;
-      part(g, 'box', glow(0x7fe0d8), 0.1, 0.07, 0.02, -0.06, 0.15, 0.295).castShadow = false;
-      cottage(g, 0.36, -0.1, 0.24, 0.3, 0.18, Math.PI / 2, 0xe9dcc0, 0x55606a, false);
-      beam(g, 0x55524c, 0.4, 0.3, -0.3, 0.4, 0.78, -0.3, 0.016);
-      for (const y of [0.6, 0.7]) part(g, 'box', 0x55524c, 0.12, 0.01, 0.01, 0.4, y, -0.3);
-      part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, 0.4, 0.79, -0.3).castShadow = false;
+      observatory(v);
     } else if (ty === 'boat') {
       // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
       // drying at the stern and a lamp at the masthead
@@ -11202,6 +11193,7 @@
         v.on = b.out > 0;
         for (const m of v.lit) m.visible = v.on;
       }
+      if (v.azimuth && !v.wrecked) v.azimuth.rotation.y += live * Math.min(1, Math.max(0, b.out)) * 0.19;
       if (v.spin) v.spin.rotation.z += live * Math.min(1, Math.max(0, b.out)) * (b.type === 'wheel' ? 1.2 : 2.2);
       if (v.flame) {
         v.flame.visible = b.out > 0;

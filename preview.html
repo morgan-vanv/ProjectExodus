@@ -8440,8 +8440,8 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 // cut earth). Both are a single draw call however many tiles there are.
 //
 // A kind of ground is one entry in KINDS: the colour of its top, the colour of the earth under it, and a function that
-// paints its top. Each kind is painted three times from different seeds into one sheet (the atlas), and a tile shows one
-// of the three, turned one of six ways. To add or restyle a kind of ground, edit its entry here and nothing else.
+// paints its top. Each kind is painted four times from different seeds into one sheet (the atlas), and a tile shows one
+// of the four, turned one of six ways. To add or restyle a kind of ground, edit its entry here and nothing else.
 // A third mesh lays a strip of sand along each edge of a tile that touches water.
 //
 // The view tells Ground where each tile is (place), what it is (paint), and how it is lit (tint, glow), then calls
@@ -8449,12 +8449,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 const Ground = (() => {
   const CELL = 256, // one painted top, in pixels
     GRID = 8, // the sheet is GRID × GRID tops: a power of two, so it can be mip-mapped everywhere
-    VARIANTS = 3,
+    VARIANTS = 4,
     PAD = 0.02, // a top is drawn a little inside its cell, so neighbours on the sheet never bleed in
-    LID = 0.09, // how thick a lid is
+    LID = 0.11, // how thick a lid is
     LID_R = 1.03, // a lid is wider than
-    BODY_R = 0.955, // its body
-    VIVID = 1.4, // how far every colour of the ground is pushed from grey: 1 is as painted
+    BODY_R = 0.986, // its body
+    VIVID = 1.21, // how far every colour of the ground is pushed from grey: 1 is as painted
     SHORE_IN = 0.56; // how far in from the tile's edge the sand of a shore reaches: this share of the way to the middle is left
 
   // Push a colour away from its own grey. The paintings are made in soft colours and then all of them are pushed by the
@@ -8569,12 +8569,12 @@ const Ground = (() => {
 
   const KINDS = {
     meadow: {
-      top: 0x86ab5c,
-      soil: 0x7b5f41,
-      lip: '#6f9a4c',
+      top: 0x89b66a,
+      soil: 0x9b7150,
+      lip: '#73995a',
       paint(g, B) {
-        B.patches(12, 22, 52, ['#93b867', '#7a9f52', '#8fb35f'], 0.55);
-        B.patches(5, 10, 20, ['#6f9a4c'], 0.5); // clover
+        B.patches(16, 19, 66, ['#b5ce72', '#5b9771', '#92bd6a'], 0.46);
+        B.patches(5, 10, 20, ['#73995a'], 0.5); // clover
         B.tufts(70, '#6c9148', 6, 2);
         B.tufts(26, '#a3c574', 5, 1.6);
         B.flowers(5, ['#f1e6a8', '#f4f1ea', '#f1e6a8', '#e9b9c9']);
@@ -8584,7 +8584,7 @@ const Ground = (() => {
     // a meadow dying of pollution: the same grass, yellowing, then mostly straw with the earth showing
     wilt1: {
       top: 0x9aa65a,
-      soil: 0x7b5f41,
+      soil: 0x9b7150,
       lip: '#8a9750',
       paint(g, B) {
         B.patches(12, 22, 52, ['#a3b064', '#8e9c52', '#9dab5c'], 0.6);
@@ -8607,11 +8607,11 @@ const Ground = (() => {
       },
     },
     forest: {
-      top: 0x557f49,
-      soil: 0x64503a,
-      lip: '#476d3c',
+      top: 0x568567,
+      soil: 0x84634e,
+      lip: '#3f7254',
       paint(g, B) {
-        B.patches(12, 22, 50, ['#5f8a50', '#4b7340', '#527b46'], 0.6);
+        B.patches(14, 20, 58, ['#749651', '#406c54', '#70934e'], 0.5);
         B.patches(5, 12, 24, ['#6b5a3c'], 0.35); // bare earth under the trees
         for (let i = 0; i < 90; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 1, i % 2 ? '#7d6a45' : '#6e5a3a', 1.6, 0); // needles
         B.tufts(40, '#3f6537', 6, 2);
@@ -8631,16 +8631,16 @@ const Ground = (() => {
       },
     },
     hill: {
-      top: 0xa3956c,
-      soil: 0x86775a,
-      lip: '#8f8160',
+      top: 0xb1a278,
+      soil: 0xa48369,
+      lip: '#9f8b69',
       paint(g, B) {
-        B.patches(10, 22, 52, ['#b0a278', '#94865f', '#a99b71'], 0.6);
+        B.patches(15, 21, 63, ['#c9b685', '#95876d', '#9ca26f'], 0.58);
         for (let i = 0; i < 8; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 20, 7, '#857753', 2, 0.5, 0.75); // layers of rock showing through
         for (let i = 0; i < 70; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.8 + B.r(), i % 2 ? '#8a7c58' : '#bcae84'); // gravel
-        B.stones(20, 2.5, 7, '#7b6d4c', '#9c9278', '#c4baa0');
+        B.stones(12, 2.5, 6, '#847458', '#ac9e85', '#cfbd9d');
         B.tufts(24, '#b9a865', 5, 1.6); // dry grass
-        B.patches(6, 4, 8, ['#9aa873'], 0.6); // lichen
+        B.patches(9, 5, 18, ['#a0ad73', '#89976c'], 0.56); // lichen
       },
     },
     barren: {
@@ -8658,7 +8658,7 @@ const Ground = (() => {
     },
     peak: {
       top: 0x8e7f84,
-      soil: 0x75686c,
+      soil: 0x8b7780,
       lip: '#7d7078',
       paint(g, B) {
         B.patches(12, 20, 46, ['#9a8b8c', '#80737a', '#93858a'], 0.7, 6);
@@ -8670,7 +8670,7 @@ const Ground = (() => {
     },
     marsh: {
       top: 0x6f8f5a,
-      soil: 0x5d6b4a,
+      soil: 0x758563,
       lip: '#5e7d4c',
       paint(g, B) {
         B.patches(10, 22, 50, ['#7b9a64', '#628250', '#6a8a57'], 0.6);
@@ -8703,9 +8703,9 @@ const Ground = (() => {
   };
   // The sea floor, by how far it is from land: sand and shells in the shallows, dark rock in the deep.
   [
-    [0x6f9c8c, '#7ba897', '#63907f', '#9cc2ad', 14, 9],
+    [0x70bca5, '#a5d9b9', '#549b91', '#a5dac4', 14, 9],
     [0x4f8078, '#5a8b82', '#44746c', '#6f9d93', 8, 5],
-    [0x2c5560, '#346069', '#254a54', '#3f6d76', 3, 2],
+    [0x27556e, '#375e7b', '#254a59', '#468292', 3, 2],
   ].forEach(([top, light, dark, pale, ripples, life], d) => {
     KINDS['sea' + (d + 1)] = {
       top,
@@ -8742,6 +8742,19 @@ const Ground = (() => {
         g.fillStyle = '#' + K.top.toString(16).padStart(6, '0');
         g.fillRect(0, 0, CELL, CELL);
         K.paint(g, brush(g, 7919 * (k + 1) + 104729 * (n + 1)));
+        // Damp low meadows give way to hay and lichen at altitude. The view
+        // chooses from overlapping pairs, so the colour bands stay broken.
+        if (name === 'hill' || name === 'meadow') {
+          const low = n < 2,
+            hill = name === 'hill',
+            wash = brush(g, 19 * i + 41),
+            pigment = hill ? (low ? '#849958' : '#a08d83') : low ? '#489c78' : '#cfd661';
+          g.fillStyle = pigment;
+          g.globalAlpha = n % 2 ? 0.13 : 0.25;
+          g.fillRect(0, 0, CELL, CELL);
+          g.globalAlpha = 1;
+          wash.patches(8, 15, 42, [pigment], 0.22, 8);
+        }
         // Broken washes of pigment tie the small marks together at map scale.
         const wash = brush(g, 371 * i + 2311);
         for (let j = 0; j < 18; j++) {
@@ -8780,38 +8793,36 @@ const Ground = (() => {
     c.width = c.height = 128;
     const g = c.getContext('2d'),
       B = brush(g, 4242);
-    g.fillStyle = '#ffffff';
+    // Each seam wraps at both ends. Broken mineral veins, undercuts and
+    // short faults read as chipped ledges even on a single exposed step.
+    g.fillStyle = '#ebdfd6';
     g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 6; i++) {
-      // Wind-cut ledges. Periodic contours meet at the corners of each cliff.
-      const y = 7 + i * 21 + B.r() * 5,
-        phase = B.r() * Math.PI * 2;
-      g.fillStyle = i % 2 ? '#c7c3c4' : '#e5dbd0';
+    const seams = [0, 12, 18, 39, 51, 65, 71, 91, 103, 119, 128],
+      rock = ['#d6c4bb', '#faeed6', '#ded0c9', '#ece1d3', '#cfc6cc', '#fff2d9', '#dfc9bb', '#cec0b6', '#e8ddd2', '#d6c4bb'];
+    for (let i = 0; i < rock.length; i++) {
+      const y = seams[i],
+        phase = B.r() * 6.28;
       g.beginPath();
       for (let x = 0; x <= 128; x += 8) {
         const p = (x * Math.PI) / 64;
-        g.lineTo(x, y + 3 * Math.sin(p + phase) + 1.6 * Math.cos(3 * p - phase));
+        g.lineTo(x, y + (i ? 3.2 * Math.sin(p) + 1.8 * Math.cos(3 * p + phase) : 0));
       }
-      g.strokeStyle = '#a59e9c';
-      g.lineWidth = 2;
-      g.stroke();
-      g.lineTo(128, y + 10);
-      g.lineTo(0, y + 10);
+      g.lineTo(128, 128);
+      g.lineTo(0, 128);
+      g.fillStyle = rock[i];
       g.fill();
+      if (i) {
+        g.strokeStyle = i % 3 ? '#ac9592' : '#988784';
+        g.lineWidth = i % 3 ? 1.4 : 2.6;
+        g.stroke();
+      }
+      for (let k = 0; k < 3; k++) {
+        const x = 6 + B.r() * 116;
+        B.line(x, y, 1.8, 2.6, 2 + Math.floor(B.r() * 3), '#7d7780', 1.35, 0.75, 0.55);
+        B.line(x, y + 3, 0, 4.4, 2, '#ffffe9', 1.4, 0.36, 0.74);
+      }
     }
-    for (let i = 0; i < 16; i++) {
-      const x = B.r() * 128,
-        y = B.r() * 128,
-        q = 2 + B.r() * 3;
-      g.fillStyle = '#b4b4b4';
-      g.beginPath();
-      g.ellipse(x, y + 1, q, q * 0.7, 0, 0, 6.2832);
-      g.fill();
-      g.fillStyle = '#f2f2f2';
-      g.beginPath();
-      g.ellipse(x, y, q, q * 0.7, 0, 0, 6.2832);
-      g.fill();
-    }
+    B.patches(90, 1, 4, ['#523f3a', '#fff9db'], 0.14, 5);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(6, 1); // once for each of the six sides
@@ -8915,16 +8926,20 @@ const Ground = (() => {
 
   // A standard material that also reads, for each tile, a glow and (for lids) which painted top to show.
   function material(THREE, map, lid) {
-    // Project the rotated corner on three hex axes. At a rim vertex exactly
-    // two neighbours meet it, while the centre of every triangle stays open.
+    // Each pair of clipped corners straddles two neighbours. An uphill
+    // neighbour shelters the rim, a downhill one exposes a warm cut edge.
     const ambient = lid
       ? `
       vec2 p = ( mat3(instanceMatrix) * position ).xz;
       vec3 axes = vec3(p.x, dot(p,vec2(0.5,0.8660254)), dot(p,vec2(-0.5,0.8660254)));
-      vShelter = min(1.0, dot(step(vec3(0.7),axes),aRise) + dot(step(vec3(0.7),-axes),aFall));
+      vec3 edge = smoothstep(vec3(0.683),vec3(0.811),abs(axes)) * mix(aFall, aRise, step(vec3(0.0),axes));
+      vShelter = min(1.0,dot(max(edge,vec3(0.0)),vec3(0.85)));
+      vRim = min(1.0,dot(max(-edge,vec3(0.0)),vec3(0.85))) * step(0.0,position.y);
     `
       : `
+      float h = length(vec3(instanceMatrix[1]));
       vShelter = 1.0-uv.y;
+      vRim = h * vShelter;
     `;
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, flatShading: true });
     // three.js shares a compiled program between materials whose settings match, and cannot see that the two
@@ -8934,7 +8949,7 @@ const Ground = (() => {
       sh.vertexShader = sh.vertexShader
         .replace(
           'void main() {',
-          `attribute vec3 aGlow;\nvarying vec3 vGlow; varying float vShelter;\n${lid ? 'attribute vec2 aCell; attribute vec3 aRise, aFall;\n' : ''}void main() {`,
+          `attribute vec3 aGlow;\nvarying vec3 vGlow; varying float vShelter, vRim;\n${lid ? 'attribute vec2 aCell; attribute vec3 aRise, aFall;\n' : ''}void main() {`,
         )
         .replace(
           '#include <uv_vertex>',
@@ -8942,14 +8957,19 @@ const Ground = (() => {
             ambient +
             (lid
               ? `vUv = (vUv * ${(1 - 2 * PAD).toFixed(3)} + ${PAD.toFixed(3)}) * ${(1 / GRID).toFixed(6)} + aCell;`
-              : 'vUv.y *= length(vec3(instanceMatrix[1])) * 0.55;'), // a tall body shows more layers, not stretched ones
+              : 'vUv.y = (instanceMatrix[3].y + h * position.y) * 0.78;'), // a tall body shows more layers, not stretched ones
         );
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying vec3 vGlow; varying float vShelter;\nvoid main() {')
+        .replace('void main() {', 'varying vec3 vGlow; varying float vShelter, vRim;\nvoid main() {')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          diffuseColor.rgb *= vec3(1.0) - vec3(0.36,0.30,0.21)*vShelter*vShelter;
+          diffuseColor.rgb *= vec3(1.0) - vec3(0.42,0.32,0.20)*vShelter*vShelter*vShelter;
+          ${
+            lid
+              ? 'diffuseColor.rgb *= vec3(1.0) + vec3(0.115,0.078,0.026)*vRim*vRim*vRim*vRim;'
+              : 'diffuseColor.rgb *= mix(vec3(0.66,0.69,0.74),vec3(1.22,1.18,1.13),smoothstep(0.0,0.094,vRim));'
+          }
         `,
         )
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vGlow;');
@@ -8957,17 +8977,54 @@ const Ground = (() => {
     return m;
   }
 
-  function create(THREE, n) {
-    const hex = () => new THREE.CylinderGeometry(0.965, 0.965, 1, 6);
-    const bodyGeo = hex(),
-      lidGeo = hex();
-    {
-      // The lid's top face keeps its round mapping onto the painted top. Its sides and underside are all sent to one
-      // point in the strip of lip colour at the bottom of the cell.
-      const uv = lidGeo.attributes.uv,
-        nor = lidGeo.attributes.normal;
-      for (let i = 0; i < uv.count; i++) if (nor.getY(i) < 0.5) uv.setXY(i, 0.5, 0.015);
+  // The rim slopes away from the flat, buildable surface. Clip the six
+  // corners slightly, as on a cut wooden tile. Picks and shadows use these
+  // same triangles. Duplicate the outside ring for the painted edge UVs.
+  const BEVEL = 0.058,
+    DROP = 0.032;
+  function lidGeometry(THREE) {
+    const g = new THREE.BufferGeometry(),
+      pos = [0, 0.5, 0],
+      uv = [0.5, 0.5],
+      idx = [];
+    const ring = (r, y, lip) => {
+      const first = pos.length / 3;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        for (const side of [-1, 1]) {
+          const b = a + (side * Math.PI) / 3,
+            x = (Math.sin(a) * 0.94 + Math.sin(b) * 0.06) * r,
+            z = (Math.cos(a) * 0.94 + Math.cos(b) * 0.06) * r;
+          pos.push(x, y, z);
+          if (lip) uv.push(0.5, 0.015);
+          else uv.push(0.5 + z * 0.5, 0.5 + x * 0.5);
+        }
+      }
+      return first;
+    };
+    const top = ring(0.965 - BEVEL, 0.5, false),
+      shoulder = ring(0.965, 0.5 - DROP / LID, false),
+      lip = ring(0.965, 0.5 - DROP / LID, true),
+      bottom = ring(0.949, -0.5, true);
+    for (let i = 0; i < 12; i++) {
+      const j = (i + 1) % 12;
+      idx.push(0, top + i, top + j);
+      for (const [a, b] of [
+        [top, shoulder],
+        [lip, bottom],
+      ])
+        idx.push(a + i, b + i, a + j, b + i, b + j, a + j);
     }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function create(THREE, n) {
+    const bodyGeo = new THREE.CylinderGeometry(0.965, 0.995, 1, 6),
+      lidGeo = lidGeometry(THREE);
     const attr = (geo, name, size) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
       geo.setAttribute(name, a);
@@ -8989,7 +9046,7 @@ const Ground = (() => {
       for (let i = 0; i < n; i++) {
         const key = keys[i],
           h = heights.get(key);
-        const shade = delta => Math.min(0.8, Math.max(0, ((heights.get(key + delta) ?? h) - h) * 1.65));
+        const shade = delta => Math.min(0.8, Math.max(-0.8, ((heights.get(key + delta) ?? h) - h) * 1.65));
         rise.setXYZ(i, shade(2), shade(stride + 1), shade(stride - 1));
         fall.setXYZ(i, shade(-2), shade(-stride - 1), shade(-stride + 1));
       }
@@ -9009,13 +9066,39 @@ const Ground = (() => {
         Ri = Ro * SHORE_IN,
         sx = Math.sin(Math.PI / 6),
         cz = Math.cos(Math.PI / 6);
+      // Continue the beach down the bevel, with the very tips cut back
+      // to keep the sand inside the chamfered corners.
+      const Rb = Ro - BEVEL * LID_R,
+        v = (Ro - Rb) / (Ro - Ri);
       shoreGeo.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([-sx * Ro, 0, cz * Ro, sx * Ro, 0, cz * Ro, sx * Ri, 0, cz * Ri, -sx * Ri, 0, cz * Ri], 3),
+        new THREE.Float32BufferAttribute(
+          [
+            -sx * Ro * 0.88,
+            -DROP,
+            cz * Ro,
+            sx * Ro * 0.88,
+            -DROP,
+            cz * Ro,
+            -sx * Rb,
+            0,
+            cz * Rb,
+            sx * Rb,
+            0,
+            cz * Rb,
+            -sx * Ri,
+            0,
+            cz * Ri,
+            sx * Ri,
+            0,
+            cz * Ri,
+          ],
+          3,
+        ),
       );
-      shoreGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-      shoreGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-      shoreGeo.setIndex([0, 1, 2, 0, 2, 3]);
+      shoreGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, v, 1, v, 0, 1, 1, 1], 2));
+      shoreGeo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
+      shoreGeo.computeVertexNormals();
     }
     // Each dry edge can carry two wraps, one from each neighbouring beach.
     // Across a tile, at most six wraps plus three alternating beach strips.
@@ -9075,7 +9158,7 @@ const Ground = (() => {
         lids.setMatrixAt(i, M);
         dirty.matrix = true;
       },
-      // what a tile is: its kind of ground, and which of the three paintings of it
+      // what a tile is: its kind of ground, and which of the four paintings of it
       paint(i, kind, variant) {
         const k = ORDER.indexOf(KINDS[kind] ? kind : 'meadow'),
           at = k * VARIANTS + (variant % VARIANTS);
@@ -9620,7 +9703,6 @@ const Ground = (() => {
     seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
   const SEEP_RING = new THREE.TorusGeometry(1, 0.035, 5, 28).rotateX(Math.PI / 2);
   const oilMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.15, metalness: 0.6, flatShading: true });
-  const pipMat = glow(0xe8a33d);
   const GEO = {
     hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6),
     box: new THREE.BoxGeometry(1, 1, 1),
@@ -9660,6 +9742,103 @@ const Ground = (() => {
     dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
     puff: new THREE.IcosahedronGeometry(1, 0),
   };
+  // Shared model stock. Dimensions match box, cyl and gable so the same placement,
+// welding and shadow code works for both the cut and the plain pieces.
+const DIORAMA = Object.freeze({
+  chalk: 0xf3e7c8,
+  linen: 0xd7c6a1,
+  sandstone: 0xc69869,
+  slate: 0x425467,
+  tar: 0x29323b,
+  pine: 0x765039,
+  cedar: 0xac633d,
+  clay: 0xc54f35,
+  copper: 0xd18548,
+  patina: 0x388d87,
+  iron: 0x596974,
+  zinc: 0x94acb3,
+  enamel: 0xe0ece6,
+  signal: 0xe7a831,
+  ember: 0xffbd62,
+  ice: 0x96edf0,
+});
+
+// Stack convex rings in increasing y. Seen from above, the outline runs clockwise.
+// Separate face vertices keep hard edges when the stock is welded or scaled.
+function turnedStock(outline, levels) {
+  const p = [],
+    n = outline.length;
+  const rings = levels.map(([y, radius]) => outline.map(([x, z]) => [x * radius, y, z * radius]));
+  for (let k = 1; k < rings.length; k++) {
+    const low = rings[k - 1],
+      high = rings[k];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      p.push(low[i], high[i], high[j], low[i], high[j], low[j]);
+    }
+  }
+  const bottom = rings[0],
+    top = rings[rings.length - 1];
+  for (let i = 1; i < n - 1; i++) p.push(bottom[0], bottom[i], bottom[i + 1], top[0], top[i + 1], top[i]);
+  return stockFaces(p);
+}
+function stockFaces(points) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+  g.computeVertexNormals();
+  return g;
+}
+function circleStock(count, levels) {
+  const ring = Array.from({ length: count }, (_, i) => {
+    const a = (i * Math.PI * 2) / count;
+    return [Math.cos(a), Math.sin(a)];
+  });
+  return turnedStock(ring, levels);
+}
+Object.assign(GEO, {
+  chamfer: turnedStock(
+    [
+      [-0.43, -0.5],
+      [0.43, -0.5],
+      [0.5, -0.43],
+      [0.5, 0.43],
+      [0.43, 0.5],
+      [-0.43, 0.5],
+      [-0.5, 0.43],
+      [-0.5, -0.43],
+    ],
+    [
+      [-0.5, 1],
+      [0.41, 1],
+      [0.5, 0.9],
+    ],
+  ),
+  drum: circleStock(10, [
+    [-0.5, 0.9],
+    [-0.43, 1],
+    [0.43, 1],
+    [0.5, 0.9],
+  ]),
+  hip: (() => {
+    const a = [-0.5, 0, -0.5],
+      b = [0.5, 0, -0.5],
+      c = [0.5, 0, 0.5],
+      d = [-0.5, 0, 0.5],
+      e = [0, 1, -0.28],
+      f = [0, 1, 0.28];
+    return stockFaces([a, e, b, b, e, f, b, f, c, c, f, d, d, f, e, d, e, a, a, b, c, a, c, d]);
+  })(),
+});
+
+// A dry-brushed edge and a little variation in each casting, paid for once
+// at weld time. Coordinates are local so orbiting never changes the finish.
+function stockFinish(piece, x, y, z) {
+  const g = piece.geometry;
+  if (g !== GEO.chamfer && g !== GEO.drum && g !== GEO.hip) return 1;
+  const mottling = Math.sin(37 * x + 14 * y + 21 * z + 12 * piece.position.x + 17 * piece.position.z);
+  return 0.96 + 0.045 * mottling + (y >= 0.41 ? 0.075 : 0);
+}
+
   function part(parent, geo, material, sx, sy, sz, x, y, z) {
     const m = new THREE.Mesh(GEO[geo], typeof material === 'number' ? mat(material) : material);
     m.scale.set(sx, sy, sz);
@@ -9948,7 +10127,7 @@ const Ground = (() => {
   }
   // The model palette already distinguishes steel from plaster, timber and earth.
   // Carry its finish through the weld in one byte per vertex, keeping a single draw.
-  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const STEEL = new Set([DIORAMA.iron, DIORAMA.zinc, DIORAMA.copper, 0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
   const BUILDING_PAINT = PAINT.clone();
   BUILDING_PAINT.onBeforeCompile = shader => {
     shader.vertexShader =
@@ -9968,7 +10147,7 @@ const Ground = (() => {
     const blocks = [];
     for (const part of parts) {
       const { x, y, z } = part.scale;
-      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.chamfer && part.geometry !== GEO.gable && part.geometry !== GEO.hip) || x * z < 0.045 || y < 0.035) continue;
       part.updateMatrix();
       blocks.push({ part, inverse: part.matrix.clone().invert() });
     }
@@ -9981,7 +10160,7 @@ const Ground = (() => {
         if (part === b.part) continue;
         q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
         const size = b.part.scale;
-        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const dy = b.part.geometry === GEO.gable || b.part.geometry === GEO.hip ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
         const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
         shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
       }
@@ -10030,9 +10209,10 @@ const Ground = (() => {
           if (col) {
             const cc = c.material.color;
             const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
-            col[o + k] = cc.r * (1 - shade);
-            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
-            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
+            const finish = steel ? stockFinish(c, f.pos[k], f.pos[k + 1], f.pos[k + 2]) : 1;
+            col[o + k] = cc.r * finish * (1 - shade);
+            col[o + k + 1] = cc.g * finish * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * finish * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
@@ -10982,15 +11162,15 @@ const Ground = (() => {
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
   const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
-      tall: 1.2, // a summit above its tile
-      saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
+      tall: 1.35, // a summit above its tile
+      saddle: 0.62, // the middle of an edge shared with another peak, as a share of the summit
       knot: 0.4, // a corner where three peaks meet
-      snow: 0.7, // above this share of the summit, a face is snow
-      rockLit: [0xbf9d7c, 0xa98669], // faces toward the light: warm, like the hills below
-      rockMid: [0x8e7f84, 0x7a717d],
-      rockDark: [0x5a6388, 0x474e72], // faces away from it: cool
-      snowLit: 0xffffff,
-      snowDark: 0xcfdcf0,
+      snow: H * 9.6, // the snow line is measured from sea level across the entire range
+      rockLit: [0xbfa58c, 0xae9180], // faces toward the light: warm, like the hills below
+      rockMid: [0x947f82, 0x817982],
+      rockDark: [0x65748a, 0x536581], // faces away from it: cool
+      snowLit: 0xfbf6e6,
+      snowDark: 0xbee0f3,
     };
   const isPeak = n => !!n && n.terrain === 'peak' && !n.b && !n.flooded;
   // a number from 0 to 1 that depends only on a place in the world
@@ -11004,7 +11184,7 @@ const Ground = (() => {
       D = Math.hypot(some.x - t.x, some.z - t.z),
       turn = Math.atan2(some.z - t.z, some.x - t.x),
       top = topY(t),
-      tall = RANGE.tall + (t.elev - 7) * 0.4,
+      tall = (RANGE.tall + (t.elev - 7) * 0.43) * (0.87 + 0.25 * hash(t, 3)),
       // the six ways out of the tile, and the tile (if any) that lies each way
       ways = Array.from({ length: 6 }, (_, k) => {
         const a = turn + (k * Math.PI) / 3,
@@ -11020,7 +11200,7 @@ const Ground = (() => {
       P = [],
       add = (x, y, z) => P.push([x, Math.max(0, y), z]) - 1;
     // the summit: off centre, so no two peaks are the same
-    const C = add((hash(t, 11) - 0.5) * 0.3, tall * (0.9 + hash(t, 13) * 0.2), (hash(t, 12) - 0.5) * 0.3);
+    const C = add((hash(t, 11) - 0.5) * 0.41, tall, (hash(t, 12) - 0.5) * 0.41);
     const mid = [],
       corner = [],
       inner = [],
@@ -11060,34 +11240,69 @@ const Ground = (() => {
     }
     const pos = [],
       col = [],
-      Cc = new THREE.Color(),
-      face = (i, j, k, n) => {
-        let [a, b, c] = [P[i], P[j], P[k]];
-        let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-          ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-          nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-        if (ny < 0) {
-          [b, c] = [c, b]; // the face must look up
-          nx = -nx;
-          nz = -nz;
+      Cc = new THREE.Color();
+    // Clip across each crag instead of whitening whole faces. Uneven snow
+    // tongues follow the same points down both sides of each ridge.
+    const snowHeight = p => p[1] + top - RANGE.snow + (placeHash(p[0] + t.x, p[2] + t.z, 31) - 0.5) * 0.52;
+    const facet = (i, j, k, n) => {
+      const a = P[i],
+        b = P[j],
+        c = P[k];
+      const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+        ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+        nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const lit = ((nx * SUN.x + nz * SUN.z) * Math.sign(ny)) / (Math.hypot(nx, ny, nz) || 1),
+        tone = (lit > 0.28 ? RANGE.rockLit : lit > -0.28 ? RANGE.rockMid : RANGE.rockDark)[hash(t, 200 + n) < 0.5 ? 0 : 1],
+        vertices = ny < 0 ? [i, k, j] : [i, j, k],
+        rock = [],
+        snow = [];
+      for (let m = 0; m < 3; m++) {
+        const u = vertices[m],
+          v = vertices[(m + 1) % 3],
+          h = snowHeight(P[u]),
+          h2 = snowHeight(P[v]);
+        (h > 0 ? snow : rock).push(P[u]);
+        if (Math.sign(h) * Math.sign(h2) < 0) {
+          const q = h / (h - h2),
+            edge = P[u].map((x, l) => x + (P[v][l] - x) * q);
+          snow.push(edge);
+          rock.push(edge);
         }
-        const L = Math.hypot(nx, ny, nz) || 1,
-          lit = (nx * SUN.x + nz * SUN.z) / L,
-          high = (a[1] + b[1] + c[1]) / 3 / tall,
-          pick = hash(t, 200 + n) < 0.5 ? 0 : 1,
-          snow = high > RANGE.snow + (hash(t, 220 + n) - 0.5) * 0.14 - Math.max(0, lit) * 0.08;
-        Cc.setHex(
-          snow
-            ? lit < -0.2
-              ? RANGE.snowDark
-              : RANGE.snowLit
-            : (lit > 0.25 ? RANGE.rockLit : lit > -0.25 ? RANGE.rockMid : RANGE.rockDark)[pick],
-        );
-        for (const p of [a, b, c]) {
-          pos.push(p[0], p[1], p[2]);
-          col.push(Cc.r, Cc.g, Cc.b);
-        }
-      };
+      }
+      for (const poly of [rock, snow]) {
+        Cc.setHex(poly === rock ? tone : lit < -0.2 ? RANGE.snowDark : RANGE.snowLit);
+        for (let m = 2; m < poly.length; m++)
+          for (const p of [poly[0], poly[m - 1], poly[m]]) {
+            const v = poly === rock ? 0.78 + 0.32 * Math.min(1, p[1] / tall) : 1;
+            pos.push(...p);
+            col.push(Cc.r * v, Cc.g * v, Cc.b * (0.32 + 0.68 * v));
+          }
+      }
+    };
+    // Split each long slope along a few smaller planes. A shared edge
+    // gets the same fold when built from either side, even across tiles.
+    const folds = new Map();
+    const split = (i, j) => {
+      const key = Math.min(i, j) * 32 + Math.max(i, j);
+      if (!folds.has(key)) {
+        const a = P[i],
+          b = P[j],
+          x = (a[0] + b[0]) / 2,
+          z = (a[2] + b[2]) / 2,
+          crease = a[1] || b[1] ? (placeHash(x + t.x, z + t.z, 7) - 0.5) * 0.155 : 0;
+        folds.set(key, add(x, (a[1] + b[1]) / 2 + crease, z));
+      }
+      return folds.get(key);
+    };
+    const face = (i, j, k, n) => {
+      const a = split(i, j),
+        b = split(j, k),
+        c = split(k, i);
+      facet(i, a, c, n);
+      facet(a, j, b, n + 36);
+      facet(c, b, k, n + 72);
+      facet(a, b, c, n + 108);
+    };
     for (let k = 0; k < 6; k++) {
       const j = (k + 1) % 6;
       face(C, inner[k], inner[j], k * 6);
@@ -11238,7 +11453,9 @@ const Ground = (() => {
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.kind = groundKind(t);
-    ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
+    const variant = Math.floor(hash(t, 41) * 4);
+    const high = t.terrain === 'hill' ? t.elev > 5 : t.elev > 2;
+    ground.paint(t.v.gi, t.v.kind, t.v.kind === 'meadow' || t.v.kind === 'hill' ? (variant % 2) + (high ? 2 : 0) : variant);
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
     for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
     if (t.flooded && t.terrain !== 'sea') return;
@@ -11722,10 +11939,7 @@ const Ground = (() => {
     v.decor.position.y = top;
     if (t.b) {
       const bv = views.get(t.b.id);
-      if (bv) {
-        bv.g.position.y = top;
-        bv.pips.position.y = top;
-      }
+      if (bv) bv.g.position.y = top;
     }
     decorate(t);
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
@@ -12507,10 +12721,14 @@ const Ground = (() => {
   ];
   function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
     const put = seat(g, x, z, yaw);
-    put('box', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
-    put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('chamfer', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
+    put('chamfer', wall, w, h, l, 0, 0.04 + h / 2, 0);
+    put('chamfer', DIORAMA.pine, w + 0.089, 0.026, l + 0.086, 0, 0.037 + h, 0);
+    put('box', DIORAMA.cedar, 0.038, 0.036, l + 0.115, 0, 0.04 + h + w * 0.598, 0);
     put('gable', roof, w + 0.1, w * 0.62, l + 0.1, 0, 0.04 + h, 0);
     put('box', 0x6b4a2e, 0.07, h * 0.62, 0.02, w * 0.18, 0.04 + h * 0.31, l / 2 + 0.005); // door
+    put('box', DIORAMA.slate, 0.09, 0.098, 0.015, -w * 0.22, 0.04 + h * 0.58, l / 2);
+    put('box', DIORAMA.slate, 0.015, 0.098, 0.1, w / 2, 0.04 + h * 0.58, 0);
     put('box', glow(0xffcf86), 0.07, 0.07, 0.02, -w * 0.22, 0.04 + h * 0.58, l / 2 + 0.005);
     put('box', glow(0xffcf86), 0.02, 0.07, 0.08, w / 2 + 0.005, 0.04 + h * 0.58, 0);
     if (chimney) {
@@ -12518,6 +12736,67 @@ const Ground = (() => {
       put('box', 0x6f675c, 0.09, 0.025, 0.09, -w * 0.24, 0.04 + h + w * 0.6, -l * 0.2);
     }
   }
+  // The observatory is a white split shell on a brick drum. Its shutter, lens,
+// ribs and barrel turn on one bearing. The glazed library stays on the ground.
+GEO.observatory = new THREE.SphereGeometry(1, 18, 7, Math.PI / 2 + 0.2, Math.PI * 2 - 0.4, 0, Math.PI / 2);
+function observatory(v) {
+  const { g } = v,
+    p = DIORAMA,
+    x = -0.105,
+    z = 0.02;
+  part(g, 'drum', p.slate, 0.434, 0.075, 0.434, x, 0.039, z);
+  part(g, 'drum', 0xbf7650, 0.36, 0.305, 0.36, x, 0.214, z);
+  part(g, 'drum', p.chalk, 0.39, 0.046, 0.39, x, 0.367, z);
+  part(g, 'cyl', p.patina, 0.377, 0.036, 0.377, x, 0.408, z);
+  // Recesses remain dark when the crew leaves.
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    const windowPart = (material, w, h, r) => {
+      const pane = part(g, 'box', material, w, h, 0.02, x + r * s, 0.227, z + r * c);
+      pane.rotation.y = a;
+      return pane;
+    };
+    windowPart(p.tar, 0.108, 0.151, 0.346);
+    windowPart(glow(p.ember), 0.076, 0.116, 0.359).castShadow = false;
+    windowPart(p.cedar, 0.012, 0.13, 0.372);
+  }
+  const turret = (v.azimuth = new THREE.Group());
+  g.add(turret);
+  turret.position.set(x, 0.43, z);
+  part(turret, 'dome', p.tar, 0.317, 0.319, 0.317, 0, 0, 0);
+  part(turret, 'observatory', p.enamel, 0.351, 0.351, 0.351, 0, 0, 0);
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const arch = k => [sign * 0.072 * Math.cos(k), 0.352 * Math.sin(k), 0.346 * Math.cos(k)];
+      beam(turret, p.zinc, ...arch((i * Math.PI) / 10), ...arch(((i + 1) * Math.PI) / 10), 0.017);
+    }
+  }
+  function optic(col, r, len, h) {
+    const tube = part(turret, 'cyl', col, r, len, r, 0, h * 0.6, h * 0.8);
+    tube.rotation.x = Math.atan2(0.8, 0.6);
+  }
+  optic(p.slate, 0.054, 0.36, 0.35);
+  optic(p.copper, 0.068, 0.058, 0.534);
+  optic(0x175361, 0.056, 0.013, 0.568);
+  optic(p.ice, 0.028, 0.007, 0.577);
+  bake(turret, [], true);
+  const put = seat(g, 0.376, -0.095, 0);
+  put('chamfer', p.linen, 0.29, 0.25, 0.46, 0, 0.125, 0);
+  put('hip', p.patina, 0.37, 0.139, 0.53, 0, 0.25, 0);
+  put('box', p.pine, 0.11, 0.19, 0.023, 0, 0.097, 0.227);
+  put('box', p.chalk, 0.19, 0.027, 0.084, 0, 0.213, 0.25);
+  for (const offset of [-0.13, 0, 0.13]) put('box', glow(p.ember), 0.022, 0.101, 0.065, 0.146, 0.146, offset).castShadow = false;
+  for (let i = 0; i < 3; i++) put('chamfer', i === 1 ? p.sandstone : p.linen, 0.16, 0.026, 0.064, 0.01 * i, 0.012, 0.29 + i * 0.088);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 0.3 + 0.04,
+      y = 0.07 + (i % 2) * 0.034;
+    part(g, 'rock', i % 2 ? 0x628535 : 0x86aa44, 0.094, y, 0.086, -0.57 * Math.cos(a), y * 0.78, -0.48 * Math.sin(a));
+    part(g, 'puff', i % 2 ? 0xf2c85b : 0xffebcd, 0.026, 0.022, 0.029, -0.57 * Math.cos(a), y * 1.73, -0.48 * Math.sin(a));
+  }
+}
+
   function model(b) {
     const g = new THREE.Group(),
       v = { g, b, born: 0, level: 0 };
@@ -13306,21 +13585,7 @@ const Ground = (() => {
         v.spin.add(h);
       }
     } else if (ty === 'lab') {
-      // an observatory: a white dome on a brick drum with a slot cut in it and a telescope looking out, a study built
-      // on at the side, and a mast for the instruments
-      part(g, 'cyl', 0x9a968c, 0.38, 0.05, 0.38, -0.06, 0.025, 0);
-      part(g, 'cyl', 0xb08a72, 0.3, 0.2, 0.3, -0.06, 0.15, 0);
-      part(g, 'cyl', 0x8a8479, 0.31, 0.025, 0.31, -0.06, 0.255, 0);
-      part(g, 'dome', 0xeef3f4, 0.29, 0.29, 0.29, -0.06, 0.26, 0);
-      const slot = part(g, 'box', 0x2a2f33, 0.07, 0.3, 0.3, -0.06, 0.41, 0.12); // the slot, running up over the top
-      slot.rotation.x = -0.75;
-      beam(g, 0xaab0b3, -0.06, 0.36, 0.06, -0.06, 0.6, 0.34, 0.05); // the telescope
-      part(g, 'cyl', glow(0x7fe0d8), 0.027, 0.01, 0.027, -0.06, 0.605, 0.345).castShadow = false;
-      part(g, 'box', glow(0x7fe0d8), 0.1, 0.07, 0.02, -0.06, 0.15, 0.295).castShadow = false;
-      cottage(g, 0.36, -0.1, 0.24, 0.3, 0.18, Math.PI / 2, 0xe9dcc0, 0x55606a, false);
-      beam(g, 0x55524c, 0.4, 0.3, -0.3, 0.4, 0.78, -0.3, 0.016);
-      for (const y of [0.6, 0.7]) part(g, 'box', 0x55524c, 0.12, 0.01, 0.01, 0.4, y, -0.3);
-      part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, 0.4, 0.79, -0.3).castShadow = false;
+      observatory(v);
     } else if (ty === 'boat') {
       // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
       // drying at the stern and a lamp at the masthead
@@ -13615,9 +13880,6 @@ const Ground = (() => {
     g.rotation.y = turn;
     g.scale.setScalar(0.01);
     world.add(g);
-    v.pips = new THREE.Group();
-    v.pips.position.copy(g.position);
-    world.add(v.pips);
     return v;
   }
   // ---- upgrades ----
@@ -13695,13 +13957,9 @@ const Ground = (() => {
   function setPips(v) {
     const n = v.b.level;
     v.level = n;
-    const scrap = grp => {
-      for (const c of grp.children) if (c.userData.baked) c.geometry.dispose();
-    };
-    scrap(v.pips);
-    while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
+    v.pipStart = -1;
     if (v.extras) {
-      scrap(v.extras);
+      disposeBaked(v.extras);
       v.g.remove(v.extras);
     }
     v.extras = new THREE.Group();
@@ -13733,21 +13991,50 @@ const Ground = (() => {
       if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
-    for (let i = 0; i < n; i++) {
-      const a = 2.1 + (i - (n - 1) / 2) * 0.3;
-      const p = new THREE.Mesh(GEO.box, pipMat);
-      p.scale.set(0.11, 0.05, 0.11);
-      p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8);
-      p.rotation.y = -a;
-      v.pips.add(p);
-    }
     bake(v.extras, [], true);
-    bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
       v.b.type === 'habitat' ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material) : null;
     v.home = null;
     shadowDirty = true;
+  }
+
+  // Level marks sit on the tile or water, independent of a building's growth and turn.
+  // Keep their slots packed in view order. An upgrade or removal shifts later sites.
+  let pipMesh;
+  const pipPose = new THREE.Object3D();
+  pipPose.scale.set(0.11, 0.05, 0.11);
+  function syncPips(wy) {
+    let count = 0,
+      first = Infinity,
+      end = 0;
+    for (const v of views.values()) {
+      if (v.dying) continue;
+      const { x, y, z } = v.g.position,
+        height = v.afloat ? wy : y;
+      if (v.pipStart !== count || v.pipY !== height) {
+        v.pipStart = count;
+        v.pipY = height;
+        first = Math.min(first, count);
+        for (let i = 0; i < v.level; i++) {
+          const a = 2.1 + (i - (v.level - 1) / 2) * 0.3;
+          pipPose.position.set(x + Math.cos(a) * 0.8, height + 0.04, z + Math.sin(a) * 0.8);
+          pipPose.rotation.y = -a;
+          pipPose.updateMatrix();
+          pipMesh.setMatrixAt(count + i, pipPose.matrix);
+        }
+        end = count + v.level;
+      }
+      count += v.level;
+    }
+    pipMesh.count = count;
+    pipMesh.visible = count > 0;
+    if (end > first) {
+      const attr = pipMesh.instanceMatrix;
+      attr.updateRange.offset = first * 16;
+      attr.updateRange.count = (end - first) * 16;
+      attr.needsUpdate = true;
+    }
   }
 
   function disposeBaked(root) {
@@ -13790,6 +14077,10 @@ const Ground = (() => {
       if (v.badge) v.badge.remove();
     });
     views = new Map();
+    pipMesh = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: 0xe8a33d }), st.list.length * S.MAXLVL);
+    pipMesh.name = 'site levels';
+    pipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    world.add(pipMesh);
     if (ground) ground.dispose();
     ground = Ground.create(THREE, st.list.length);
     world.add(ground.group);
@@ -20192,10 +20483,8 @@ const Ground = (() => {
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
-        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
-        if (old.pips.parent) world.remove(old.pips);
       }
       const v = model(b);
       v.kind = b.type;
@@ -20213,10 +20502,6 @@ const Ground = (() => {
         if (v.badge) {
           v.badge.remove();
           v.badge = null;
-        }
-        if (v.pips.parent) {
-          disposeBaked(v.pips);
-          world.remove(v.pips);
         }
         if (v.dying > 2.2) {
           disposeBaked(g);
@@ -20302,7 +20587,6 @@ const Ground = (() => {
         const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
         if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05;
-        v.pips.position.y = wy;
       }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
@@ -20318,6 +20602,7 @@ const Ground = (() => {
         v.on = b.out > 0;
         for (const m of v.lit) m.visible = v.on;
       }
+      if (v.azimuth && !v.wrecked) v.azimuth.rotation.y += live * Math.min(1, Math.max(0, b.out)) * 0.19;
       if (v.spin) v.spin.rotation.z += live * Math.min(1, Math.max(0, b.out)) * (b.type === 'wheel' ? 1.2 : 2.2);
       if (v.flame) {
         v.flame.visible = b.out > 0;
@@ -20359,6 +20644,8 @@ const Ground = (() => {
         v.badge = null;
       }
     });
+
+    syncPips(wy);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
@@ -20484,20 +20771,17 @@ const Ground = (() => {
     },
     census() {
       const o = {};
-      const viewRoots = new Map();
-      for (const x of views.values()) {
-        viewRoots.set(x.g, 'site');
-        if (x.pips) viewRoots.set(x.pips, 'pips');
-      }
+      const viewRoots = new Set();
+      for (const x of views.values()) viewRoots.add(x.g);
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = x.userData.region ? 'region' : 'other';
+        let kind = x === pipMesh ? 'pips' : x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
             if (viewRoots.has(y)) {
-              kind = viewRoots.get(y) + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested');
+              kind = 'site' + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested');
               break;
             }
             if (st.list.some(t => t.v.decor === y)) {
