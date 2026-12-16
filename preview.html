@@ -8459,8 +8459,9 @@ const Ground = (() => {
 
   // Push a colour away from its own grey. The paintings are made in soft colours and then all of them are pushed by the
   // same amount, so the palette can be turned up or down in one place.
+  const grey = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
   const vivid = (r, g, b) => {
-    const l = 0.299 * r + 0.587 * g + 0.114 * b,
+    const l = grey(r, g, b),
       f = c => Math.max(0, Math.min(255, l + (c - l) * VIVID));
     return [f(r), f(g), f(b)];
   };
@@ -8757,10 +8758,12 @@ const Ground = (() => {
         const img = g.getImageData(x, y, CELL, CELL),
           d = img.data;
         for (let q = 0; q < d.length; q += 4) {
-          const [r, gg, b] = vivid(d[q], d[q + 1], d[q + 2]);
-          d[q] = r;
-          d[q + 1] = gg;
-          d[q + 2] = b;
+          // Same mix as vivid. ImageData already clamps to a byte, so avoid
+          // allocating an RGB array and a channel function per painted texel.
+          const l = grey(d[q], d[q + 1], d[q + 2]);
+          d[q] = l + (d[q] - l) * VIVID;
+          d[q + 1] = l + (d[q + 1] - l) * VIVID;
+          d[q + 2] = l + (d[q + 2] - l) * VIVID;
         }
         g.putImageData(img, x, y);
       }
@@ -8970,9 +8973,11 @@ const Ground = (() => {
       geo.setAttribute(name, a);
       return a;
     };
-    const glowB = attr(bodyGeo, 'aGlow', 3),
-      glowL = attr(lidGeo, 'aGlow', 3),
+    // A tile glows as a unit. Both meshes live and retire together, so they
+    // can bind the same instance buffer and upload selection pulses only once.
+    const glowAttr = attr(bodyGeo, 'aGlow', 3),
       cell = attr(lidGeo, 'aCell', 2);
+    lidGeo.setAttribute('aGlow', glowAttr);
     // Tile centres lie on a staggered half-hex lattice. Cache heights only
     // when geometry moves, independent of day, weather and the shadow map.
     const rise = attr(lidGeo, 'aRise', 3),
@@ -9033,6 +9038,21 @@ const Ground = (() => {
       soil = new Float32Array(n * 3), // the colour of each body before any tint
       seen = new Float32Array(n * 6), // the last tint and glow sent for each tile
       dirty = { matrix: false, color: false, glow: false, cell: false, shore: false };
+    // Three r128 accepts a single contiguous update range and resets its
+    // count to -1 after upload. Accumulate until then, even across flushes.
+    function markTile(attribute, i) {
+      const range = attribute.updateRange,
+        size = attribute.itemSize,
+        start = i * size;
+      if (range.count === -1) {
+        range.offset = start;
+        range.count = size;
+      } else {
+        const end = Math.max(range.offset + range.count, start + size);
+        range.offset = Math.min(range.offset, start);
+        range.count = end - range.offset;
+      }
+    }
     seen.fill(-1);
     const white = new THREE.Color(1, 1, 1);
     for (let i = 0; i < n; i++) {
@@ -9065,6 +9085,7 @@ const Ground = (() => {
         soil[i * 3 + 1] = C.g;
         soil[i * 3 + 2] = C.b;
         seen[i * 6] = -1; // its tint must be sent again
+        markTile(cell, i);
         dirty.cell = true;
       },
       // how a tile is lit: a colour its top is multiplied by, and a glow added over it. Nothing is sent if neither changed.
@@ -9076,14 +9097,16 @@ const Ground = (() => {
           seen[o + 2] = tint.b;
           lids.setColorAt(i, tint);
           bodies.setColorAt(i, C.setRGB(soil[i * 3] * tint.r, soil[i * 3 + 1] * tint.g, soil[i * 3 + 2] * tint.b));
+          markTile(bodies.instanceColor, i);
+          markTile(lids.instanceColor, i);
           dirty.color = true;
         }
         if (Math.abs(seen[o + 3] - glow.r) + Math.abs(seen[o + 4] - glow.g) + Math.abs(seen[o + 5] - glow.b) > 0.002) {
           seen[o + 3] = glow.r;
           seen[o + 4] = glow.g;
           seen[o + 5] = glow.b;
-          glowB.setXYZ(i, glow.r, glow.g, glow.b);
-          glowL.setXYZ(i, glow.r, glow.g, glow.b);
+          glowAttr.setXYZ(i, glow.r, glow.g, glow.b);
+          markTile(glowAttr, i);
           dirty.glow = true;
         }
       },
@@ -9120,7 +9143,7 @@ const Ground = (() => {
           bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
         }
         if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
-        if (dirty.glow) glowB.needsUpdate = glowL.needsUpdate = true;
+        if (dirty.glow) glowAttr.needsUpdate = true;
         if (dirty.cell) cell.needsUpdate = true;
         dirty.matrix = dirty.color = dirty.glow = dirty.cell = dirty.shore = false;
       },
@@ -9365,7 +9388,7 @@ const Ground = (() => {
     hemi.color.copy(fair.sky).lerp(hot.sky, heat).lerp(rain.sky, storm);
     sun.color.copy(fair.key).lerp(hot.key, heat).lerp(rain.key, storm);
     // Cloud cover diffuses the key more strongly than the ambient skylight.
-    hemi.intensity = daylight.sky * (1 - 0.28 * storm) + flash;
+    hemi.intensity = daylight.sky * (1 - 0.2 * storm) + flash;
     sun.intensity = daylight.key * (1 - 0.78 * storm);
     scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
     scene.fog.near = Math.max(0, cam.dist - 2);
@@ -9705,7 +9728,7 @@ const Ground = (() => {
       return el;
     });
   }
-  let seed = (Date.now() % 100000) | 0,
+  let seed = Number.isInteger(window.TIDEFALL_SEED) ? window.TIDEFALL_SEED : (Date.now() % 100000) | 0,
     mapId = 'island';
   try {
     const m = localStorage.getItem(MAP_KEY);
@@ -9910,7 +9933,49 @@ const Ground = (() => {
     }
     return f;
   }
-  function bake(group, keep) {
+  // The model palette already distinguishes steel from plaster, timber and earth.
+  // Carry its finish through the weld in one byte per vertex, keeping a single draw.
+  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const BUILDING_PAINT = PAINT.clone();
+  BUILDING_PAINT.onBeforeCompile = shader => {
+    shader.vertexShader =
+      'attribute float aSteel; varying float vSteel;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSteel = aSteel;');
+    shader.fragmentShader =
+      'varying float vSteel;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.47, vSteel);',
+      );
+  };
+
+  // Only broad static parts shelter their neighbours. Measure in each part's
+  // own axes so a rotated terrace casts no tint beyond its eaves.
+  function buildingShelter(parts) {
+    const blocks = [];
+    for (const part of parts) {
+      const { x, y, z } = part.scale;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      part.updateMatrix();
+      blocks.push({ part, inverse: part.matrix.clone().invert() });
+    }
+    const q = new THREE.Vector3();
+    return (part, p, normal) => {
+      // Fade cool contact colour up from the footing. Offset along the face
+      // normal so the outside of a flush join stays bright.
+      let shade = Math.max(0, 1 - Math.max(0, p.y) / 0.22) * 0.24 * (1 - Math.max(0, normal.y));
+      for (const b of blocks) {
+        if (part === b.part) continue;
+        q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
+        const size = b.part.scale;
+        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
+        shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
+      }
+      return shade;
+    };
+  }
+  function bake(group, keep, building = false) {
     const by = new Map();
     for (const c of group.children)
       if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) {
@@ -9927,13 +9992,17 @@ const Ground = (() => {
       for (const c of list) total += flatGeo(c.geometry).pos.length;
       const pos = new Float32Array(total),
         nor = new Float32Array(total),
-        col = material === PAINT ? new Float32Array(total) : null;
+        col = material === PAINT ? new Float32Array(total) : null,
+        steel = building && col ? new Uint8Array(total / 3) : null,
+        shelter = steel ? buildingShelter(list) : null,
+        point = steel ? new THREE.Vector3() : null;
       let o = 0;
       for (const c of list) {
         c.updateMatrix();
         _m4.copy(c.matrix);
         _n3.getNormalMatrix(_m4);
         const f = flatGeo(c.geometry);
+        if (steel && STEEL.has(c.material.color.getHex())) steel.fill(255, o / 3, (o + f.pos.length) / 3);
         for (let k = 0; k < f.pos.length; k += 3) {
           _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4);
           pos[o + k] = _v.x;
@@ -9947,9 +10016,10 @@ const Ground = (() => {
           nor[o + k + 2] = _v.z;
           if (col) {
             const cc = c.material.color;
-            col[o + k] = cc.r;
-            col[o + k + 1] = cc.g;
-            col[o + k + 2] = cc.b;
+            const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
+            col[o + k] = cc.r * (1 - shade);
+            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
@@ -9959,7 +10029,8 @@ const Ground = (() => {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, material);
+      if (steel) g.setAttribute('aSteel', new THREE.BufferAttribute(steel, 1, true));
+      const m = new THREE.Mesh(g, steel ? BUILDING_PAINT : material);
       m.castShadow = cast;
       m.receiveShadow = true;
       m.userData.baked = true;
@@ -10593,14 +10664,43 @@ const Ground = (() => {
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  function school(t, g, time, y) {
+  // Keep each school under its own tile so fog, flooding and tile redraws
+  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  const schools = new Set(),
+    fishPose = new THREE.Object3D(),
+    tailPose = new THREE.Object3D(),
+    fishMatrix = new THREE.Matrix4();
+  function createSchool(t) {
+    const g = new THREE.Group(),
+      bodies = new THREE.InstancedMesh(GEO.rock, FISH, SCHOOL.most),
+      tails = new THREE.InstancedMesh(GEO.cone, FISH, SCHOOL.most);
+    for (const mesh of [bodies, tails]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      g.add(mesh);
+    }
+    const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
+    const shoal = { g, bodies, tails, sizes };
+    schools.add(shoal);
+    t.v.decor.add(g);
+    return shoal;
+  }
+  function disposeSchool(shoal) {
+    if (!schools.delete(shoal)) return;
+    shoal.bodies.dispose();
+    shoal.tails.dispose();
+  }
+  function clearSchools() {
+    for (const shoal of schools) disposeSchool(shoal);
+  }
+  function school(t, { g, bodies, tails, sizes }, time, y) {
     const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
       dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
       s0 = time * SCHOOL.pace + dart;
     g.position.y = y;
-    g.children.forEach((f, i) => {
-      f.visible = i < n;
-      if (!f.visible) return;
+    bodies.count = tails.count = n;
+    for (let i = 0; i < n; i++) {
+      const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
       schoolAt(t, s, _f0);
@@ -10608,10 +10708,20 @@ const Ground = (() => {
       const dx = _f1.x - _f0.x,
         dz = _f1.z - _f0.z,
         L = Math.hypot(dx, dz) || 1;
-      f.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
-      f.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12; // the way it is going, with a wriggle
-      f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
-    });
+      fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.updateMatrix();
+      fishMatrix.makeScale(0.045 * sz, 0.03 * sz, 0.125 * sz).premultiply(fishPose.matrix);
+      bodies.setMatrixAt(i, fishMatrix);
+
+      // Apply the tail motion around its own pivot before following the body.
+      tailPose.position.z = -0.16 * sz;
+      tailPose.rotation.set(Math.PI / 2, Math.sin(time * 9 + i * 1.3) * 0.5, 0);
+      tailPose.scale.set(0.055 * sz, 0.08 * sz, 0.012);
+      tailPose.updateMatrix();
+      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+    }
+    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -10857,8 +10967,7 @@ const Ground = (() => {
   // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
   // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
-  const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
-    SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
+  const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
       tall: 1.2, // a summit above its tile
       saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
@@ -10979,7 +11088,7 @@ const Ground = (() => {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, RANGE_MAT);
+    const m = new THREE.Mesh(geo, PAINT);
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
@@ -11034,13 +11143,75 @@ const Ground = (() => {
       part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
     },
   };
+  // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
+  // small regions. Animals, water, lights and anything animated stay independent.
+  const regions = new Map(),
+    dirtyRegions = new Set();
+  function registerDecor(t) {
+    const key = Math.floor(t.q / 4) + ',' + Math.floor(t.r / 4);
+    let region = regions.get(key);
+    if (!region) regions.set(key, (region = { groups: [], meshes: [] }));
+    region.groups.push(t.v.decor);
+    t.v.region = region;
+  }
+  function flushDecor() {
+    for (const region of dirtyRegions) {
+      for (const mesh of region.meshes) {
+        world.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      region.meshes.length = 0;
+      for (const cast of [false, true]) {
+        const pieces = [];
+        let size = 0;
+        for (const group of region.groups)
+          for (const m of group.children) {
+            if (!m.userData.baked || m.material !== PAINT || m.castShadow !== cast) continue;
+            m.visible = false;
+            pieces.push(m);
+            size += m.geometry.attributes.position.array.length;
+          }
+        if (!size) continue;
+        const geo = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          const data = new Float32Array(size);
+          let offset = 0;
+          for (const m of pieces) {
+            const src = m.geometry.attributes[name].array;
+            data.set(src, offset);
+            if (name === 'position') {
+              const p = m.parent.position;
+              for (let i = offset; i < offset + src.length; i += 3) {
+                data[i] += p.x;
+                data[i + 1] += p.y;
+                data[i + 2] += p.z;
+              }
+            }
+            offset += src.length;
+          }
+          geo.setAttribute(name, new THREE.BufferAttribute(data, 3));
+        }
+        const mesh = new THREE.Mesh(geo, PAINT);
+        mesh.receiveShadow = true;
+        mesh.castShadow = cast;
+        mesh.userData.baked = true;
+        mesh.userData.region = true;
+        region.meshes.push(mesh);
+        world.add(mesh);
+      }
+    }
+    dirtyRegions.clear();
+  }
   function decorate(t) {
+    dirtyRegions.add(t.v.region);
+    shadowDirty = true;
     const d = t.v.decor;
     while (d.children.length) {
       const c = d.children[0];
-      if (c.userData.baked) c.geometry.dispose();
+      disposeBaked(c);
       d.remove(c);
     }
+    if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
     t.v.herd = null;
     t.v.flow = null;
@@ -11451,22 +11622,7 @@ const Ground = (() => {
         part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
     }
-    if (feat === 'shoal') {
-      // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
-      const g = new THREE.Group();
-      d.add(g);
-      t.v.shoal = g;
-      for (let i = 0; i < SCHOOL.most; i++) {
-        const sz = 0.8 + hash(t, i + 90) * 0.5,
-          f = new THREE.Group();
-        g.add(f);
-        const body = part(f, 'rock', FISH, 0.045 * sz, 0.03 * sz, 0.125 * sz, 0, 0, 0),
-          tail = part(f, 'cone', FISH, 0.055 * sz, 0.08 * sz, 0.012, 0, 0, -0.16 * sz);
-        tail.rotation.x = Math.PI / 2;
-        body.castShadow = tail.castShadow = false;
-        f.userData.tail = tail;
-      }
-    }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       if (t.terrain === 'sea' || t.flooded) {
         // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
@@ -12077,7 +12233,7 @@ const Ground = (() => {
   const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
-    const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    const flash = !paused && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
     lightIsland(stormK, flash);
     if (stormK < 0.02) {
       if (rainMesh) rainMesh.visible = false;
@@ -13438,7 +13594,7 @@ const Ground = (() => {
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
-      bake(g, keep);
+      bake(g, keep, true);
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -13572,7 +13728,7 @@ const Ground = (() => {
       p.rotation.y = -a;
       v.pips.add(p);
     }
-    bake(v.extras, []);
+    bake(v.extras, [], true);
     bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
@@ -13581,8 +13737,38 @@ const Ground = (() => {
     shadowDirty = true;
   }
 
+  function disposeBaked(root) {
+    root.traverse(m => {
+      if (m.userData.baked) m.geometry.dispose();
+    });
+  }
+  let horizon = [];
   function buildWorld() {
-    if (world) scene.remove(world);
+    clearSchools();
+    if (world) {
+      scene.remove(world);
+      disposeBaked(world);
+      // Direct instance batches are map effects or people with private materials.
+      // Ground, shoals and the horizon are nested and have their own owners.
+      for (const m of world.children)
+        if (m.isInstancedMesh) {
+          m.dispose();
+          m.material.dispose();
+          if (m === slickMesh?.oil || m === slickMesh?.sheen) m.geometry.dispose();
+        }
+      // These objects own their materials. The shelf shares the hex geometry.
+      for (const root of horizon)
+        root.traverse(m => {
+          if (!m.isMesh) return;
+          if (m.geometry !== GEO.hex) m.geometry.dispose();
+          if (m.isInstancedMesh) m.dispose();
+          if (m.material.map) m.material.map.dispose();
+          m.material.dispose();
+        });
+      world.clear();
+    }
+    regions.clear();
+    dirtyRegions.clear();
     for (const m of freshMaterials) m.dispose();
     freshMaterials.clear();
     world = new THREE.Group();
@@ -13628,6 +13814,7 @@ const Ground = (() => {
         world.add(c);
         t.v.cap = c;
       }
+      registerDecor(t);
       world.add(decor);
     }
     for (const t of st.list) {
@@ -13655,8 +13842,8 @@ const Ground = (() => {
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
-    world.add(mistRing(14.1 * WIDE));
-    world.add(shelf());
+    horizon = [mistRing(14.1 * WIDE), shelf()];
+    world.add(...horizon);
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -19695,7 +19882,8 @@ const Ground = (() => {
     }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowAt = 0,
+  let wasMoving = false,
+    shadowAt = 0,
     shadowTick = 0,
     fitsFor = null,
     fitsAt = -1;
@@ -19989,6 +20177,8 @@ const Ground = (() => {
       if (old && old.kind === b.type) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
+        disposeBaked(old.g);
+        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
         if (old.pips.parent) world.remove(old.pips);
@@ -20010,8 +20200,12 @@ const Ground = (() => {
           v.badge.remove();
           v.badge = null;
         }
-        if (v.pips.parent) world.remove(v.pips);
+        if (v.pips.parent) {
+          disposeBaked(v.pips);
+          world.remove(v.pips);
+        }
         if (v.dying > 2.2) {
+          disposeBaked(g);
           world.remove(g);
           views.delete(id);
           shadowDirty = true;
@@ -20199,6 +20393,9 @@ const Ground = (() => {
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
+    flushDecor();
+    if (wasMoving && !live) shadowDirty = true;
+    wasMoving = !!live;
     const shadowStride = gfxAt === 2 ? 3 : 6;
     if (sun.castShadow && (shadowDirty || (++shadowTick >= shadowStride && time >= shadowAt))) {
       renderer.shadowMap.needsUpdate = true;
@@ -20281,7 +20478,7 @@ const Ground = (() => {
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = 'other';
+        let kind = x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
@@ -20299,7 +20496,7 @@ const Ground = (() => {
       return o;
     },
     perf(reset) {
-      const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
+      const o = { ...PERF, meshes: 0, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
       o.seen = 0;
       o.tiles = st.list.length;
       o.casters = 0;

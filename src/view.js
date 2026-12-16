@@ -1797,8 +1797,7 @@
   // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
   // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
-  const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
-    SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
+  const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
       tall: 1.2, // a summit above its tile
       saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
@@ -1919,7 +1918,7 @@
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, RANGE_MAT);
+    const m = new THREE.Mesh(geo, PAINT);
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
@@ -2026,6 +2025,7 @@
         mesh.receiveShadow = true;
         mesh.castShadow = cast;
         mesh.userData.baked = true;
+        mesh.userData.region = true;
         region.meshes.push(mesh);
         world.add(mesh);
       }
@@ -2038,7 +2038,7 @@
     const d = t.v.decor;
     while (d.children.length) {
       const c = d.children[0];
-      if (c.userData.baked) c.geometry.dispose();
+      disposeBaked(c);
       d.remove(c);
     }
     if (t.v.shoal) disposeSchool(t.v.shoal);
@@ -4567,14 +4567,25 @@
     shadowDirty = true;
   }
 
+  function disposeBaked(root) {
+    root.traverse(m => {
+      if (m.userData.baked) m.geometry.dispose();
+    });
+  }
   let horizon = [];
   function buildWorld() {
     clearSchools();
     if (world) {
       scene.remove(world);
-      world.traverse(m => {
-        if (m.userData.baked) m.geometry.dispose();
-      });
+      disposeBaked(world);
+      // Direct instance batches are map effects or people with private materials.
+      // Ground, shoals and the horizon are nested and have their own owners.
+      for (const m of world.children)
+        if (m.isInstancedMesh) {
+          m.dispose();
+          m.material.dispose();
+          if (m === slickMesh?.oil || m === slickMesh?.sheen) m.geometry.dispose();
+        }
       // These objects own their materials. The shelf shares the hex geometry.
       for (const root of horizon)
         root.traverse(m => {
@@ -4584,6 +4595,7 @@
           if (m.material.map) m.material.map.dispose();
           m.material.dispose();
         });
+      world.clear();
     }
     regions.clear();
     dirtyRegions.clear();
@@ -10995,6 +11007,8 @@
       if (old && old.kind === b.type) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
+        disposeBaked(old.g);
+        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
         if (old.pips.parent) world.remove(old.pips);
@@ -11016,8 +11030,12 @@
           v.badge.remove();
           v.badge = null;
         }
-        if (v.pips.parent) world.remove(v.pips);
+        if (v.pips.parent) {
+          disposeBaked(v.pips);
+          world.remove(v.pips);
+        }
         if (v.dying > 2.2) {
+          disposeBaked(g);
           world.remove(g);
           views.delete(id);
           shadowDirty = true;
@@ -11290,7 +11308,7 @@
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = 'other';
+        let kind = x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
@@ -11308,7 +11326,7 @@
       return o;
     },
     perf(reset) {
-      const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
+      const o = { ...PERF, meshes: 0, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
       o.seen = 0;
       o.tiles = st.list.length;
       o.casters = 0;
