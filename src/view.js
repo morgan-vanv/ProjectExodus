@@ -763,7 +763,49 @@
     }
     return f;
   }
-  function bake(group, keep) {
+  // The model palette already distinguishes steel from plaster, timber and earth.
+  // Carry its finish through the weld in one byte per vertex, keeping a single draw.
+  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const BUILDING_PAINT = PAINT.clone();
+  BUILDING_PAINT.onBeforeCompile = shader => {
+    shader.vertexShader =
+      'attribute float aSteel; varying float vSteel;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSteel = aSteel;');
+    shader.fragmentShader =
+      'varying float vSteel;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.47, vSteel);',
+      );
+  };
+
+  // Only broad static parts shelter their neighbours. Measure in each part's
+  // own axes so a rotated terrace casts no tint beyond its eaves.
+  function buildingShelter(parts) {
+    const blocks = [];
+    for (const part of parts) {
+      const { x, y, z } = part.scale;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      part.updateMatrix();
+      blocks.push({ part, inverse: part.matrix.clone().invert() });
+    }
+    const q = new THREE.Vector3();
+    return (part, p, normal) => {
+      // Fade cool contact colour up from the footing. Offset along the face
+      // normal so the outside of a flush join stays bright.
+      let shade = Math.max(0, 1 - Math.max(0, p.y) / 0.22) * 0.24 * (1 - Math.max(0, normal.y));
+      for (const b of blocks) {
+        if (part === b.part) continue;
+        q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
+        const size = b.part.scale;
+        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
+        shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
+      }
+      return shade;
+    };
+  }
+  function bake(group, keep, building = false) {
     const by = new Map();
     for (const c of group.children)
       if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) {
@@ -780,13 +822,17 @@
       for (const c of list) total += flatGeo(c.geometry).pos.length;
       const pos = new Float32Array(total),
         nor = new Float32Array(total),
-        col = material === PAINT ? new Float32Array(total) : null;
+        col = material === PAINT ? new Float32Array(total) : null,
+        steel = building && col ? new Uint8Array(total / 3) : null,
+        shelter = steel ? buildingShelter(list) : null,
+        point = steel ? new THREE.Vector3() : null;
       let o = 0;
       for (const c of list) {
         c.updateMatrix();
         _m4.copy(c.matrix);
         _n3.getNormalMatrix(_m4);
         const f = flatGeo(c.geometry);
+        if (steel && STEEL.has(c.material.color.getHex())) steel.fill(255, o / 3, (o + f.pos.length) / 3);
         for (let k = 0; k < f.pos.length; k += 3) {
           _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4);
           pos[o + k] = _v.x;
@@ -800,9 +846,10 @@
           nor[o + k + 2] = _v.z;
           if (col) {
             const cc = c.material.color;
-            col[o + k] = cc.r;
-            col[o + k + 1] = cc.g;
-            col[o + k + 2] = cc.b;
+            const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
+            col[o + k] = cc.r * (1 - shade);
+            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
@@ -812,7 +859,8 @@
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, material);
+      if (steel) g.setAttribute('aSteel', new THREE.BufferAttribute(steel, 1, true));
+      const m = new THREE.Mesh(g, steel ? BUILDING_PAINT : material);
       m.castShadow = cast;
       m.receiveShadow = true;
       m.userData.baked = true;
@@ -4291,7 +4339,7 @@
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
-      bake(g, keep);
+      bake(g, keep, true);
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -4425,7 +4473,7 @@
       p.rotation.y = -a;
       v.pips.add(p);
     }
-    bake(v.extras, []);
+    bake(v.extras, [], true);
     bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
