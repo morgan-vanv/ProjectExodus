@@ -1,0 +1,156 @@
+// Browser check: events happen on the map. The camera makes sure a place can be seen and goes home after; a storm's reach
+// is marked beforehand with Climate science; a cyclone leaves wrecks that are rebuilt from their card; an eclipse darkens
+// the island; the trading ship sails its course and lies off a dock; a find says what it is.
+export default async function (p, expect) {
+  await p.click('#beginBtn');
+  await p.waitForTimeout(300);
+  await p.click('#mapGo');
+  await p.evaluate(() => window.__tidefall.settle());
+  await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(S.TECH)) st.tech[k] = true;
+    window.__rich = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 9000;
+      st.res.know = 0;
+    };
+    window.__rich();
+    const low = st.list.filter(t => t.elev === 1 && S.canPlace(st, 'habitat', t).ok);
+    S.place(st, 'habitat', low[0]);
+    st.pop = 12;
+    window.__home = low[0].i;
+    for (const d of st.list.filter(t => S.canPlace(st, 'dock', t).ok).filter((t, k) => k % 4 === 0))
+      (window.__rich(), S.place(st, 'dock', d));
+  });
+  const T = f => p.evaluate(f);
+  // the director: a place off screen is brought into view, and the camera goes home after; a place in view moves nothing
+  const far = await T(() => {
+    const { st, cam, look } = window.__tidefall;
+    const home = st.list[window.__home];
+    look(home, 7, 0.95);
+    const t = st.list
+      .filter(x => !x.flooded)
+      .sort((a, b) => Math.hypot(b.x - home.x, b.z - home.z) - Math.hypot(a.x - home.x, a.z - home.z))[0];
+    window.__far = t.i;
+    return { x: cam.target.x, z: cam.target.z };
+  });
+  await p.waitForTimeout(400);
+  expect(await T(() => !window.__tidefall.inView(window.__tidefall.st.list[window.__far])), 'the far tile starts out of view');
+  await T(() => {
+    const { st } = window.__tidefall;
+    st.events.push({ type: 'note', kind: 'good', tile: st.list[window.__far], text: 'Something has happened over there.' });
+  });
+  await p.waitForTimeout(1800);
+  expect(
+    await T(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far])),
+    'the camera brings a place that was off screen into view',
+  );
+  await p.waitForTimeout(8500);
+  const back = await T(() => ({ x: window.__tidefall.cam.target.x, z: window.__tidefall.cam.target.z }));
+  expect(
+    Math.hypot(back.x - far.x, back.z - far.z) < 0.3,
+    `and goes back to where it was (${JSON.stringify(back)} from ${JSON.stringify(far)})`,
+  );
+  await T(() => {
+    const { st } = window.__tidefall;
+    st.events.push({ type: 'note', kind: 'good', tile: st.list[window.__home], text: 'Something has happened right here.' });
+  });
+  await p.waitForTimeout(900);
+  const still = await T(() => ({ x: window.__tidefall.cam.target.x, z: window.__tidefall.cam.target.z }));
+  expect(Math.hypot(still.x - back.x, still.z - back.z) < 0.05, 'a place already in view moves nothing');
+  // a storm: with Climate science its reach is marked while it is still coming; without, nothing is marked until it lands
+  await T(() => {
+    const { st, S } = window.__tidefall;
+    st.tech.climate = false;
+    S.startEvent(st, 'storm');
+  });
+  await p.waitForTimeout(600);
+  expect((await T(() => window.__tidefall.marks.surge || 0)) === 0, 'without Climate science a coming storm marks nothing');
+  await T(() => {
+    const { st, S } = window.__tidefall;
+    st.ev.pending = null;
+    st.tech.climate = true;
+    S.startEvent(st, 'storm');
+  });
+  await p.waitForTimeout(600);
+  const marked = await T(() => [
+    window.__tidefall.marks.surge,
+    window.__tidefall.S.surgeTiles(window.__tidefall.st).length,
+    window.__tidefall.st.ev.pending.t,
+  ]);
+  expect(
+    marked[0] > 0 && marked[0] === Math.min(96, marked[1]) && marked[2] > 30,
+    `with it, the ground the surge will reach is ringed a minute ahead (${marked})`,
+  );
+  await T(() => (window.__tidefall.st.ev.pending.t = 0.05));
+  await p.waitForTimeout(700);
+  await T(() => (window.__tidefall.st.ev.active.t = window.__tidefall.S.EVENTS.storm.dur / 2));
+  await p.waitForTimeout(1200);
+  const badge = await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'));
+  expect(/awash/.test(badge), `at its height the low home is awash (${badge})`);
+  // a cyclone: the home is wrecked; its card offers to rebuild it for half
+  await T(() => {
+    const { st, S, select } = window.__tidefall;
+    st.ev.active = null;
+    st.ev.then = null;
+    st.surge = 0;
+    S.wreckTile(st, st.list[window.__home]);
+    select(st.list[window.__home]);
+  });
+  await p.waitForTimeout(1200);
+  await T(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
+  await p.waitForTimeout(300);
+  let card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
+  expect(
+    /Wrecked by the cyclone/.test(card) && /Rebuild/.test(card) && !/A good home/.test(card),
+    `a wreck's card says so and offers to rebuild (${card.slice(0, 200)})`,
+  );
+  expect(
+    /wrecked/.test(await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'))),
+    'and it wears a wrecked mark',
+  );
+  await T(() => window.__rich());
+  await p.click('#insp [data-a="rebuild"]');
+  await p.waitForTimeout(900);
+  expect(await T(() => !window.__tidefall.st.list[window.__home].b.wreck), 'the button rebuilds it');
+  // an eclipse darkens the island
+  await T(() => window.__tidefall.S.devEvent(window.__tidefall.st, 'eclipse'));
+  await p.waitForTimeout(3500);
+  const dark = await T(() => +document.getElementById('dark').style.opacity);
+  expect(dark > 0.3, `an eclipse darkens the island (${dark})`);
+  await T(() => (window.__tidefall.st.ev.active = null));
+  // the trading ship: it sails its course and lies off a dock while the trade is open, then goes
+  const came = await T(() => {
+    const { st, S } = window.__tidefall;
+    let ok = false;
+    for (let k = 0; k < 30 && !ok; k++) ok = S.startEvent(st, 'traders');
+    return ok;
+  });
+  expect(came, 'a ship comes to a colony with docks');
+  await p.waitForTimeout(600);
+  const s0 = await T(() => window.__tidefall.ship);
+  expect(s0 && s0.state === 'in', `the ship is on the water, coming in (${JSON.stringify(s0)})`);
+  await T(() => {
+    for (let k = 0; k < 400; k++) window.__tidefall.st; // no-op: the ship moves in real time
+  });
+  await p.waitForFunction(() => window.__tidefall.ship && window.__tidefall.ship.state === 'lying', null, { timeout: 30000 });
+  const m = await T(() => window.__tidefall.marks);
+  expect(m.course > 2 && m.dock > 0, `its course and the docks it can reach are marked (${JSON.stringify(m)})`);
+  expect(/put in at the marked dock/.test(await T(() => document.getElementById('card').innerText)), 'the trade is open');
+  await T(() => window.__tidefall.S.resolveDilemma(window.__tidefall.st, 0));
+  await p.waitForTimeout(700);
+  expect(await T(() => !window.__tidefall.ship || window.__tidefall.ship.state === 'out'), 'when the trade is done it sails on');
+  // a find says what it is
+  await T(() => {
+    const { st, select, look } = window.__tidefall;
+    const f = st.list.find(t => t.find === 'ruin');
+    look(f, 8, 0.95);
+    select(f);
+  });
+  await p.waitForTimeout(500);
+  card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
+  expect(
+    /A ruin/.test(card) && /Build on it or beside it/.test(card),
+    `a find's tile says what it is and how to claim it (${card.slice(0, 160)})`,
+  );
+}

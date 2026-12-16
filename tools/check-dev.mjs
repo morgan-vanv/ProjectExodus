@@ -76,6 +76,12 @@ export default async function (p, expect) {
   });
   expect(kept.food >= kept.cap - 1 && kept.timber > 0, `dev: stores always full keeps them topped up (${JSON.stringify(kept)})`);
   await p.uncheck('[data-dev="full"]');
+  await p.evaluate(() => {
+    // a ship needs a dock to put in at
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(st.res)) st.res[k] = Math.max(st.res[k], 500);
+    S.place(st, 'dock', st.list.find(t => S.canPlace(st, 'dock', t).ok));
+  });
   await p.selectOption('#devEvent', 'traders');
   await p.click('[data-dev="event"]');
   const ev = await p.evaluate(() => {

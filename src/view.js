@@ -1779,6 +1779,44 @@
     for (const n of S.nbrs(st, t)) if (n && n.v && freshAt(n)) decorate(n);
   };
   let marshWater = null; // made on first use: the water pictures are not painted until the sea is
+  // What a find looks like where it lies: broken columns, the ribs of a hull, a stack of sealed crates.
+  const FOUND = {
+    ruin(g, y) {
+      part(g, 'cyl', 0xb9b2a2, 0.3, 0.03, 0.3, 0, y + 0.015, 0).castShadow = false;
+      [
+        [-0.16, -0.1, 0.34],
+        [0.14, -0.14, 0.2],
+        [0.02, 0.16, 0.12],
+      ].forEach(([x, z, h]) => {
+        part(g, 'cyl', 0xcfc8b8, 0.05, h, 0.05, x, y + h / 2, z);
+        part(g, 'box', 0xb9b2a2, 0.13, 0.03, 0.13, x, y + h + 0.015, z);
+      });
+      part(g, 'cyl', 0xcfc8b8, 0.05, 0.26, 0.05, 0.18, y + 0.05, 0.12).rotation.z = Math.PI / 2; // one has fallen
+      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.1, 0).castShadow = false;
+    },
+    wreck(g, y) {
+      part(g, 'box', 0x6b4a2e, 0.14, 0.05, 0.6, 0, y + 0.03, 0).rotation.y = 0.5; // the keel
+      for (let i = -2; i <= 2; i++)
+        for (const sd of [-1, 1]) {
+          const m = part(g, 'box', 0x7a5a3a, 0.025, 0.22 - Math.abs(i) * 0.035, 0.025, sd * 0.11, y + 0.1, i * 0.11);
+          m.position.set(
+            Math.cos(0.5) * sd * 0.11 + Math.sin(0.5) * i * 0.11,
+            y + 0.1,
+            -Math.sin(0.5) * sd * 0.11 + Math.cos(0.5) * i * 0.11,
+          );
+          m.rotation.set(0, 0.5, -sd * 0.35);
+        }
+      part(g, 'cyl', 0x6b4a2e, 0.02, 0.34, 0.02, 0.1, y + 0.12, 0.14).rotation.z = 1.1; // a mast, down
+      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.12, 0).castShadow = false;
+    },
+    cache(g, y) {
+      part(g, 'box', 0x8a6238, 0.16, 0.12, 0.14, -0.06, y + 0.06, 0);
+      part(g, 'box', 0x7a5632, 0.13, 0.1, 0.13, 0.1, y + 0.05, 0.05).rotation.y = 0.4;
+      part(g, 'box', 0x9a7040, 0.12, 0.1, 0.12, -0.02, y + 0.17, 0.01).rotation.y = 0.2;
+      part(g, 'box', 0x4a4640, 0.17, 0.02, 0.03, -0.06, y + 0.08, 0.072);
+      part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
+    },
+  };
   function decorate(t) {
     const d = t.v.decor;
     while (d.children.length) {
@@ -2277,6 +2315,7 @@
       }
     }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
+    if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
     if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
@@ -2599,14 +2638,219 @@
     fireMesh.instanceMatrix.needsUpdate = true;
     fireMesh.instanceColor.needsUpdate = true;
   }
+  // ---- events on the map ----
+  // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
+  // list changes.
+  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
+  const marks = {};
+  function setMarks(kind, tiles) {
+    const sig = tiles.map(t => t.i).join();
+    let m = marks[kind];
+    if (m && m.sig === sig && m.mesh.parent === world) return;
+    if (!m || m.mesh.parent !== world) {
+      const mesh = new THREE.InstancedMesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: MARK[kind], transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+        96,
+      );
+      mesh.renderOrder = 4;
+      mesh.frustumCulled = false;
+      world.add(mesh);
+      m = marks[kind] = { mesh };
+    }
+    m.sig = sig;
+    const M = new THREE.Matrix4(),
+      q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 6)),
+      k = kind === 'course' ? 0.35 : 1;
+    tiles
+      .slice(0, 96)
+      .forEach((t, i) =>
+        m.mesh.setMatrixAt(
+          i,
+          M.compose(new THREE.Vector3(t.x, Math.max(topY(t), t.flooded ? seaVis * H : -9) + 0.07, t.z), q, new THREE.Vector3(k, k, k)),
+        ),
+      );
+    m.mesh.count = Math.min(96, tiles.length);
+    m.mesh.instanceMatrix.needsUpdate = true;
+  }
+  let frontG = null,
+    funnel = null,
+    darkK = 0;
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0x59626d, transparent: true, opacity: 0.34, depthWrite: false }),
+    funnelMat = new THREE.MeshLambertMaterial({ color: 0x4a515a, transparent: true, opacity: 0.8 });
+  function animEvents(time, dt) {
+    const ev = st.ev || {},
+      a = ev.active,
+      p = ev.pending && ev.pending.fore ? ev.pending : null, // seen coming only with Climate science
+      cur = a || p,
+      id = cur ? cur.id : '';
+    // a storm: a bank of cloud that comes over the island from one side and goes off the other, and the ground its surge reaches
+    const storm = id === 'storm' ? cur : null;
+    if (storm && storm.data) {
+      if (!frontG || frontG.parent !== world) {
+        frontG = new THREE.Group();
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.Mesh(GEO.ball, cloudMat);
+          m.scale.set(2.6 + (i % 3) * 0.7, 1 + (i % 2) * 0.4, 2.2 + (i % 4) * 0.4);
+          m.position.set(((i % 4) - 1.5) * 1.6 + (i % 3) * 0.3, (i % 3) * 0.5, (Math.floor(i / 4) - 1.5) * 6.5 + (i % 2) * 1.4);
+          m.castShadow = false;
+          frontG.add(m);
+        }
+        world.add(frontG);
+      }
+      const R = 13 * WIDE,
+        k = a ? 1 - a.t / EVENTS.storm.dur : 0,
+        d = -R - 5 + k * (2 * R + 10),
+        ang = storm.data.ang;
+      frontG.visible = true;
+      frontG.position.set(Math.cos(ang) * d, 5.2, Math.sin(ang) * d);
+      frontG.rotation.y = -ang;
+      setMarks('surge', S.surgeTiles(st));
+    } else {
+      if (frontG) frontG.visible = false;
+      setMarks('surge', []);
+    }
+    // a cyclone: a turning funnel on its line, and the line
+    const cy = id === 'cyclone' && cur.data ? cur : null;
+    if (cy) {
+      if (!funnel || funnel.parent !== world) {
+        funnel = new THREE.Group();
+        for (let i = 0; i < 6; i++) {
+          const m = new THREE.Mesh(GEO.cyl, funnelMat);
+          m.scale.set(0.1 + i * 0.09, 0.5, 0.1 + i * 0.09);
+          m.position.set(Math.sin(i * 1.3) * 0.05 * i, 0.25 + i * 0.48, Math.cos(i * 1.7) * 0.05 * i);
+          m.castShadow = false;
+          funnel.add(m);
+        }
+        world.add(funnel);
+      }
+      const path = cy.data.path.map(i => st.list[i]),
+        f = a ? Math.min(path.length - 1, (1 - a.t / EVENTS.cyclone.dur) * path.length) : -1.5,
+        i0 = Math.max(0, Math.floor(f)),
+        i1 = Math.min(path.length - 1, i0 + 1),
+        u = Math.max(0, f - i0),
+        dx = path[1].x - path[0].x,
+        dz = path[1].z - path[0].z;
+      funnel.visible = true;
+      if (f < 0)
+        funnel.position.set(path[0].x + dx * f, 0.2, path[0].z + dz * f); // standing off the coast
+      else funnel.position.set(path[i0].x + (path[i1].x - path[i0].x) * u, topY(path[i0]), path[i0].z + (path[i1].z - path[i0].z) * u);
+      funnel.rotation.y = time * 7;
+      setMarks('cyclone', path);
+    } else {
+      if (funnel) funnel.visible = false;
+      setMarks('cyclone', []);
+    }
+    // a red tide: the water it has taken
+    const bloom = a && a.id === 'redtide' && a.ti >= 0 ? st.list[a.ti] : null;
+    setMarks('bloom', bloom ? st.list.filter(t => t.terrain === 'sea' && S.hexDist(t, bloom) <= 2) : []);
+    // an eclipse: the light goes
+    darkK += ((a && a.id === 'eclipse' ? 1 : 0) - darkK) * Math.min(1, dt * 0.8);
+    $('dark').style.opacity = (darkK * 0.62).toFixed(3);
+    animShip(time, dt);
+    for (const m of stars) {
+      m.k += dt / 1.1;
+      const k = Math.min(1, m.k);
+      m.mesh.position.set(m.t.x + (1 - k) * 7, topY(m.t) + 0.2 + (1 - k) * (1 - k) * 16, m.t.z - (1 - k) * 5);
+      if (m.k >= 1 && !m.hit) {
+        m.hit = true;
+        snd('bad');
+        pulse(m.t, 0xffcf86);
+        pulse(m.t, 0xff8a4a, 0.15);
+        pulse(m.t, 0xffcf86, 0.3);
+        decorate(m.t);
+        for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
+        world.remove(m.mesh);
+      }
+    }
+    stars = stars.filter(m => !m.hit);
+  }
+  // a falling star: a light that comes down out of the sky onto its tile
+  let stars = [];
+  function meteorFx(t) {
+    const mesh = new THREE.Mesh(GEO.ball, glow(0xffd9a0));
+    mesh.scale.setScalar(0.22);
+    world.add(mesh);
+    stars.push({ t, mesh, k: 0 });
+  }
+  // The trading ship: a hull and two sails that follow their course over the water. With a dock to call at it puts in
+  // abreast of it and lies there while the trade is open; with none it sails by.
+  const SHIP_SPEED = 1.5; // tiles a second
+  let ship = null; // { g, course:[tiles], at: index it stops at or -1, pos, state: 'in'|'lying'|'out' }
+  function shipModel() {
+    const g = new THREE.Group();
+    part(g, 'box', 0x6b4a2e, 0.26, 0.12, 0.74, 0, 0.06, 0);
+    part(g, 'box', 0x7a5a3a, 0.2, 0.08, 0.2, 0, 0.14, -0.26);
+    part(g, 'roof', 0x6b4a2e, 0.13, 0.2, 0.13, 0, 0.06, 0.44).rotation.x = Math.PI / 2;
+    for (const [z, h] of [
+      [0.12, 0.62],
+      [-0.14, 0.5],
+    ]) {
+      part(g, 'cyl', 0x4a3a2a, 0.014, h, 0.014, 0, 0.12 + h / 2, z);
+      part(g, 'box', 0xf2e6cc, 0.36, h * 0.6, 0.02, 0, 0.2 + h * 0.5, z + 0.03);
+    }
+    part(g, 'box', 0xb5533a, 0.1, 0.05, 0.01, 0.05, 0.78, 0.12);
+    g.scale.setScalar(1.25);
+    return g;
+  }
+  function shipSail(course, at) {
+    if (ship) world.remove(ship.g);
+    const tiles = course.map(i => st.list[i]);
+    ship = { g: shipModel(), course: tiles, at: at >= 0 ? course.indexOf(at) : -1, pos: -2, state: 'in' };
+    world.add(ship.g);
+  }
+  function shipLeave() {
+    if (ship) ship.state = 'out';
+  }
+  function animShip(time, dt) {
+    const d = st.dilemma && st.dilemma.id === 'traders' && st.dilemma.course ? st.dilemma : null;
+    if (!ship && d) {
+      shipSail(d.course, d.at); // a saved game with the ship already in
+      ship.pos = ship.at;
+      ship.state = 'lying';
+    }
+    if (!ship || ship.g.parent !== world) {
+      ship = null;
+      setMarks('course', []);
+      setMarks('dock', []);
+      return;
+    }
+    const c = ship.course,
+      n = c.length;
+    if (ship.state === 'in' && ship.at >= 0 && ship.pos >= ship.at) {
+      ship.pos = ship.at;
+      ship.state = 'lying';
+    }
+    if (ship.state === 'lying' && !d) ship.state = 'out';
+    if (ship.state !== 'lying') ship.pos += dt * SHIP_SPEED;
+    if (ship.pos > n + 1) {
+      world.remove(ship.g);
+      ship = null;
+      return;
+    }
+    // before the first tile and past the last it holds its heading, coming from and going to open sea
+    const f = Math.max(0, Math.min(n - 1.001, ship.pos)),
+      i0 = Math.floor(f),
+      a0 = c[i0],
+      a1 = c[i0 + 1] || a0,
+      over = ship.pos < 0 ? ship.pos : ship.pos > n - 1 ? ship.pos - (n - 1) : 0,
+      hx = a1.x - a0.x || 1e-3,
+      hz = a1.z - a0.z,
+      u = f - i0;
+    ship.g.position.set(a0.x + hx * (u + over), seaVis * H + Math.sin(time * 1.7) * 0.02, a0.z + hz * (u + over));
+    ship.g.rotation.y = Math.atan2(hx, hz);
+    ship.g.rotation.z = Math.sin(time * 1.3) * 0.04;
+    setMarks('course', c);
+    setMarks('dock', d ? d.docks.map(i => st.list[i]) : []);
+  }
   // ---- storms ----
-  // While a storm is on the island (a king tide, or any building knocked out by weather) it rains: slanting streaks
+  // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks
   // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
   // the storm has put out of action has its own dark cloud over it.
   const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, dim: 0.55, flashEvery: 6.5 };
   let rainMesh = null,
     stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
-  const stormOn = () => !!(st.fx && st.fx.kingtide) || st.bld.some(b => b.storm > 0);
+  const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
     const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
@@ -4321,6 +4565,40 @@
     pulse(t, 0xffcf86);
     pulse(t, 0xffcf86, 0.25);
   };
+  // The director. When something happens at a place, make sure the place can be seen: if it is already on screen the
+  // camera stays where it is and only the tile is marked; if not, it glides there. It never takes the camera from a
+  // hand that is using it (a tool held, a drag, the fastest speeds), it gives way the moment the player moves, and when
+  // a decision is settled it goes back to exactly where the player had it, unless they have moved since.
+  const DIRECT = { edge: 0.72, top: 0.62, hold: 7 }; // how near the screen's edge still counts as in view; seconds before going home with no card
+  let directed = null; // { home: {x,z}, set: {x,z}, until, card }
+  const inView = t => {
+    proj.set(t.x, topY(t) + 0.3, t.z).project(camera);
+    return proj.z < 1 && Math.abs(proj.x) < DIRECT.edge && proj.y < DIRECT.top && proj.y > -0.45;
+  };
+  const camMoved = () => !!directed && !camGo && Math.hypot(cam.target.x - directed.set.x, cam.target.z - directed.set.z) > 0.2;
+  function direct(t, card) {
+    if (!t || !started) return;
+    beacon(t, card ? 20 : 10);
+    pulse(t, 0xffcf86);
+    if (tool || down || pinch || speed > 4 || inView(t)) return;
+    if (!directed) directed = { home: { x: cam.target.x, z: cam.target.z } };
+    else if (camMoved()) directed.home = { x: cam.target.x, z: cam.target.z }; // the player took it: this is home now
+    directed.set = { x: t.x, z: t.z };
+    directed.until = time + DIRECT.hold;
+    directed.card = !!card || !!directed.card;
+    camGo = { x: t.x, z: t.z };
+  }
+  function directHome() {
+    if (!directed) return;
+    if (!camMoved()) camGo = directed.home;
+    directed = null;
+  }
+  function animDirect() {
+    if (!directed) return;
+    if (camMoved())
+      directed = null; // the player has it
+    else if (!directed.card && time > directed.until) directHome();
+  }
   function beacon(t, secs) {
     if (!t) return;
     const old = beacons.find(b => b.t === t);
@@ -4667,6 +4945,8 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
+        directHome();
+        if (e.id === 'traders') shipLeave();
       } else if (e.type === 'cleared') {
         if (e.wood) floater(e.tile, `+${e.wood} timber`, 'good');
       } else if (e.type === 'built') {
@@ -4783,8 +5063,37 @@
           if (n) floater(st.list[i], `×${S.CLUSTER_X[e.tier - 1]}`, 'good', 0.25 + n * 0.08);
         });
         floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
-      } else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
-      else if (e.type === 'decision') {
+      } else if (e.type === 'forecast') {
+        note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
+        if (e.tile) direct(e.tile);
+      } else if (e.type === 'weather') {
+        if (e.tile) direct(e.tile);
+      } else if (e.type === 'meteor') {
+        meteorFx(e.tile);
+        direct(e.tile);
+      } else if (e.type === 'wrecked') {
+        if (e.b) {
+          snd('bad');
+          floater(e.tile, 'Wrecked', 'bad');
+        }
+        pulse(e.tile, 0xe2664a);
+      } else if (e.type === 'rebuilt') {
+        floater(e.tile, 'Rebuilt', 'good');
+        pulse(e.tile, 0x8fd16a);
+      } else if (e.type === 'found') {
+        snd('good');
+        floater(e.tile, FIND[e.kind][0], 'slam');
+        pulse(e.tile, 0xffcf86);
+        pulse(e.tile, 0xffcf86, 0.3);
+        decorate(e.tile);
+      } else if (e.type === 'renown') {
+        floater(e.tile, '★ Renowned', 'slam');
+        pulse(e.tile, 0xffcf86);
+      } else if (e.type === 'sail') {
+        shipSail(e.course, -1);
+      } else if (e.type === 'decision') {
+        if (e.tile) direct(e.tile, true);
+        if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd('decision');
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
         toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
@@ -4792,8 +5101,10 @@
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
         }
-      } else if (e.type === 'note') note(e.text, e.kind);
-      else if (e.type === 'researched') {
+      } else if (e.type === 'note') {
+        note(e.text, e.kind);
+        if (e.tile && e.kind !== 'warn') direct(e.tile);
+      } else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
         logLine(`Research complete: ${TECH[e.id].name}.`);
@@ -5514,7 +5825,7 @@
       if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
     }
     const births = why.length ? 0 : 60 / every,
-      storm = st.fx.kingtide || st.bld.some(b => b.storm > 0),
+      storm = st.fx.storm || st.bld.some(b => b.storm > 0),
       out = [];
     if (st.hunger > 0.35) out.push(['Starving', 60 / (6 / (0.5 + st.hunger)), 'not enough food']);
     if (st.pop > st.house * S.CROWD || (storm && st.pop > st.house))
@@ -6890,6 +7201,8 @@
           : '.')
       );
     }
+    if (f.k === 'tech') return `You learn <b class="g">${esc(TECH[f.id].name)}</b>, whole and free.`;
+    if (f.k === 'renown') return `One site makes <b class="g">${f.pct}% more</b>, for good.`;
     if (f.k === 'people' && f.n > 0)
       return (
         (f.rooms >= f.n
@@ -6956,10 +7269,28 @@
     ['wall', /\bsea walls?\b|\bwalls?\b/i, 'A sea wall round a tile, built from Land. The sea must rise further to take what it guards.'],
     ['crew', /\bcrews?\b/i, 'The colonists working a site. A site without its full crew makes less.'],
     ['drought', /\bdry spells?\b|\bdroughts?\b/i, 'Weather. Rivers run low: water wheels stop and farms by the river lose their water.'],
-    ['storm', /\bstorms?\b/i, 'Weather. Sites are knocked out for a while, forest can be flattened, and sea walls may break.'],
-    ['tide', /\bking tides?\b|\bsurges?\b/i, 'The sea rises for a while above its level. Low ground near the shore can flood.'],
-    ['fishrun', /\bfish runs?\b/i, 'Fish crowd the shallows for a while: docks and boats catch twice as much.'],
-    ['redtide', /\bred tides?\b/i, 'A bloom poisons the shallows for a while: shoals near the shore catch half as much.'],
+    [
+      'storm',
+      /\bstorms?\b/i,
+      'Weather that crosses the island. While it passes the sea stands half a step higher, so low ground by the water is awash; boats stay in port and turbines turn harder.',
+    ],
+    [
+      'tide',
+      /\bsurges?\b/i,
+      'A storm lifts the sea half a step while it passes. Buildings on ground that low stand idle until it falls back.',
+    ],
+    [
+      'cyclone',
+      /\bcyclones?\b/i,
+      'Follows a storm once the world has tipped. It comes off the sea in a straight line, wrecks what it crosses and stops at high ground. A wreck is rebuilt for half its cost.',
+    ],
+    [
+      'renown',
+      /\brenowned\b/i,
+      'A mark a site keeps for good: a quarter more of what it makes, or of its rooms. A site can earn more than one.',
+    ],
+    ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
+    ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
   ];
   const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
   function glossHtml(html) {
@@ -7282,7 +7613,9 @@
       case 'storm':
         return 'Out of action. Repairs take a little while.';
       case 'awash':
-        return 'Awash in the king tide. It will work again when the water falls back.';
+        return 'Awash. It will work again when the water falls back.';
+      case 'wreck':
+        return 'Wrecked by the cyclone. It keeps its level, and stands idle until it is rebuilt.';
       case 'off':
         return 'Switched off in Colony. No one is sent here.';
       case 'unplugged':
@@ -7492,6 +7825,7 @@
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
+    if (t.find) h += `<p class="good">${FIND[t.find][0]}. ${FIND[t.find][1]} Build on it or beside it to claim it.</p>`;
     if (t.spring && !t.flooded)
       h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.techNeeds(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
@@ -7583,7 +7917,7 @@
         : t.flooded
           ? 'Under water.'
           : S.awash(st, t)
-            ? 'Awash in the king tide.'
+            ? 'Awash in the surge.'
             : `Height ${t.elev}${t.river ? ', in the river bed' : ''}.` +
               (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [
@@ -7650,7 +7984,13 @@
       }</div>`;
       if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
       h += `<p>${describe(b)}</p>`;
-      if (b.type === 'habitat') h += homeHtml(b.band || 'good', b.why || [], b);
+      if (b.wreck) {
+        const can = S.canRebuild(st, t);
+        h += `<div class="row"><button class="build up" data-a="rebuild" ${can.ok ? '' : 'disabled'} title="${can.ok ? 'Half of what it cost at this level' : esc(can.why)}">Rebuild <small>${S.costText(S.rebuildCost(b))}</small></button></div>`;
+      }
+      if (b.fame)
+        h += `<p class="good">★ Renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(S.RENOWN * 100 * b.fame)}% more, for good.</p>`;
+      if (b.type === 'habitat' && !b.wreck) h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
       if (d.jobs)
@@ -7804,6 +8144,7 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
+      if (act === 'rebuild' && S.rebuild(st, sel)) snd('build');
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
@@ -8652,6 +8993,16 @@
           t => `<li>${tick(warm >= t.at, t.name)}<b>${t.name}, from ${t.at}.</b> ${t.desc}</li>`,
         ).join('')}</ul></section>` +
         '</div>' +
+        `<div class="caps" style="margin-top:16px">Things that happen</div><p class="dim gnote">Everything that happens, happens somewhere on the island, and the camera will show you where.</p><ul class="gfacts">` +
+        `<li><b>Storms</b> cross the island. While one passes the sea stands half a step higher, so the lowest ground is awash; boats stay in port and turbines turn harder. Build homes a step up, or wall them.</li>` +
+        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
+        `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
+        `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
+        `<li>${tick(!!(st && st.stats.finds), 'a find')}<b>Finds</b> lie on wild ground: a ruin teaches a project whole, an old wreck is timber and iron, a cache makes a site renowned. Build on one or beside it to claim it.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renowned</b> sites make a quarter more, for good, and can earn the mark more than once.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
+        `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
+        '</ul>' +
         `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land tab of the build tray. Ticked once you have used it.</p>` +
         LANDS.map(([name, list]) =>
           list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
@@ -9740,6 +10091,7 @@
   // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a left- or
   // middle-button drag both use it.
   function slide(fwd, side) {
+    camGo = null; // the player has the camera
     const sn = Math.sin(cam.theta),
       cs = Math.cos(cam.theta);
     let x = cam.target.x + (-sn * fwd + cs * side),
@@ -9902,6 +10254,7 @@
     idle: ['no crew', 'No crew', 'bad'],
     storm: ['out of action', 'Out of action', 'bad'],
     awash: ['awash', 'Awash', 'bad'],
+    wreck: ['wrecked', 'Wrecked', 'bad'],
     nofuel: ['needs', 'Out of fuel', 'bad'],
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
@@ -9910,6 +10263,12 @@
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  // Finds: what each is called, and what claiming it gives.
+  const FIND = {
+    ruin: ['A ruin', 'Whoever built it knew things: it teaches a project whole.'],
+    wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
+    cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
+  };
   // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
   const BAND = {
     good: ['A good home', 'People move in as they come.'],
@@ -9946,12 +10305,17 @@
       out = [],
       s0 = b.status,
       need = S.powerNeed(b.type, b.level, st);
-    if (s0 === 'storm' || s0 === 'awash')
+    if (s0 === 'storm' || s0 === 'awash' || s0 === 'wreck')
       return [
         {
           word: BADGE[s0][0],
           text: BADGE[s0][1],
-          fix: s0 === 'awash' ? 'The sea is over it. Raise the ground, wall it, or move.' : 'It comes back when the weather passes.',
+          fix:
+            s0 === 'wreck'
+              ? `A cyclone wrecked it. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
+              : s0 === 'awash'
+                ? 'The sea is over it. Raise the ground, wall it, or move.'
+                : 'It comes back when the weather passes.',
           stop: true,
         },
       ];
@@ -10216,12 +10580,14 @@
       cam.target.z += (camGo.z - cam.target.z) * k;
       if (Math.hypot(camGo.x - cam.target.x, camGo.z - cam.target.z) < 0.05) camGo = null;
     }
+    animDirect();
     syncClusters();
     animRail(time);
     animCables(time);
     animSlick(time, seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012);
     animFire(time);
     animStorm(time, dt);
+    animEvents(time, dt);
     animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
@@ -10433,6 +10799,63 @@
         if (v.level) v.born = 0.6;
         setPips(v);
       }
+      if (!!b.wreck !== !!v.wrecked) {
+        // a wreck: what stood here is a heap of its own stone and timber, until it is rebuilt
+        v.wrecked = !!b.wreck;
+        if (v.wrecked && !v.rubble) {
+          v.rubble = new THREE.Group();
+          for (let i = 0; i < 9; i++) {
+            const a = i * 2.4,
+              r = 0.12 + (i % 4) * 0.11;
+            part(
+              v.rubble,
+              'rock',
+              i % 2 ? 0x8f8674 : 0x6f675c,
+              0.1 + (i % 3) * 0.04,
+              0.07 + (i % 2) * 0.05,
+              0.1,
+              Math.cos(a) * r,
+              0.05,
+              Math.sin(a) * r,
+            ).rotation.y = a;
+          }
+          for (let i = 0; i < 5; i++) {
+            const m = part(
+              v.rubble,
+              'box',
+              i % 2 ? 0x6b4a2e : 0xb5533a,
+              0.34,
+              0.03,
+              0.05,
+              Math.cos(i * 1.9) * 0.2,
+              0.1 + i * 0.012,
+              Math.sin(i * 1.9) * 0.2,
+            );
+            m.rotation.set(0.2 * (i % 3), i * 1.3, 0.25 - 0.12 * i);
+          }
+          bake(v.rubble, []);
+          g.add(v.rubble);
+        }
+        for (const c of g.children) c.visible = c === v.rubble ? v.wrecked : !v.wrecked;
+        if (!v.wrecked) {
+          v.home = null; // the lights are worked out afresh
+          v.on = undefined;
+          v.born = 0.6;
+        }
+        shadowDirty = true;
+      }
+      if ((b.fame || 0) !== (v.fame || 0)) {
+        // renown: a gold band on the ground about it, one for each mark
+        v.fame = b.fame || 0;
+        if (v.star) g.remove(v.star);
+        v.star = new THREE.Group();
+        for (let i = 0; i < Math.min(3, v.fame); i++) {
+          const m = part(v.star, 'hoop', glow(0xffcf86), 0.78 + i * 0.07, 1, 0.78 + i * 0.07, 0, 0.03, 0);
+          m.castShadow = false;
+        }
+        g.add(v.star);
+        if (v.wrecked) v.star.visible = false;
+      }
       const size = b.type === 'habitat' ? 1 : 1 + 0.15 * (b.level - 1); // a home's size is in its model
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
@@ -10580,6 +11003,23 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
+    get ship() {
+      return (
+        ship && {
+          state: ship.state,
+          pos: ship.pos,
+          at: ship.at,
+          n: ship.course.length,
+          x: ship.g.position.x,
+          y: ship.g.position.y,
+          z: ship.g.position.z,
+        }
+      );
+    },
+    get marks() {
+      return Object.fromEntries(Object.entries(marks).map(([k, m]) => [k, m.mesh.count]));
+    },
+    inView: t => inView(t),
     get st() {
       return st;
     },

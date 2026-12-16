@@ -7,7 +7,7 @@ export default async function (p, expect) {
   await p.waitForTimeout(500);
   // bring on decisions until one names something from the glossary
   let found = null;
-  for (const id of ['herd', 'wreck', 'storm', 'levee', 'blight', 'floodmine', 'prospectors', 'richvein']) {
+  for (const id of ['wreck', 'levee', 'blight', 'richvein', 'spill', 'castaways']) {
     const ok = await p.evaluate(id => {
       const { st, S } = window.__tidefall;
       st.pop = Math.max(st.pop, 20);
