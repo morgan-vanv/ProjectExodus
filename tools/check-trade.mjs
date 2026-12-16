@@ -39,6 +39,8 @@ export default async function (p, expect) {
     text: (document.querySelector('#card') || document.body).innerText.replace(/\n+/g, ' / ').slice(0, 400),
   }));
   console.log(before.text);
+  const leave0 = await p.evaluate(() => document.getElementById('tLeave').textContent);
+  expect(leave0 === "Don't trade, let them leave", `before a trade, leaving says so (${leave0})`);
   const btn = await p.evaluate(() => {
     const b = [...document.querySelectorAll('#card button, .card button')].find(x => /^(trade|buy)/i.test(x.textContent.trim()));
     if (b) b.click();
@@ -51,4 +53,7 @@ export default async function (p, expect) {
     btn && Math.round(after.steel - before.steel) === 7 && after.timber < before.timber,
     `buying steel with timber goes through (${before.steel} to ${after.steel} steel, ${before.timber} to ${after.timber} timber)`,
   );
+  await p.waitForTimeout(300);
+  const leave1 = await p.evaluate(() => document.getElementById('tLeave').textContent);
+  expect(leave1 === 'Done trading, let them leave', `after a trade, it says done (${leave1})`);
 }
