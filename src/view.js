@@ -3471,6 +3471,30 @@
       put('box', 0x6f675c, 0.09, 0.025, 0.09, -w * 0.24, 0.04 + h + w * 0.6, -l * 0.2);
     }
   }
+  // A hayloft and sliding doors on the farm, an open byre in the paddock.
+  // All parts are local to the site so a rotated or raised plot welds as one.
+  function fieldBarn(g, x, z, byre) {
+    const put = seat(g, x, z, 0),
+      { slate, chalk, tar, linen, cedar } = DIORAMA,
+      h = byre ? 0.22 : 0.29;
+    put('chamfer', 0x8e7966, 0.374, 0.054, 0.331, 0, 0.041, 0);
+    put('chamfer', 0xac412f, 0.35, h, 0.31, 0, 0.052 + h / 2, 0);
+    put('gable', 0xb64a32, 0.351, 0.154, 0.312, 0, h + 0.035, 0);
+    for (const side of [-1, 1]) {
+      put('box', slate, 0.263, 0.032, 0.39, side * 0.1, h + 0.116, 0).rotateZ(-side * 0.665);
+      for (const end of [-1, 1]) put('box', linen, 0.024, h, 0.022, side * 0.167, 0.05 + h / 2, end * 0.147);
+      put('box', tar, 0.014, 0.068, 0.115, side * 0.175, h * 0.75, 0);
+      for (const bar of [-1, 1]) put('box', cedar, 0.018, 0.073, 0.012, side * 0.18, h * 0.75, bar * 0.024);
+    }
+    put('box', 0x698397, 0.038, 0.028, 0.402, 0, h + 0.205, 0);
+    put('box', chalk, 0.357, 0.023, 0.324, 0, h + 0.038, 0);
+    put('box', tar, 0.071, 0.06, 0.017, 0, h + 0.095, 0.156);
+    put('box', byre ? tar : 0x813428, 0.21, h - 0.014, 0.02, 0, 0.045 + h / 2, 0.157);
+    for (const sign of [-1, 1]) {
+      put('box', chalk, 0.022, h, 0.025, sign * 0.108, 0.048 + h / 2, 0.163);
+      if (!byre) beam(g, chalk, x + sign * 0.09, 0.066, z + 0.173, x - sign * 0.09, h + 0.019, z + 0.173, 0.015);
+    }
+  }
   /*WORKS*/
   function model(b) {
     const g = new THREE.Group(),
@@ -3480,32 +3504,45 @@
     if (ty === 'habitat') {
       HABITATS.homeYard(g, b.tile);
     } else if (ty === 'farm') {
-      // a field in strips, with the crop standing in rows, a red barn, a silo and a scarecrow
-      part(g, 'cyl', 0x8a6a3a, 0.82, 0.04, 0.82, 0, 0.02, 0).rotation.y = 0.26;
-      for (let i = -2; i <= 2; i++) {
-        const len = 1.1 - Math.abs(i) * 0.22,
-          gold = i % 2 !== 0;
-        part(g, 'box', gold ? 0xb89f45 : 0x6f9a40, len, 0.05, 0.15, 0, 0.055, i * 0.24);
-        for (let k = 0; k < Math.round(len / 0.11); k++)
-          part(
+      // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
+      const { zinc, patina, pine, chalk, signal } = DIORAMA;
+      part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
+      for (let i = 0; i < 5; i++) {
+        const z = -0.166 + i * 0.172,
+          len = [1.18, 1.28, 1.23, 1.07, 0.78][i],
+          grain = i === 1 || i === 2;
+        part(g, 'box', grain ? 0xb78132 : 0x57762f, len, 0.045, 0.132, 0, 0.054, z);
+        const count = Math.floor(len / 0.097);
+        for (let k = 0; k < count; k++) {
+          const r = hash(b.tile, 530 + i * 20 + k),
+            h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
+          const crop = part(
             g,
-            gold ? 'cyl' : 'cone',
-            gold ? 0xe2c95a : 0x8fc24a,
-            0.022,
-            gold ? 0.11 : 0.09,
-            0.022,
-            -len / 2 + 0.06 + k * 0.11,
-            0.12,
-            i * 0.24 + ((k % 2) - 0.5) * 0.05,
+            grain ? 'cyl' : 'cone',
+            grain ? (r > 0.5 ? 0xe9b345 : 0xffd771) : r > 0.5 ? 0x96c541 : 0x74aa38,
+            grain ? 0.042 : 0.062,
+            h,
+            grain ? 0.049 : 0.067,
+            ((k + 0.5) / count - 0.5) * len,
+            0.073 + h / 2,
+            z + 0.026 * (r - 0.5),
           );
+          crop.rotation.z = (r - 0.27) * 0.28;
+          if (grain) {
+            const ear = part(g, 'cone', 0xffdb76, 0.039, 0.079, 0.046, crop.position.x, 0.089 + h, crop.position.z);
+            ear.rotation.z = crop.rotation.z;
+          }
+        }
       }
-      cottage(g, 0.46, -0.46, 0.24, 0.3, 0.2, 0.6, 0xa8402f, 0x4f3d31, false);
-      part(g, 'cyl', 0xd8d2c4, 0.08, 0.34, 0.08, 0.2, 0.17, -0.6);
-      part(g, 'dome', 0xb9b2a3, 0.085, 0.07, 0.085, 0.2, 0.34, -0.6);
-      beam(g, 0x8a6238, -0.5, 0, 0.5, -0.5, 0.26, 0.5, 0.02);
-      beam(g, 0x8a6238, -0.6, 0.19, 0.5, -0.4, 0.19, 0.5, 0.018);
-      part(g, 'rock', 0xe2c95a, 0.04, 0.04, 0.04, -0.5, 0.29, 0.5);
-      part(g, 'box', 0xa8553a, 0.1, 0.08, 0.03, -0.5, 0.17, 0.5);
+      fieldBarn(g, 0.251, -0.436, false);
+      part(g, 'drum', chalk, 0.115, 0.457, 0.115, -0.136, 0.24, -0.486);
+      for (const y of [0.079, 0.29, 0.444]) part(g, 'cyl', zinc, 0.119, 0.022, 0.119, -0.136, y, -0.486);
+      part(g, 'cone', patina, 0.138, 0.117, 0.138, -0.136, 0.517, -0.486);
+      part(g, 'box', pine, 0.022, 0.31, 0.022, -0.5, 0.156, 0.469);
+      part(g, 'box', 0xb94b34, 0.183, 0.055, 0.039, -0.5, 0.229, 0.469).rotation.z = 0.12;
+      part(g, 'cyl', signal, 0.044, 0.069, 0.044, -0.5, 0.294, 0.469);
+      part(g, 'cyl', pine, 0.074, 0.016, 0.074, -0.5, 0.331, 0.469);
+      part(g, 'cone', signal, 0.05, 0.056, 0.05, -0.5, 0.36, 0.469);
     } else if (ty === 'pasture') {
       // a paddock: a post-and-rail fence with a gate, a byre, a trough and hay. The herd on the tile is the stock.
       turn = 0;
@@ -3518,11 +3555,30 @@
           part(g, 'box', 0xa87440, 0.76, 0.025, 0.025, Math.cos(m) * 0.675, y, Math.sin(m) * 0.675).rotation.y = -m + Math.PI / 2;
       }
       {
-        const m = Math.PI / 3 + Math.PI / 6 + Math.PI / 6,
-          gate = part(g, 'box', 0xc9a56a, 0.4, 0.13, 0.02, Math.cos(m) * 0.6 - 0.14, 0.12, Math.sin(m) * 0.6);
-        gate.rotation.y = -m + Math.PI / 2 + 0.7; // standing open
+        // Swing the two rails inwards around the actual corner post.
+        const hinge = -Math.sqrt(3) * 0.39;
+        for (const y of [0.07, 0.175]) beam(g, DIORAMA.cedar, hinge, y, 0.39, -0.236, y, 0.502, 0.029);
+        beam(g, DIORAMA.linen, hinge, 0.07, 0.39, -0.236, 0.175, 0.502, 0.019);
+        part(g, 'box', DIORAMA.pine, 0.029, 0.147, 0.029, -0.236, 0.12, 0.502);
       }
-      cottage(g, 0, -0.46, 0.3, 0.24, 0.17, 0, 0xa8402f, 0x4f3d31, false);
+      fieldBarn(g, 0, -0.442, true);
+      // Whitewashed post caps and clumps of ungrazed grass beyond the herd's track.
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.5) * Math.PI) / 3;
+        part(g, 'box', DIORAMA.chalk, 0.054, 0.035, 0.054, Math.cos(a) * 0.78, 0.21, Math.sin(a) * 0.78);
+        for (let k = 0; k < 3; k++)
+          part(
+            g,
+            'cone',
+            k === 1 ? 0x8eb746 : 0x679244,
+            0.032,
+            0.075 + 0.014 * k,
+            0.034,
+            Math.cos(a) * 0.692 + 0.032 * (k - 1),
+            0.036,
+            Math.sin(a) * 0.692,
+          ).rotation.z = 0.32 * (k - 1);
+      }
       part(g, 'box', 0x6b4a2e, 0.26, 0.05, 0.1, 0.36, 0.045, 0.1); // trough
       part(g, 'box', 0x49b4c6, 0.22, 0.01, 0.07, 0.36, 0.073, 0.1).castShadow = false;
       for (let i = 0; i < 3; i++)
@@ -3976,7 +4032,12 @@
     } else if (ty === 'greenhouse') {
       // industrial greenhouses: two long houses of glass on low walls, with the crop in rows inside under lamps, and
       // a water tank at the end
-      part(g, 'box', 0x8f979b, 0.86, 0.04, 0.74, 0, 0.02, 0);
+      const { patina, enamel, slate, zinc } = DIORAMA;
+      part(g, 'chamfer', slate, 0.935, 0.065, 0.84, 0, 0.032, 0);
+      for (const x of [-0.442, 0.442]) {
+        part(g, 'box', patina, 0.03, 0.05, 0.745, x, 0.081, -0.012);
+        part(g, 'box', zinc, 0.028, 0.213, 0.027, x, 0.152, -0.31);
+      }
       for (const x of [-0.2, 0.2]) {
         part(g, 'box', 0xd8dcdc, 0.34, 0.07, 0.62, x, 0.075, -0.02);
         for (let i = 0; i < 3; i++) part(g, 'box', i % 2 ? 0x8fc24a : 0x6fae5a, 0.07, 0.05, 0.56, x - 0.1 + i * 0.1, 0.11, -0.02); // the crop
@@ -3990,7 +4051,15 @@
           for (const sx of [-1, 1]) part(g, 'box', 0xf5f7f7, 0.012, 0.14, 0.014, x + sx * 0.17, 0.18, z);
           for (const sx of [-1, 1]) beam(g, 0xf5f7f7, x + sx * 0.17, 0.25, z, x, 0.35, z, 0.012);
         }
-        beam(g, 0xf5f7f7, x, 0.35, -0.33, x, 0.35, 0.29, 0.014); // the ridge
+        part(g, 'box', patina, 0.031, 0.022, 0.67, x, 0.35, -0.02);
+        for (const sign of [-1, 1]) {
+          part(g, 'box', patina, 0.022, 0.027, 0.663, x + sign * 0.17, 0.25, -0.02);
+          part(g, 'box', enamel, 0.033, 0.153, 0.019, x + sign * 0.085, 0.184, 0.298);
+          part(g, 'box', slate, 0.121, 0.012, 0.186, x + sign * 0.093, 0.311, -0.092).rotateZ(-sign * 0.21);
+        }
+        part(g, 'box', patina, 0.17, 0.122, 0.019, x, 0.166, 0.297);
+        part(g, 'box', 0x85cbcd, 0.119, 0.063, 0.016, x, 0.179, 0.309);
+        part(g, 'box', zinc, 0.185, 0.043, 0.092, x, 0.077, 0.346);
       }
       part(g, 'cyl', 0x6f8a8f, 0.07, 0.2, 0.07, 0, 0.14, 0.32);
       part(g, 'cyl', 0x49b4c6, 0.06, 0.01, 0.06, 0, 0.245, 0.32).castShadow = false;
