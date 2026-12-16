@@ -11263,6 +11263,7 @@
     }
   }
 
+  /*STUDIO*/
   $('ladder').innerHTML = '<i></i>'.repeat(16);
   $('warmN').innerHTML = Array.from({ length: NOTCHES }, (_, k) => `<i${k === 12 || k === 24 || k === 32 ? ' class="gap"' : ''}></i>`).join(
     '',

@@ -1,0 +1,82 @@
+// Exercise the real model constructors and graphics settings in a single context.
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { launch } from './shot.mjs';
+import '../src/sim.js';
+
+const game = readFileSync('dist/Tidefall.html', 'utf8');
+assert(!game.includes('window.studio') && !game.includes('Model study'), 'studio excluded from portable game');
+const browser = await launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
+  const errors = [];
+  page.on('pageerror', e => {
+    errors.push(e.message);
+    console.error(e);
+  });
+  page.on('console', m => {
+    if (m.type() === 'error' && !m.text().includes('net::ERR_')) errors.push(m.text());
+  });
+  await page.route('**fonts.g**', r => r.abort());
+  await page.goto(pathToFileURL('dist/gallery.html') + '?still');
+  const catalog = await page.evaluate(() => window.studio?.catalog);
+  assert(catalog, errors.join('\n') || 'gallery boot');
+  for (const [name, def] of Object.entries(Sim.DEFS)) assert.equal(catalog[name], def.top || Sim.MAXLVL);
+  const out = process.env.SHOTS;
+  if (out) mkdirSync(out, { recursive: true });
+  const render = async (name, level, state, tier) => {
+    const sample = await page.evaluate(
+      ([name, level, state, tier]) => {
+        const s = window.studio;
+        s.show(name, level, state, tier);
+        return { ...s.draw(0.08), subject: s.subject(), conditions: s.conditions() };
+      },
+      [name, level, state, tier],
+    );
+    assert(sample.triangles > 0 && sample.calls > 0, name + ' draws');
+    if (Sim.DEFS[name]) assert.equal(sample.subject, name);
+    if (errors.length) throw Error(name + ' ' + errors.join('\n'));
+    return sample;
+  };
+  let stages = 0,
+    variants = 0;
+  for (const [name, n] of Object.entries(catalog)) {
+    if (process.env.MODELS && !process.env.MODELS.split(',').includes(name)) continue;
+    let sample;
+    for (let level = 1; level <= n; level++) {
+      sample = await render(name, level, null, 'balanced');
+      stages++;
+      if (out) await page.screenshot({ path: out + '/' + name + '-' + level + '.png' });
+    }
+    if (process.env.VARIANTS)
+      for (const state of sample.conditions.slice(1)) {
+        await render(name, 1, state, 'balanced');
+        variants++;
+      }
+  }
+  for (const tier of ['low', 'balanced', 'high'])
+    for (const [name, level, state] of [
+      ['habitat', 3, 'idle'],
+      ['factory', 2, 'wrecked'],
+      ['turbine', 1, 'platform'],
+      ['forest', 5, 'pollution'],
+      ['pad', 1, 'nav'],
+      ['herd', 1, 'storm'],
+      ['river', 2, 'drought'],
+      ['mine', 1, 'flood'],
+    ])
+      await render(name, level, state, tier);
+  const repeated = [];
+  for (let i = 0; i < 5; i++) {
+    await render('habitat', 3, 'working', 'balanced');
+    const { geometries, textures } = await render('habitat', 1, 'working', 'balanced');
+    repeated.push([geometries, textures]);
+  }
+  console.log({ stages, variants, repeated });
+  assert.deepEqual(repeated.at(-1), repeated[1], 'stable after warm-up');
+  assert.equal(await page.evaluate(() => localStorage.length), 0, 'no player storage writes');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

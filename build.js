@@ -4,10 +4,10 @@ const fs = require('fs'),
 const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';
 const view = src('view.js').replace('/*KIT*/', () => src('kit.js'));
-const html = src('page.html')
+const page = src('page.html')
   .replace('/*SIM*/', () => src('sim.js'))
-  .replace('/*GROUND*/', () => src('ground.js'))
-  .replace('/*VIEW*/', () => view);
+  .replace('/*GROUND*/', () => src('ground.js'));
+const html = page.replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
 fs.mkdirSync(dist, { recursive: true });
@@ -18,3 +18,15 @@ fs.writeFileSync(
   html.replace(CDN, () => '<script>' + three + '</script>'),
 );
 console.log(`built dist/index.html (${html.length} bytes) and dist/Tidefall.html`);
+// Only the development entry point contains fixtures. The studio uses lexical
+// storage isolation and exits before game boot, save listeners and the main loop.
+if (process.argv.includes('--gallery')) {
+  const stage = fs.readFileSync(path.join(__dirname, 'tools/gallery.js'), 'utf8');
+  if (!view.includes('/*STUDIO*/')) throw new Error('Missing gallery insertion point');
+  const code = view.replace('/*STUDIO*/', () => 'return (' + stage + ')();');
+  const studio = page
+    .replace('/*VIEW*/', () => '{ const localStorage = { getItem: () => null, setItem() {}, removeItem() {} };\n' + code + '\n}')
+    .replace(CDN, () => '<script>' + three + '</script>');
+  fs.writeFileSync(path.join(dist, 'gallery.html'), studio);
+  console.log('built dist/gallery.html');
+}

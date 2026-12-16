@@ -1,0 +1,321 @@
+function studio() {
+  // This function is compiled into its own development-only HTML file in the
+  // same lexical scope as the production renderer. No shadow copies of models.
+  document.title = 'Tidefall · Model study';
+  const style = document.createElement('style');
+  style.textContent = `
+    body > :not(#view):not(#studio) {display:none!important}
+    #view {pointer-events:none}
+    #studio {position:fixed;top:18px;left:18px;display:grid;gap:11px;width:min(225px,38vw);max-height:calc(100vh - 36px);overflow:auto;
+      background:#122327f5;color:#fbf2d7;border:1px solid #ffffff36;border-radius:9px;padding:18px;box-shadow:0 12px 35px #0d1c2940;
+      font:13px/1.25 system-ui;letter-spacing:0;user-select:none}
+    #studio h1 {font:600 19px/1.2 system-ui;letter-spacing:0;color:#fff2ce;margin:0}
+    #studio small,#studio output {color:#a7c9c5;font:11px/1.5 monospace}
+    #studio label {display:grid;gap:4px;color:#d4e4df}
+    #studio input,#studio select,#studio button {width:100%;min-width:0;margin:0;accent-color:#f2b66c}
+    #studio select,#studio button {background:#263e43;color:#f9e8be;border:1px solid #517074;padding:6px;border-radius:4px;font:13px system-ui}
+    #studio>div {display:flex;gap:6px}
+    #studio button:hover {background:#37545c}`;
+  document.head.appendChild(style);
+  const panel = document.createElement('aside');
+  panel.id = 'studio';
+  panel.innerHTML = `<small>TIDEFALL / RENDERING</small><h1>Model study</h1>
+    <label>Subject<select id="subject"></select></label>
+    <div><button id="prevModel">Previous</button><button id="nextModel">Next</button></div>
+    <label>Stage<select id="stage"></select></label>
+    <label>Condition<select id="condition"></select></label>
+    <label>Graphics<select id="quality"></select></label>
+    <label>Orbit<input id="yaw" type="range" min="0" max="360" value="31"></label>
+    <label>Elevation<input id="pitch" type="range" min="4" max="89" value="32"></label>
+    <label>Distance<input id="zoom" type="range" min="1.4" max="12" value="4.6" step=".1"></label>
+    <div><button id="motion">Pause</button><button id="spinModel">Rotate</button></div><output id="metrics"></output>`;
+  document.body.appendChild(panel);
+  panel.addEventListener('keydown', e => e.stopPropagation());
+  const scenery = {
+    meadow: 1,
+    forest: 9,
+    barren: 1,
+    hill: 1,
+    peak: 1,
+    lake: 1,
+    sea: 2,
+    marsh: 4,
+    river: 2,
+    spring: 1,
+    herd: 2,
+    shoal: 2,
+    vein: 1,
+    coal: 1,
+    oil: 2,
+    uranium: 1,
+    helium: 1,
+    kelp: 1,
+    platform: 1,
+    rail: 1,
+    tunnel: 1,
+    levee: 1,
+    ruin: 1,
+    wreck: 1,
+    cache: 1,
+    trader: 1,
+    train: 1,
+    people: 1,
+  };
+  const catalog = Object.fromEntries(Object.entries(DEFS).map(([name, def]) => [name, def.top || S.MAXLVL]));
+  Object.assign(catalog, scenery);
+  const options = (id, entries) => $(id).replaceChildren(...entries.map(([key, name]) => new Option(name, key)));
+  options(
+    'subject',
+    Object.keys(catalog).map(key => [key, DEFS[key]?.name || key[0].toUpperCase() + key.slice(1)]),
+  );
+  options(
+    'quality',
+    GFX.map(([tier]) => [tier, tier]),
+  );
+  const special = {
+    forest: Array.from({ length: 9 }, (_, i) => Math.round(i * 12.5) + '% growth'),
+    marsh: ['New', 'Young', 'Established', 'Flowering'],
+    sea: ['Shallow', 'Deep'],
+    oil: ['On land', 'Undersea'],
+    river: ['Level', 'Cascade'],
+    herd: ['Full', 'Thinned'],
+    shoal: ['Full', 'Thinned'],
+    habitat: S.HOME.names,
+  };
+  function choices(name) {
+    options(
+      'stage',
+      Array.from({ length: catalog[name] }, (_, i) => [i + 1, special[name]?.[i] || 'Level ' + (i + 1)]),
+    );
+    const states = [DEFS[name] ? 'working' : 'healthy'];
+    if (DEFS[name]) states.push('idle', 'wrecked');
+    if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
+    if (S.DECK.includes(name)) states.push('platform');
+    if (name === 'pasture') states.push('thinned');
+    states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
+    options(
+      'condition',
+      states.map(s => [s, COMPONENTS[s]?.name || s]),
+    );
+  }
+  // A centre tile plus six neighbours exercises real shore, river and rail joins.
+  // Only this throwaway map receives synthetic state, never a player's island.
+  function fixture(name, level, state) {
+    st = S.create(3645, 'island');
+    for (const id in TECH) st.tech[id] = true;
+    st.list = st.list.filter(t => t.ring <= 1);
+    for (const [k, t] of st.tiles) if (t.ring > 1) st.tiles.delete(k);
+    st.list.forEach((t, i) =>
+      Object.assign(t, {
+        i,
+        elev: 0,
+        depth: 1,
+        terrain: 'sea',
+        flooded: true,
+        river: false,
+        from: -1,
+        down: -1,
+        spring: false,
+        feat: null,
+        find: null,
+        stand: 0,
+        poll: 0,
+        stock: 1,
+        b: null,
+      }),
+    );
+    const t = st.list.find(t => t.ring === 0),
+      left = st.list.find(t => t.q === -1 && !t.r),
+      right = st.list.find(t => t.q === 1 && !t.r);
+    const land = (tile, terrain = 'meadow') => Object.assign(tile, { terrain, flooded: false, elev: 2 });
+    st.home = t.i;
+    const sea =
+      DEFS[name]?.on[0] === 'water' ||
+      ['sea', 'shoal', 'trader', 'kelp', 'platform'].includes(name) ||
+      (name === 'oil' && level === 2) ||
+      state === 'platform';
+    if (!sea) land(t, MAPCOL[name] ? name : 'meadow');
+    if (name === 'sea') t.depth = level;
+    if (name === 'forest') t.stand = (level - 1) / 8;
+    if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
+    if (name === 'spring') t.spring = true;
+    if (name === 'helium' || name === 'tunnel') t.terrain = 'peak';
+    if (['coal', 'vein', 'uranium', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
+    if (name === 'pasture') t.feat = 'herd';
+    if (name === 'boat') t.feat = 'shoal';
+    if (state === 'thinned' || (['herd', 'shoal'].includes(name) && level === 2)) t.stock = 0;
+    if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
+    if (name === 'kelp' || name === 'levee') t[name] = 1;
+    if (FOUND[name]) t.find = name;
+    if (['rail', 'train', 'tunnel', 'station'].includes(name)) {
+      land(left);
+      land(right);
+      left.rail = right.rail = t.rail = true;
+    }
+    if (['river', 'wheel', 'dam'].includes(name)) {
+      land(left);
+      land(right);
+      left.river = t.river = right.river = true;
+      left.down = right.from = t.i;
+      t.from = left.i;
+      t.down = right.i;
+      if (name === 'river' && level === 2) left.elev++;
+    }
+    if (DEFS[name]) {
+      const active = !['idle', 'wrecked', 'storm', 'flood'].includes(state);
+      t.b = {
+        id: 1,
+        type: name,
+        level,
+        tile: t,
+        out: +active,
+        status: 'ok',
+        workers: 0,
+        cap: 0,
+        storm: +(state === 'storm'),
+        res: active ? 4 : 0,
+        lit: active,
+        wreck: state === 'wrecked',
+      };
+      st.bld.push(t.b);
+      if (name === 'pad') {
+        st.pad = t.b;
+        const step = state === 'empty' ? -1 : COMP_ORDER.includes(state) ? COMP_ORDER.indexOf(state) : COMP_ORDER.length;
+        COMP_ORDER.forEach((key, i) => {
+          if (i <= step) Object.assign(st.ship.comp[key], { done: true, progress: 1, got: { ...COMPONENTS[key].cost } });
+        });
+        if (state === 'extra seats') st.ship.seats = S.SHIP.maxSeats;
+      }
+    }
+    if (state === 'pollution') t.poll = 0.85;
+    if (state === 'scar') t.scar = true;
+    if (state === 'fire') t.burn = 5;
+    if (state === 'storm' || state === 'drought') st.fx[state] = true;
+    if (state === 'flood') {
+      t.flooded = true;
+      st.sea = t.elev + 0.7;
+    }
+    buildWorld();
+    // Continue the shallow seabed beyond the seven actual tiles. Otherwise
+    // the unconnected horizon wall is visible through the transparent sea.
+    part(world, 'hex', Ground.top('sea2'), 28, 0.02, 28, 0, Math.min(-0.032, topY(t) - 0.032), 0).castShadow = false;
+    time = 0;
+    stormK = state === 'storm' ? 1 : 0;
+    trains = name === 'train' ? [train([left, t, right], 1.8)] : [];
+    ship = null;
+    if (name === 'trader') {
+      const boat = shipModel();
+      boat.position.y = st.sea * H;
+      world.add(boat);
+    }
+    folk = [];
+    if (name === 'people') {
+      const m = folkMeshes();
+      folk = FOLK.tones.map((tone, i) => ({
+        stand: true,
+        x: (i - 1.5) * 0.19,
+        y: topY(t),
+        z: 0,
+        ph: i,
+        turn: 0.2 * i,
+        talk: true,
+        tone: i,
+      }));
+      m.tunic.count = m.rest.count = folk.length;
+      FOLK.tones.forEach((tone, i) => m.tunic.setColorAt(i, new THREE.Color(tone)));
+      m.tunic.instanceColor.needsUpdate = true;
+    }
+    cam.target.set(0, Math.max(topY(t), st.sea * H) + (name === 'pad' || t.terrain === 'peak' ? 0.76 : name === 'people' ? 0.12 : 0.31), 0);
+    if (t.b) {
+      const v = model(t.b);
+      v.kind = name;
+      v.born = 1;
+      views.set(t.b.id, v);
+    }
+  }
+  let playing = true,
+    rotate = false,
+    phase = 0;
+  function draw(dt) {
+    hudT = -1;
+    if (launching) {
+      // Loop the production ascent before its end-of-game dialog takes over.
+      phase += dt;
+      if (phase > 3.5) return show('pad', +$('stage').value, 'launch', $('quality').value);
+    }
+    cam.theta = (+$('yaw').value * Math.PI) / 180 - dt * 0.04;
+    cam.phi = ((90 - +$('pitch').value) * Math.PI) / 180;
+    cam.dist = +$('zoom').value;
+    frameBody(last + dt * 1000);
+    const info = renderer.info.render;
+    $('metrics').textContent = info.calls + ' draws · ' + info.triangles.toLocaleString('en-US') + ' triangles';
+    return { frames: PERF.frames, calls: info.calls, triangles: info.triangles, ...renderer.info.memory };
+  }
+  function show(name, level = 1, state, quality = 'balanced') {
+    if (!Object.hasOwn(catalog, name) || level < 1 || level > catalog[name]) throw Error('Unlisted model or stage');
+    $('subject').value = name;
+    choices(name);
+    $('stage').value = level;
+    if (state) $('condition').value = state;
+    $('quality').value = quality;
+    if (!$('condition').value || !$('quality').value) throw Error('Unknown condition or tier');
+    gfxAt = GFX.findIndex(([k]) => k === quality);
+    syncGfx();
+    fixture(name, +level, $('condition').value);
+    phase = 0;
+    const sample = draw(0);
+    if (name === 'pad' && state === 'launch') launching = { t: 0, v: views.get(1) };
+    return sample;
+  }
+  function update() {
+    show($('subject').value, +$('stage').value, $('condition').value, $('quality').value);
+  }
+  $('subject').onchange = () => show($('subject').value, 1, null, $('quality').value);
+  for (const id of ['stage', 'condition', 'quality']) $(id).onchange = update;
+  for (const id of ['yaw', 'pitch', 'zoom']) $(id).oninput = () => draw(0);
+  for (const [id, step] of [
+    ['prevModel', -1],
+    ['nextModel', 1],
+  ])
+    $(id).onclick = () => {
+      const s = $('subject');
+      s.selectedIndex = (s.selectedIndex + step + s.length) % s.length;
+      s.onchange();
+    };
+  $('motion').onclick = () => {
+    playing = !playing;
+    $('motion').textContent = playing ? 'Pause' : 'Play';
+  };
+  $('spinModel').onclick = () => {
+    rotate = !rotate;
+    $('spinModel').textContent = rotate ? 'Hold angle' : 'Rotate';
+  };
+  const params = new URLSearchParams(location.search);
+  for (const id of ['yaw', 'pitch', 'zoom']) if (params.has(id)) $(id).value = params.get(id);
+  show(params.get('model') || 'habitat', Number(params.get('level') || 1), params.get('state'), params.get('quality') || 'balanced');
+  if (params.has('still')) $('motion').click();
+  if (params.has('clean')) panel.style.display = 'none';
+  let prev = performance.now(),
+    angle = 0;
+  function loop(now) {
+    const dt = Math.min(0.1, (now - prev) / 1000);
+    prev = now;
+    if (rotate) {
+      angle += dt * 20;
+      if (angle >= 1) {
+        $('yaw').value = (+$('yaw').value + Math.floor(angle)) % 360;
+        angle %= 1;
+      }
+    }
+    if (playing || rotate) draw(playing ? dt : 0);
+    requestAnimationFrame(loop);
+  }
+  window.studio = {
+    catalog,
+    show,
+    draw,
+    subject: () => views.get(1)?.kind,
+    conditions: () => Array.from($('condition').options, o => o.value),
+  };
+  requestAnimationFrame(loop);
+}

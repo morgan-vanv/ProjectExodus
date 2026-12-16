@@ -10,7 +10,10 @@
     "fuzz": "node tools/fuzz.js",
     "perf": "node tools/shot.mjs perf.mjs",
     "verify": "npm run build && npm test && npm run check",
-    "format": "prettier --write src/sim.js src/ground.js src/view.js tools build.js"
+    "format": "prettier --write src/sim.js src/ground.js src/view.js tools build.js",
+    "gallery": "node build.js --gallery",
+    "compare": "node tools/compare.mjs",
+    "verify:gallery": "node tools/verify-gallery.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.63.0",
