@@ -189,19 +189,41 @@
     );
     camera.lookAt(cam.target);
   }
-  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5);
-  scene.add(hemi);
-  const HEMI0 = new THREE.Color(0xfff0d8),
-    HEMI1 = new THREE.Color(0xffb27a);
-  const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
-  sun.position.set(11, 18, 8);
+  // The key grazes the ridges from screen right in the opening view. The sky fills their
+  // shaded faces and the sea bounces blue-green light up under the trees.
+  const daylight = { sky: 0.53, key: 0.76 };
+  const hemi = new THREE.HemisphereLight(0xdaefff, 0x506a7d, daylight.sky);
+  const sun = new THREE.DirectionalLight(0xffe4bb, daylight.key);
+  sun.position.set(22, 24, -7);
+  scene.add(hemi, sun);
+  // Keep the texel grid fixed in world space through orbit, pan and zoom. Cover the
+  // outermost hex plus its corners, and leave room for high ground in light space.
+  const extent = Math.ceil(Math.sqrt(3) * NN + 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 60 });
-  sun.shadow.bias = -0.0015;
-  scene.add(sun);
-  const SUN0 = new THREE.Color(0xffdfae),
-    SUN1 = new THREE.Color(0xff8a5c);
+  Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 9, far: 54 });
+  sun.shadow.camera.updateProjectionMatrix();
+  // A small normal offset keeps steep faces clean without floating buildings above the ground.
+  sun.shadow.bias = -0.00032;
+  sun.shadow.normalBias = 0.012;
+
+  // Fog is evaluated by the existing materials, in the main pass. Anchor its start to
+  // the focal plane so pulling the camera out never washes out the whole island.
+  scene.fog = new THREE.Fog(0xa7cfdb);
+  const fair = { sky: new THREE.Color(0xdaefff), key: new THREE.Color(0xffe4bb), air: new THREE.Color(0xa7cfdb) },
+    hot = { sky: new THREE.Color(0xffbb92), key: new THREE.Color(0xff925f), air: new THREE.Color(0xf1ad84) },
+    rain = { sky: new THREE.Color(0xb1caff), key: new THREE.Color(0xc5dcff), air: new THREE.Color(0x7794aa) };
+  let heat = 0;
+  function lightIsland(storm, flash) {
+    hemi.color.copy(fair.sky).lerp(hot.sky, heat).lerp(rain.sky, storm);
+    sun.color.copy(fair.key).lerp(hot.key, heat).lerp(rain.key, storm);
+    // Cloud cover diffuses the key more strongly than the ambient skylight.
+    hemi.intensity = daylight.sky * (1 - 0.28 * storm) + flash;
+    sun.intensity = daylight.key * (1 - 0.78 * storm);
+    scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
+    scene.fog.near = Math.max(0, cam.dist - 2);
+    scene.fog.far = cam.dist + 57 - 11 * heat - 17 * storm;
+  }
 
   const mats = new Map();
   const mat = c => {
@@ -1628,7 +1650,7 @@
     g.fillRect(0, 0, 512, 512);
     const m = new THREE.Mesh(
       new THREE.CircleGeometry(R * OUT, 72),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), // hidden by whatever stands in front of it
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }), // hidden by whatever stands in front of it
     );
     m.rotation.x = -Math.PI / 2;
     m.position.y = MIST_Y;
@@ -1641,7 +1663,7 @@
   // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
   const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
-    SUN = { x: 0.81, z: 0.59 }, // where the light comes from, along the ground
+    SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
       tall: 1.2, // a summit above its tile
       saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
@@ -2847,15 +2869,14 @@
   // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks
   // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
   // the storm has put out of action has its own dark cloud over it.
-  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, dim: 0.55, flashEvery: 6.5 };
+  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, flashEvery: 6.5 };
   let rainMesh = null,
     stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
   const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
     const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
-    hemi.intensity = 0.5 * (1 - RAIN.dim * stormK) + flash;
-    sun.intensity = 0.6 * (1 - RAIN.dim * stormK);
+    lightIsland(stormK, flash);
     if (stormK < 0.02) {
       if (rainMesh) rainMesh.visible = false;
       return;
@@ -6381,8 +6402,7 @@
     if (drawer) renderColony();
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
-    sun.color.copy(SUN0).lerp(SUN1, k);
-    hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
+    heat = k;
     for (const m of seaMats)
       m.color
         .copy(SEA0)
@@ -10469,7 +10489,8 @@
     }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowTick = 0,
+  let shadowAt = 0,
+    shadowTick = 0,
     fitsFor = null,
     fitsAt = -1;
   const fits = new Set();
@@ -10788,6 +10809,7 @@
         if (v.dying > 2.2) {
           world.remove(g);
           views.delete(id);
+          shadowDirty = true;
         }
         return;
       }
@@ -10861,6 +10883,7 @@
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
         g.scale.setScalar(v.born * s * size);
+        if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
       } else if (g.scale.x !== size) g.scale.setScalar(size);
       if (v.afloat) {
         const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
@@ -10968,10 +10991,15 @@
     }
 
     placeCam();
-    if (shadowDirty || ++shadowTick >= 6) {
+    // The camera never changes the light projection. Refresh moving casters on
+    // simulation time, and always redraw immediately after a structural change.
+    // Also cap the fraction of frames spent on shadows on slower devices.
+    const shadowStride = gfxAt === 2 ? 3 : 6;
+    if (sun.castShadow && (shadowDirty || (++shadowTick >= shadowStride && time >= shadowAt))) {
       renderer.shadowMap.needsUpdate = true;
       shadowDirty = false;
       shadowTick = 0;
+      shadowAt = time + shadowStride / 60;
     }
     {
       const p0 = performance.now();
