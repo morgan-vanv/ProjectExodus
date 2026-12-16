@@ -4834,9 +4834,9 @@
     return proj.z < 1 && Math.abs(proj.x) < DIRECT.edge && proj.y < DIRECT.top && proj.y > -0.45;
   };
   const camMoved = () => !!directed && !camGo && Math.hypot(cam.target.x - directed.set.x, cam.target.z - directed.set.z) > 0.2;
-  function direct(t, card) {
+  function direct(t, card, word) {
     if (!t || !started) return;
-    beacon(t, card ? 20 : 10);
+    beacon(t, card ? 20 : 10, word);
     pulse(t, 0xffcf86);
     if (tool || down || pinch || speed > 4 || inView(t)) return;
     if (!directed) directed = { home: { x: cam.target.x, z: cam.target.z } };
@@ -4857,18 +4857,26 @@
       directed = null; // the player has it
     else if (!directed.card && time > directed.until) directHome();
   }
-  function beacon(t, secs) {
+  // The pointer: one at a time, to where something has happened. Over the tile it is a slim pin that drops in and
+  // settles; when the tile is off screen it is a small chevron at the edge of the view with a word or two on it, which
+  // can be clicked to go there. A new one takes the place of the old; pointing at the tile, or selecting it, lets it go.
+  function beacon(t, secs, word, hold) {
     if (!t) return;
     const old = beacons.find(b => b.t === t);
     if (old) {
       old.until = Math.max(old.until, time + secs);
+      old.hold = !!hold;
+      if (word) old.el.querySelector('b').textContent = old.word = word;
       return;
     }
+    for (const b of beacons) if (!b.hold) b.until = Math.min(b.until, time + 0.25); // the old one bows out
     const el = document.createElement('div');
-    el.className = 'beacon';
-    el.innerHTML = '<i></i>';
+    el.className = 'beacon in';
+    el.innerHTML = '<i></i><b></b>';
+    el.querySelector('b').textContent = word || '';
+    el.onclick = () => fly(t);
     $('labels').appendChild(el);
-    beacons.push({ t, el, until: time + secs });
+    beacons.push({ t, el, until: time + secs, born: time, word: word || '', hold: !!hold });
   }
   const note = (text, kind) => {
     logLine(text);
@@ -5323,12 +5331,12 @@
         floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
       } else if (e.type === 'forecast') {
         note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
-        if (e.tile) direct(e.tile);
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'weather') {
-        if (e.tile) direct(e.tile);
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
-        direct(e.tile);
+        direct(e.tile, false, EVENTS.meteor.name);
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
@@ -5350,7 +5358,7 @@
       } else if (e.type === 'sail') {
         shipSail(e.course, -1);
       } else if (e.type === 'decision') {
-        if (e.tile) direct(e.tile, true);
+        if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd('decision');
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
@@ -6654,26 +6662,38 @@
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
   // A row with no name is a tab's only row.
+  // The build tray, in one table: seven tabs of much the same size, each opened by its first letter. Land and Nature are
+  // the two answers the research tree calls Hold the sea and Cool the world.
   const TRAY = [
+    { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
     {
-      name: 'Resources',
-      key: 'f',
+      name: 'Materials',
+      key: 'm',
       rows: [
-        ['Food', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat', 'reef']],
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
-        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore']],
-        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
       ],
     },
-    { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill', 'platform']]] },
-    { name: 'Town', key: 't', rows: [['', ['habitat', 'pub', 'lab']]] },
     {
-      name: 'Logistics',
-      key: 'g',
+      name: 'Industry',
+      key: 'i',
       rows: [
-        ['Power', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']],
-        ['Storage', ['storehouse', 'hole']],
-        ['Rail', ['rail', 'tunnel', 'station']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
+        ['Works', ['smelter', 'arc', 'factory']],
+        ['Ship', ['cryo', 'pad']],
+      ],
+    },
+    {
+      name: 'Power',
+      key: 'p',
+      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
+    },
+    {
+      name: 'Town',
+      key: 't',
+      rows: [
+        ['People', ['habitat', 'pub', 'lab']],
+        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
       ],
     },
     {
@@ -6682,26 +6702,31 @@
       rows: [
         ['Ground', ['fill', 'level', 'levee', 'pump', 'reclaim']], // shaping the island
         ['Water', ['channel', 'pond', 'unriver', 'irrigate']],
-        ['Nature', ['plant', 'marsh', 'kelp']], // healing it
+      ],
+    },
+    {
+      name: 'Nature',
+      key: 'n',
+      rows: [
+        ['Growing', ['plant', 'marsh', 'kelp', 'reef']], // healing it
         ['Clean-up', ['treat', 'remediate', 'capture']],
       ],
     },
-    { name: 'Ship', key: 'h', rows: [['', ['cryo', 'pad']]] },
   ];
   const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
     CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
     TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
-  let cat = 'Food',
+  let cat = 'Food', // the tab the tool in hand is from
     cardFor = null,
     sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
-  // The tray shows its tabs and, at rest, one row of the tab in use: the row last built from. Pointing at a tab opens the
-  // whole of it above the bar, every row at once, so nothing is ever behind a second click; a click holds it open. On a
-  // phone there is no pointing, and no room for every row: the rows of a tab are a strip of names, one shown at a time.
+  // At rest the tray is only its tabs, and the map has the room. Pointing at a tab (or clicking it) opens the whole of it
+  // above the bar, every row at once; it stays while the pointer is anywhere in the tray and folds away when it leaves.
+  // On a phone there is no pointing: a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
   const rowOf = {}; // the row each tab last built from
   let peek = null, // the tab being pointed at
     pinned = false, // the tab in use is pinned open
@@ -6735,7 +6760,8 @@
     const shown = peek || cat,
       rows = rowsOf(shown),
       at = rows.find(r => r.i === rowOf[shown]) || rows[0],
-      whole = !small() && (peek || pinned) && rows.length > 1,
+      whole = !small() && !!peek, // on a desk the tray is open only while it is pointed at
+      rest = !small() && !peek, // and otherwise only its tabs
       button = ty => {
         const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
         const isNew = fresh && techOf(ty) === fresh;
@@ -6744,24 +6770,27 @@
       tools = r => r.list.map(button).join(''),
       hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
     $('tools').innerHTML =
-      (whole
-        ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
-        : (small() && rows.length > 1
-            ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
-            : '') + `<div class="trow">${tools(at)}</div>`) +
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${k === shown && k !== cat ? ' peek' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
+      (rest
+        ? ''
+        : whole
+          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
+          : (small() && rows.length > 1
+              ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
+              : '') + `<div class="trow">${tools(at)}</div>`) +
+      `<div class="cats">${cats.map(k => `<button class="catb${(small() ? k === cat : tool && CATS[k].includes(tool)) ? ' on' : ''}${k === peek ? ' peek' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
     $('tools').classList.toggle('open', !!whole);
     for (const b of $('tools').querySelectorAll('.catb')) {
       b.onclick = () => {
-        pinned = b.dataset.cat === cat ? !pinned : true; // a click holds the tab open; a second lets it go
+        // a click opens it too, for a hand with no pointer; on a phone a second tap on the tab folds it
+        if (small()) pinned = b.dataset.cat === cat ? !pinned : true;
         cat = b.dataset.cat;
-        peek = null;
+        peek = small() ? null : cat;
         fresh = null;
         buildTools();
         hud();
       };
       b.onpointerenter = e => {
-        if (e.pointerType !== 'mouse' || peek === b.dataset.cat || (!peek && pinned && b.dataset.cat === cat)) return;
+        if (e.pointerType !== 'mouse' || peek === b.dataset.cat) return;
         peek = b.dataset.cat;
         buildTools();
         hud();
@@ -7936,27 +7965,31 @@
               : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) +
               `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'pub': {
-        const P = S.pubT(b.level),
-          where = P.reach > 1 ? 'within two tiles' : 'beside it';
+        const at = S.pubAt(b),
+          P = S.pubT(at),
+          where = P.reach > 1 ? 'within two tiles' : 'beside it',
+          // working below its level: say as what, and why
+          low =
+            at < b.level
+              ? ` It is working as a ${P.name.toLowerCase()}: ${at < 2 ? 'a tavern needs 1 power' : 'a festival hall needs fuel'}.`
+              : '';
         return b.out > 0
-          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.`
+          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.${serves(b)}${low}`
           : st.res.food <= 1
             ? 'Nothing to serve. It does no good until there is food.'
-            : P.fuel && st.res.fuel <= 0.5
-              ? 'No fuel to light the hall. It does no good until there is some.'
-              : `Shut.${short}`;
+            : `Shut.${short}`;
       }
       case 'crane':
         return b.out > 0
-          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
+          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${S.CATALYST.crane.pct * b.level}%.${serves(b)}`
           : `Standing idle. It boosts nothing without a crew.${short}`;
       case 'mill':
         return b.out > 0
-          ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
+          ? `Milling${pct}. Farms and pastures in its reach make +${S.CATALYST.mill.pct * b.level}%.${serves(b)}`
           : `Not milling. It boosts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
-          ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
+          ? `Sawing${pct}. Timber sites in its reach make +${S.CATALYST.sawmill.pct * b.level}%.${serves(b)}`
           : `Not sawing. It boosts nothing without a crew.${short}`;
       case 'station': {
         const n = S.lineOf(st, b).length,
@@ -10555,6 +10588,13 @@
     wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
     cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
   };
+  // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
+  const serves = b => {
+    const n = S.servedBy(st, b);
+    return n.all
+      ? ` Serving ${n.all} site${n.all > 1 ? 's' : ''} now${n.through ? (n.beside ? `: ${n.beside} beside it and ${n.through} through a store or station` : ', all through a store or station') : ''}.`
+      : ' Nothing in its reach to serve yet.';
+  };
   // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
   const BAND = {
     good: ['A good home', 'People move in as they come.'],
@@ -10704,14 +10744,21 @@
     el.classList.toggle('lft', left < x);
   }
   // Put a marker over a tile. If the tile is off the screen the marker waits at the edge nearest it and points the way.
-  function placeAt(el, t, lift) {
+  // `clear`: keep an edge mark inside the open part of the view, clear of the top bar, the left column and the tray
+  function placeAt(el, t, lift, clear) {
     proj.set(t.x, Math.max(topY(t), t.flooded ? st.sea * H : -9) + lift, t.z).project(camera);
-    const off = proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.9,
-      m = off ? Math.max(Math.abs(proj.x) / 0.92, Math.abs(proj.y) / 0.84, 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
+    // the open part of the view, as shares of the half-width and half-height: all of it for an ordinary mark; for a
+    // pointer, inside the left column, the top bar and the tray
+    const R = clear ? { l: 0.5, r: 0.9, t: 0.7, b: 0.76 } : { l: 0.92, r: 0.92, t: 0.84, b: 0.84 },
+      pad = clear ? 0.04 : 0.05,
+      off = proj.z > 1 || proj.x > R.r + pad || proj.x < -R.l - pad || proj.y > R.t + pad || proj.y < -R.b - pad,
+      m = off ? Math.max(proj.x / (proj.x > 0 ? R.r : -R.l), proj.y / (proj.y > 0 ? R.t : -R.b), 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
       x = off ? proj.x / m : proj.x,
       y = off ? proj.y / m : proj.y;
     el.classList.toggle('edge', off);
-    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off ? ` rotate(${Math.atan2(-y, x) + Math.PI / 2}rad)` : ''}`;
+    const rot = off ? Math.atan2(-y, x) + Math.PI / 2 : 0;
+    if (clear) el.style.setProperty('--rot', `${rot}rad`); // only its arrow turns: the word on it stays level
+    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off && !clear ? ` rotate(${rot}rad)` : ''}`;
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
@@ -10721,9 +10768,6 @@
     hudT = 0,
     time = 0,
     droughtOn = null;
-  const markEl = document.createElement('div');
-  markEl.className = 'mark';
-  markEl.textContent = '◆';
   function resize() {
     const want = pixelRatio();
     if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
@@ -10844,16 +10888,20 @@
       tm.opacity = [0.28, 0.5, 0.8][i] * breathe;
     });
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
-    if (!markEl.isConnected) $('labels').appendChild(markEl);
-    markEl.style.display = dm ? '' : 'none';
     placeInsp();
-    if (dm) placeAt(markEl, dm, 1.5 + Math.sin(time * 3) * 0.08);
+    if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
     beacons = beacons.filter(b => {
+      if (!b.hold && (hover === b.t || sel === b.t) && time - b.born > 0.6) b.until = Math.min(b.until, time + 0.25); // seen
       if (time > b.until || !b.el.isConnected) {
         b.el.remove();
         return false;
       }
-      placeAt(b.el, b.t, 1.35 + Math.abs(Math.sin(time * 4)) * 0.18);
+      // it drops in over a third of a second, then rides a slow, small swell
+      const drop = Math.max(0, 1 - (time - b.born) / 0.35);
+      // over its tile it rides a slow, small swell; at the edge it holds still, so it can be clicked
+      placeAt(b.el, b.t, 1.25 + (b.el.classList.contains('edge') ? 0 : drop * drop * 1.4 + Math.sin(time * 2.2) * 0.05), true);
+      b.el.classList.toggle('in', time - b.born < 0.05);
+      b.el.classList.toggle('out', b.until - time < 0.25);
       return true;
     });
     if (camGo) {
@@ -11307,6 +11355,17 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
+    // open the tab a tool is in, as pointing at it would
+    showTool(ty) {
+      const c = Object.keys(CATS).find(k => CATS[k].includes(ty));
+      if (small()) ((cat = c), (rowOf[c] = rowWith(c, ty)));
+      else peek = c;
+      buildTools();
+      hud();
+    },
+    get tray() {
+      return { peek, cat, tool };
+    },
     get ship() {
       return (
         ship && {

@@ -1,6 +1,6 @@
-// Browser check: the build tray. Six tabs; at rest it shows one row of the tab in use; pointing at a tab opens every row
-// of it at once, each with its name, and it folds away again; a click holds it open and Escape lets it go; picking a tool
-// makes its row the one shown at rest; with a tile picked out, what cannot go on it steps back.
+// Browser check: the build tray. Seven tabs of much the same size, each opened by its first letter; at rest it is only its
+// tabs; pointing at a tab opens every row of it at once, and it folds away when the pointer leaves the tray; a tool picked
+// from it stays in hand with its tab lit; with a tile picked out, what cannot go on it steps back.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -22,37 +22,59 @@ export default async function (p, expect) {
       top: Math.round(document.getElementById('tools').getBoundingClientRect().top),
     }));
   const rest = await see();
-  expect(rest.tabs === 'Resources,Industry,Town,Logistics,Land,Ship', 'six tabs: ' + rest.tabs);
+  expect(rest.tabs === 'Food,Materials,Industry,Power,Town,Land,Nature', 'seven tabs: ' + rest.tabs);
   expect(
-    rest.on === 'Town' && !rest.rows && rest.tools.join() === 'habitat,pub,lab',
-    'at rest the tray shows one row of the tab in use: ' + rest.tools.join(),
+    !rest.tools.length && !rest.rows && !rest.on,
+    `at rest the tray is only its tabs (${rest.tools.length} tools showing, ${rest.h} tall)`,
   );
-  await p.hover('.catb[data-cat="Resources"]');
+  const sizes = await p.evaluate(() => {
+    const out = {};
+    for (const b of document.querySelectorAll('.catb')) {
+      window.__tidefall.showTool; // each tab's count, from the tray itself
+      b.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      out[b.dataset.cat] = document.querySelectorAll('.tool').length;
+    }
+    return out;
+  });
+  const counts = Object.values(sizes);
+  expect(Math.min(...counts) >= 6 && Math.max(...counts) <= 11, `no tab is tiny and none is huge (${JSON.stringify(sizes)})`);
+  const keys = await p.evaluate(() =>
+    [...document.querySelectorAll('.catb')].map(b => b.dataset.cat[0] + b.querySelector('kbd').textContent).join(),
+  );
+  expect(keys === 'FF,MM,II,PP,TT,LL,NN', `every tab's key is its first letter (${keys})`);
+  await p.mouse.move(700, 150);
+  await p.waitForTimeout(600);
+  await p.hover('.catb[data-cat="Materials"]');
   await p.waitForTimeout(250);
   const open = await see();
   expect(
-    open.rows === 'Food,Wood,Stone and ore,Fuel' && open.tools.length === 21,
+    open.rows === 'Wood,Stone and ore' && open.tools.length === 10,
     `pointing at a tab opens every row of it (${open.rows}; ${open.tools.length} things)`,
   );
-  expect(open.on === 'Town', 'and the tab in use has not changed');
-  expect(open.top > 0 && open.h < 340, `the opened tab fits above the bar (${open.h} tall, top at ${open.top})`);
+  expect(open.top > 0 && open.h < 260, `the opened tab fits above the bar (${open.h} tall, top at ${open.top})`);
+  await p.hover('.tool[data-t="quarry"]');
+  await p.waitForTimeout(500);
+  expect((await see()).tools.length === 10, 'it stays open while the pointer is anywhere in the tray');
   await p.click('.tool[data-t="sawmill"]');
   await p.mouse.move(700, 150);
-  await p.waitForTimeout(600);
+  await p.waitForTimeout(700);
   const picked = await see();
   expect(
-    !picked.rows && picked.on === 'Resources' && picked.tools.join() === 'camp,sawmill,plantation,grove',
-    'a tool picked from an opened tab leaves its row showing at rest: ' + picked.tools.join(),
+    !picked.tools.length && picked.on === 'Materials' && picked.h < rest.h + 4,
+    `when the pointer leaves, the tray folds to its tabs and the map has the room; the tool stays in hand, its tab lit (${picked.on}, ${picked.h} tall)`,
   );
+  expect(await p.evaluate(() => window.__tidefall.tray.tool === 'sawmill'), 'the sawmill is still in hand');
   await p.keyboard.press('Escape');
   await p.click('.catb[data-cat="Land"]');
+  await p.waitForTimeout(250);
+  expect((await see()).rows === 'Ground,Water', 'a click opens a tab as pointing does');
   await p.mouse.move(700, 150);
-  await p.waitForTimeout(600);
-  const pinned = await see();
-  expect(pinned.rows === 'Ground,Water,Nature,Clean-up', 'a click holds a tab open after the pointer has left: ' + pinned.rows);
-  await p.keyboard.press('Escape');
+  await p.waitForTimeout(700);
+  expect(!(await see()).tools.length, 'and it folds away the same when the pointer leaves');
+  await p.keyboard.press('n');
   await p.waitForTimeout(200);
-  expect(!(await see()).rows, 'Escape lets it go');
+  expect(await p.evaluate(() => window.__tidefall.tray.tool === 'plant'), 'N takes the first thing in Nature in hand');
+  await p.keyboard.press('Escape');
   // a tile picked out: what cannot go there steps back, in place
   const at = await p.evaluate(() => {
     const T = window.__tidefall,
@@ -63,21 +85,24 @@ export default async function (p, expect) {
   await p.waitForTimeout(500);
   const xy = await p.evaluate(i => window.__tidefall.screen(window.__tidefall.st.list[i]), at);
   await p.mouse.click(xy[0], xy[1]);
-  await p.hover('.catb[data-cat="Resources"]');
+  await p.hover('.catb[data-cat="Food"]');
   await p.waitForTimeout(600);
   const fit = await p.evaluate(() =>
     Object.fromEntries([...document.querySelectorAll('.tool')].map(b => [b.dataset.t, !b.classList.contains('nofit')])),
   );
   expect(
-    fit.farm && !fit.boat && !fit.reef && !fit.mine,
-    'with a meadow picked out, a farm fits and a boat, a reef and a mine step back: ' + JSON.stringify(fit),
+    fit.farm && !fit.pasture && !fit.boat,
+    'with a meadow picked out, a farm fits and a pasture and a boat step back: ' + JSON.stringify(fit),
   );
-  // the letters: a tab's letter opens it on its first thing, and again steps on through every row
+  // the letters: a tab's letter takes its first thing in hand, and again steps on through every row
   await p.keyboard.press('Escape');
   await p.mouse.move(700, 150);
-  await p.keyboard.press('g');
-  const first = await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t);
-  for (let i = 0; i < 10; i++) await p.keyboard.press('g');
-  const later = await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t);
-  expect(first === 'wheel' && later === 'hole', `a tab's letter opens it and steps through all its rows (${first}, then ${later})`);
+  await p.keyboard.press('t');
+  const first = await p.evaluate(() => window.__tidefall.tray.tool);
+  for (let i = 0; i < 7; i++) await p.keyboard.press('t');
+  const later = await p.evaluate(() => window.__tidefall.tray.tool);
+  expect(
+    first === 'habitat' && later === 'hole',
+    `a tab's letter takes its first thing in hand and steps through all its rows (${first}, then ${later})`,
+  );
 }

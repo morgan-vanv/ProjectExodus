@@ -776,7 +776,7 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   fill();
   const lt = S.nbrs(st, gt).find(n => n && S.canPlace(st, 'lab', n).ok);
-  S.place(st, 'lab', lt);
+  S.place(st, 'lab', lt).out = 1; // a working lab: only one that is working teaches
   st.tech.guilds = false;
   const before = S.effect(st, 'greenhouse', gt, 1).val;
   st.tech.guilds = true;
@@ -1526,7 +1526,10 @@ for (const id of Object.keys(S.EVENTS)) {
   S.tick(st, 0.25);
   st.res.fuel = 0;
   S.tick(st, 0.25);
-  check(pub.out === 0, `pub: a festival hall with no fuel does no good (${pub.out})`);
+  check(
+    pub.out > 0 && pub.eff < 3 && S.pubAt(pub) < 3,
+    `pub: a festival hall with no fuel or power still serves, as the tier it can run (${pub.out}, tier ${pub.eff})`,
+  );
   console.log('pub checked');
 }
 // a slow start: one felled forest no longer pays for a breadbasket, and a lone site makes less than its plain figure
@@ -4459,6 +4462,155 @@ for (const id of Object.keys(S.EVENTS)) {
     'cards: teaching is +50% from labs for three minutes',
   );
   console.log(`event cards checked: ${shown} effects shown`);
+}
+// Stores carry every booster as if it stood beside the site; side-by-side stores join; a pub works at the tier it can
+{
+  const mk = seed => {
+    const st = S.create(seed);
+    S.settle(st);
+    for (const k in S.TECH) st.tech[k] = true;
+    st.tech.grid = st.tech.drones = false;
+    return st;
+  };
+  const rich = st => {
+    for (const k in st.res) st.res[k] = 9000;
+    st.res.know = 0;
+  };
+  const nb = (st, t) => S.nbrs(st, t).filter(Boolean);
+  const run = (st, secs) => {
+    for (let i = 0; i < secs * 4; i++) (rich(st), S.tick(st, 0.25));
+  };
+  const val = (st, t) => S.effect(st, t.b.type, t, t.b.level).val;
+  // each booster: reached only through a storehouse, a site gets what it gets with the booster beside it
+  for (const [T, C] of [
+    ['farm', 'pub'],
+    ['farm', 'mill'],
+    ['mine', 'crane'],
+    ['farm', 'lab'],
+  ]) {
+    const st = mk(4);
+    st.pop = 60;
+    rich(st);
+    const a = st.list.find(
+      t =>
+        S.canPlace(st, T, t).ok &&
+        nb(st, t).some(
+          h => S.canPlace(st, 'storehouse', h).ok && nb(st, h).some(c => c !== t && !nb(st, t).includes(c) && S.canPlace(st, C, c).ok),
+        ),
+    );
+    const hs = nb(st, a).find(
+        h => S.canPlace(st, 'storehouse', h).ok && nb(st, h).some(c => c !== a && !nb(st, a).includes(c) && S.canPlace(st, C, c).ok),
+      ),
+      far = nb(st, hs).find(c => c !== a && !nb(st, a).includes(c) && S.canPlace(st, C, c).ok),
+      near = nb(st, a).find(x => x !== hs && !nb(st, hs).includes(x) && S.canPlace(st, C, x).ok);
+    S.place(st, T, a);
+    rich(st);
+    S.place(st, 'storehouse', hs);
+    for (const h of st.list
+      .filter(t => S.canPlace(st, 'habitat', t).ok && S.hexDist(t, a) > 1 && S.hexDist(t, a) <= 3 && !nb(st, hs).includes(t))
+      .slice(0, 4))
+      (rich(st), S.place(st, 'habitat', h));
+    const power = t => {
+      const p = nb(st, t).find(x => S.canPlace(st, 'burner', x).ok && !nb(st, a).includes(x));
+      if (p) (rich(st), S.place(st, 'burner', p));
+    };
+    run(st, 6);
+    const bare = val(st, a);
+    rich(st);
+    S.place(st, C, far);
+    if (C === 'lab') power(far);
+    run(st, 10);
+    const through = val(st, a),
+      served = S.servedBy(st, far.b);
+    check(
+      through > bare * 1.05 && served.through >= 1,
+      `stores: a ${C} reaches a ${T} through a storehouse, and counts it as served (${bare.toFixed(3)} to ${through.toFixed(3)})`,
+    );
+    if (near) {
+      S.demolish(st, far.b);
+      rich(st);
+      S.place(st, C, near);
+      if (C === 'lab') power(near);
+      run(st, 10);
+      check(
+        Math.abs(val(st, a) - through) < 1e-6,
+        `stores: and that is exactly what it gets with the ${C} beside it (${through.toFixed(3)}, ${val(st, a).toFixed(3)})`,
+      );
+    }
+  }
+  // a lab with no power teaches nobody
+  {
+    const st = mk(4);
+    st.pop = 40;
+    rich(st);
+    const f = st.list.find(t => S.canPlace(st, 'farm', t).ok && nb(st, t).some(l => S.canPlace(st, 'lab', l).ok));
+    S.place(st, 'farm', f);
+    run(st, 4);
+    const v0 = val(st, f);
+    rich(st);
+    const l = nb(st, f).find(x => S.canPlace(st, 'lab', x).ok);
+    S.place(st, 'lab', l);
+    run(st, 6);
+    check(
+      l.b.out === 0 && !S.effect(st, 'farm', f, 1).pips.some(p => /teaching/.test(p.text)),
+      `stores: a lab with no power teaches nobody (${l.b.status})`,
+    );
+  }
+  // two storehouses side by side are one, and the join is worth a tile of track; apart, they are two
+  {
+    const st = mk(4);
+    rich(st);
+    const a = st.list.find(t => S.canPlace(st, 'storehouse', t).ok && nb(st, t).some(n => S.canPlace(st, 'storehouse', n).ok)),
+      b = nb(st, a).find(n => S.canPlace(st, 'storehouse', n).ok);
+    S.place(st, 'storehouse', a);
+    check(S.network(st, a).length === 1 && S.network(st, a).link === 1, 'stores: one storehouse is one');
+    rich(st);
+    S.place(st, 'storehouse', b);
+    const net = S.network(st, a);
+    check(
+      net.length === 2 && net.includes(b) && net.track === 1 && Math.abs(net.link - (1 + S.TRACK.each)) < 1e-9,
+      `stores: two side by side are joined, with no track (${net.length}, ×${net.link})`,
+    );
+    const c = st.list.find(t => S.canPlace(st, 'storehouse', t).ok && S.hexDist(t, a) === 2 && S.hexDist(t, b) >= 2);
+    if (c) {
+      rich(st);
+      S.place(st, 'storehouse', c);
+      check(
+        S.network(st, c).length === 1 && S.network(st, a).length === 2,
+        'stores: one that stands apart is not joined: that takes track, and warehouses',
+      );
+    }
+  }
+  // a tavern with no power is still a pub
+  {
+    const st = mk(4);
+    st.pop = 40;
+    rich(st);
+    const f = st.list.find(t => S.canPlace(st, 'farm', t).ok && nb(st, t).some(l => S.canPlace(st, 'pub', l).ok));
+    S.place(st, 'farm', f);
+    rich(st);
+    const pt = nb(st, f).find(x => S.canPlace(st, 'pub', x).ok);
+    S.place(st, 'pub', pt);
+    for (const h of st.list.filter(t => S.canPlace(st, 'habitat', t).ok && S.hexDist(t, f) <= 3 && !nb(st, pt).includes(t)).slice(0, 4))
+      (rich(st), S.place(st, 'habitat', h));
+    run(st, 8);
+    const asPub = val(st, f);
+    up(st, pt);
+    run(st, 6);
+    check(
+      pt.b.level === 2 &&
+        pt.b.eff === 1 &&
+        pt.b.out > 0 &&
+        Math.abs(val(st, f) - asPub) < 1e-6 &&
+        /a pub beside it/.test(JSON.stringify(S.effect(st, 'farm', f, 1).pips)),
+      `stores: a tavern with no power still serves as a pub (${asPub.toFixed(3)}, ${val(st, f).toFixed(3)}, ${pt.b.status})`,
+    );
+    const pw = nb(st, pt).find(x => S.canPlace(st, 'burner', x).ok && !nb(st, f).includes(x));
+    rich(st);
+    S.place(st, 'burner', pw);
+    run(st, 8);
+    check(pt.b.eff === 2 && val(st, f) > asPub, 'stores: with power it is a tavern');
+  }
 }
 // Upgrades: a second level is built in stone and a third in steel, and research opens each
 {

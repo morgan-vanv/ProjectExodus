@@ -78,6 +78,57 @@ export default async function (p, expect) {
   await p.waitForTimeout(900);
   const still = await T(() => ({ x: window.__tidefall.cam.target.x, z: window.__tidefall.cam.target.z }));
   expect(Math.hypot(still.x - back.x, still.z - back.z) < 0.05, 'a place already in view moves nothing');
+  // the pointer: one at a time, a pin over a tile in view, a labelled chevron at the edge for one out of view
+  await T(() => {
+    const { st, look } = window.__tidefall;
+    look(st.list[window.__home], 7, 0.95);
+    st.events.push({ type: 'forecast', id: 'eclipse', tile: st.list[window.__home] });
+  });
+  await p.waitForTimeout(900);
+  let ptr = await T(() =>
+    [...document.querySelectorAll('.beacon:not(.out)')].map(b => ({
+      edge: b.classList.contains('edge'),
+      word: b.querySelector('b').textContent,
+    })),
+  );
+  expect(
+    ptr.length === 1 && !ptr[0].edge && ptr[0].word === 'Eclipse',
+    `over a tile in view the pointer is a pin (${JSON.stringify(ptr)})`,
+  );
+  await T(() => {
+    const T = window.__tidefall;
+    T.setTool('farm'); // a tool in hand: the camera stays, so the far tile stays out of view
+    T.st.events.push({ type: 'forecast', id: 'cyclone', tile: T.st.list[window.__far] });
+  });
+  await p.waitForTimeout(900);
+  ptr = await T(() =>
+    [...document.querySelectorAll('.beacon:not(.out)')].map(b => {
+      const r = b.querySelector('i').getBoundingClientRect();
+      return {
+        edge: b.classList.contains('edge'),
+        word: b.querySelector('b').textContent,
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        w: innerWidth,
+        h: innerHeight,
+      };
+    }),
+  );
+  expect(
+    ptr.length === 1 && ptr[0].edge && ptr[0].word === 'Cyclone',
+    `a new one takes the old one's place, and for a tile out of view it is a labelled chevron (${JSON.stringify(ptr)})`,
+  );
+  expect(
+    ptr[0].x > 330 && ptr[0].y > 110 && ptr[0].y < ptr[0].h - 90,
+    `which keeps clear of the left column, the top bar and the tray (${ptr[0].x}, ${ptr[0].y})`,
+  );
+  await p.click('.beacon.edge b');
+  await p.waitForTimeout(300);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far]), null, { timeout: 8000 }).catch(() => {});
+  expect(await T(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far])), 'clicking the chevron goes there');
+  await T(() => window.__tidefall.look(window.__tidefall.st.list[window.__home], 7, 0.95));
+  await p.waitForTimeout(600);
   // a storm: with Climate science its reach is marked while it is still coming; without, nothing is marked until it lands
   await T(() => {
     const { st, S } = window.__tidefall;

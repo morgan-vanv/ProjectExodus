@@ -786,6 +786,7 @@
     { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'guilds' },
     { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'apartments' },
   ];
+  const pubAt = b => Math.min(b.level, b.eff || b.level); // the tier a pub is working at: lower than its level with no power, or no fuel
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 },
     FUSION = { p: 150, u: 0.012 };
@@ -2574,7 +2575,7 @@
       stops = stationsOver(st, tile);
     for (const b of pubs)
       if (
-        hexDist(b.tile, tile) <= pubT(b.level).reach ||
+        hexDist(b.tile, tile) <= pubT(pubAt(b)).reach ||
         hubs.some(l => l.includes(b.tile)) ||
         stops.some(s => hexDist(b.tile, s.tile) <= stnRange(s))
       )
@@ -3369,6 +3370,11 @@
       add(WATERED.river * rivers.length, rivers.length > 1 ? 'the river beside it' : 'a river beside it', rivers);
       add(WATERED.pond * ponds.length, ponds.length > 1 ? 'ponds beside it' : 'a pond beside it', ponds);
     };
+    // what it comes through, by name: a storehouse, a warehouse, a logistics hub, a station
+    const storeWord = tiles => {
+      const h = (tiles || []).map(n => via.get(n)).find(x => x && x.b);
+      return h ? nameOf(h.b).toLowerCase() : 'storehouse';
+    };
     const add = (pct, text, tiles) => {
       if (!pct) return;
       if (pct > 0) pct *= ADJ;
@@ -3376,7 +3382,7 @@
       mult += pct / 100;
       pips.push({
         good: pct > 0,
-        text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}${hub ? (hub === tiles.length ? ', through the storehouse' : ', partly through the storehouse') : ''}`,
+        text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}${hub ? `, ${hub === tiles.length ? '' : 'partly '}through the ${storeWord(tiles)}` : ''}`,
       });
       for (const n of tiles || []) links.push(via.has(n) ? { i: n.i, good: pct > 0, via: via.get(n).i } : { i: n.i, good: pct > 0 });
     };
@@ -3915,13 +3921,20 @@
         });
       for (const [text, g] of byText) per(g.list, g.pct, text);
     }
-    if (producer && type !== 'lab' && has(st, 'guilds')) per(of('lab'), 25, 'a lab beside it, teaching');
+    if (producer && type !== 'lab' && has(st, 'guilds'))
+      per(
+        of('lab').filter(n => n.b.id === -1 || n.b.out > 0), // only a lab that is working teaches
+        25,
+        'a working lab, teaching',
+      );
     if (DEFS[type].jobs && type !== 'pub') {
-      const best = pubsFor(st, tile).sort((a, b) => pubT(b.level).lift - pubT(a.level).lift || b.level - a.level)[0];
+      const best = pubsFor(st, tile).sort((a, b) => pubT(pubAt(b)).lift - pubT(pubAt(a)).lift || b.level - a.level)[0];
       if (best)
-        add(pubT(best.level).lift, `a ${pubT(best.level).name.toLowerCase()} ${hexDist(best.tile, tile) <= 1 ? 'beside it' : 'in reach'}`, [
-          best.tile,
-        ]);
+        add(
+          pubT(pubAt(best)).lift,
+          `a ${pubT(pubAt(best)).name.toLowerCase()} ${hexDist(best.tile, tile) <= 1 ? 'beside it' : 'in reach'}`,
+          [best.tile],
+        );
     } // only the best one counts
     if (SOURCES.includes(type)) {
       if (tier >= 2) {
@@ -4147,6 +4160,20 @@
     tile.b = keep;
     st.trial = null;
     return out;
+  }
+  // The sites a booster is lifting now (a pub, a mill, a sawmill, a crane, a working lab): how many it touches, and how
+  // many it reaches only through a store or a station. Read from the sites themselves, so it cannot disagree with them.
+  function servedBy(st, b) {
+    let beside = 0,
+      through = 0;
+    for (const x of st.bld) {
+      if (x === b || x.tile.flooded) continue;
+      const l = effect(st, x.type, x.tile, x.level).links.find(k => k.i === b.tile.i && k.good);
+      if (!l) continue;
+      if (l.via !== undefined || hexDist(x.tile, b.tile) > 1) through++;
+      else beside++;
+    }
+    return { beside, through, all: beside + through };
   }
   // What a kind of site is counted in, and how much of it a minute a yield comes to. Rooms and power are counted as they
   // stand; everything a site makes is counted by the minute.
@@ -5298,25 +5325,33 @@
     st.events.push({ type: 'scrapped', tile: t });
     return true;
   }
+  // Stores that are joined work as one. Two that stand side by side are joined, whatever they are: that is how a
+  // colony first sees it. Track joins warehouses at any distance. The join itself is worth something: each tile of
+  // track, and each pair standing side by side, adds to everything the joined stores touch.
   function network(st, h) {
-    if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
+    if (!isHub(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
     if (st.netMemo.has(h.i)) return st.netMemo.get(h.i);
     const seen = new Set([h]),
       todo = [h],
       hubs = [];
-    let track = 0;
+    let track = 0,
+      sides = 0;
     while (todo.length) {
       const t = todo.pop();
-      if (isWare(t)) hubs.push(t);
+      if (isHub(t)) hubs.push(t);
       else if (t.rail) track++;
-      for (const n of nbrs(st, t))
-        if (n && !seen.has(n) && !n.flooded && (n.rail || isWare(n)) && (t.rail || n.rail)) {
-          seen.add(n);
-          todo.push(n);
-        }
+      for (const n of nbrs(st, t)) {
+        if (!n || seen.has(n) || n.flooded) continue;
+        const side = isHub(t) && isHub(n), // side by side
+          line = (t.rail && (n.rail || isWare(n))) || (isWare(t) && n.rail); // along track, which only a warehouse takes
+        if (!side && !line) continue;
+        if (side) sides++;
+        seen.add(n);
+        todo.push(n);
+      }
     }
-    hubs.track = hubs.length > 1 ? track : 0;
+    hubs.track = hubs.length > 1 ? track + sides : 0;
     hubs.link = 1 + Math.min(TRACK.max, TRACK.each * hubs.track);
     for (const x of hubs) st.netMemo.set(x.i, hubs);
     return hubs;
@@ -5634,7 +5669,12 @@
       b.pneed = need; // what it asked for and what it got, for the card and the badge over it
       b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
-      if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
+      if (b.type === 'pub') {
+        // It works at the tier it can: a tavern with no power is still a pub, and a festival hall with no fuel still a
+        // tavern. Only an empty larder shuts it.
+        b.eff = pf < 0.99 ? 1 : b.level >= 3 && st.res.fuel <= 0.5 ? 2 : b.level;
+        b.out = st.res.food <= 1 ? 0 : b.staff;
+      }
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd'))
         b.status = 'nothing';
@@ -6890,7 +6930,7 @@
       b.issue = null;
       if (b.out <= 0) continue;
       if (b.type === 'pub') {
-        const P = pubT(b.level),
+        const P = pubT(pubAt(b)),
           x = Math.min(spare(st, 'food'), P.food * b.out * dt);
         st.res.food -= x;
         used.food += x;
@@ -7611,6 +7651,8 @@
     settlers,
     startEvent,
     siteGain,
+    servedBy,
+    pubAt,
     unitOf,
     perMin,
     homeComfort,
