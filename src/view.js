@@ -3242,28 +3242,106 @@
     world.add(mesh);
     stars.push({ t, mesh, k: 0 });
   }
-  // The trading ship: a hull and two sails that follow their course over the water. With a dock to call at it puts in
+  // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
   const SHIP_SPEED = 1.5; // tiles a second
   let ship = null; // { g, course:[tiles], at: index it stops at or -1, pos, state: 'in'|'lying'|'out' }
+  // One flared hull, with the stem along +Z. The fishing fleet turns it
+  // a quarter turn so its existing heel and the direction of the boom agree.
+  const hullLine = [
+    [-0.34, -0.5],
+    [0.34, -0.5],
+    [0.48, -0.32],
+    [0.5, 0.12],
+    [0.37, 0.33],
+    [0, 0.56],
+    [-0.37, 0.33],
+    [-0.5, 0.12],
+    [-0.48, -0.32],
+  ];
+  GEO.keel = turnedStock(hullLine, [
+    [-0.5, 0.61],
+    [0.11, 0.97],
+    [0.5, 1],
+  ]);
+  GEO.gunwale = turnedStock(hullLine, [
+    [-0.5, 1],
+    [0.5, 1],
+  ]);
+  function hull(g, x, y, z, w, h, l, turn, paint) {
+    const put = seat(g, x, z, turn);
+    put('keel', paint, w, h, l, 0, y, 0);
+    put('gunwale', DIORAMA.chalk, w * 1.01, h * 0.13, l * 1.01, 0, y + h * 0.38, 0);
+    put('gunwale', DIORAMA.pine, w * 1.04, h * 0.12, l * 1.02, 0, y + h * 0.54, 0);
+    put('gunwale', 0xce995b, w * 0.85, h * 0.08, l * 0.9, 0, y + h * 0.62, 0);
+  }
+  // A billowed square sail in four sewn panels. Both faces read as canvas
+  // from the back as well, without a separate double-sided draw.
+  GEO.canvasPanel = (() => {
+    const points = [];
+    const point = (x, y) => [x * (1 - 0.18 * y), y, 0.18 * (1 - 4 * x * x) + 0.14 * (1 - 4 * y * y)];
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) {
+        const x = i / 4 - 0.5,
+          y = j / 2 - 0.5;
+        const a = point(x, y),
+          b = point(x + 0.25, y),
+          c = point(x + 0.25, y + 0.5),
+          d = point(x, y + 0.5);
+        points.push(a, b, c, a, c, d, c, b, a, d, c, a);
+      }
+    return stockFaces(points);
+  })();
+  // A triangular jib bellying out between the mast and the end of the boom.
+  GEO.jib = (() => {
+    const luff = [0, 0, 0], peak = [0, 1, 0], clew = [1, 0.036, 0.46],
+      belly = [0.31, 0.34, 0.47], foot = [0.5, 0.018, 0.36], edge = [0.5, 0.518, 0.33];
+    const rim = [luff, foot, clew, edge, peak], faces = [];
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length];
+      faces.push(a, b, belly, b, a, belly);
+    });
+    return stockFaces(faces);
+  })();
   function shipModel() {
-    const g = new THREE.Group();
-    part(g, 'box', 0x6b4a2e, 0.26, 0.12, 0.74, 0, 0.06, 0);
-    part(g, 'box', 0x7a5a3a, 0.2, 0.08, 0.2, 0, 0.14, -0.26);
-    part(g, 'roof', 0x6b4a2e, 0.13, 0.2, 0.13, 0, 0.06, 0.44).rotation.x = Math.PI / 2;
-    for (const [z, h] of [
-      [0.12, 0.62],
-      [-0.14, 0.5],
-    ]) {
-      part(g, 'cyl', 0x4a3a2a, 0.014, h, 0.014, 0, 0.12 + h / 2, z);
-      part(g, 'box', 0xf2e6cc, 0.36, h * 0.6, 0.02, 0, 0.2 + h * 0.5, z + 0.03);
+    const g = new THREE.Group(),
+      P = DIORAMA;
+    hull(g, 0, 0.038, 0, 0.36, 0.16, 0.98, 0, P.clay);
+    part(g, 'chamfer', P.patina, 0.22, 0.115, 0.19, 0, 0.199, -0.315);
+    part(g, 'chamfer', P.slate, 0.255, 0.025, 0.21, 0, 0.266, -0.315);
+    for (const x of [-0.075, 0, 0.075]) part(g, 'box', P.ember, 0.045, 0.042, 0.01, x, 0.21, -0.411);
+    for (const sign of [-1, 1]) {
+      for (let k = 0; k < 3; k++)
+        part(g, 'chamfer', k === 1 ? P.signal : P.cedar, 0.095, 0.082, 0.11, sign * 0.085, 0.182, k * 0.128 - 0.103);
+      beam(g, P.tar, sign * 0.145, 0.14, -0.12, 0, 0.72, 0.11, 0.009);
     }
-    part(g, 'box', 0xb5533a, 0.1, 0.05, 0.01, 0.05, 0.78, 0.12);
+    beam(g, P.pine, 0, 0.13, 0.29, 0, 0.23, 0.65, 0.026);
+    beam(g, P.linen, 0, 0.23, 0.65, 0, 0.78, 0.11, 0.009);
+    for (const [z, h, w] of [
+      [0.11, 0.77, 0.45],
+      [-0.19, 0.64, 0.35],
+    ]) {
+      part(g, 'cyl', P.pine, 0.014, h, 0.014, 0, 0.14 + h / 2, z);
+      for (const [k, wide] of [
+        [0.42, w],
+        [0.79, w * 0.74],
+      ]) {
+        const y = 0.14 + h * k,
+          tall = h * (k < 0.5 ? 0.385 : 0.27);
+        part(g, 'box', P.pine, wide * 1.06, 0.018, 0.022, 0, y + tall / 2, z + 0.02);
+        part(g, 'canvasPanel', z < 0 && k > 0.5 ? P.clay : P.chalk, wide, tall, 0.3, 0, y, z + 0.024);
+      }
+      part(g, 'box', P.signal, 0.014, 0.052, 0.145, 0, h + 0.116, z - 0.07);
+    }
+    bake(g, []);
     g.scale.setScalar(1.25);
     return g;
   }
   function shipSail(course, at) {
-    if (ship) world.remove(ship.g);
+    if (ship) {
+      disposeBaked(ship.g);
+      world.remove(ship.g);
+    }
     const tiles = course.map(i => st.list[i]);
     ship = { g: shipModel(), course: tiles, at: at >= 0 ? course.indexOf(at) : -1, pos: -2, state: 'in' };
     world.add(ship.g);
@@ -3293,6 +3371,7 @@
     if (ship.state === 'lying' && !d) ship.state = 'out';
     if (ship.state !== 'lying') ship.pos += dt * SHIP_SPEED;
     if (ship.pos > n + 1) {
+      disposeBaked(ship.g);
       world.remove(ship.g);
       ship = null;
       return;
@@ -3604,8 +3683,8 @@
       turn = Math.atan2(-dz, dx);
       // a boathouse, a pier of planks on piles running out over the water, and the gear of the trade about it
       cottage(g, -0.3, -0.05, 0.3, 0.34, 0.2, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
-      for (let i = 0; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
-      for (const x of [0.45, 0.85, 1.25]) for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, x, -0.2, z); // piles
+      for (let i = -2; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
+      for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, 0.45, -0.2, z); // piles
       for (const x of [0.7, 1.3]) part(g, 'cyl', 0x5d4129, 0.03, 0.14, 0.03, x, 0.13, -0.11); // mooring posts
       part(g, 'cyl', 0x4a433c, 0.012, 0.3, 0.012, 1.38, 0.2, 0.1); // a lamp at the end of the pier
       part(g, 'box', glow(0xffe9a8), 0.04, 0.05, 0.04, 1.38, 0.36, 0.1).castShadow = false;
@@ -3617,9 +3696,29 @@
       beam(g, 0x6b4a2e, 0.2, 0.02, -0.42, 0.2, 0.26, -0.42, 0.02);
       beam(g, 0x6b4a2e, -0.12, 0.25, -0.42, 0.22, 0.25, -0.42, 0.016);
       for (let i = 0; i < 4; i++) part(g, 'rock', 0xb9c4c9, 0.018, 0.05, 0.03, -0.05 + i * 0.07, 0.19, -0.42);
-      // a rowing boat tied up alongside
-      part(g, 'box', 0x7a5236, 0.3, 0.06, 0.13, 0.95, -0.02, 0.24);
-      part(g, 'box', 0x9a6a3a, 0.26, 0.02, 0.09, 0.95, 0.015, 0.24);
+      // A hauled-out tender at the slip, held in two chocks. Give the
+      // outer piles enough reach to meet the sea below a cliff-top dock.
+      for (const x of [0.53, 0.75]) part(g, 'box', DIORAMA.pine, 0.04, 0.072, 0.21, x, 0.04, 0.29);
+      hull(g, 0.64, 0.093, 0.29, 0.16, 0.082, 0.39, Math.PI / 2, DIORAMA.patina);
+      for (const x of [0.55, 0.65, 0.75]) part(g, 'box', DIORAMA.pine, 0.023, 0.012, 0.115, x, 0.15, 0.29);
+      for (const z of [-0.1, 0.1]) {
+        part(g, 'box', DIORAMA.pine, 1.16, 0.046, 0.039, 0.8, 0.018, z);
+        for (const x of [0.85, 1.25]) {
+          const h = Math.max(0.56, topY(b.tile) - BOT + 0.08);
+          part(g, 'cyl', 0x5d4129, 0.031, h, 0.031, x, 0.08 - h / 2, z);
+          part(g, 'drum', DIORAMA.linen, 0.033, 0.022, 0.033, x, 0.087, z);
+        }
+      }
+      // Timber davit, diagonal knee, block and a catch basket in slings.
+      const p = DIORAMA;
+      part(g, 'chamfer', p.pine, 0.063, 0.49, 0.064, 0.55, 0.31, -0.127);
+      beam(g, p.cedar, 0.47, 0.48, -0.127, 0.91, 0.59, -0.127, 0.043);
+      beam(g, p.pine, 0.55, 0.275, -0.127, 0.76, 0.55, -0.127, 0.029);
+      part(g, 'drum', p.iron, 0.042, 0.052, 0.042, 0.876, 0.58, -0.127).rotation.x = Math.PI / 2;
+      beam(g, p.tar, 0.896, 0.577, -0.127, 0.896, 0.305, -0.127, 0.011);
+      for (const z of [-0.19, -0.064]) beam(g, p.linen, 0.896, 0.305, -0.127, 0.896, 0.239, z, 0.012);
+      part(g, 'drum', p.copper, 0.067, 0.1, 0.067, 0.896, 0.193, -0.127);
+      part(g, 'cyl', p.pine, 0.071, 0.016, 0.071, 0.896, 0.236, -0.127);
     } else if (ty === 'camp') {
       // a foresters' camp: a log cabin with a green roof, felled trunks stacked by it, a chopping block with the axe
       // left in it, and a bed of seedlings for replanting
@@ -4266,18 +4365,18 @@
       // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
       // drying at the stern and a lamp at the masthead
       v.afloat = true;
-      part(g, 'box', 0x7a4a2a, 0.5, 0.12, 0.24, -0.05, 0.05, 0);
-      const bow = part(g, 'gable', 0x7a4a2a, 0.24, 0.2, 0.12, 0.2, 0.05, 0);
-      bow.rotation.set(Math.PI / 2, 0, -Math.PI / 2); // the point of the roof shape, laid forward
-      part(g, 'box', 0xd9c7a3, 0.52, 0.025, 0.26, -0.05, 0.12, 0); // the rail
-      part(g, 'box', 0xa3885f, 0.44, 0.015, 0.18, -0.05, 0.115, 0).castShadow = false; // the deck
-      part(g, 'box', 0xe8e2d2, 0.14, 0.13, 0.14, -0.2, 0.185, 0); // wheelhouse
-      part(g, 'box', 0x3f6f8a, 0.17, 0.02, 0.17, -0.2, 0.26, 0);
-      part(g, 'box', glow(0xbfe6f5), 0.02, 0.05, 0.09, -0.125, 0.2, 0).castShadow = false;
+      hull(g, 0, 0.036, 0, 0.295, 0.134, 0.71, Math.PI / 2, DIORAMA.patina);
+      part(g, 'chamfer', DIORAMA.chalk, 0.17, 0.128, 0.17, -0.177, 0.187, 0);
+      part(g, 'chamfer', DIORAMA.clay, 0.206, 0.026, 0.203, -0.177, 0.259, 0);
+      part(g, 'box', glow(0xbfe6f5), 0.02, 0.056, 0.118, -0.091, 0.209, 0).castShadow = false;
+      for (const sign of [-1, 1]) {
+        part(g, 'box', DIORAMA.slate, 0.11, 0.056, 0.012, -0.177, 0.208, sign * 0.085);
+        beam(g, DIORAMA.tar, -0.064, 0.128, sign * 0.125, 0.04, 0.73, 0, 0.008);
+        for (const x of [-0.17, -0.05, 0.073]) part(g, 'puff', DIORAMA.signal, 0.022, 0.038, 0.022, x, 0.105, sign * 0.143);
+      }
       part(g, 'cyl', 0x55402a, 0.016, 0.72, 0.016, 0.04, 0.47, 0); // mast
-      beam(g, 0x55402a, 0.04, 0.2, 0, 0.36, 0.22, 0, 0.014); // boom
-      const sail = part(g, 'gable', 0xf2ede2, 0.34, 0.56, 0.012, 0.21, 0.24, 0.01); // a three-cornered sail
-      sail.rotation.y = 0.12;
+      beam(g, DIORAMA.pine, 0.04, 0.2, 0, 0.34, 0.22, 0.138, 0.014);
+      part(g, 'jib', DIORAMA.chalk, 0.3, 0.55, 0.3, 0.04, 0.21, 0);
       part(g, 'box', 0xc9553a, 0.09, 0.045, 0.01, 0.09, 0.8, 0); // pennant
       part(g, 'box', glow(0xffe9a8), 0.03, 0.03, 0.03, 0.04, 0.85, 0).castShadow = false;
       beam(g, 0x55402a, -0.3, 0.12, -0.1, -0.3, 0.3, -0.1, 0.012); // the net, hung between two posts
