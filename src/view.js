@@ -1813,15 +1813,15 @@
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
   const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
-      tall: 1.2, // a summit above its tile
-      saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
+      tall: 1.35, // a summit above its tile
+      saddle: 0.62, // the middle of an edge shared with another peak, as a share of the summit
       knot: 0.4, // a corner where three peaks meet
-      snow: 0.7, // above this share of the summit, a face is snow
-      rockLit: [0xbf9d7c, 0xa98669], // faces toward the light: warm, like the hills below
-      rockMid: [0x8e7f84, 0x7a717d],
-      rockDark: [0x5a6388, 0x474e72], // faces away from it: cool
-      snowLit: 0xffffff,
-      snowDark: 0xcfdcf0,
+      snow: H * 9.6, // the snow line is measured from sea level across the entire range
+      rockLit: [0xbfa58c, 0xae9180], // faces toward the light: warm, like the hills below
+      rockMid: [0x947f82, 0x817982],
+      rockDark: [0x65748a, 0x536581], // faces away from it: cool
+      snowLit: 0xfbf6e6,
+      snowDark: 0xbee0f3,
     };
   const isPeak = n => !!n && n.terrain === 'peak' && !n.b && !n.flooded;
   // a number from 0 to 1 that depends only on a place in the world
@@ -1835,7 +1835,7 @@
       D = Math.hypot(some.x - t.x, some.z - t.z),
       turn = Math.atan2(some.z - t.z, some.x - t.x),
       top = topY(t),
-      tall = RANGE.tall + (t.elev - 7) * 0.4,
+      tall = (RANGE.tall + (t.elev - 7) * 0.43) * (0.87 + 0.25 * hash(t, 3)),
       // the six ways out of the tile, and the tile (if any) that lies each way
       ways = Array.from({ length: 6 }, (_, k) => {
         const a = turn + (k * Math.PI) / 3,
@@ -1851,7 +1851,7 @@
       P = [],
       add = (x, y, z) => P.push([x, Math.max(0, y), z]) - 1;
     // the summit: off centre, so no two peaks are the same
-    const C = add((hash(t, 11) - 0.5) * 0.3, tall * (0.9 + hash(t, 13) * 0.2), (hash(t, 12) - 0.5) * 0.3);
+    const C = add((hash(t, 11) - 0.5) * 0.41, tall, (hash(t, 12) - 0.5) * 0.41);
     const mid = [],
       corner = [],
       inner = [],
@@ -1891,34 +1891,69 @@
     }
     const pos = [],
       col = [],
-      Cc = new THREE.Color(),
-      face = (i, j, k, n) => {
-        let [a, b, c] = [P[i], P[j], P[k]];
-        let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-          ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-          nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-        if (ny < 0) {
-          [b, c] = [c, b]; // the face must look up
-          nx = -nx;
-          nz = -nz;
+      Cc = new THREE.Color();
+    // Clip across each crag instead of whitening whole faces. Uneven snow
+    // tongues follow the same points down both sides of each ridge.
+    const snowHeight = p => p[1] + top - RANGE.snow + (placeHash(p[0] + t.x, p[2] + t.z, 31) - 0.5) * 0.52;
+    const facet = (i, j, k, n) => {
+      const a = P[i],
+        b = P[j],
+        c = P[k];
+      const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+        ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+        nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const lit = ((nx * SUN.x + nz * SUN.z) * Math.sign(ny)) / (Math.hypot(nx, ny, nz) || 1),
+        tone = (lit > 0.28 ? RANGE.rockLit : lit > -0.28 ? RANGE.rockMid : RANGE.rockDark)[hash(t, 200 + n) < 0.5 ? 0 : 1],
+        vertices = ny < 0 ? [i, k, j] : [i, j, k],
+        rock = [],
+        snow = [];
+      for (let m = 0; m < 3; m++) {
+        const u = vertices[m],
+          v = vertices[(m + 1) % 3],
+          h = snowHeight(P[u]),
+          h2 = snowHeight(P[v]);
+        (h > 0 ? snow : rock).push(P[u]);
+        if (Math.sign(h) * Math.sign(h2) < 0) {
+          const q = h / (h - h2),
+            edge = P[u].map((x, l) => x + (P[v][l] - x) * q);
+          snow.push(edge);
+          rock.push(edge);
         }
-        const L = Math.hypot(nx, ny, nz) || 1,
-          lit = (nx * SUN.x + nz * SUN.z) / L,
-          high = (a[1] + b[1] + c[1]) / 3 / tall,
-          pick = hash(t, 200 + n) < 0.5 ? 0 : 1,
-          snow = high > RANGE.snow + (hash(t, 220 + n) - 0.5) * 0.14 - Math.max(0, lit) * 0.08;
-        Cc.setHex(
-          snow
-            ? lit < -0.2
-              ? RANGE.snowDark
-              : RANGE.snowLit
-            : (lit > 0.25 ? RANGE.rockLit : lit > -0.25 ? RANGE.rockMid : RANGE.rockDark)[pick],
-        );
-        for (const p of [a, b, c]) {
-          pos.push(p[0], p[1], p[2]);
-          col.push(Cc.r, Cc.g, Cc.b);
-        }
-      };
+      }
+      for (const poly of [rock, snow]) {
+        Cc.setHex(poly === rock ? tone : lit < -0.2 ? RANGE.snowDark : RANGE.snowLit);
+        for (let m = 2; m < poly.length; m++)
+          for (const p of [poly[0], poly[m - 1], poly[m]]) {
+            const v = poly === rock ? 0.78 + 0.32 * Math.min(1, p[1] / tall) : 1;
+            pos.push(...p);
+            col.push(Cc.r * v, Cc.g * v, Cc.b * (0.32 + 0.68 * v));
+          }
+      }
+    };
+    // Split each long slope along a few smaller planes. A shared edge
+    // gets the same fold when built from either side, even across tiles.
+    const folds = new Map();
+    const split = (i, j) => {
+      const key = Math.min(i, j) * 32 + Math.max(i, j);
+      if (!folds.has(key)) {
+        const a = P[i],
+          b = P[j],
+          x = (a[0] + b[0]) / 2,
+          z = (a[2] + b[2]) / 2,
+          crease = a[1] || b[1] ? (placeHash(x + t.x, z + t.z, 7) - 0.5) * 0.155 : 0;
+        folds.set(key, add(x, (a[1] + b[1]) / 2 + crease, z));
+      }
+      return folds.get(key);
+    };
+    const face = (i, j, k, n) => {
+      const a = split(i, j),
+        b = split(j, k),
+        c = split(k, i);
+      facet(i, a, c, n);
+      facet(a, j, b, n + 36);
+      facet(c, b, k, n + 72);
+      facet(a, b, c, n + 108);
+    };
     for (let k = 0; k < 6; k++) {
       const j = (k + 1) % 6;
       face(C, inner[k], inner[j], k * 6);
@@ -2069,7 +2104,9 @@
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     t.v.kind = groundKind(t);
-    ground.paint(t.v.gi, t.v.kind, Math.floor(hash(t, 41) * 3));
+    const variant = Math.floor(hash(t, 41) * 4);
+    const high = t.terrain === 'hill' ? t.elev > 5 : t.elev > 2;
+    ground.paint(t.v.gi, t.v.kind, t.v.kind === 'meadow' || t.v.kind === 'hill' ? (variant % 2) + (high ? 2 : 0) : variant);
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
     for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
     if (t.flooded && t.terrain !== 'sea') return;
