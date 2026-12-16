@@ -7095,7 +7095,7 @@
         E.options
           .map(
             (o, i) =>
-              `<div class="tleave"><button class="link" data-o="${i}" title="${esc(S.optNote(st, o))}">${esc(o.label)}: send the ship on its way</button></div>`,
+              `<div class="tleave"><button class="link" data-o="${i}" title="${esc(S.optNote(st, o))}"><span id="tLeave">Don't trade, let them leave</span></button></div>`,
           )
           .join('') +
         '<div id="cardBar"><i></i></div>';
@@ -7123,6 +7123,7 @@
         ? `<button class="tradeGo${q.why ? ' no' : ' ready'}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
         : '',
     );
+    set('tLeave', d.hold0 && hold < d.hold0 - 1e-9 ? 'Done trading, let them leave' : "Don't trade, let them leave");
     const hb = $('tHold');
     if (hb) hb.style.width = `${Math.max(0, Math.min(100, (hold / (d.hold0 || (d.hold0 = hold || 1))) * 100))}%`;
     el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
