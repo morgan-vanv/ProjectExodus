@@ -632,7 +632,7 @@ for (const id of Object.keys(S.EVENTS)) {
     st.res.know = 0;
   };
   fill();
-  for (const id in S.TECH) if (id !== 'grid' && id !== 'hydro') st.tech[id] = true;
+  for (const id in S.TECH) if (id !== 'grid' && id !== 'dams') st.tech[id] = true;
   st.pop = 120;
   st.house = 200;
   const shal = st.list.find(t => S.canPlace(st, 'tidal', t).ok),
@@ -644,6 +644,7 @@ for (const id of Object.keys(S.EVENTS)) {
   check(tm.pcap === 1, `tidal: a third of that once the coast has moved away (${tm.pcap})`);
   for (const k in st.res) st.res[k] = 3000;
   st.res.know = 0; // enough for a landmark
+  st.tech.dams = true;
   const riv = st.list.filter(t => S.canPlace(st, 'dam', t).ok && S.upstream(st, t))[0],
     up = S.upstream(st, riv);
   fill();
@@ -652,12 +653,10 @@ for (const id of Object.keys(S.EVENTS)) {
   const dam = S.place(st, 'dam', riv);
   S.tick(st, 0.25);
   check(
-    dam && dam.pcap === 10 && up.terrain === 'lake' && !up.b,
-    `dams: ten power, and the tile upstream is a pond (${dam && dam.pcap}, ${up.terrain})`,
+    dam && dam.pcap === 20 && up.terrain === 'lake' && !up.b,
+    `dams: twenty power, and the tile upstream is a pond (${dam && dam.pcap}, ${up.terrain})`,
   );
-  st.tech.hydro = true;
-  S.tick(st, 0.25);
-  check(dam.pcap === 20, 'dams: hydroelectrics doubles them');
+  check(!S.TECH.hydro && S.TECH.dams.name === 'Hydroelectrics', 'dams: one project, Hydroelectrics, brings the dam with its turbines');
   st.fx.drought = true;
   S.tick(st, 0.25);
   check(dam.pcap === 20, 'dams: a dry spell does not stop a dam');
@@ -767,10 +766,11 @@ for (const id of Object.keys(S.EVENTS)) {
   fill();
   const lt = S.nbrs(st, gt).find(n => n && S.canPlace(st, 'lab', n).ok);
   S.place(st, 'lab', lt);
+  st.tech.guilds = false;
   const before = S.effect(st, 'greenhouse', gt, 1).val;
-  st.tech.schooling = true;
+  st.tech.guilds = true;
   const after = S.effect(st, 'greenhouse', gt, 1).val;
-  check(after > before * 1.09, `schooling: a lab beside a site adds a quarter (${before} to ${after.toFixed(3)})`);
+  check(after > before * 1.09, `guilds: a lab beside a site adds a quarter (${before} to ${after.toFixed(3)})`);
   const hab = st.bld.find(b => b.type === 'habitat');
   fill();
   S.upgrade(st, hab.tile);
@@ -805,13 +805,27 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.commons = true;
   S.tick(st, 0.25);
   check(idle > 0 && st.moodWhy.some(w => /time to spare/.test(w[0] || w.text || w)), `commons: idle people lift the mood (${idle} idle)`);
+  st.tech.guilds = false;
   const xp = { xp: 1 },
     vb = S.vetBonus(st, xp);
   st.tech.guilds = true;
-  check(Math.abs(S.vetBonus(st, xp) - 1 - 2 * (vb - 1)) < 1e-9, 'guilds: a seasoned crew is worth twice as much');
+  check(Math.abs(S.vetBonus(st, xp) - 1 - 3 * (vb - 1)) < 1e-9, 'guilds: a seasoned crew is worth three times as much');
   const w0 = S.warming(st).people;
   st.tech.arcology = true;
-  check(Math.abs(S.warming(st).people - w0 / 2) < 1e-12, 'arcologies: each person warms the world half as much');
+  check(S.towered(st) === 0 && S.warming(st).people === w0, 'arcologies: with nobody in a tower, nothing changes');
+  {
+    const h = st.bld.find(b => b.type === 'habitat'),
+      was = [h.level, h.lit, h.res];
+    h.level = 3;
+    h.lit = true;
+    h.res = st.pop / 2;
+    check(
+      S.towered(st) === 0.5 && Math.abs(S.warming(st).people - w0 * 0.75) < 1e-12 && Math.abs(S.eatRate(st) - 0.09) < 1e-12,
+      'arcologies: each person in a lit tower warms the world half as much and eats a fifth less',
+    );
+    [h.level, h.lit, h.res] = was;
+  }
+  st.tech.arcology = false;
   st.tech.reefs = true;
   fill();
   const kt = st.list.find(t => S.canWork(st, 'kelp', t).ok),
@@ -826,14 +840,15 @@ for (const id of Object.keys(S.EVENTS)) {
     !S.TECH.training &&
       !S.TECH.shifts &&
       S.TECH.grid.name === 'Wireless power grid' &&
-      S.TECH.grid.pre.join() === 'fission' &&
+      S.TECH.grid.pre.join() === 'fission,automation' &&
       S.TECH.rail.pre.includes('steam') &&
       !S.TECH.rationing,
     'tree: the moves asked for are made',
   );
+  st.tech.treatment = false;
   const half = S.refund(g, st).steel;
-  st.tech.recycling = true;
-  check(S.refund(g, st).steel === half * 2, 'recycling: taking a site down returns all it cost');
+  st.tech.treatment = true;
+  check(S.refund(g, st).steel === half * 2, 'waste treatment: taking a site down returns all it cost');
   // rail: two storehouses joined by track are one hub
   fill();
   st.tech.rail = true;
@@ -1937,7 +1952,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(3, 'isle');
   S.settle(st);
   powerUp(st);
-  for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey', 'oilpower']) st.tech[id] = true;
+  for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey']) st.tech[id] = true;
   st.pop = 80;
   const fill = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
@@ -2104,12 +2119,11 @@ for (const id of Object.keys(S.EVENTS)) {
       'sea oil: Oil drilling finds the oil on land and not under the sea',
     );
     st.tech.survey = true;
-    st.tech.oilpower = true;
     check(S.knownFeat(st, sea) === null, 'sea oil: neither Deep survey nor Oil power finds it');
     st.tech.offshore = true;
     check(S.knownFeat(st, sea) === 'oil', 'sea oil: Offshore platforms, which can reach it, finds it');
     check(
-      /sea bed/.test(S.TECH.offshore.blurb) && !/sea/.test(S.TECH.survey.blurb + S.TECH.oilpower.blurb + S.TECH.drilling.blurb),
+      /sea bed/.test(S.TECH.offshore.blurb) && !/sea/.test(S.TECH.survey.blurb + S.TECH.drilling.blurb),
       'words: the projects say who finds which oil',
     );
   }
@@ -2990,9 +3004,9 @@ for (const id of Object.keys(S.EVENTS)) {
     const saved = S.WALK.line;
     S.WALK.line = 4;
     check(cx() === 0, 'stations: a line reaches only so far');
-    st.tech.hsr = true;
-    check(cx() === 1, 'stations: High-speed rail takes the limit away');
-    delete st.tech.hsr;
+    st.tech.logistics = true;
+    check(cx() === 1, 'stations: Logistics takes the limit away');
+    delete st.tech.logistics;
     S.WALK.line = saved;
     S.demolish(st, sb);
     check(cx() === 0, 'stations: take one down and the line is cut');
@@ -3003,7 +3017,7 @@ for (const id of Object.keys(S.EVENTS)) {
   }
   check(done, 'stations: found a place to test a line');
   check(
-    S.TECH.hsr &&
+    !S.TECH.hsr &&
       S.TECH.drones &&
       S.DEFS.station.tech === 'rail' &&
       /within a walk/.test(S.DEFS.station.blurb) &&
@@ -3173,12 +3187,12 @@ for (const id of Object.keys(S.EVENTS)) {
       S.powerNeed('drill', 3) === 60 &&
       S.jobsAt('drill', 1) === 12 &&
       !S.DRAINS.includes('drill') &&
-      S.TECH.deepmine.era === 5,
-    'drill: twenty power and twelve crew a level, drains no deposit, and comes in the last era',
+      S.TECH.arc.era === 4,
+    'drill: twenty power and twelve crew a level, drains no deposit, and comes with Deep industry',
   );
-  delete st.tech.deepmine;
-  check(!S.canPlace(st, 'drill', hill).ok, 'drill: needs Deep drilling');
-  st.tech.deepmine = true;
+  delete st.tech.arc;
+  check(!S.canPlace(st, 'drill', hill).ok, 'drill: needs Deep industry');
+  st.tech.arc = true;
   const dr = S.place(st, 'drill', hill);
   fill();
   for (const k in st.res) st.res[k] = 3000;
@@ -3273,8 +3287,7 @@ for (const id of Object.keys(S.EVENTS)) {
       S.DEFS.capture.cost.stone > 0 &&
       S.DEFS.pump.cost.stone > 0 &&
       S.LANDWORK.remediate.cost.stone > 0 &&
-      S.TECH.treatment.cost.stone > 0 &&
-      S.TECH.remediation.cost.stone > 0,
+      S.TECH.treatment.cost.stone > 0,
     'stone: the clean-up works and their projects all take stone',
   );
   check(
@@ -4097,10 +4110,7 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     sn.eff = 2;
     check(S.stnRange(sn) === 2 && S.nameOf(sn) === 'Station', 'station: with power it reaches two tiles');
-    check(
-      !S.canUpgrade(st, town.c).ok && /High-speed rail/.test(S.canUpgrade(st, town.c).why),
-      'station: a terminus needs High-speed rail',
-    );
+    check(!S.canUpgrade(st, town.c).ok && /Logistics/.test(S.canUpgrade(st, town.c).why), 'station: a terminus needs Logistics');
     // a pub two tiles from a home, inside the station's range, serves that home
     sn.eff = 2;
     const pt = st.list.find(x => open(x) && d(x, town.c) <= 2 && d(x, town.a) === 2 && x !== town.b);
@@ -4431,6 +4441,119 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log(`event cards checked: ${shown} effects shown`);
 }
+// The research tree: merged lines, costs worked out from the era, and the last projects
+{
+  const T = S.TECH,
+    ids = Object.keys(T);
+  check(ids.length === 48, `tree: forty-eight projects (${ids.length})`);
+  check(
+    Object.keys(S.TECH_MOVED).every(k => !T[k]) && Object.values(S.TECH_MOVED).every(k => !k || T[k]),
+    'tree: every merged project is gone, and the one that carries it is there',
+  );
+  check(
+    S.LANES.join() === 'society,hold,cool,industry,space' &&
+      ids.every(k => S.LANES.includes(T[k].side)) &&
+      ['hold', 'cool', 'space'].every(l => ids.filter(k => T[k].side === l).length >= 4),
+    'tree: five lanes, three of them the answers to the sea, each with projects of its own',
+  );
+  // costs: knowledge by era; goods by era, split evenly, in round numbers; a rare good counts five to one
+  const odd = [];
+  for (const k of ids) {
+    const t = T[k],
+      goods = Object.entries(t.cost).filter(([r]) => r !== 'know');
+    if (t.cost.know !== (t.know || S.ERA_KNOW[t.era])) odd.push(`${k} knowledge`);
+    if (!t.pay) continue; // the two that name their own price
+    const weight = goods.reduce((a, [r, n]) => a + n * (S.RARE.includes(r) ? 5 : 1), 0);
+    if (goods.length !== t.pay.length || (t.pay.length && weight !== S.ERA_GOODS[t.era])) odd.push(`${k} weighs ${weight}`);
+    if (goods.some(([, n]) => n % 5)) odd.push(`${k} not round`);
+    if (t.era >= 4 && t.pay.length < 2) odd.push(`${k} asks more of one good than an empty store holds`);
+    if (goods.some(([, n]) => n > S.STORE_BY[0])) odd.push(`${k} asks more of one good than an empty store holds`);
+  }
+  check(!odd.length, `tree: every price follows from the project's era (${odd.join('; ')})`);
+  check(
+    ids
+      .filter(k => !T[k].pay)
+      .sort()
+      .join() === 'simulacrum,singularity' &&
+      T.simulacrum.cost.know > S.ERA_KNOW[5] &&
+      T.simulacrum.cost.know < T.singularity.cost.know,
+    'tree: only the last two projects name their own price, and the simulacrum is dearer than all but the last',
+  );
+  check(
+    T.drones.pre.join() === 'propulsion,logistics' && T.drones.era === 5,
+    'tree: commuter drones need Propulsion and Logistics, at the end',
+  );
+  check(
+    T.simulacrum.pre.join() === 'logistics,lifesupport' && T.simulacrum.era === 5,
+    'tree: the digital simulacrum needs Logistics and Life support, at the end',
+  );
+  check(S.FREE_ERA === 2 && S.ERAS[S.FREE_ERA] === 'Steel', 'tree: a project given whole is never from later than Steel');
+  // an old save keeps what it knew
+  {
+    const st = S.create(3);
+    S.settle(st);
+    const raw = JSON.parse(S.serialize(st));
+    raw.tech.schooling = true;
+    raw.tech.sanitation = true;
+    raw.tech.hsr = true;
+    raw.tech.hydro = true;
+    raw.queue = ['oilpower', 'mining'];
+    const back = S.deserialize(JSON.stringify(raw));
+    check(
+      back.tech.guilds &&
+        back.tech.medicine &&
+        back.tech.dams &&
+        !back.tech.logistics &&
+        !('hsr' in back.tech) &&
+        !('schooling' in back.tech) &&
+        back.queue.join() === 'mining',
+      'tree: a saved game that knew a merged project knows the one that carries it',
+    );
+  }
+  // the simulacrum: nothing about a home's surroundings counts against it, but a tower still needs power
+  {
+    const st = S.create(11);
+    S.settle(st);
+    for (const k of ids) st.tech[k] = true;
+    st.tech.simulacrum = false;
+    st.tech.medicine = false;
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    const t = st.list.find(
+      x =>
+        S.canPlace(st, 'habitat', x).ok &&
+        !S.nbrs(st, x).some(n => n && (n.terrain === 'forest' || n.river || n.terrain === 'sea' || n.terrain === 'lake')),
+    );
+    S.place(st, 'habitat', t);
+    t.poll = 0.6;
+    const bad = S.homeComfort(st, t, t.b, 1),
+      rooms0 = S.effect(st, 'habitat', t, 1).val;
+    st.tech.simulacrum = true;
+    const good = S.homeComfort(st, t, t.b, 1);
+    check(
+      bad.band === 'bad' && good.band === 'good' && !good.why.some(w => w.v < 0) && S.effect(st, 'habitat', t, 1).val >= rooms0,
+      `simulacrum: foul ground no longer makes a bad home or costs it rooms (${bad.band} to ${good.band})`,
+    );
+    t.b.lit = false;
+    check(S.homeComfort(st, t, t.b, 3).band === 'bad', 'simulacrum: a tower with no power is still a bad home');
+  }
+  // propulsion: boats range further, and the trading ship comes twice as often
+  {
+    const st = S.create(4);
+    S.settle(st);
+    for (const k of ids) st.tech[k] = true;
+    st.tech.propulsion = false;
+    for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    const sea = st.list.find(x => S.canPlace(st, 'boat', x).ok);
+    S.place(st, 'boat', sea);
+    const b0 = S.effect(st, 'boat', sea, 1).potential;
+    st.pop = 20;
+    st.ev.traders = st.t - 300;
+    const w0 = S.EVENTS.traders.w(st);
+    st.tech.propulsion = true;
+    check(Math.abs(S.effect(st, 'boat', sea, 1).potential / b0 - 1.25) < 0.01, 'propulsion: a boat catches a quarter more');
+    check(w0 === 0 && S.EVENTS.traders.w(st) > 0, 'propulsion: the trading ship comes after four minutes, not eight');
+  }
+}
 // Events happen somewhere, and follow from one another
 {
   const mk = (seed, map) => {
@@ -4612,6 +4735,7 @@ for (const id of Object.keys(S.EVENTS)) {
     const l = st.list.find(t => S.canPlace(st, 'lab', t).ok);
     S.place(st, 'lab', l);
     run(st, 2);
+    st.tech.lifesupport = false;
     const farm0 = S.effect(st, 'farm', f, 1).potential,
       lab0 = S.effect(st, 'lab', l, 1).potential;
     S.devEvent(st, 'eclipse');
@@ -4622,6 +4746,10 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     run(st, S.EVENTS.eclipse.dur + 1);
     check(S.effect(st, 'farm', f, 1).potential > 0, 'eclipse: it passes');
+    st.tech.lifesupport = true;
+    S.devEvent(st, 'eclipse');
+    S.tick(st, 0.25);
+    check(S.effect(st, 'farm', f, 1).potential > 0, 'life support: farms grow through an eclipse');
   }
   // a falling star leaves a vein; a herd comes to open meadow; the rains open a spring
   {
@@ -4841,7 +4969,8 @@ for (const id of Object.keys(S.EVENTS)) {
   const st = S.create(11, 'island');
   S.settle(st);
   for (const k of Object.keys(S.TECH)) st.tech[k] = true;
-  st.tech.sanitation = false;
+  st.tech.medicine = false;
+  st.tech.simulacrum = false;
   const rich = () => {
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
     st.res.know = 0;
@@ -4893,9 +5022,9 @@ for (const id of Object.keys(S.EVENTS)) {
     `homes: industry at the door makes it a poor home (${home.comfort})`,
   );
   check(S.homeRoom(home) === home.rooms && S.HOME.pace.poor === 0.5, 'homes: a poor home fills all its rooms, at half the pace');
-  st.tech.sanitation = true;
+  st.tech.medicine = true;
   S.tick(st, 0.25);
-  check(home.band === 'good', 'homes: Sanitation takes the industry off the doorstep');
+  check(home.band === 'good', 'homes: Medicine takes the industry off the doorstep');
   a.poll = 0.5;
   S.tick(st, 0.25);
   check(

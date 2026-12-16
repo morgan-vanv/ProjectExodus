@@ -1,6 +1,6 @@
 # The Living Diorama
 
-[Branch preview](https://raw.githack.com/morgan-vanv/ProjectExodus/morgan-cooking-slop/preview.html) · [Build history](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml) · [Model and state inventory](inventory.md)
+[Branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Build history](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml) · [Model and state inventory](inventory.md)
 
 The starting point for this pass is `b4dbb710603145206f741cdc23917c95fed52e77`. The earlier rendering report in [README](README.md) covers the previous sprint. Work is linear on `morgan-cooking-slop`. The developer gallery is excluded from the two game builds and hosted preview.
 

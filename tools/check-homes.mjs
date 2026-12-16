@@ -9,9 +9,9 @@ export default async function (p, expect) {
   const made = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(S.TECH)) st.tech[k] = true;
-    st.tech.sanitation = false;
-    // Either placement can claim a neighbouring ruin. Its free project would
-    // unlock sanitation, the one missing tech, and cancel the kiln penalty.
+    st.tech.medicine = false;
+    st.tech.simulacrum = false;
+    // Prevent a neighbouring ruin from awarding a technology under test.
     for (const t of st.list) if (t.find === 'ruin') t.find = null;
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
     st.res.know = 0;
@@ -92,7 +92,7 @@ export default async function (p, expect) {
     const { st, S } = window.__tidefall,
       a = st.list[window.__home];
     a.poll = 0;
-    st.tech.sanitation = true;
+    st.tech.medicine = true;
     S.upgrade(st, a);
     window.__tidefall.select(a);
   });

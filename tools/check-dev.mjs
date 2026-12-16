@@ -49,6 +49,8 @@ export default async function (p, expect) {
   const placed = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 0;
+    // Isolate the construction cost from timber awarded by adjacent wrecks.
+    for (const tile of st.list) if (tile.find === 'wreck') tile.find = null;
     const t = st.list.find(t => t.terrain === 'meadow' && S.canPlace(st, 'camp', t).ok);
     if (!t || !S.place(st, 'camp', t)) return null;
     return { i: t.i, timber: st.res.timber };

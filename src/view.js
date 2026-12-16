@@ -8706,7 +8706,7 @@
   };
 
   // ---------- research ----------
-  const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
+  const SIDE = { society: '#c9a3f5', hold: '#6fa8e8', cool: '#a6d382', industry: '#d0a079', space: '#f0c35a' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---- the first research: a big arrow to the button, once ever ----
   const COACH_KEY = 'tidefall-coach-research';
@@ -8753,7 +8753,8 @@
   const LANE_ICON = {
     society:
       'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
-    ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5',
+    cool: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5',
+    hold: 'M2 9c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M2 15c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M4 20h16',
     industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15',
     space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z',
   };
@@ -10840,7 +10841,7 @@
       : /polluted/.test(t)
         ? 'Move what fouls the ground, or plant forest to clean it.'
         : /industry/.test(t)
-          ? `Move the industry away, or research ${S.TECH.sanitation.name}.`
+          ? `Move the industry away, or research ${S.TECH.medicine.name}.`
           : /bare/.test(t)
             ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
             : 'A pub, forest or fresh water beside it would help.';

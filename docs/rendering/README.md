@@ -4,7 +4,7 @@
 
 The measurements and images below describe the preceding rendering pass.
 
-[Play the branch](https://raw.githack.com/morgan-vanv/ProjectExodus/morgan-cooking-slop/preview.html) · [Branch builds](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml)
+[Play the branch](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Branch builds](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml)
 
 The preview follows `morgan-cooking-slop`. The public proxy may ask you to select **Open the page**. Download the workflow artifact and open preview.html locally to skip the proxy. Saves use a separate key prefix. The original Pages workflow only serves the named branches configured on main and remains unchanged.
 
