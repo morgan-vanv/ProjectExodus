@@ -4301,16 +4301,50 @@
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
+  // A note in the top-right column stays half a minute, holds still while the pointer rests on it, and goes at once on its ×.
+  const TOAST_SECS = 30;
+  function linger(el) {
+    let left = TOAST_SECS * 1000,
+      from = performance.now(),
+      timer = 0;
+    const go = () => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 600);
+    };
+    const run = () => {
+      from = performance.now();
+      timer = setTimeout(go, left);
+    };
+    el.addEventListener('pointerenter', () => {
+      clearTimeout(timer);
+      left = Math.max(1500, left - (performance.now() - from));
+    });
+    el.addEventListener('pointerleave', run);
+    const x = document.createElement('button');
+    x.className = 'tx';
+    x.setAttribute('aria-label', 'Dismiss');
+    x.title = 'Dismiss';
+    x.textContent = '×';
+    x.onclick = e => {
+      e.stopPropagation();
+      clearTimeout(timer);
+      el.remove();
+    };
+    el.appendChild(x);
+    run();
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
     el.className = 'toast ' + (kind || '');
-    el.textContent = text;
+    const tt = document.createElement('span');
+    tt.className = 'tt';
+    tt.textContent = text;
+    el.appendChild(tt);
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
-    while (box.children.length > 4) box.lastChild.remove();
-    setTimeout(() => el.classList.add('out'), 5200);
-    setTimeout(() => el.remove(), 5800);
+    while (box.children.length > 5) box.lastChild.remove();
+    linger(el);
   }
   // A notice about a place: the toast can be clicked to go there, and the tile wears a beacon for a while.
   let evTile = null,
@@ -4342,7 +4376,7 @@
         t = evTile;
       el.classList.add('go');
       el.title = 'Show me';
-      el.insertAdjacentHTML('beforeend', '<span class="caps">Show me ›</span>');
+      el.querySelector('.tx').insertAdjacentHTML('beforebegin', '<span class="caps">Show me ›</span>');
       el.onclick = () => fly(t);
       beacon(t, 14);
     }
@@ -4354,9 +4388,8 @@
     el.className = 'toast won';
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
-    while (box.children.length > 4) box.lastChild.remove();
-    setTimeout(() => el.classList.add('out'), 8200);
-    setTimeout(() => el.remove(), 8800);
+    while (box.children.length > 5) box.lastChild.remove();
+    linger(el);
   }
   // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
   // one puts it in hand. It goes by itself after a while, or with its ×.
