@@ -336,7 +336,7 @@
   const coast = new THREE.CanvasTexture(coastCanvas),
     coastSpan = 2 * (Math.sqrt(3) * NN + 2),
     surfClock = { value: 0 },
-    surfDetail = { value: true };
+    surfDetail = { value: 1 };
   coast.flipY = false;
   let coastDirty = true;
   function paintCoast() {
@@ -366,7 +366,7 @@
   }
   function paintSea(t) {
     surfClock.value = t;
-    surfDetail.value = gfxAt > 0;
+    surfDetail.value = gfxAt;
     if (coastDirty) paintCoast();
   }
   // Extend Phong only on the upward ocean face. Keep the existing lighting,
@@ -378,12 +378,25 @@
     shader.vertexShader =
       'varying vec2 vSea;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSea = (modelMatrix * vec4(position, 1.0)).xz;');
+    // High uses the analytic gradient of three crossed waves for sun reflections.
+    // Only the normal changes. The water line, pick surface and shore stay fixed.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      if (uDetail == 2) {
+        vec3 phase = vec3(dot(vSea,vec2(2.7,4.9)),dot(vSea,vec2(-5.3,2.2)),dot(vSea,vec2(7.4,9.1)))
+          + vec3(1.65,-1.19,2.36)*uTime;
+        vec3 slope = cos(phase)*vec3(0.014,0.009,0.003);
+        vec2 tilt = vec2(dot(slope,vec3(2.7,-5.3,7.4)),dot(slope,vec3(4.9,2.2,9.1)));
+        normal = normalize(mat3(viewMatrix)*vec3(-tilt.x,1.0,-tilt.y));
+      }`,
+    );
     shader.fragmentShader =
       `
       varying vec2 vSea;
       uniform sampler2D uCoast;
       uniform float uTime;
-      uniform bool uDetail;
+      uniform int uDetail;
     ` +
       shader.fragmentShader.replace(
         '#include <envmap_fragment>',
@@ -395,7 +408,7 @@
       vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
         / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
       float wash = shore;
-      if (uDetail) {
+      if (uDetail > 0) {
         float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
         float glitter = smoothstep(0.89, 0.995, lace);
         float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
@@ -4669,6 +4682,7 @@
       )),
     );
     seaMats[1].onBeforeCompile = oceanSurface;
+    water.receiveShadow = true;
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);

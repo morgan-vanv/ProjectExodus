@@ -1,0 +1,34 @@
+name: Tidefall rendering preview
+on:
+  push:
+    branches: [morgan-cooking-slop]
+permissions:
+  contents: read
+concurrency:
+  group: tidefall-render-preview
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tools/preview.mjs
+      - name: Confirm the hosted file matches the source
+        run: git diff --exit-code --stat -- preview.html
+      - run: npm test
+      - run: npm run check -- render quality water
+        env:
+          LANES: 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tidefall-${{ github.sha }}
+          path: preview.html
+          retention-days: 14
