@@ -8618,6 +8618,23 @@ const Ground = (() => {
       patches(n, lo, hi, cols, a, pts) {
         for (let i = 0; i < n; i++) B.blob(r() * Z, r() * Z, lo + r() * (hi - lo), cols[i % cols.length], a, pts);
       },
+      // Drag a loaded brush across the grain. The shorter strokes on the
+      // sunlit side break up the silhouette of each swathe at close range.
+      swathes(shadow, leaf, light) {
+        const angle = r() * Math.PI;
+        for (let i = 0; i < 8; i++) {
+          g.save();
+          g.translate(r() * Z, r() * Z);
+          g.rotate(angle + r() * 0.6);
+          g.scale(1.5, 0.65);
+          const w = 18 + r() * 31;
+          B.blob(0, 5, w, shadow, 0.34, 14);
+          B.blob(0, -4, w * 0.87, leaf, 0.5, 13);
+          for (let j = 0; j < 9; j++)
+            B.blob((r() - 0.5) * w * 1.7, -w * (0.4 + r() * 0.7), 2 + r() * 6, light, 0.35, 5);
+          g.restore();
+        }
+      },
       dot(x, y, rad, col) {
         g.fillStyle = col;
         g.beginPath();
@@ -8696,6 +8713,7 @@ const Ground = (() => {
       lip: '#73995a',
       paint(g, B) {
         B.patches(16, 19, 66, ['#b5ce72', '#5b9771', '#92bd6a'], 0.46);
+        B.swathes('#30775b', '#8eca56', '#e6ea85');
         B.patches(5, 10, 20, ['#73995a'], 0.5); // clover
         B.tufts(70, '#6c9148', 6, 2);
         B.tufts(26, '#a3c574', 5, 1.6);
@@ -8710,6 +8728,7 @@ const Ground = (() => {
       lip: '#8a9750',
       paint(g, B) {
         B.patches(12, 22, 52, ['#a3b064', '#8e9c52', '#9dab5c'], 0.6);
+        B.swathes('#847440', '#c8ad50', '#e7ce76');
         B.patches(8, 10, 22, ['#b9ae66', '#c2b36c'], 0.5); // straw
         B.tufts(60, '#869148', 6, 2);
         B.tufts(20, '#b3b56c', 5, 1.6);
@@ -8722,6 +8741,7 @@ const Ground = (() => {
       lip: '#9c9156',
       paint(g, B) {
         B.patches(12, 22, 52, ['#b8ad6c', '#a59a5a', '#b2a764'], 0.6);
+        B.swathes('#945334', '#d29154', '#f5c98d');
         B.patches(7, 10, 24, ['#c6aa72', '#b39862'], 0.55); // bare earth coming through
         B.tufts(34, '#9a9550', 5, 2);
         for (let i = 0; i < 10; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 11, 3, '#9d8352', 1.4, 1.6, 0.6); // the first cracks
@@ -8734,6 +8754,7 @@ const Ground = (() => {
       lip: '#3f7254',
       paint(g, B) {
         B.patches(14, 20, 58, ['#749651', '#406c54', '#70934e'], 0.5);
+        B.swathes('#144944', '#367a55', '#99b95a');
         B.patches(5, 12, 24, ['#6b5a3c'], 0.35); // bare earth under the trees
         for (let i = 0; i < 90; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 1, i % 2 ? '#7d6a45' : '#6e5a3a', 1.6, 0); // needles
         B.tufts(40, '#3f6537', 6, 2);
@@ -8758,6 +8779,7 @@ const Ground = (() => {
       lip: '#9f8b69',
       paint(g, B) {
         B.patches(15, 21, 63, ['#c9b685', '#95876d', '#9ca26f'], 0.58);
+        B.swathes('#735e59', '#b99c76', '#efcf9f');
         for (let i = 0; i < 8; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 20, 7, '#857753', 2, 0.5, 0.75); // layers of rock showing through
         for (let i = 0; i < 70; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.8 + B.r(), i % 2 ? '#8a7c58' : '#bcae84'); // gravel
         B.stones(12, 2.5, 6, '#847458', '#ac9e85', '#cfbd9d');
@@ -9054,9 +9076,21 @@ const Ground = (() => {
       ? `
       vec2 p = ( mat3(instanceMatrix) * position ).xz;
       vec3 axes = vec3(p.x, dot(p,vec2(0.5,0.8660254)), dot(p,vec2(-0.5,0.8660254)));
-      vec3 edge = smoothstep(vec3(0.683),vec3(0.811),abs(axes)) * mix(aFall, aRise, step(vec3(0.0),axes));
+      vec3 side = step(vec3(0.0),axes);
+      vec3 edge = smoothstep(vec3(0.683),vec3(0.811),abs(axes)) * mix(aFall, aRise, side);
       vShelter = min(1.0,dot(max(edge,vec3(0.0)),vec3(0.85)));
       vRim = min(1.0,dot(max(-edge,vec3(0.0)),vec3(0.85))) * step(0.0,position.y);
+      // The two vertices of each clipped corner belong to different edges.
+      // In world axes (after the random sixth-turn), the larger projection
+      // identifies the facing edge. Level neighbours share a paint colour.
+      vec3 reach = abs(axes);
+      float radius = max(reach.x,max(reach.y,reach.z));
+      vec3 facing = step(vec3(radius-0.02),reach);
+      vec3 joins = mix(aJoinB,aJoinA,side);
+      float pigment = dot(facing,joins);
+      float joined = step(0.5,pigment);
+      vGround = vec4(mod(floor(pigment/vec3(65536.,256.,1.)),256.)/255.,1.)
+                * (joined * radius * step(0.0,position.y));
     `
       : `
       float h = length(vec3(instanceMatrix[1]));
@@ -9071,7 +9105,7 @@ const Ground = (() => {
       sh.vertexShader = sh.vertexShader
         .replace(
           'void main() {',
-          `attribute vec3 aGlow;\nvarying vec3 vGlow; varying float vShelter, vRim;\n${lid ? 'attribute vec2 aCell; attribute vec3 aRise, aFall;\n' : ''}void main() {`,
+          `attribute vec3 aGlow;\nvarying vec3 vGlow; varying float vShelter, vRim;\n${lid ? 'attribute vec2 aCell; attribute vec3 aRise, aFall, aJoinA, aJoinB; varying vec4 vGround;\n' : ''}void main() {`,
         )
         .replace(
           '#include <uv_vertex>',
@@ -9081,8 +9115,30 @@ const Ground = (() => {
               ? `vUv = (vUv * ${(1 - 2 * PAD).toFixed(3)} + ${PAD.toFixed(3)}) * ${(1 / GRID).toFixed(6)} + aCell;`
               : 'vUv.y = (instanceMatrix[3].y + h * position.y) * 0.78;'), // a tall body shows more layers, not stretched ones
         );
+      if (lid)
+        sh.vertexShader = sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (radius > 0.84 && joined > 0.5 && position.y > 0.0) {
+            transformed.y = 0.5;
+            transformed.xz /= ${(0.965 * LID_R).toFixed(6)};
+            // Fill the little triangular hole only when the third tile is
+            // level too. Preserve the cut corners on cliffs and beaches.
+            if (dot(step(vec3(0.78),reach),step(vec3(0.5),joins)) > 1.5)
+              transformed.xz = floor(position.xz / vec2(0.8660254,0.5) + 0.5) * vec2(0.8660254,0.5) / ${LID_R};
+          }`,
+        );
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying vec3 vGlow; varying float vShelter, vRim;\nvoid main() {')
+        .replace('void main() {', `varying vec3 vGlow; varying float vShelter, vRim;\n${lid ? 'varying vec4 vGround;' : ''}void main() {`)
+        .replace(
+          '#include <map_fragment>',
+          '#include <map_fragment>' + (lid ? `
+          // Let the painted flecks break through the shared wash. Apply
+          // weather, pollution, and the player's highlight afterwards.
+          vec3 soilWash = vGround.rgb / max(0.001, vGround.a);
+          float fringe = vGround.a + 0.21 * (diffuseColor.g - soilWash.g);
+          diffuseColor.rgb = mix(diffuseColor.rgb, soilWash, 0.69 * smoothstep(0.49,0.88,fringe));` : ''),
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -9119,7 +9175,7 @@ const Ground = (() => {
             z = (Math.cos(a) * 0.94 + Math.cos(b) * 0.06) * r;
           pos.push(x, y, z);
           if (lip) uv.push(0.5, 0.015);
-          else uv.push(0.5 + z * 0.5, 0.5 + x * 0.5);
+          else uv.push(0.5 + z * 0.49, 0.5 + x * 0.49);
         }
       }
       return first;
@@ -9161,7 +9217,11 @@ const Ground = (() => {
     // when geometry moves, independent of day, weather and the shadow map.
     const rise = attr(lidGeo, 'aRise', 3),
       fall = attr(lidGeo, 'aFall', 3);
-    const heights = new Map(),
+    const joinA = attr(lidGeo, 'aJoinA', 3),
+      joinB = attr(lidGeo, 'aJoinB', 3),
+      colours = new Uint32Array(n),
+      heights = new Map(),
+      indices = new Map(),
       keys = new Int32Array(n);
     const stride = 65536;
     function updateShelter() {
@@ -9171,8 +9231,17 @@ const Ground = (() => {
         const shade = delta => Math.min(0.8, Math.max(-0.8, ((heights.get(key + delta) ?? h) - h) * 1.65));
         rise.setXYZ(i, shade(2), shade(stride + 1), shade(stride - 1));
         fall.setXYZ(i, shade(-2), shade(-stride - 1), shade(-stride + 1));
+        // RGB24 fits exactly in an instanced float. Both sides compute the
+        // same average, without sampling a second atlas or touching the HUD.
+        const join = delta => {
+          if (heights.get(key + delta) !== h) return 0;
+          const a = colours[i], b = colours[indices.get(key + delta)];
+          return (a & b) + (((a ^ b) & 0xfefefe) >>> 1);
+        };
+        joinA.setXYZ(i, join(2), join(stride + 1), join(stride - 1));
+        joinB.setXYZ(i, join(-2), join(-stride - 1), join(-stride + 1));
       }
-      rise.needsUpdate = fall.needsUpdate = true;
+      rise.needsUpdate = fall.needsUpdate = joinA.needsUpdate = joinB.needsUpdate = true;
     }
     const bodies = new THREE.InstancedMesh(bodyGeo, material(THREE, strata(THREE), false), n),
       lids = new THREE.InstancedMesh(lidGeo, material(THREE, atlas(THREE), true), n);
@@ -9271,6 +9340,7 @@ const Ground = (() => {
       place(i, x, z, top, bot, turn) {
         keys[i] = Math.round((x * 2) / Math.sqrt(3)) + stride * Math.round(z / 1.5);
         heights.set(keys[i], top);
+        indices.set(keys[i], i);
         const h = Math.max(0.02, top - LID - bot);
         Q.setFromAxisAngle(UP, 0);
         M.compose(P.set(x, bot + h / 2, z), Q, SC.set(BODY_R, h, BODY_R));
@@ -9285,6 +9355,7 @@ const Ground = (() => {
         const k = ORDER.indexOf(KINDS[kind] ? kind : 'meadow'),
           at = k * VARIANTS + (variant % VARIANTS);
         cell.setXY(i, (at % GRID) / GRID, 1 - (Math.floor(at / GRID) + 1) / GRID);
+        colours[i] = vividHex(KINDS[ORDER[k]].top);
         C.setHex(vividHex(KINDS[ORDER[k]].soil));
         soil[i * 3] = C.r;
         soil[i * 3 + 1] = C.g;
@@ -9343,8 +9414,8 @@ const Ground = (() => {
             shores.instanceMatrix.needsUpdate = sandCell.needsUpdate = true;
           }
         }
+        if (dirty.matrix || dirty.cell) updateShelter();
         if (dirty.matrix) {
-          updateShelter();
           bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
         }
         if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
