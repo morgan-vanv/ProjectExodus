@@ -4582,50 +4582,103 @@
       addSmoke(v, g, 0.36, 0.56, 0.26);
     } else if (ty === 'pad') {
       turn = 0;
-      // a launch pad: a concrete apron marked in rings, a lattice service tower with arms out to the rocket, three
-      // lightning masts round it and a propellant tank at the edge
-      part(g, 'cyl', 0x3b3e45, 0.86, 0.08, 0.86, 0, 0.04, 0);
-      part(g, 'cyl', 0xd0a23a, 0.5, 0.004, 0.5, 0, 0.083, 0).castShadow = false;
-      part(g, 'cyl', 0x3b3e45, 0.46, 0.005, 0.46, 0, 0.084, 0).castShadow = false;
-      part(g, 'cyl', 0x24262b, 0.24, 0.006, 0.24, 0, 0.085, 0).castShadow = false; // where the flame goes
-      for (const [lx, lz] of [
-        [0.44, -0.08],
-        [0.6, -0.08],
-        [0.6, 0.08],
-        [0.44, 0.08],
+      // Keep the pad's clear approach on +Z. The umbilicals hinge away from
+      // the stack before its broadest section reaches the upper platform.
+      const p = DIORAMA;
+      part(g, 'drum', p.slate, 0.823, 0.085, 0.823, 0, 0.043, 0);
+      for (const [r, y, color] of [
+        [0.48, 0.086, p.signal],
+        [0.451, 0.092, p.iron],
+        [0.289, 0.098, p.tar],
       ])
-        beam(g, 0xb8862e, lx, 0.08, lz, lx, 1.4, lz, 0.025);
+        part(g, 'cyl', color, r, 0.008, r, 0, y, 0).castShadow = false;
+      part(g, 'box', p.tar, 0.29, 0.018, 0.55, 0, 0.099, 0.48);
+      for (const sign of [-1, 1]) {
+        part(g, 'box', p.zinc, 0.036, 0.035, 0.51, sign * 0.16, 0.114, 0.48);
+        for (let k = 0; k < 5; k++) part(g, 'box', p.signal, 0.045, 0.009, 0.048, sign * 0.16, 0.135, 0.36 + k * 0.082);
+        const x = -0.57,
+          z = sign * 0.156;
+        part(g, 'drum', p.linen, 0.121, 0.325, 0.121, x, 0.25, z);
+        part(g, 'dome', p.enamel, 0.111, 0.071, 0.111, x, 0.406, z);
+        for (const y of [0.18, 0.35]) part(g, 'cyl', p.patina, 0.127, 0.032, 0.127, x, y, z);
+        beam(g, p.copper, x, 0.24, z, -0.36, 0.24, z, 0.02);
+        beam(g, p.copper, -0.36, 0.24, z, -0.36, 0.095, z, 0.02);
+        for (const lx of [0.398, 0.625]) beam(g, p.signal, lx, 0.082, sign * 0.104, lx, 1.62, sign * 0.104, 0.022);
+      }
       for (let i = 0; i < 6; i++) {
-        const y = 0.08 + i * 0.22;
-        for (const z of [-0.08, 0.08]) beam(g, 0x9c7226, 0.44, y, z, 0.6, y + 0.22, z, 0.014);
-        for (const x of [0.44, 0.6]) beam(g, 0x9c7226, x, y + 0.22, -0.08, x, y, 0.08, 0.014);
-        part(g, 'box', 0xb8862e, 0.18, 0.012, 0.18, 0.52, y + 0.22, 0);
+        const y = 0.092 + i * 0.247;
+        for (const side of [-1, 1]) {
+          const z = side * 0.104;
+          beam(g, p.copper, 0.398, y, z, 0.625, y + 0.247, z, 0.013);
+          const x = side < 0 ? 0.398 : 0.625;
+          beam(g, p.copper, x, y, -0.104, x, y + 0.247, 0.104, 0.013);
+        }
+        part(g, 'box', p.iron, 0.275, 0.023, 0.259, 0.511, y + 0.247, 0);
       }
-      for (const y of [0.55, 1.0]) {
-        part(g, 'box', 0xb8862e, 0.26, 0.04, 0.06, 0.32, y, 0); // arms out to the rocket
-        part(g, 'box', 0x55524c, 0.03, 0.06, 0.08, 0.2, y, 0);
+      part(g, 'chamfer', p.linen, 0.194, 0.125, 0.16, 0.511, 1.649, 0);
+      part(g, 'box', p.patina, 0.197, 0.045, 0.164, 0.511, 1.664, 0);
+      beam(g, p.zinc, 0.575, 1.706, 0, 0.575, 1.946, 0, 0.012);
+      part(g, 'puff', glow(0xff6342), 0.026, 0.029, 0.026, 0.575, 1.95, 0);
+      const arms = (v.umbilical = new THREE.Group());
+      arms.position.set(0.395, 0, -0.076);
+      g.add(arms);
+      for (const y of [0.59, 1.08]) {
+        part(arms, 'box', p.signal, 0.232, 0.038, 0.082, -0.116, y, 0);
+        beam(arms, p.slate, 0, y - 0.13, 0, -0.181, y, 0, 0.014);
+        part(arms, 'box', p.iron, 0.027, 0.074, 0.095, -0.224, y, 0);
       }
-      for (let i = 0; i < 3; i++) {
-        const a = 1.2 + i * 2.09;
-        beam(g, 0xaab0b3, Math.cos(a) * 0.72, 0.08, Math.sin(a) * 0.72, Math.cos(a) * 0.72, 1.5, Math.sin(a) * 0.72, 0.016);
-      }
-      part(g, 'cyl', 0xf1f4f5, 0.09, 0.26, 0.09, -0.56, 0.21, 0.3);
-      part(g, 'dome', 0xf1f4f5, 0.09, 0.07, 0.09, -0.56, 0.34, 0.3);
-      part(g, 'cyl', glow(0x9fd8ff), 0.093, 0.02, 0.093, -0.56, 0.18, 0.3).castShadow = false;
+      bake(arms, [], true);
+      // Every completed project owns a distinct welded subassembly. Components
+      // can arrive in any order, so keep a narrow structural spine underneath.
       const r = (v.rocket = new THREE.Group());
       g.add(r);
-      v.body = part(r, 'cyl', 0xf0ece2, 0.17, 1, 0.17, 0, 0.5, 0);
-      v.nose = part(r, 'cone', 0xc9553a, 0.17, 0.32, 0.17, 0, 1, 0);
-      v.fins = [0, 1, 2].map(i => part(r, 'box', 0xc9553a, 0.04, 0.26, 0.2, Math.cos(i * 2.09) * 0.2, 0.2, Math.sin(i * 2.09) * 0.2));
-      v.fins.forEach((f, i) => {
-        f.rotation.y = -i * 2.09 + Math.PI / 2;
-      });
-      v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
-      v.rflame.scale.set(0.14, 0.7, 0.14);
-      v.rflame.rotation.x = Math.PI;
-      v.rflame.position.y = -0.1;
-      v.rflame.visible = false;
-      r.add(v.rflame);
+      function module(parent) {
+        const node = new THREE.Group();
+        parent.add(node);
+        return node;
+      }
+      const spine = (v.body = module(r)),
+        modules = (v.modules = {});
+      for (const key of COMP_ORDER) modules[key] = module(key === 'propulsion' || key === 'nav' ? r : spine);
+      const { hull, fuel, propulsion, life, nav } = modules;
+      part(spine, 'cyl', p.slate, 0.133, 1, 0.133, 0, 0.5, 0);
+      for (const y of [0.044, 0.45, 0.906]) part(spine, 'cyl', p.zinc, 0.144, 0.048, 0.144, 0, y, 0);
+      part(hull, 'drum', p.enamel, 0.171, 1, 0.171, 0, 0.5, 0);
+      for (const y of [0.075, 0.61]) part(hull, 'drum', p.clay, 0.177, 0.051, 0.177, 0, y, 0);
+      for (const sign of [-1, 1]) {
+        const z = sign * 0.205;
+        part(fuel, 'drum', p.copper, 0.069, 0.56, 0.069, 0, 0.29, z);
+        part(fuel, 'dome', p.enamel, 0.067, 0.109, 0.067, 0, 0.568, z);
+        for (const y of [0.107, 0.471]) part(fuel, 'cyl', p.linen, 0.073, 0.037, 0.073, 0, y, z);
+        part(propulsion, 'box', p.iron, 0.068, 0.051, 0.123, 0, 0.263, sign * 0.162);
+        part(propulsion, 'cyl', p.tar, 0.063, 0.121, 0.063, 0, 0.24, z);
+        part(propulsion, 'box', p.clay, 0.025, 0.184, 0.105, 0, 0.277, sign * 0.266).rotation.x = sign * -0.32;
+      }
+      part(propulsion, 'drum', p.iron, 0.174, 0.092, 0.174, 0, 0.258, 0);
+      part(propulsion, 'cone', p.tar, 0.128, 0.2, 0.128, 0, 0.247, 0);
+      part(propulsion, 'cyl', p.copper, 0.128, 0.033, 0.128, 0, 0.15, 0);
+      part(life, 'drum', p.patina, 0.181, 0.188, 0.181, 0, 0.807, 0);
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5;
+        part(life, 'box', p.ice, 0.055, 0.055, 0.018, 0.181 * Math.sin(a), 0.815, 0.181 * Math.cos(a)).rotation.y = a;
+      }
+      // The nose retains its profile as additional seats extend the cabin.
+      part(nav, 'drum', p.slate, 0.17, 0.059, 0.17, 0, 0.022, 0);
+      part(nav, 'cone', p.clay, 0.173, 0.357, 0.173, 0, 0.225, 0);
+      part(nav, 'cone', p.enamel, 0.074, 0.152, 0.074, 0, 0.334, 0);
+      for (const group of [spine, ...Object.values(modules)]) bake(group, [], true);
+      const jet = (v.rflame = module(r));
+      jet.position.y = 0.149;
+      for (const [color, w, h] of [
+        [0xff802f, 0.128, 0.81],
+        [0xffe395, 0.137, 0.49],
+        [0xfff5de, 0.143, 0.252],
+      ]) {
+        const cone = part(jet, 'cone', glow(color), w, h, w, 0, -h / 2, 0);
+        cone.rotation.x = Math.PI;
+        cone.castShadow = cone.receiveShadow = false;
+      }
+      jet.visible = false;
     }
     if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
       // standing on an offshore platform: lift the model onto a deck
@@ -11386,15 +11439,11 @@
       if (v.rocket && !launching) {
         const p = S.readiness(st),
           hb = 0.12 + 0.72 * p + ((st.ship.seats - S.SHIP.baseSeats) / 40) * 0.4;
-        v.rocket.visible = p > 0.01;
+        v.rocket.visible = !v.wrecked && p > 0.01;
         v.body.scale.y = hb;
-        v.body.position.y = 0.3 + hb / 2;
-        v.nose.visible = p >= 0.66;
-        v.nose.position.y = 0.3 + hb + 0.16;
-        v.fins.forEach(f => {
-          f.visible = p >= 0.33;
-          f.position.y = 0.32;
-        });
+        v.body.position.y = 0.3;
+        for (const key of COMP_ORDER) v.modules[key].visible = st.ship.comp[key].done;
+        v.modules.nav.position.y = 0.3 + hb;
       }
       if (!(time - (v.czAt || -9) < 0.5)) {
         v.czAt = time + (b.id % 10) * 0.01;
@@ -11450,7 +11499,8 @@
       const v = launching.v;
       if (v) {
         v.rflame.visible = true;
-        v.rflame.scale.y = 0.6 + Math.random() * 0.3;
+        v.umbilical.rotation.y = -Math.min(1, launching.t * 2.5) * Math.PI * 0.5;
+        v.rflame.scale.y = 0.86 + 0.14 * Math.sin(launching.t * 51);
         v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6);
         v.rocket.position.x = (Math.random() - 0.5) * 0.02;
       }
