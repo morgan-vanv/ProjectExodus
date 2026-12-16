@@ -67,5 +67,5 @@ export default async function (p, expect) {
     `the tip says what building there adds and what it takes away (${tip.slice(0, 260)})`,
   );
   expect(/Output only/.test(tip) && /Not pollution/.test(tip), 'and says what it does not count');
-  await p.screenshot({ path: '/home/claude/work/out10/most.png' });
+  await p.screenshot({ path: 'most.png' });
 }
