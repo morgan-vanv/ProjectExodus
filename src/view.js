@@ -490,6 +490,7 @@
     dome: new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
     puff: new THREE.IcosahedronGeometry(1, 0),
   };
+  /*KIT*/
   function part(parent, geo, material, sx, sy, sz, x, y, z) {
     const m = new THREE.Mesh(GEO[geo], typeof material === 'number' ? mat(material) : material);
     m.scale.set(sx, sy, sz);
@@ -778,7 +779,7 @@
   }
   // The model palette already distinguishes steel from plaster, timber and earth.
   // Carry its finish through the weld in one byte per vertex, keeping a single draw.
-  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const STEEL = new Set([DIORAMA.iron, DIORAMA.zinc, DIORAMA.copper, 0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
   const BUILDING_PAINT = PAINT.clone();
   BUILDING_PAINT.onBeforeCompile = shader => {
     shader.vertexShader =
@@ -798,7 +799,7 @@
     const blocks = [];
     for (const part of parts) {
       const { x, y, z } = part.scale;
-      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.chamfer && part.geometry !== GEO.gable && part.geometry !== GEO.hip) || x * z < 0.045 || y < 0.035) continue;
       part.updateMatrix();
       blocks.push({ part, inverse: part.matrix.clone().invert() });
     }
@@ -811,7 +812,7 @@
         if (part === b.part) continue;
         q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
         const size = b.part.scale;
-        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const dy = b.part.geometry === GEO.gable || b.part.geometry === GEO.hip ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
         const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
         shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
       }
@@ -860,9 +861,10 @@
           if (col) {
             const cc = c.material.color;
             const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
-            col[o + k] = cc.r * (1 - shade);
-            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
-            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
+            const finish = steel ? stockFinish(c, f.pos[k], f.pos[k + 1], f.pos[k + 2]) : 1;
+            col[o + k] = cc.r * finish * (1 - shade);
+            col[o + k + 1] = cc.g * finish * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * finish * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
