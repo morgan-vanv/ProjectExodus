@@ -450,7 +450,6 @@
     seepRing = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false }));
   const SEEP_RING = new THREE.TorusGeometry(1, 0.035, 5, 28).rotateX(Math.PI / 2);
   const oilMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.15, metalness: 0.6, flatShading: true });
-  const pipMat = glow(0xe8a33d);
   const GEO = {
     hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6),
     box: new THREE.BoxGeometry(1, 1, 1),
@@ -2554,10 +2553,7 @@
     v.decor.position.y = top;
     if (t.b) {
       const bv = views.get(t.b.id);
-      if (bv) {
-        bv.g.position.y = top;
-        bv.pips.position.y = top;
-      }
+      if (bv) bv.g.position.y = top;
     }
     decorate(t);
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
@@ -4447,9 +4443,6 @@
     g.rotation.y = turn;
     g.scale.setScalar(0.01);
     world.add(g);
-    v.pips = new THREE.Group();
-    v.pips.position.copy(g.position);
-    world.add(v.pips);
     return v;
   }
   // ---- upgrades ----
@@ -4527,13 +4520,9 @@
   function setPips(v) {
     const n = v.b.level;
     v.level = n;
-    const scrap = grp => {
-      for (const c of grp.children) if (c.userData.baked) c.geometry.dispose();
-    };
-    scrap(v.pips);
-    while (v.pips.children.length) v.pips.remove(v.pips.children[0]);
+    v.pipStart = -1;
     if (v.extras) {
-      scrap(v.extras);
+      disposeBaked(v.extras);
       v.g.remove(v.extras);
     }
     v.extras = new THREE.Group();
@@ -4565,21 +4554,50 @@
       if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
-    for (let i = 0; i < n; i++) {
-      const a = 2.1 + (i - (n - 1) / 2) * 0.3;
-      const p = new THREE.Mesh(GEO.box, pipMat);
-      p.scale.set(0.11, 0.05, 0.11);
-      p.position.set(Math.cos(a) * 0.8, 0.04, Math.sin(a) * 0.8);
-      p.rotation.y = -a;
-      v.pips.add(p);
-    }
     bake(v.extras, [], true);
-    bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
       v.b.type === 'habitat' ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material) : null;
     v.home = null;
     shadowDirty = true;
+  }
+
+  // Level marks sit on the tile or water, independent of a building's growth and turn.
+  // Keep their slots packed in view order. An upgrade or removal shifts later sites.
+  let pipMesh;
+  const pipPose = new THREE.Object3D();
+  pipPose.scale.set(0.11, 0.05, 0.11);
+  function syncPips(wy) {
+    let count = 0,
+      first = Infinity,
+      end = 0;
+    for (const v of views.values()) {
+      if (v.dying) continue;
+      const { x, y, z } = v.g.position,
+        height = v.afloat ? wy : y;
+      if (v.pipStart !== count || v.pipY !== height) {
+        v.pipStart = count;
+        v.pipY = height;
+        first = Math.min(first, count);
+        for (let i = 0; i < v.level; i++) {
+          const a = 2.1 + (i - (v.level - 1) / 2) * 0.3;
+          pipPose.position.set(x + Math.cos(a) * 0.8, height + 0.04, z + Math.sin(a) * 0.8);
+          pipPose.rotation.y = -a;
+          pipPose.updateMatrix();
+          pipMesh.setMatrixAt(count + i, pipPose.matrix);
+        }
+        end = count + v.level;
+      }
+      count += v.level;
+    }
+    pipMesh.count = count;
+    pipMesh.visible = count > 0;
+    if (end > first) {
+      const attr = pipMesh.instanceMatrix;
+      attr.updateRange.offset = first * 16;
+      attr.updateRange.count = (end - first) * 16;
+      attr.needsUpdate = true;
+    }
   }
 
   function disposeBaked(root) {
@@ -4622,6 +4640,10 @@
       if (v.badge) v.badge.remove();
     });
     views = new Map();
+    pipMesh = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: 0xe8a33d }), st.list.length * S.MAXLVL);
+    pipMesh.name = 'site levels';
+    pipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    world.add(pipMesh);
     if (ground) ground.dispose();
     ground = Ground.create(THREE, st.list.length);
     world.add(ground.group);
@@ -11024,10 +11046,8 @@
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
-        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
-        if (old.pips.parent) world.remove(old.pips);
       }
       const v = model(b);
       v.kind = b.type;
@@ -11045,10 +11065,6 @@
         if (v.badge) {
           v.badge.remove();
           v.badge = null;
-        }
-        if (v.pips.parent) {
-          disposeBaked(v.pips);
-          world.remove(v.pips);
         }
         if (v.dying > 2.2) {
           disposeBaked(g);
@@ -11134,7 +11150,6 @@
         const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
         if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05;
-        v.pips.position.y = wy;
       }
       if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
       // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
@@ -11191,6 +11206,8 @@
         v.badge = null;
       }
     });
+
+    syncPips(wy);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
@@ -11317,20 +11334,17 @@
     },
     census() {
       const o = {};
-      const viewRoots = new Map();
-      for (const x of views.values()) {
-        viewRoots.set(x.g, 'site');
-        if (x.pips) viewRoots.set(x.pips, 'pips');
-      }
+      const viewRoots = new Set();
+      for (const x of views.values()) viewRoots.add(x.g);
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = x.userData.region ? 'region' : 'other';
+        let kind = x === pipMesh ? 'pips' : x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
             if (viewRoots.has(y)) {
-              kind = viewRoots.get(y) + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested');
+              kind = 'site' + (x.userData.baked ? ' welded' : x.parent === y ? ' loose' : ' nested');
               break;
             }
             if (st.list.some(t => t.v.decor === y)) {
