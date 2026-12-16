@@ -3611,27 +3611,7 @@
         part(g, 'box', 0xd98a5f, 0.11, 0.035, 0.05, 0.1 + (i % 2) * 0.03, 0.07 + Math.floor(i / 2) * 0.04, 0.38 - (i % 2) * 0.06); // ingots, the colour of ore
       addSmoke(v, g, 0.26, 1.02, -0.18);
     } else if (ty === 'factory') {
-      // an electronics works: a long clean hall with a strip of lit window, cooling units and a dish on its flat
-      // roof, a loading bay, and the day's boards stacked outside
-      part(g, 'box', 0x8f979b, 0.86, 0.04, 0.66, 0, 0.02, 0);
-      part(g, 'box', 0xe3e9ea, 0.72, 0.22, 0.46, -0.02, 0.15, -0.04);
-      part(g, 'box', 0x6f7a80, 0.74, 0.025, 0.48, -0.02, 0.272, -0.04);
-      part(g, 'box', glow(0x7fe0d8), 0.56, 0.05, 0.02, -0.06, 0.19, 0.192).castShadow = false;
-      part(g, 'box', 0x2f8ea6, 0.72, 0.02, 0.01, -0.02, 0.09, 0.192); // a blue line along the wall
-      for (const x of [-0.24, -0.06]) {
-        part(g, 'box', 0xaab0b3, 0.12, 0.07, 0.12, x, 0.32, -0.12); // cooling units
-        part(g, 'cyl', 0x3f4448, 0.045, 0.01, 0.045, x, 0.358, -0.12);
-      }
-      part(g, 'cyl', 0x55524c, 0.012, 0.14, 0.012, 0.2, 0.35, -0.14);
-      const dish = part(g, 'dome', 0xf1f4f5, 0.07, 0.035, 0.07, 0.2, 0.44, -0.14);
-      dish.rotation.x = Math.PI + 0.6;
-      part(g, 'cyl', 0x55524c, 0.01, 0.34, 0.01, 0.3, 0.45, 0.06);
-      part(g, 'puff', glow(0xff6b5a), 0.014, 0.014, 0.014, 0.3, 0.63, 0.06).castShadow = false;
-      part(g, 'box', 0x3f4448, 0.14, 0.14, 0.02, 0.24, 0.11, 0.192); // the bay door
-      for (let i = 0; i < 3; i++) {
-        part(g, 'box', 0x2f7d58, 0.1, 0.012, 0.07, 0.3, 0.05 + i * 0.016, 0.28); // boards, green with a line of gold
-        part(g, 'box', 0xd9a441, 0.08, 0.002, 0.012, 0.3, 0.058 + i * 0.016, 0.28).castShadow = false;
-      }
+      electronicsWorks(v);
     } else if (ty === 'storehouse') {
       // a storehouse: a broad timber barn with wide doors, a loading stage in front of it, and goods waiting on it
       cottage(g, -0.04, -0.06, 0.66, 0.46, 0.26, 0, 0x9a8468, 0x4b443f, false);
