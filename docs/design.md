@@ -68,7 +68,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
   - **What burns it:** a steam engine 6 a minute a level at full load, a smelter 9, an oil-fired plant 24, a propellant plant 18.
 - **Track** can be laid under a site, and a site can stand on track.
 - **Offshore platform** (120 steel, 40 stone): a deck on open water for an oil rig (only over oil), a wind turbine (the best wind there is) or a substation. The sea cannot drown what stands on it. An empty platform can be taken down for half its cost.
-- **Deep drill** (Deep drilling, Horizon): a quarter more ore than a mine from under any hill, stripped or not, for a crew of twelve and twenty power a level.
+- **Deep drill** (Deep industry, Departure): a quarter more ore than a mine from under any hill, stripped or not, for a crew of twelve and twenty power a level.
 
 ## Stores
 
@@ -86,7 +86,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - Rooms are counted, not handed out: the same home counts for every site in its reach.
 - **On foot:** one tile at the start, two with Commons, three with Guilds.
 - **By rail:** two distances, and they are different things. People board at a station they can walk to (the same walking reach as above). They get off at any stop on the same track and work within that stop's range: a station's range is its level in tiles (1, 2, 3), and a working warehouse serves the sites it already reaches. A line is up to ten tiles of track.
-- **High-speed rail** (Departure) removes the length limit and unlocks the terminus. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless
+- **Logistics** (Horizon) removes the length limit and unlocks the terminus. **Commuter drones** (Horizon) make every home count for every site: the workforce's answer to the wireless
 - Power sources, sites on the water and homes themselves do not commute.
 - **Halt → Station → Terminus.** The station is to a town what the storehouse is to production. Habitats in its range hold ×1.25, ×1.5, ×2 their own rooms (the multiplier is on a habitat's plain rooms only), count as beside each other, and share any pub in range. Range 1, 2, 3 tiles; power none, 1, 2; without power it works as a halt. The terminus needs High-speed rail. A storehouse also joins homes, at half strength, and gives them nothing else: it suits an outpost, the station a village and up.
 - The pull is toward homes beside work; the push is polluted ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
@@ -145,7 +145,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - **Climate science forecasts weather**: a storm or a cyclone is seen `fore` seconds off (a minute) and the ground it will reach is ringed on the map; without it there are fifteen seconds and no marks.
 - **The director camera** (`direct`, after the action cam in Valkenburg Castle): when something happens at a place the camera makes sure it can be seen. A place already on screen moves nothing and is only marked. It never takes the camera from a held tool, a drag or the fast speeds; any move by the player cancels it; and when a card is settled, or after a few seconds with no card, it goes back to exactly where the player had it.
 - **Cut**: King tide, A squall at sea, the Storm card, A fish run, A good year, Water in the mine, A restless herd, Exhaustion, Prospectors, Traders in a low boat. Wandering scholars and A wreck offshore are no longer rolled on their own.
-- **Held for later** (owner, 15 Dec): a pass over the mid and late research tree for elegance, merging projects and making sure every era offers real choices, not only Settlement to Steel. Free projects from events are to be watched against it; the fallback is a half-filled project in place of a whole one.
+- **Watch** (owner, 15 Dec): free projects from events against research pace. The fallback is a half-filled project in place of a whole one.
 - **Maps:** Lone island, Archipelago, Crescent, The Spine.
 
 **Pollution changes what a tile is.** Living ground has one way down, to bare ground (`barren`). Forest thins and dies above 50% pollution, as before. A meadow above 60% withers to bare over three minutes, a marsh over five (`WITHER`), and comes back at the same pace if it is cleaned in time; the tile panel says how long it has and an alert counts the tiles that are dying. Bare ground grows nothing: no farm, pasture, plantation or grove can be placed on it, one already there makes nothing, and a habitat on it has one room fewer a level. Industry can still stand on it, which is a reason to keep dirty sites on ground already lost. Clean bare ground can be watered or planted back; scarred bare ground (pollution past 80%) never can, so scarring is now something you can see. The end summary counts ground lost to pollution.
@@ -174,16 +174,22 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## Research
 
-57 projects in six eras: Settlement, Fuel and iron, Steel, Industrial, Departure, Horizon. Four loose lanes: Society, Ecology, Industry, Space.
+48 projects in six eras: Settlement, Fuel and iron, Steel, Industrial, Departure, Horizon. Five lanes (`LANES`). Three are the game's three answers to the rising sea: **Hold the sea** (Earthworks, Waterworks, Hydroelectrics, Sea pumps), **Cool the world** (the land line from Crop rotation to Climate science, then Waste treatment, Carbon capture, Cloud seeding) and **Leave** (Rocketry, Propulsion, Life support, Cryogenics, and the last project). Two serve all three: **People**, and **Power and industry**. The price curve, not a lock, is what makes a colony choose between them.
+
+- **One decision, one project.** Lines that were two steps to one thing are one project (16 Dec): Oil (drilling and the oil-fired plant), Hydroelectrics (the dam with its turbines; water power ×2), Waste treatment (the works, cleaning the ground, full refunds), Guilds (experience, the lab's teaching, three tiles of walking), Medicine (faster arrivals, hardy crews, clean homes), Forestry (plantation and biofuel still), Deep industry (electric smelter and deep drill). High-speed rail is gone: the terminus and long-distance travel belong to Logistics. A saved game that knew a merged project knows the one that carries it (`TECH_MOVED`).
+- **No project is only a gate.** Propulsion also gives every boat a quarter more and brings the trading ship twice as often. Life support also lets farms grow through an eclipse and a dry spell. Arcologies works through towers: everyone living in a lit tower warms the world half as much and eats a fifth less.
+- **The last tier retires a rule each**, and each needs two different lines: Wireless power grid (where power reaches), Commuter drones (living near work; Propulsion and Logistics), **Digital simulacrum** (what stands around a home; Logistics and Life support; 2,500 knowledge, dearer than anything but the last), Singularity containment (storage). A tower still needs its power under the simulacrum.
+- **Prices are worked out, not written.** Knowledge goes by era (`ERA_KNOW`). Goods go by era too (`ERA_GOODS` = 40, 60, 80, 120, 200, 300 in all): a project names only which goods it is paid in (`pay`: the materials of its own domain, every one of them unlocked by something it stands on), and the era's weight is split evenly between them in round numbers. A rare good (helium, propellant, uranium) counts five to one. No single good is ever asked for in a greater amount than an empty store holds (150), so Departure and Horizon projects always take two goods. Crop rotation, Charcoal and Masonry ask no goods, so a colony short of timber can always begin. Only the last two projects name their own price. A rule test holds all of this.
+- **A project given whole** (a ruin, scholars) is never from later than Steel (`FREE_ERA`).
 
 - **A project should give something you can build or feel**, and no more than about three things. One that only opens the way to others is merged into a neighbour (Climate science took in Rewilding; Seafaring is the fishing boat and the tidal mill).
-- **Eras are flavour, not layers.** An era sets a project's knowledge cost and nothing else. A project may stand on another of its own era, so the tree is lines that run on, not six layers: Carpentry, Forestry; Seafaring and Land care, Sea gardens; Commons, Schooling, Guilds; Commons, Medicine, Sanitation, Urbanism, Arcologies; Replanting, Land care; Steam power, Oil drilling, Biofuel and Oil power, Offshore platforms; Masonry, Earthworks, Waterworks, Dams, Hydroelectrics; Smelting, Construction, Electronics, Substations, then Rocketry and Deep survey; Wind power, Climate science, Carbon capture. No prerequisite is from a later era or from more than two back.
+- **Eras are flavour, not layers.** An era sets a project's knowledge cost and nothing else. A project may stand on another of its own era, so the tree is lines that run on, not six layers: Carpentry, Forestry; Seafaring and Land care, Sea gardens; Commons, Guilds; Commons, Medicine, Urbanism, Arcologies; Replanting, Land care; Steam power, Oil, Offshore platforms; Masonry, Earthworks, Waterworks, Hydroelectrics; Smelting, Construction, Electronics, Substations, then Rocketry and Deep survey; Wind power, Climate science, Carbon capture. No prerequisite is from a later era or from more than two back.
 - **Near what it needs.** Every project should have something it needs within one or two columns; three is poor and four is not acceptable. A second prerequisite may be further off when the first is close. When a project cannot be placed that way, change what it needs before accepting the distance.
 - **The ship is late.** Rocketry stands on Substations (the pad needs the power); propulsion, life support and cryogenics are Departure projects, so the ship is finished in the era named for it.
 
 - A prerequisite is always from one or two eras back. Asking for a project queues everything it stands on.
-- Knowledge costs 20, 50, 100, 180, 300, 450 by era.
-- Costs follow what a thing is made of: timber in the first era; timber and ore for the first engines and smelters; stone and steel for heavy works; steel and electronics for anything electrical.
+- Knowledge costs 20, 50, 125, 300, 700, 1,500 by era.
+- Goods follow what a thing is made of: timber and food for the land and for people; stone for works in the ground; steel for heavy industry; steel and electronics for anything electrical; helium and propellant only on the way to the ship.
 
 ## The ship
 

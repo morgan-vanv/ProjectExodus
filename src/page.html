@@ -313,7 +313,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #techCard{background:#14110e;max-width:min(1500px,calc(100vw / var(--ui,1) - 32px));width:100%;padding:14px 18px;display:flex;flex-direction:column;max-height:calc(100vh / var(--ui,1) - 24px)}
 #techHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#techHead h2{font-size:26px;margin:0}
 #techStatus{margin:2px 0 6px;font-size:16px;height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#techLegend{display:flex;flex-wrap:nowrap;gap:6px 12px;align-items:center;font-size:13.5px;margin-bottom:6px;height:24px;overflow:hidden;white-space:nowrap}
+#techLegend{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13.5px;margin-bottom:6px;min-height:24px;white-space:nowrap}
 .lg{padding:1px 8px;border:1px solid;font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .lg.known{border-color:#5d7a4c;background:rgba(92,128,72,.3);color:#cfe6b8}.lg.can{border-color:var(--amber);color:var(--amber-hi)}.lg.short{border-color:var(--amber);border-style:dashed;color:var(--ink-dim)}.lg.queued{border-color:#6fc3e0;color:#a9dcf5}.lg.locked{border-color:rgba(241,228,200,.25);border-style:dashed;color:var(--ink-faint)}
 #techScroll{overflow-x:auto;overflow-y:hidden;flex:none;border:1px solid rgba(241,228,200,.1);background:rgba(8,7,6,.55);cursor:grab;overscroll-behavior:contain}#techScroll.grab{cursor:grabbing;user-select:none}
