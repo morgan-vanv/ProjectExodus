@@ -5640,6 +5640,9 @@
       if (was !== undefined && started && Math.abs(st.res[r] - was) >= Math.max(JUMP.least, cap * JUMP.share)) jump(chip, st.res[r] - was);
       else if (ln !== undefined && nn > 0.05 && nn > ln * 1.25 + 0.04) react(chip, 'bump');
       else if (ln !== undefined && ln >= -0.02 && nn < -0.05) react(chip, 'dip'); // it was holding, and now it is falling
+      // a stock that is going down glows a soft red until it holds again (on below -3 a minute, off near level, so it does not flicker)
+      if (nn < -0.05) chip.classList.add('neg');
+      else if (nn > -0.01) chip.classList.remove('neg');
       lastStock[r] = st.res[r];
       lastNet[r] = nn;
       $('st_' + r).removeAttribute('title'); // the panel under it says more
