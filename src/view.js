@@ -2493,8 +2493,9 @@
       surface.renderOrder = 1;
       surface.position.y = SHORE.surface;
       t.v.fresh.mesh = surface;
-      // Water goes over the edge of the tile wherever the water beyond lies lower: a sheet as wide as the water is at the
-      // brink, in the tile's own water, a little paler, with the same picture running down it.
+      // Follow the full wet opening over the brink. Give each strand a
+      // slightly different throw, then fold the sheet back into the pool.
+      // Crest, curtain, broken foam and tail share one animated material.
       const fall = (e, drop) => {
         if (drop <= 0.1) return;
         let lo = 9,
@@ -2503,29 +2504,47 @@
           if (F(e.x * 0.98 - e.uz * k, e.z * 0.98 + e.ux * k) < 0) ((lo = Math.min(lo, k)), (hi = Math.max(hi, k)));
         if (hi <= lo) return;
         const fm = wm.clone(),
-          top = SHORE.surface - SHORE.swell - 0.006, // just under the surface, so that from above the water runs unbroken to the brink
-          at = HEX_IN - 0.02,
-          mid = (lo + hi) / 2;
+          sheet = { pos: [], uv: [], col: [] },
+          top = SHORE.surface,
+          pool = top - drop,
+          run = Math.min(0.135, Math.sqrt(drop) * 0.155),
+          strands = 10;
         fm.map = FLOW.out();
-        fm.vertexColors = false;
-        fm.emissive.setHex(FRESH.water).multiplyScalar(0.3); // a falling sheet catches the light whichever way it faces
+        fm.side = THREE.DoubleSide;
+        fm.emissive.setHex(FRESH.water).multiplyScalar(0.18);
         fm.userData.fall = true;
         freshMaterials.add(fm);
         t.v.fresh.m.push(fm);
-        const f = part(
-          d,
-          'box',
-          fm,
-          hi - lo,
-          drop + top - 0.05,
-          0.04,
-          e.ux * at - e.uz * mid,
-          top - (drop + top - 0.05) / 2,
-          e.uz * at + e.ux * mid,
-        );
-        f.rotation.y = Math.atan2(e.ux, e.uz);
-        f.castShadow = false;
-        f.renderOrder = 1;
+        // a point across the mouth, downstream of the edge, above the tile
+        const put = ([k, x, y, light]) => {
+          sheet.pos.push(e.x + e.ux * x - e.uz * k, y, e.z + e.uz * x + e.ux * k);
+          sheet.uv.push(4.5 * k, 1.6 * (y - x));
+          sheet.col.push(light * light, light, 0.48 + 0.52 * light);
+        };
+        let prev;
+        for (let i = 0; i <= strands; i++) {
+          const u = i / strands,
+            k = lo + (hi - lo) * u,
+            edge = Math.abs(2 * u - 1),
+            r = hash(t, 320 + i),
+            reach = run * (0.94 - 0.35 * edge * edge + 0.18 * r),
+            glint = hash(t, 350 + i),
+            row = [
+              [k, -0.055, top - 0.009, 0.83],
+              [k, -0.012 + 0.018 * r, top + 0.008, 1.24 + glint * 0.18],
+              [k, reach * 0.36, top - 0.024 - 0.035 * r, 0.82 + glint * 0.32],
+              [k * 0.94, reach, pool + 0.025 + 0.04 * glint, 0.69 + glint * 0.4],
+              [k, reach + 0.036, pool + 0.012 + 0.024 * r, 1.46],
+              [k * 0.98, reach + 0.055 + glint * 0.085, pool + 0.009, 1.17 + r * 0.25],
+              [k * 0.95, reach + 0.125 + glint * 0.06, pool - 0.014, 0.76],
+            ];
+          if (prev)
+            for (let j = 1; j < row.length; j++)
+              for (const v of [prev[j - 1], row[j - 1], prev[j], prev[j], row[j - 1], row[j]]) put(v);
+          prev = row;
+        }
+        const curtain = mesh(sheet, fm);
+        curtain.renderOrder = 2;
       };
       for (const n of S.nbrs(st, t)) if (n !== plan.to && waterLinked(t, n)) fall(edgeOf(t, n), topY(t) - topY(n));
       if (plan.to) fall(plan.out, topY(t) - (plan.to.terrain === 'sea' || plan.to.flooded ? st.sea * H - 0.07 : topY(plan.to)));

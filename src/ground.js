@@ -652,11 +652,11 @@ const Ground = (() => {
           // vertices recessed, so an internal wall cannot win a depth sample.
           if (radius > 0.84 && joined > 0.5 && position.y > 0.0 && uv.y > 0.02) {
             transformed.y = 0.5;
-            transformed.xz *= 1.0 / ${(0.965 * LID_R).toFixed(6)};
+            transformed.xz /= ${(0.965 * LID_R).toFixed(6)};
             // Fill the little triangular hole only when the third tile is
             // level too. Preserve the cut corners on cliffs and beaches.
             if (dot(step(vec3(0.78),reach),step(vec3(0.5),joins)) > 1.5)
-              transformed.xz = floor(position.xz / vec2(0.8660254,0.5) + 0.5) * vec2(0.8660254,0.5) * 1.0 / ${LID_R};
+              transformed.xz = floor(position.xz / vec2(0.8660254,0.5) + 0.5) * vec2(0.8660254,0.5) / ${LID_R};
           }`,
         );
       sh.fragmentShader = sh.fragmentShader
@@ -689,24 +689,29 @@ const Ground = (() => {
   }
 
   // The rim slopes away from the flat, buildable surface. Clip the six
-  // corners slightly, as on a cut wooden tile. Picks and shadows use these
-  // same triangles. Duplicate the outside ring for the painted edge UVs.
+  // corners slightly, as on a cut wooden tile. The six bits in flat mirror
+  // the shader's raised shoulders for the CPU ray test, in local edge order.
   const BEVEL = 0.058,
     DROP = 0.032;
-  function lidGeometry(THREE) {
+  function lidGeometry(THREE, flat = 0) {
     const g = new THREE.BufferGeometry(),
       pos = [0, 0.5, 0],
       uv = [0.5, 0.5],
       idx = [];
-    const ring = (r, y, lip) => {
+    const ring = (r, y, lip, joined = 0) => {
       const first = pos.length / 3;
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3;
         for (const side of [-1, 1]) {
           const b = a + (side * Math.PI) / 3,
-            x = (Math.sin(a) * 0.94 + Math.sin(b) * 0.06) * r,
-            z = (Math.cos(a) * 0.94 + Math.cos(b) * 0.06) * r;
-          pos.push(x, y, z);
+            next = joined & (1 << i),
+            prev = joined & (1 << ((i + 5) % 6)),
+            level = side === 1 ? next : prev,
+            radius = level ? 1 / LID_R : r,
+            cut = next && prev ? 0 : 0.06,
+            x = (Math.sin(a) * (1 - cut) + Math.sin(b) * cut) * radius,
+            z = (Math.cos(a) * (1 - cut) + Math.cos(b) * cut) * radius;
+          pos.push(x, level ? 0.5 : y, z);
           if (lip) uv.push(0.5, 0.015);
           else uv.push(0.5 + z * 0.49, 0.5 + x * 0.49);
         }
@@ -714,7 +719,7 @@ const Ground = (() => {
       return first;
     };
     const top = ring(0.965 - BEVEL, 0.5, false),
-      shoulder = ring(0.965, 0.5 - DROP / LID, false),
+      shoulder = ring(0.965, 0.5 - DROP / LID, false, flat),
       lip = ring(0.965, 0.5 - DROP / LID, true),
       bottom = ring(0.949, -0.54, true); // overlap the rock by 0.0024 even at a grazing angle
     for (let i = 0; i < 12; i++) {
@@ -755,8 +760,12 @@ const Ground = (() => {
       colours = new Uint32Array(n),
       heights = new Map(),
       indices = new Map(),
-      keys = new Int32Array(n);
-    const stride = 65536;
+      keys = new Int32Array(n),
+      turns = new Uint8Array(n),
+      masks = new Uint8Array(n);
+    const stride = 65536,
+      // Clockwise from the edge between the +z and upper-right corners.
+      steps = [stride + 1, 2, 1 - stride, -stride - 1, -2, stride - 1];
     function updateShelter() {
       for (let i = 0; i < n; i++) {
         const key = keys[i],
@@ -768,16 +777,26 @@ const Ground = (() => {
         // same average, without sampling a second atlas or touching the HUD.
         const join = delta => {
           if (heights.get(key + delta) !== h) return 0;
-          const a = colours[i], b = colours[indices.get(key + delta)];
+          const a = colours[i],
+            b = colours[indices.get(key + delta)];
           return (a & b) + (((a ^ b) & 0xfefefe) >>> 1);
         };
         joinA.setXYZ(i, join(2), join(stride + 1), join(stride - 1));
         joinB.setXYZ(i, join(-2), join(-stride - 1), join(-stride + 1));
+        if (dirty.matrix) {
+          masks[i] = 0;
+          for (let j = 0; j < 6; j++)
+            if (heights.get(key + steps[(turns[i] + j) % 6]) === h) masks[i] |= 1 << j;
+        }
       }
       rise.needsUpdate = fall.needsUpdate = joinA.needsUpdate = joinB.needsUpdate = true;
     }
     const bodies = new THREE.InstancedMesh(bodyGeo, material(THREE, strata(THREE), false), n),
       lids = new THREE.InstancedMesh(lidGeo, material(THREE, atlas(THREE), true), n);
+    // Reuse one ray-test mesh and at most 64 CPU shapes, never added to
+    // the scene. InstancedMesh.raycast alone cannot see vertex displacement.
+    const pickLids = [lidGeo],
+      picker = new THREE.Mesh(lidGeo, lids.material);
     for (const m of [bodies, lids]) {
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false; // the instances are spread over the whole island
@@ -863,6 +882,7 @@ const Ground = (() => {
         keys[i] = Math.round((x * 2) / Math.sqrt(3)) + stride * Math.round(z / 1.5);
         heights.set(keys[i], top);
         indices.set(keys[i], i);
+        turns[i] = turn;
         const h = Math.max(0.02, top - LID - bot);
         Q.setFromAxisAngle(UP, (turn % 6) * (Math.PI / 3));
         M.compose(P.set(x, bot + h / 2, z), Q, SC.set(BODY_R, h, BODY_R));
@@ -946,8 +966,24 @@ const Ground = (() => {
       },
       // which tile a ray strikes first, or -1
       pick(ray) {
-        const hits = ray.intersectObjects([lids, bodies], false);
-        return hits.length ? hits[0].instanceId : -1;
+        if (dirty.matrix) updateShelter();
+        const hits = ray.intersectObject(bodies, false);
+        let nearest = hits[0]?.distance ?? Infinity,
+          found = hits[0]?.instanceId ?? -1;
+        for (let i = 0; i < n; i++) {
+          const mask = masks[i];
+          picker.geometry = pickLids[mask] ??= lidGeometry(THREE, mask);
+          lids.getMatrixAt(i, M);
+          picker.matrixWorld.multiplyMatrices(lids.matrixWorld, M);
+          hits.length = 0;
+          picker.raycast(ray, hits);
+          for (const hit of hits)
+            if (hit.distance < nearest) {
+              nearest = hit.distance;
+              found = i;
+            }
+        }
+        return found;
       },
       dispose() {
         bodyGeo.dispose();

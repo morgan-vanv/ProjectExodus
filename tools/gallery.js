@@ -93,6 +93,7 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
+    if (name === 'meadow') states.push('yellowing', 'withered');
     if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
     options(
@@ -139,6 +140,7 @@ function studio() {
     if (!sea) land(t, MAPCOL[name] ? name : 'meadow');
     if (name === 'sea') t.depth = level;
     if (name === 'forest') t.stand = (level - 1) / 8;
+    if (name === 'meadow') t.wither = state === 'withered' ? 0.8 : state === 'yellowing' ? 0.45 : 0;
     if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
     if (name === 'spring') t.spring = true;
     if (name === 'helium' || name === 'tunnel') t.terrain = 'peak';
