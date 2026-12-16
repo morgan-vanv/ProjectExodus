@@ -1,0 +1,33 @@
+# Decisions
+
+What was settled or cut, and why, newest first. One line each. Before proposing something, look here: it may have been tried. The rules as they stand are in `design.md`; this is the record of how they got there.
+
+## December 2026
+
+- **16 Dec** Cooking branches are for trying things, with no review; `main` is what Morgan and Charles both agree on, reached by a pull request one opens and the other reviews. This repo is the demo, so process stays light everywhere else. Admin merges only to set the repo up (#64).
+- **16 Dec** Small pull requests from here on, each tied to an issue. PR #50 grew to cover two weeks of work and could not be reviewed.
+- **16 Dec** Open work lives in GitHub issues, not in chat or a backlog file, so Charles can see and answer it.
+- **16 Dec** Browser checks play a fixed island with no events of the game's own choosing. Checks that failed by luck taught us nothing.
+- **16 Dec** The page is written to only when something changed, and a counted check holds it. Choppiness came from the HUD, not the rules.
+- **16 Dec** Warehouses and hubs side by side are one store without track. Morgan is not worried by rows of storehouses standing in for rail.
+- **16 Dec** A booster short of power or fuel works one tier down instead of stopping (a tavern as a pub). Doing nothing read as a bug.
+- **16 Dec** Tray: seven tabs, opens on hover, folds when the mouse leaves. One pointer at a time; off screen it is an arrow at the edge that can be clicked.
+- **16 Dec** Upgrades: level 2 behind Masonry and paid in stone, level 3 behind Construction and paid in steel, each half the first cost. Research costs left alone: the tree had just been rebalanced.
+- **16 Dec** Build preview says "most", not "best", shows net change with what neighbours lose, and shows the pollution plume while placing. Homes keep two numbers for now.
+- **16 Dec** Research tree: one decision a project; costs derived from the era; five lanes. Commuter drones need Propulsion and Logistics; the Digital simulacrum is the last project and needs Logistics and Life support.
+- **16 Dec** Rendering pass merged from `morgan-cooking-slop` at `b4dbb71`, without its preview page, preview tool and workflow. Nothing more from that branch until its tile rework is done.
+- **15 Dec** Events are things on the map, on one clock, one at a time, and the camera makes sure each can be seen. They must tie to the map, look like something, offer a real choice or test a real mechanic.
+- **15 Dec** Storm surge raises the sea by 0.5, always. Cyclones wreck sites, which can be rebuilt; a wrecked reactor melts down. Dead calm only once the world has tipped.
+- **15 Dec** No dock, no trade. Three docks make a visit more likely than not.
+- **15 Dec** Free research from events stops at era 2 and never gives a horizon project. Renown is a quarter more and stacks without limit.
+- **15 Dec** Eclipse is a rare spectacle that tests food stores: farms stop, labs double.
+- **15 Dec** Cut: fish run, king tide, squall, good year, prospectors (became the meteor), water in the mine, the storm card, smugglers, strike, restless herd. They were cards with a number, not things on the map.
+- **14 Dec** Homes are Cottage, Block, Tower, judged by what is around them. Poor comfort halves the pace people arrive (not quarters). The carpentry bonus is gone.
+- **14 Dec** Research is one project at a time, paid into. Chains became "made next door".
+- **14 Dec** Top-left is three buttons; How to play is one window with search.
+- **13 Dec** Mines only on deposits. Pollution changes what a tile is. Each map is its own larder.
+
+## Standing
+
+- Bots and the fuzzer find breakage. They are not a guide to balance.
+- A word a new player would have to ask about does not go on a card.

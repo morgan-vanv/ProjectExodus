@@ -15,6 +15,16 @@ An incremental-inspired colony game on a hex island. You start with nothing, and
 - **Shapes, not only blobs.** Clusters reward packing; a site that uses what its neighbours make wants them gathered round it; diggings want to be spread out.
 - **Buildings sustain, the hand takes.** A building takes only what grows back. For a lot at once you take it yourself, once, for good.
 - **Clean alternatives exist for every dirty one**, and cost more or come later.
+- **Every mechanic leans on another.** An event tests the stores; an upgrade asks for a research; a home is judged by its neighbours. Something that stands alone is a candidate for cutting.
+
+## How we balance
+
+- **Round numbers.** 25%, 50%, a half, a quarter, double. A figure a player can hold in the head.
+- **Derived, not typed.** A cost comes from a table by era or level (research from the era, an upgrade as half the first cost). Change the table, not forty entries.
+- **One place for each fact.** A site is its entry in `DEFS`; a card reads from the rules.
+- **Bots are not a guide to balance.** They find what breaks. What is fun is found by playing.
+- **Colours pop, words are plain.** If a new player would have to ask what a word means, it does not go on a card.
+- **Fast and tidy underneath too.** The code is held to the same standard as the screen.
 
 ## The start
 
@@ -312,6 +322,8 @@ With a building selected, every tile it could stand on shows what the colony wou
 - A pull request into `main` runs the rules test and the browser checks. Pushing to `main` runs the rules test, then builds and deploys.
 
 ## Open questions
+
+Open and held work is in GitHub issues. What was decided, and why, is in `decisions.md`.
 
 - **Words.** Cards say upgrade (not raise a level), boost (not lift), remove (not take down), build (not raise), and experienced crew for the bonus a site earns by being kept working. A word a new player would have to ask about does not go on a card.
 - **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.
