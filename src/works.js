@@ -102,3 +102,80 @@ function electronicsWorks(v) {
   part(head, 'puff', p.signal, 0.023, 0.023, 0.023, 0, 0.226, 0.078);
   bake(head, [], true);
 }
+
+// The sheave and spokes share the production-driven spin used by the mills.
+function shaftWorks(v) {
+  const g = v.g,
+    p = DIORAMA;
+  part(g, 'chamfer', p.slate, 0.94, 0.09, 0.77, 0, 0.045, 0);
+  for (let i = 0; i < 5; i++) {
+    const x = -0.36 + 0.085 * i;
+    part(g, 'rock', i % 2 ? p.iron : 0x837668, 0.157, 0.19 + 0.08 * Math.sin(i * 0.8), 0.244, x, 0.196, -0.143);
+  }
+  part(g, 'box', 0x1b1718, 0.244, 0.204, 0.052, -0.188, 0.195, 0.105);
+  for (const x of [-0.32, -0.056]) {
+    part(g, 'box', p.cedar, 0.045, 0.267, 0.078, x, 0.221, 0.128);
+    part(g, 'box', p.tar, 0.055, 0.04, 0.084, x, 0.136, 0.128);
+    for (const z of [-0.09, 0.026]) beam(g, p.pine, x, 0.342, 0.13, x, 0.434, z, 0.034);
+  }
+  part(g, 'box', p.sandstone, 0.355, 0.046, 0.096, -0.188, 0.342, 0.138);
+  part(g, 'box', glow(p.ember), 0.048, 0.045, 0.031, -0.188, 0.296, 0.181).castShadow = false;
+  for (let i = 0; i < 5; i++) part(g, 'box', p.pine, 0.226, 0.018, 0.027, -0.188, 0.1, 0.158 + i * 0.053);
+  for (const x of [-0.252, -0.124]) part(g, 'box', p.zinc, 0.014, 0.014, 0.264, x, 0.115, 0.256);
+  for (const x of [-0.252, -0.124])
+    for (const z of [0.245, 0.336]) part(g, 'cyl', p.tar, 0.029, 0.025, 0.029, x, 0.149, z).rotation.z = Math.PI / 2;
+  part(g, 'chamfer', p.iron, 0.192, 0.081, 0.156, -0.188, 0.205, 0.29);
+  for (let i = 0; i < 4; i++)
+    part(g, 'rock', i % 2 ? p.copper : p.clay, 0.045, 0.037, 0.046, -0.225 + 0.076 * (i % 2), 0.247, 0.26 + 0.055 * Math.floor(i / 2));
+  for (const z of [-0.105, 0.17]) {
+    for (const side of [-1, 1]) {
+      beam(g, p.signal, 0.214 + side * 0.171, 0.09, z, 0.214 + side * 0.052, 0.777, 0.035 + (z - 0.035) * 0.4, 0.038);
+      beam(g, p.cedar, 0.214 + side * 0.165, 0.13, z, 0.214 - side * 0.107, 0.438, 0.035 + (z - 0.035) * 0.7, 0.019);
+    }
+    beam(g, p.iron, 0.086, 0.438, 0.035 + (z - 0.035) * 0.7, 0.342, 0.438, 0.035 + (z - 0.035) * 0.7, 0.028);
+  }
+  part(g, 'box', p.slate, 0.268, 0.057, 0.208, 0.214, 0.745, 0.035);
+  const sheave = (v.spin = new THREE.Group());
+  g.add(sheave);
+  sheave.position.set(0.214, 0.794, 0.16);
+  part(sheave, 'cyl', p.tar, 0.124, 0.042, 0.124, 0, 0, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 4; i++) part(sheave, 'box', p.signal, 0.219, 0.018, 0.014, 0, 0, 0.024).rotation.z = (i * Math.PI) / 4;
+  part(sheave, 'cyl', p.zinc, 0.034, 0.065, 0.034, 0, 0, 0.008).rotation.x = Math.PI / 2;
+  bake(sheave, [], true);
+  for (const x of [0.095, 0.333]) beam(g, p.tar, x, 0.79, 0.16, x, 0.102, 0.16, 0.011);
+  for (let i = 0; i < 6; i++)
+    part(g, 'rock', i % 2 ? p.iron : p.sandstone, 0.077, 0.085, 0.08, 0.04 + i * 0.062, 0.129, -0.273 + 0.021 * (i % 2));
+}
+
+function furnaceWorks(v) {
+  const g = v.g,
+    p = DIORAMA;
+  // a blast furnace of brick: a round stack that narrows upward, banded with iron, a glowing mouth, a ramp for
+  // charging it, a tall chimney, slag tipped beside it and the day's ingots stacked by the door
+  part(g, 'chamfer', 0x77736d, 0.82, 0.05, 0.7, 0, 0.025, 0);
+  part(g, 'drum', 0x8a5a44, 0.27, 0.3, 0.27, -0.12, 0.2, 0);
+  part(g, 'drum', 0x9c6a4c, 0.22, 0.26, 0.22, -0.12, 0.48, 0);
+  part(g, 'drum', 0x8a5a44, 0.16, 0.14, 0.16, -0.12, 0.68, 0);
+  for (const y of [0.34, 0.6]) part(g, 'cyl', 0x3f3a36, y < 0.5 ? 0.275 : 0.225, 0.025, y < 0.5 ? 0.275 : 0.225, -0.12, y, 0);
+  part(g, 'box', glow(0xff8a3a), 0.16, 0.1, 0.02, -0.12, 0.13, 0.265).castShadow = false; // the mouth
+  part(g, 'box', glow(0xffb44a), 0.2, 0.012, 0.16, -0.12, 0.056, 0.36).castShadow = false; // the run of hot metal
+  beam(g, 0x6b4a2e, -0.62, 0.05, -0.2, -0.2, 0.7, -0.08, 0.05); // the charging ramp
+  part(g, 'box', 0x7a4a38, 0.13, 0.95, 0.13, 0.26, 0.5, -0.18); // chimney
+  part(g, 'box', 0x5d3a2c, 0.16, 0.04, 0.16, 0.26, 0.99, -0.18);
+  for (let i = 0; i < 3; i++) part(g, 'rock', 0x4a433c, 0.1 - i * 0.02, 0.07, 0.09, 0.34 - i * 0.07, 0.07 + i * 0.03, 0.26); // slag
+  for (let i = 0; i < 5; i++)
+    part(g, 'box', 0xd98a5f, 0.11, 0.035, 0.05, 0.1 + (i % 2) * 0.03, 0.07 + Math.floor(i / 2) * 0.04, 0.38 - (i % 2) * 0.06); // ingots, the colour of ore
+  addSmoke(v, g, 0.26, 1.02, -0.18);
+
+  // A flue links the blast furnace and stack. The iron rails cradle the hot run.
+  beam(g, p.iron, -0.12, 0.69, 0, 0.26, 0.69, -0.18, 0.093);
+  for (const x of [-0.225, -0.015]) part(g, 'box', p.tar, 0.025, 0.069, 0.187, x, 0.065, 0.358);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI) / 4;
+    part(g, 'box', p.sandstone, 0.069, 0.046, 0.041, -0.12 + 0.115 * Math.cos(a), 0.123 + 0.111 * Math.sin(a), 0.263).rotation.z =
+      a + Math.PI / 2;
+  }
+  for (const y of [0.32, 0.62, 0.88]) part(g, 'box', p.tar, 0.142, 0.023, 0.142, 0.26, y, -0.18);
+  for (const y of [0.443, 0.501, 0.559]) part(g, 'box', p.copper, 0.042, 0.018, 0.22, 0.101, y, 0.015);
+  part(g, 'box', p.tar, 0.112, 0.016, 0.112, 0.26, 1.01, -0.18);
+}

@@ -3643,43 +3643,9 @@
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
       part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
-      // a mine: a timbered way into the ground, a headframe over the shaft with its wheel, a cart on rails coming
-      // out, the spoil tipped behind and a lamp at the door
-      part(g, 'box', 0x77736d, 0.76, 0.1, 0.72, 0, 0.05, 0);
-      part(g, 'rock', 0x6f675c, 0.24, 0.17, 0.2, -0.2, 0.19, -0.02); // the rock it goes into
-      part(g, 'box', 0x15120f, 0.16, 0.18, 0.04, -0.2, 0.19, 0.12); // the dark of the way in
-      for (const x of [-0.3, -0.1]) part(g, 'box', 0x8a6238, 0.035, 0.22, 0.05, x, 0.21, 0.13);
-      part(g, 'box', 0x8a6238, 0.26, 0.035, 0.05, -0.2, 0.32, 0.13);
-      part(g, 'box', glow(0xffe07a), 0.03, 0.04, 0.03, -0.06, 0.3, 0.15).castShadow = false;
-      for (const z of [0.2, 0.36]) {
-        beam(g, 0xd0a23a, 0.14, 0.1, z, 0.22, 0.74, 0.28, 0.035); // the headframe: four legs to a point
-        beam(g, 0xd0a23a, 0.34, 0.1, z, 0.26, 0.74, 0.28, 0.035);
-      }
-      beam(g, 0xd0a23a, 0.16, 0.4, 0.28, 0.32, 0.4, 0.28, 0.02);
-      part(g, 'cyl', 0x3f3a36, 0.08, 0.02, 0.08, 0.24, 0.76, 0.28).rotation.x = Math.PI / 2; // the wheel
-      beam(g, 0x2f2b28, 0.24, 0.72, 0.28, 0.24, 0.12, 0.28, 0.008);
-      for (const z of [0.2, 0.26]) beam(g, 0x2f2b28, -0.3, 0.105, z + 0.02, 0.1, 0.105, z + 0.02, 0.012); // rails
-      part(g, 'box', 0x5d6a72, 0.13, 0.08, 0.1, -0.02, 0.17, 0.25); // the cart, loaded
-      part(g, 'rock', 0xd98a5f, 0.05, 0.035, 0.04, -0.02, 0.215, 0.25);
-      part(g, 'cone', 0x7a6a58, 0.17, 0.17, 0.17, 0.3, 0.18, -0.24);
-      part(g, 'cone', 0x857563, 0.11, 0.11, 0.11, 0.12, 0.15, -0.3);
+      shaftWorks(v);
     } else if (ty === 'smelter') {
-      // a blast furnace of brick: a round stack that narrows upward, banded with iron, a glowing mouth, a ramp for
-      // charging it, a tall chimney, slag tipped beside it and the day's ingots stacked by the door
-      part(g, 'box', 0x77736d, 0.82, 0.05, 0.7, 0, 0.025, 0);
-      part(g, 'cyl', 0x8a5a44, 0.27, 0.3, 0.27, -0.12, 0.2, 0);
-      part(g, 'cyl', 0x9c6a4c, 0.22, 0.26, 0.22, -0.12, 0.48, 0);
-      part(g, 'cyl', 0x8a5a44, 0.16, 0.14, 0.16, -0.12, 0.68, 0);
-      for (const y of [0.34, 0.6]) part(g, 'cyl', 0x3f3a36, y < 0.5 ? 0.275 : 0.225, 0.025, y < 0.5 ? 0.275 : 0.225, -0.12, y, 0);
-      part(g, 'box', glow(0xff8a3a), 0.16, 0.1, 0.02, -0.12, 0.13, 0.265).castShadow = false; // the mouth
-      part(g, 'box', glow(0xffb44a), 0.2, 0.012, 0.16, -0.12, 0.056, 0.36).castShadow = false; // the run of hot metal
-      beam(g, 0x6b4a2e, -0.62, 0.05, -0.2, -0.2, 0.7, -0.08, 0.05); // the charging ramp
-      part(g, 'box', 0x7a4a38, 0.13, 0.95, 0.13, 0.26, 0.5, -0.18); // chimney
-      part(g, 'box', 0x5d3a2c, 0.16, 0.04, 0.16, 0.26, 0.99, -0.18);
-      for (let i = 0; i < 3; i++) part(g, 'rock', 0x4a433c, 0.1 - i * 0.02, 0.07, 0.09, 0.34 - i * 0.07, 0.07 + i * 0.03, 0.26); // slag
-      for (let i = 0; i < 5; i++)
-        part(g, 'box', 0xd98a5f, 0.11, 0.035, 0.05, 0.1 + (i % 2) * 0.03, 0.07 + Math.floor(i / 2) * 0.04, 0.38 - (i % 2) * 0.06); // ingots, the colour of ore
-      addSmoke(v, g, 0.26, 1.02, -0.18);
+      furnaceWorks(v);
     } else if (ty === 'factory') {
       electronicsWorks(v);
     } else if (ty === 'storehouse') {
