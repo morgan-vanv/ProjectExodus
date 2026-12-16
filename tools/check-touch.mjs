@@ -58,6 +58,9 @@ export default async function (p, expect) {
   await touch('touchEnd', []);
   const d = await cam();
   expect(d.th !== c.th && Math.hypot(d.x - c.x, d.z - c.z) < 0.01, 'one finger turns the island and does not move it');
+  // Chromium can swallow the first tap as a fling stop immediately after a fast swipe.
+  // Separate the gestures so the tap reaches the button as a click.
+  await p.waitForTimeout(420);
   await p.tap('.tool[data-t="habitat"]');
   await p.waitForTimeout(300);
   expect(
