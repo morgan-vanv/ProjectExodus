@@ -7,6 +7,7 @@
 | **Play** | https://morgan-vanv.github.io/ProjectExodus/ |
 | **One file, for passing around** | https://morgan-vanv.github.io/ProjectExodus/Tidefall.html |
 | **Morgan's test build** | https://morgan-vanv.github.io/ProjectExodus/morgan/ |
+| **Rendering preview** | [Play morgan-cooking-slop](https://raw.githack.com/morgan-vanv/ProjectExodus/morgan-cooking-slop/preview.html) · [Screenshots, benchmarks and roadmap](docs/rendering/README.md) |
 | **Charles's test build** | https://morgan-vanv.github.io/ProjectExodus/charles/ |
 | **The design as it stands** | [docs/design.md](docs/design.md) |
 
