@@ -410,6 +410,9 @@
   }
   // Each freshwater map has its own UV transform for pond, stream or waterfall.
   const waterTex = {};
+  // Surface and waterfall materials belong to one tile. Their textures and
+  // the marsh material live across maps and must survive a tile rebuild.
+  const freshMaterials = new Set();
   const SEA_SPAN = 26.2 / 3.5; // how far across the island one copy of the sea's picture reaches
   const waterOf = key => {
     if (!waterTex[key]) {
@@ -1890,6 +1893,11 @@
     t.v.shoal = null;
     t.v.herd = null;
     t.v.flow = null;
+    if (t.v.fresh)
+      for (const m of t.v.fresh.m) {
+        m.dispose();
+        freshMaterials.delete(m);
+      }
     t.v.fresh = null;
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
@@ -1999,6 +2007,7 @@
         flatShading: true,
         depthWrite: false,
       });
+      freshMaterials.add(wm);
       t.v.fresh = { m: [wm], lake, mesh: null };
       const loose = (geo, m, sx, sy, sz, x, y, z, yaw) => {
         const k = part(d, geo, m, sx, sy, sz, x, y, z);
@@ -2088,6 +2097,7 @@
         fm.vertexColors = false;
         fm.emissive.setHex(FRESH.water).multiplyScalar(0.3); // a falling sheet catches the light whichever way it faces
         fm.userData.fall = true;
+        freshMaterials.add(fm);
         t.v.fresh.m.push(fm);
         const f = part(
           d,
@@ -4422,6 +4432,8 @@
 
   function buildWorld() {
     if (world) scene.remove(world);
+    for (const m of freshMaterials) m.dispose();
+    freshMaterials.clear();
     world = new THREE.Group();
     scene.add(world);
     views.forEach(v => {
