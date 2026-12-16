@@ -306,68 +306,109 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // The sea's surface, drawn like a painted game tile: the water's own colour, darker pools, and a pale web of light over them.
-  // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
-  // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
+  // One mipmapped painting shared by the water maps. Interference between two
+  // moving scales makes crests break up without repainting and uploading four
+  // canvases every eighth of a second.
   let swellTex = null,
     seaMats = [];
-  const SEA_TONE = { base: 220, trough: 203, crest: 252 }; // gentle: a tenth lighter for the web, a tenth darker for the pools
-  // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
-  // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
-  const SEA_N = 128,
-    SEA_WAVES = {
-      // [turns across, turns down, where it starts, weight, how fast it moves]
-      // low, slow patches: the darker pools inside the web
-      trough: [
-        [2, 3, 0.4, 1, 0.3],
-        [-3, 2, 2.2, 0.8, -0.22],
-        [1, -4, 4.1, 0.7, 0.4],
-        [4, 1, 5.3, 0.5, -0.28],
-      ],
-      // The web: waves running every which way, none longer than another. Where their sum crosses zero is a closed, wandering
-      // line, and those lines join up into a net, the way light does on the floor of shallow water.
-      crest: [
-        [3, 5, 1.1, 1, 0.5],
-        [-5, 3, 3.3, 0.9, -0.38],
-        [6, -2, 0.2, 0.8, 0.62],
-        [2, -6, 2.6, 0.7, -0.45],
-        [-4, -4, 4.9, 0.6, 0.3],
-      ],
-    };
-  let seaCtx = null,
-    seaImg = null,
-    seaAt = -9;
-  function paintSea(t) {
-    const N = SEA_N,
-      d = seaImg.data,
-      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        // the web is where its waves cross zero; a pool is a low patch of the slower ones
-        const web = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.26,
-          k = web ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -0.9 ? SEA_TONE.trough : SEA_TONE.base,
-          i = (y * N + x) * 4;
-        d[i] = d[i + 1] = d[i + 2] = k;
-        d[i + 3] = 255;
-      }
-    seaCtx.putImageData(seaImg, 0, 0);
-    swellTex.needsUpdate = true;
-    for (const k in waterTex) waterTex[k].needsUpdate = true; // the ponds and rivers show the same picture
-  }
+  const SEA_TONE = { base: 220, trough: 196, crest: 255 };
   function swell() {
-    if (swellTex) return swellTex;
-    const c = document.createElement('canvas');
-    c.width = c.height = SEA_N;
-    seaCtx = c.getContext('2d');
-    seaImg = seaCtx.createImageData(SEA_N, SEA_N);
-    swellTex = new THREE.CanvasTexture(c);
-    swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
-    paintSea(0);
+    if (!swellTex)
+      swellTex = ripple(
+        256,
+        [
+          [3, 5, 1.1, 1],
+          [-5, 3, 3.3, 0.9],
+          [6, -2, 0.2, 0.8],
+          [2, -6, 2.6, 0.7],
+          [-4, -4, 4.9, 0.6],
+          [1, 12, 1.2, 0.28],
+        ],
+        v => (Math.abs(v) < 0.24 ? SEA_TONE.crest : v < -1.25 ? SEA_TONE.trough : SEA_TONE.base),
+      );
     return swellTex;
   }
-  // Fresh water wears the sea's own moving web of light, so sea, pond and river are plainly the same stuff. Each is its
-  // own texture over the one picture the sea repaints, because each is drawn at its own scale: a pond at the sea's, and a
-  // river drawn out along its length and run the way the water goes (one copy toward the middle of a tile, one away).
+
+  // A narrow distance field along the coast. Draw all edges in one path per
+  // contour, so the foam wraps around corners without bright double blends.
+  const coastCanvas = document.createElement('canvas');
+  coastCanvas.width = coastCanvas.height = 512;
+  const coast = new THREE.CanvasTexture(coastCanvas),
+    coastSpan = 2 * (Math.sqrt(3) * NN + 2),
+    surfClock = { value: 0 },
+    surfDetail = { value: true };
+  coast.flipY = false;
+  let coastDirty = true;
+  function paintCoast() {
+    const g = coastCanvas.getContext('2d'),
+      n = coastCanvas.width;
+    g.setTransform(n / coastSpan, 0, 0, n / coastSpan, n / 2, n / 2);
+    g.fillStyle = 'black';
+    g.fillRect(-coastSpan / 2, -coastSpan / 2, coastSpan, coastSpan);
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const t of st.list) {
+      if (t.v.atSea) continue;
+      for (const other of S.nbrs(st, t)) {
+        if (!other || !other.v.atSea) continue;
+        const { x, z, ux, uz } = edgeOf(t, other);
+        g.moveTo(t.x + x - uz / 2, t.z + z + ux / 2);
+        g.lineTo(t.x + x + uz / 2, t.z + z - ux / 2);
+      }
+    }
+    for (let i = 1; i <= 12; i++) {
+      g.lineWidth = (13 - i) * 0.12;
+      g.strokeStyle = 'rgb(' + i * 21 + ',0,0)';
+      g.stroke();
+    }
+    coast.needsUpdate = true;
+    coastDirty = false;
+  }
+  function paintSea(t) {
+    surfClock.value = t;
+    surfDetail.value = gfxAt > 0;
+    if (coastDirty) paintCoast();
+  }
+  // Extend Phong only on the upward ocean face. Keep the existing lighting,
+  // fog, warming and transparent overlay order, including pollution above surf.
+  function oceanSurface(shader) {
+    shader.uniforms.uCoast = { value: coast };
+    shader.uniforms.uTime = surfClock;
+    shader.uniforms.uDetail = surfDetail;
+    shader.vertexShader =
+      'varying vec2 vSea;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSea = (modelMatrix * vec4(position, 1.0)).xz;');
+    shader.fragmentShader =
+      `
+      varying vec2 vSea;
+      uniform sampler2D uCoast;
+      uniform float uTime;
+      uniform bool uDetail;
+    ` +
+      shader.fragmentShader.replace(
+        '#include <envmap_fragment>',
+        `
+      #include <envmap_fragment>
+      float shore = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).r;
+      float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+      float glitter = smoothstep(0.89, 0.995, lace);
+      float wash = shore;
+      if (uDetail) {
+        float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
+        wash += shore * (0.085 * wave + 0.5 * (lace - 0.86));
+        glitter *= smoothstep(0.15, 0.9, wave);
+        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        outgoingLight += vec3(0.035, 0.065, 0.075) * rim * rim;
+      }
+      float foam = smoothstep(0.81, 0.97, wash)
+        + 0.38 * (1.0 - smoothstep(0.015, 0.075, abs(wash - 0.63)));
+      outgoingLight += vec3(0.13, 0.23, 0.19) * shore + vec3(0.18, 0.17, 0.12) * glitter;
+      outgoingLight = mix(outgoingLight, vec3(0.85, 0.98, 0.94), foam * 0.78);
+      diffuseColor.a += foam * 0.22;
+    `,
+      );
+  }
+  // Each freshwater map has its own UV transform for pond, stream or waterfall.
   const waterTex = {};
   const SEA_SPAN = 26.2 / 3.5; // how far across the island one copy of the sea's picture reaches
   const waterOf = key => {
@@ -4429,6 +4470,7 @@
     for (const t of st.list) {
       decorate(t);
     }
+    for (const material of seaMats) material.dispose();
     water = new THREE.Mesh(
       GEO.hex,
       // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
@@ -4446,6 +4488,7 @@
           }),
       )),
     );
+    seaMats[1].onBeforeCompile = oceanSurface;
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
@@ -10560,11 +10603,6 @@
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
       swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
-      if (gfxAt > 0 && time - seaAt > 0.12) {
-        // about eight frames a second: enough to read as moving water, and cheap. On low graphics the picture is still.
-        seaAt = time;
-        paintSea(time);
-      }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
@@ -10688,6 +10726,10 @@
         const wet = t.flooded || t.terrain === 'sea',
           lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
+        if (v.atSea !== wet) {
+          v.atSea = wet;
+          coastDirty = true;
+        }
         f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
@@ -11003,6 +11045,7 @@
     }
     {
       const p0 = performance.now();
+      paintSea(time);
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
