@@ -7187,8 +7187,8 @@
       });
     }
     // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
-    // in what its people add to the sites they can reach, each as a share of the best on offer; a storehouse by all it
-    // adds to the sites it joins. (The home's two numbers are a candidate for one: see docs/design.md.)
+    // in what its people add to the sites they can reach, each as a share of the best on offer, though its tile shows
+    // only its rooms; a storehouse by all it adds to the sites it joins.
     const fresh = out.filter(d => !d.same && !d.unplugged),
       top = k => Math.max(0.0001, ...fresh.map(k));
     const topRooms = top(d => d.g.own.n),
@@ -7241,8 +7241,10 @@
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
-        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen
-        if (d.lifts > 0.04) marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen.
+        // A home shows one number, its rooms: what its people add is in the ranking and on the hover card, not on the tile.
+        if (d.lifts > 0.04 && S.siteFor(tool, t) !== 'habitat')
+          marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
         if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
       const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
@@ -10341,6 +10343,9 @@
     const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
       takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
     line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    // the figure a home is ranked on besides its rooms, which its tile does not show
+    if (type === 'habitat' && g.goods > 0.04)
+      out.push(`<div class="cx good"><b>Its people</b> add ${amount(g.goods).slice(1)} goods a minute to the sites they can walk to</div>`);
     line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
     if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
       out.push(

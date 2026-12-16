@@ -108,7 +108,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
   - **On the tile, without hovering:** the net change a minute in the site's own good; marks for a storehouse in reach, its cluster and its crew; `▲` what it adds to other sites and `▼` what it takes. A tile that would cost the colony output is red and starts with a minus. The three that make the most say **most** (`BEST_PLACES`).
   - **On hover:** Makes, Adds (each site, by how much, and how it reaches it), Takes (with "Building here fells this forest"), In all; then where it would foul, which is shown but never ranked on.
   - **What it does not count, and says so on every tip:** pollution, soil and forest wearing thin, whether the crew and power are there now, and anything the colony will want later. That is why the word is "most", not "best".
-  - **Homes show two numbers**: rooms, and what their people add to the sites they can walk to (all goods added together). They are ranked on both, each as a share of the best on offer. *Candidate for simplifying (owner, 16 Dec): one number for a home.*
+  - **Homes show one number, their rooms** (16 Dec). They are still ranked on rooms and on what their people add to the sites they can walk to (all goods added together), each as a share of the best on offer, so "most" favours homes near work. The hover card says that second figure ("Its people add …"), after Staffs.
   - **Storehouses** show the number of sites they join and are ranked on all they add to them; power sources show power.
 
 ## Power
