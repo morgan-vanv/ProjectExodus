@@ -12591,28 +12591,106 @@ function stockFinish(piece, x, y, z) {
     world.add(mesh);
     stars.push({ t, mesh, k: 0 });
   }
-  // The trading ship: a hull and two sails that follow their course over the water. With a dock to call at it puts in
+  // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
   const SHIP_SPEED = 1.5; // tiles a second
   let ship = null; // { g, course:[tiles], at: index it stops at or -1, pos, state: 'in'|'lying'|'out' }
+  // One flared hull, with the stem along +Z. The fishing fleet turns it
+  // a quarter turn so its existing heel and the direction of the boom agree.
+  const hullLine = [
+    [-0.34, -0.5],
+    [0.34, -0.5],
+    [0.48, -0.32],
+    [0.5, 0.12],
+    [0.37, 0.33],
+    [0, 0.56],
+    [-0.37, 0.33],
+    [-0.5, 0.12],
+    [-0.48, -0.32],
+  ];
+  GEO.keel = turnedStock(hullLine, [
+    [-0.5, 0.61],
+    [0.11, 0.97],
+    [0.5, 1],
+  ]);
+  GEO.gunwale = turnedStock(hullLine, [
+    [-0.5, 1],
+    [0.5, 1],
+  ]);
+  function hull(g, x, y, z, w, h, l, turn, paint) {
+    const put = seat(g, x, z, turn);
+    put('keel', paint, w, h, l, 0, y, 0);
+    put('gunwale', DIORAMA.chalk, w * 1.01, h * 0.13, l * 1.01, 0, y + h * 0.38, 0);
+    put('gunwale', DIORAMA.pine, w * 1.04, h * 0.12, l * 1.02, 0, y + h * 0.54, 0);
+    put('gunwale', 0xce995b, w * 0.85, h * 0.08, l * 0.9, 0, y + h * 0.62, 0);
+  }
+  // A billowed square sail in four sewn panels. Both faces read as canvas
+  // from the back as well, without a separate double-sided draw.
+  GEO.canvasPanel = (() => {
+    const points = [];
+    const point = (x, y) => [x * (1 - 0.18 * y), y, 0.18 * (1 - 4 * x * x) + 0.14 * (1 - 4 * y * y)];
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) {
+        const x = i / 4 - 0.5,
+          y = j / 2 - 0.5;
+        const a = point(x, y),
+          b = point(x + 0.25, y),
+          c = point(x + 0.25, y + 0.5),
+          d = point(x, y + 0.5);
+        points.push(a, b, c, a, c, d, c, b, a, d, c, a);
+      }
+    return stockFaces(points);
+  })();
+  // A triangular jib bellying out between the mast and the end of the boom.
+  GEO.jib = (() => {
+    const luff = [0, 0, 0], peak = [0, 1, 0], clew = [1, 0.036, 0.46],
+      belly = [0.31, 0.34, 0.47], foot = [0.5, 0.018, 0.36], edge = [0.5, 0.518, 0.33];
+    const rim = [luff, foot, clew, edge, peak], faces = [];
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length];
+      faces.push(a, b, belly, b, a, belly);
+    });
+    return stockFaces(faces);
+  })();
   function shipModel() {
-    const g = new THREE.Group();
-    part(g, 'box', 0x6b4a2e, 0.26, 0.12, 0.74, 0, 0.06, 0);
-    part(g, 'box', 0x7a5a3a, 0.2, 0.08, 0.2, 0, 0.14, -0.26);
-    part(g, 'roof', 0x6b4a2e, 0.13, 0.2, 0.13, 0, 0.06, 0.44).rotation.x = Math.PI / 2;
-    for (const [z, h] of [
-      [0.12, 0.62],
-      [-0.14, 0.5],
-    ]) {
-      part(g, 'cyl', 0x4a3a2a, 0.014, h, 0.014, 0, 0.12 + h / 2, z);
-      part(g, 'box', 0xf2e6cc, 0.36, h * 0.6, 0.02, 0, 0.2 + h * 0.5, z + 0.03);
+    const g = new THREE.Group(),
+      P = DIORAMA;
+    hull(g, 0, 0.038, 0, 0.36, 0.16, 0.98, 0, P.clay);
+    part(g, 'chamfer', P.patina, 0.22, 0.115, 0.19, 0, 0.199, -0.315);
+    part(g, 'chamfer', P.slate, 0.255, 0.025, 0.21, 0, 0.266, -0.315);
+    for (const x of [-0.075, 0, 0.075]) part(g, 'box', P.ember, 0.045, 0.042, 0.01, x, 0.21, -0.411);
+    for (const sign of [-1, 1]) {
+      for (let k = 0; k < 3; k++)
+        part(g, 'chamfer', k === 1 ? P.signal : P.cedar, 0.095, 0.082, 0.11, sign * 0.085, 0.182, k * 0.128 - 0.103);
+      beam(g, P.tar, sign * 0.145, 0.14, -0.12, 0, 0.72, 0.11, 0.009);
     }
-    part(g, 'box', 0xb5533a, 0.1, 0.05, 0.01, 0.05, 0.78, 0.12);
+    beam(g, P.pine, 0, 0.13, 0.29, 0, 0.23, 0.65, 0.026);
+    beam(g, P.linen, 0, 0.23, 0.65, 0, 0.78, 0.11, 0.009);
+    for (const [z, h, w] of [
+      [0.11, 0.77, 0.45],
+      [-0.19, 0.64, 0.35],
+    ]) {
+      part(g, 'cyl', P.pine, 0.014, h, 0.014, 0, 0.14 + h / 2, z);
+      for (const [k, wide] of [
+        [0.42, w],
+        [0.79, w * 0.74],
+      ]) {
+        const y = 0.14 + h * k,
+          tall = h * (k < 0.5 ? 0.385 : 0.27);
+        part(g, 'box', P.pine, wide * 1.06, 0.018, 0.022, 0, y + tall / 2, z + 0.02);
+        part(g, 'canvasPanel', z < 0 && k > 0.5 ? P.clay : P.chalk, wide, tall, 0.3, 0, y, z + 0.024);
+      }
+      part(g, 'box', P.signal, 0.014, 0.052, 0.145, 0, h + 0.116, z - 0.07);
+    }
+    bake(g, []);
     g.scale.setScalar(1.25);
     return g;
   }
   function shipSail(course, at) {
-    if (ship) world.remove(ship.g);
+    if (ship) {
+      disposeBaked(ship.g);
+      world.remove(ship.g);
+    }
     const tiles = course.map(i => st.list[i]);
     ship = { g: shipModel(), course: tiles, at: at >= 0 ? course.indexOf(at) : -1, pos: -2, state: 'in' };
     world.add(ship.g);
@@ -12642,6 +12720,7 @@ function stockFinish(piece, x, y, z) {
     if (ship.state === 'lying' && !d) ship.state = 'out';
     if (ship.state !== 'lying') ship.pos += dt * SHIP_SPEED;
     if (ship.pos > n + 1) {
+      disposeBaked(ship.g);
       world.remove(ship.g);
       ship = null;
       return;
@@ -13359,8 +13438,8 @@ function furnaceWorks(v) {
       turn = Math.atan2(-dz, dx);
       // a boathouse, a pier of planks on piles running out over the water, and the gear of the trade about it
       cottage(g, -0.3, -0.05, 0.3, 0.34, 0.2, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
-      for (let i = 0; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
-      for (const x of [0.45, 0.85, 1.25]) for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, x, -0.2, z); // piles
+      for (let i = -2; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
+      for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, 0.45, -0.2, z); // piles
       for (const x of [0.7, 1.3]) part(g, 'cyl', 0x5d4129, 0.03, 0.14, 0.03, x, 0.13, -0.11); // mooring posts
       part(g, 'cyl', 0x4a433c, 0.012, 0.3, 0.012, 1.38, 0.2, 0.1); // a lamp at the end of the pier
       part(g, 'box', glow(0xffe9a8), 0.04, 0.05, 0.04, 1.38, 0.36, 0.1).castShadow = false;
@@ -13372,9 +13451,29 @@ function furnaceWorks(v) {
       beam(g, 0x6b4a2e, 0.2, 0.02, -0.42, 0.2, 0.26, -0.42, 0.02);
       beam(g, 0x6b4a2e, -0.12, 0.25, -0.42, 0.22, 0.25, -0.42, 0.016);
       for (let i = 0; i < 4; i++) part(g, 'rock', 0xb9c4c9, 0.018, 0.05, 0.03, -0.05 + i * 0.07, 0.19, -0.42);
-      // a rowing boat tied up alongside
-      part(g, 'box', 0x7a5236, 0.3, 0.06, 0.13, 0.95, -0.02, 0.24);
-      part(g, 'box', 0x9a6a3a, 0.26, 0.02, 0.09, 0.95, 0.015, 0.24);
+      // A hauled-out tender at the slip, held in two chocks. Give the
+      // outer piles enough reach to meet the sea below a cliff-top dock.
+      for (const x of [0.53, 0.75]) part(g, 'box', DIORAMA.pine, 0.04, 0.072, 0.21, x, 0.04, 0.29);
+      hull(g, 0.64, 0.093, 0.29, 0.16, 0.082, 0.39, Math.PI / 2, DIORAMA.patina);
+      for (const x of [0.55, 0.65, 0.75]) part(g, 'box', DIORAMA.pine, 0.023, 0.012, 0.115, x, 0.15, 0.29);
+      for (const z of [-0.1, 0.1]) {
+        part(g, 'box', DIORAMA.pine, 1.16, 0.046, 0.039, 0.8, 0.018, z);
+        for (const x of [0.85, 1.25]) {
+          const h = Math.max(0.56, topY(b.tile) - BOT + 0.08);
+          part(g, 'cyl', 0x5d4129, 0.031, h, 0.031, x, 0.08 - h / 2, z);
+          part(g, 'drum', DIORAMA.linen, 0.033, 0.022, 0.033, x, 0.087, z);
+        }
+      }
+      // Timber davit, diagonal knee, block and a catch basket in slings.
+      const p = DIORAMA;
+      part(g, 'chamfer', p.pine, 0.063, 0.49, 0.064, 0.55, 0.31, -0.127);
+      beam(g, p.cedar, 0.47, 0.48, -0.127, 0.91, 0.59, -0.127, 0.043);
+      beam(g, p.pine, 0.55, 0.275, -0.127, 0.76, 0.55, -0.127, 0.029);
+      part(g, 'drum', p.iron, 0.042, 0.052, 0.042, 0.876, 0.58, -0.127).rotation.x = Math.PI / 2;
+      beam(g, p.tar, 0.896, 0.577, -0.127, 0.896, 0.305, -0.127, 0.011);
+      for (const z of [-0.19, -0.064]) beam(g, p.linen, 0.896, 0.305, -0.127, 0.896, 0.239, z, 0.012);
+      part(g, 'drum', p.copper, 0.067, 0.1, 0.067, 0.896, 0.193, -0.127);
+      part(g, 'cyl', p.pine, 0.071, 0.016, 0.071, 0.896, 0.236, -0.127);
     } else if (ty === 'camp') {
       // a foresters' camp: a log cabin with a green roof, felled trunks stacked by it, a chopping block with the axe
       // left in it, and a bed of seedlings for replanting
@@ -14021,18 +14120,18 @@ function furnaceWorks(v) {
       // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
       // drying at the stern and a lamp at the masthead
       v.afloat = true;
-      part(g, 'box', 0x7a4a2a, 0.5, 0.12, 0.24, -0.05, 0.05, 0);
-      const bow = part(g, 'gable', 0x7a4a2a, 0.24, 0.2, 0.12, 0.2, 0.05, 0);
-      bow.rotation.set(Math.PI / 2, 0, -Math.PI / 2); // the point of the roof shape, laid forward
-      part(g, 'box', 0xd9c7a3, 0.52, 0.025, 0.26, -0.05, 0.12, 0); // the rail
-      part(g, 'box', 0xa3885f, 0.44, 0.015, 0.18, -0.05, 0.115, 0).castShadow = false; // the deck
-      part(g, 'box', 0xe8e2d2, 0.14, 0.13, 0.14, -0.2, 0.185, 0); // wheelhouse
-      part(g, 'box', 0x3f6f8a, 0.17, 0.02, 0.17, -0.2, 0.26, 0);
-      part(g, 'box', glow(0xbfe6f5), 0.02, 0.05, 0.09, -0.125, 0.2, 0).castShadow = false;
+      hull(g, 0, 0.036, 0, 0.295, 0.134, 0.71, Math.PI / 2, DIORAMA.patina);
+      part(g, 'chamfer', DIORAMA.chalk, 0.17, 0.128, 0.17, -0.177, 0.187, 0);
+      part(g, 'chamfer', DIORAMA.clay, 0.206, 0.026, 0.203, -0.177, 0.259, 0);
+      part(g, 'box', glow(0xbfe6f5), 0.02, 0.056, 0.118, -0.091, 0.209, 0).castShadow = false;
+      for (const sign of [-1, 1]) {
+        part(g, 'box', DIORAMA.slate, 0.11, 0.056, 0.012, -0.177, 0.208, sign * 0.085);
+        beam(g, DIORAMA.tar, -0.064, 0.128, sign * 0.125, 0.04, 0.73, 0, 0.008);
+        for (const x of [-0.17, -0.05, 0.073]) part(g, 'puff', DIORAMA.signal, 0.022, 0.038, 0.022, x, 0.105, sign * 0.143);
+      }
       part(g, 'cyl', 0x55402a, 0.016, 0.72, 0.016, 0.04, 0.47, 0); // mast
-      beam(g, 0x55402a, 0.04, 0.2, 0, 0.36, 0.22, 0, 0.014); // boom
-      const sail = part(g, 'gable', 0xf2ede2, 0.34, 0.56, 0.012, 0.21, 0.24, 0.01); // a three-cornered sail
-      sail.rotation.y = 0.12;
+      beam(g, DIORAMA.pine, 0.04, 0.2, 0, 0.34, 0.22, 0.138, 0.014);
+      part(g, 'jib', DIORAMA.chalk, 0.3, 0.55, 0.3, 0.04, 0.21, 0);
       part(g, 'box', 0xc9553a, 0.09, 0.045, 0.01, 0.09, 0.8, 0); // pennant
       part(g, 'box', glow(0xffe9a8), 0.03, 0.03, 0.03, 0.04, 0.85, 0).castShadow = false;
       beam(g, 0x55402a, -0.3, 0.12, -0.1, -0.3, 0.3, -0.1, 0.012); // the net, hung between two posts
@@ -14238,50 +14337,103 @@ function furnaceWorks(v) {
       addSmoke(v, g, 0.36, 0.56, 0.26);
     } else if (ty === 'pad') {
       turn = 0;
-      // a launch pad: a concrete apron marked in rings, a lattice service tower with arms out to the rocket, three
-      // lightning masts round it and a propellant tank at the edge
-      part(g, 'cyl', 0x3b3e45, 0.86, 0.08, 0.86, 0, 0.04, 0);
-      part(g, 'cyl', 0xd0a23a, 0.5, 0.004, 0.5, 0, 0.083, 0).castShadow = false;
-      part(g, 'cyl', 0x3b3e45, 0.46, 0.005, 0.46, 0, 0.084, 0).castShadow = false;
-      part(g, 'cyl', 0x24262b, 0.24, 0.006, 0.24, 0, 0.085, 0).castShadow = false; // where the flame goes
-      for (const [lx, lz] of [
-        [0.44, -0.08],
-        [0.6, -0.08],
-        [0.6, 0.08],
-        [0.44, 0.08],
+      // Keep the pad's clear approach on +Z. The umbilicals hinge away from
+      // the stack before its broadest section reaches the upper platform.
+      const p = DIORAMA;
+      part(g, 'drum', p.slate, 0.823, 0.085, 0.823, 0, 0.043, 0);
+      for (const [r, y, color] of [
+        [0.48, 0.086, p.signal],
+        [0.451, 0.092, p.iron],
+        [0.289, 0.098, p.tar],
       ])
-        beam(g, 0xb8862e, lx, 0.08, lz, lx, 1.4, lz, 0.025);
+        part(g, 'cyl', color, r, 0.008, r, 0, y, 0).castShadow = false;
+      part(g, 'box', p.tar, 0.29, 0.018, 0.55, 0, 0.099, 0.48);
+      for (const sign of [-1, 1]) {
+        part(g, 'box', p.zinc, 0.036, 0.035, 0.51, sign * 0.16, 0.114, 0.48);
+        for (let k = 0; k < 5; k++) part(g, 'box', p.signal, 0.045, 0.009, 0.048, sign * 0.16, 0.135, 0.36 + k * 0.082);
+        const x = -0.57,
+          z = sign * 0.156;
+        part(g, 'drum', p.linen, 0.121, 0.325, 0.121, x, 0.25, z);
+        part(g, 'dome', p.enamel, 0.111, 0.071, 0.111, x, 0.406, z);
+        for (const y of [0.18, 0.35]) part(g, 'cyl', p.patina, 0.127, 0.032, 0.127, x, y, z);
+        beam(g, p.copper, x, 0.24, z, -0.36, 0.24, z, 0.02);
+        beam(g, p.copper, -0.36, 0.24, z, -0.36, 0.095, z, 0.02);
+        for (const lx of [0.398, 0.625]) beam(g, p.signal, lx, 0.082, sign * 0.104, lx, 1.62, sign * 0.104, 0.022);
+      }
       for (let i = 0; i < 6; i++) {
-        const y = 0.08 + i * 0.22;
-        for (const z of [-0.08, 0.08]) beam(g, 0x9c7226, 0.44, y, z, 0.6, y + 0.22, z, 0.014);
-        for (const x of [0.44, 0.6]) beam(g, 0x9c7226, x, y + 0.22, -0.08, x, y, 0.08, 0.014);
-        part(g, 'box', 0xb8862e, 0.18, 0.012, 0.18, 0.52, y + 0.22, 0);
+        const y = 0.092 + i * 0.247;
+        for (const side of [-1, 1]) {
+          const z = side * 0.104;
+          beam(g, p.copper, 0.398, y, z, 0.625, y + 0.247, z, 0.013);
+          const x = side < 0 ? 0.398 : 0.625;
+          beam(g, p.copper, x, y, -0.104, x, y + 0.247, 0.104, 0.013);
+        }
+        part(g, 'box', p.iron, 0.275, 0.023, 0.259, 0.511, y + 0.247, 0);
       }
-      for (const y of [0.55, 1.0]) {
-        part(g, 'box', 0xb8862e, 0.26, 0.04, 0.06, 0.32, y, 0); // arms out to the rocket
-        part(g, 'box', 0x55524c, 0.03, 0.06, 0.08, 0.2, y, 0);
+      part(g, 'chamfer', p.linen, 0.194, 0.125, 0.16, 0.511, 1.649, 0);
+      part(g, 'box', p.patina, 0.197, 0.045, 0.164, 0.511, 1.664, 0);
+      beam(g, p.zinc, 0.575, 1.706, 0, 0.575, 1.946, 0, 0.012);
+      part(g, 'puff', glow(0xff6342), 0.026, 0.029, 0.026, 0.575, 1.95, 0);
+      const arms = (v.umbilical = new THREE.Group());
+      arms.position.set(0.395, 0, -0.076);
+      g.add(arms);
+      for (const y of [0.59, 1.08]) {
+        part(arms, 'box', p.signal, 0.232, 0.038, 0.082, -0.116, y, 0);
+        beam(arms, p.slate, 0, y - 0.13, 0, -0.181, y, 0, 0.014);
+        part(arms, 'box', p.iron, 0.027, 0.074, 0.095, -0.224, y, 0);
       }
-      for (let i = 0; i < 3; i++) {
-        const a = 1.2 + i * 2.09;
-        beam(g, 0xaab0b3, Math.cos(a) * 0.72, 0.08, Math.sin(a) * 0.72, Math.cos(a) * 0.72, 1.5, Math.sin(a) * 0.72, 0.016);
-      }
-      part(g, 'cyl', 0xf1f4f5, 0.09, 0.26, 0.09, -0.56, 0.21, 0.3);
-      part(g, 'dome', 0xf1f4f5, 0.09, 0.07, 0.09, -0.56, 0.34, 0.3);
-      part(g, 'cyl', glow(0x9fd8ff), 0.093, 0.02, 0.093, -0.56, 0.18, 0.3).castShadow = false;
+      bake(arms, [], true);
+      // Every completed project owns a distinct welded subassembly. Components
+      // can arrive in any order, so keep a narrow structural spine underneath.
       const r = (v.rocket = new THREE.Group());
       g.add(r);
-      v.body = part(r, 'cyl', 0xf0ece2, 0.17, 1, 0.17, 0, 0.5, 0);
-      v.nose = part(r, 'cone', 0xc9553a, 0.17, 0.32, 0.17, 0, 1, 0);
-      v.fins = [0, 1, 2].map(i => part(r, 'box', 0xc9553a, 0.04, 0.26, 0.2, Math.cos(i * 2.09) * 0.2, 0.2, Math.sin(i * 2.09) * 0.2));
-      v.fins.forEach((f, i) => {
-        f.rotation.y = -i * 2.09 + Math.PI / 2;
-      });
-      v.rflame = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.9 }));
-      v.rflame.scale.set(0.14, 0.7, 0.14);
-      v.rflame.rotation.x = Math.PI;
-      v.rflame.position.y = -0.1;
-      v.rflame.visible = false;
-      r.add(v.rflame);
+      function module(parent) {
+        const node = new THREE.Group();
+        parent.add(node);
+        return node;
+      }
+      const spine = (v.body = module(r)),
+        modules = (v.modules = {});
+      for (const key of COMP_ORDER) modules[key] = module(key === 'propulsion' || key === 'nav' ? r : spine);
+      const { hull, fuel, propulsion, life, nav } = modules;
+      part(spine, 'cyl', p.slate, 0.133, 1, 0.133, 0, 0.5, 0);
+      for (const y of [0.044, 0.45, 0.906]) part(spine, 'cyl', p.zinc, 0.144, 0.048, 0.144, 0, y, 0);
+      part(hull, 'drum', p.enamel, 0.171, 1, 0.171, 0, 0.5, 0);
+      for (const y of [0.075, 0.61]) part(hull, 'drum', p.clay, 0.177, 0.051, 0.177, 0, y, 0);
+      for (const sign of [-1, 1]) {
+        const z = sign * 0.205;
+        part(fuel, 'drum', p.copper, 0.069, 0.56, 0.069, 0, 0.29, z);
+        part(fuel, 'dome', p.enamel, 0.067, 0.109, 0.067, 0, 0.568, z);
+        for (const y of [0.107, 0.471]) part(fuel, 'cyl', p.linen, 0.073, 0.037, 0.073, 0, y, z);
+        part(propulsion, 'box', p.iron, 0.068, 0.051, 0.123, 0, 0.263, sign * 0.162);
+        part(propulsion, 'cyl', p.tar, 0.063, 0.121, 0.063, 0, 0.24, z);
+        part(propulsion, 'box', p.clay, 0.025, 0.184, 0.105, 0, 0.277, sign * 0.266).rotation.x = sign * -0.32;
+      }
+      part(propulsion, 'drum', p.iron, 0.174, 0.092, 0.174, 0, 0.258, 0);
+      part(propulsion, 'cone', p.tar, 0.128, 0.2, 0.128, 0, 0.247, 0);
+      part(propulsion, 'cyl', p.copper, 0.128, 0.033, 0.128, 0, 0.15, 0);
+      part(life, 'drum', p.patina, 0.181, 0.188, 0.181, 0, 0.807, 0);
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5;
+        part(life, 'box', p.ice, 0.055, 0.055, 0.018, 0.181 * Math.sin(a), 0.815, 0.181 * Math.cos(a)).rotation.y = a;
+      }
+      // The nose retains its profile as additional seats extend the cabin.
+      part(nav, 'drum', p.slate, 0.17, 0.059, 0.17, 0, 0.022, 0);
+      part(nav, 'cone', p.clay, 0.173, 0.357, 0.173, 0, 0.225, 0);
+      part(nav, 'cone', p.enamel, 0.074, 0.152, 0.074, 0, 0.334, 0);
+      for (const group of [spine, ...Object.values(modules)]) bake(group, [], true);
+      const jet = (v.rflame = module(r));
+      jet.position.y = 0.149;
+      for (const [color, w, h] of [
+        [0xff802f, 0.128, 0.81],
+        [0xffe395, 0.137, 0.49],
+        [0xfff5de, 0.143, 0.252],
+      ]) {
+        const cone = part(jet, 'cone', glow(color), w, h, w, 0, -h / 2, 0);
+        cone.rotation.x = Math.PI;
+        cone.castShadow = cone.receiveShadow = false;
+      }
+      jet.visible = false;
     }
     if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
       // standing on an offshore platform: lift the model onto a deck
@@ -21042,15 +21194,11 @@ function furnaceWorks(v) {
       if (v.rocket && !launching) {
         const p = S.readiness(st),
           hb = 0.12 + 0.72 * p + ((st.ship.seats - S.SHIP.baseSeats) / 40) * 0.4;
-        v.rocket.visible = p > 0.01;
+        v.rocket.visible = !v.wrecked && p > 0.01;
         v.body.scale.y = hb;
-        v.body.position.y = 0.3 + hb / 2;
-        v.nose.visible = p >= 0.66;
-        v.nose.position.y = 0.3 + hb + 0.16;
-        v.fins.forEach(f => {
-          f.visible = p >= 0.33;
-          f.position.y = 0.32;
-        });
+        v.body.position.y = 0.3;
+        for (const key of COMP_ORDER) v.modules[key].visible = st.ship.comp[key].done;
+        v.modules.nav.position.y = 0.3 + hb;
       }
       if (!(time - (v.czAt || -9) < 0.5)) {
         v.czAt = time + (b.id % 10) * 0.01;
@@ -21106,7 +21254,8 @@ function furnaceWorks(v) {
       const v = launching.v;
       if (v) {
         v.rflame.visible = true;
-        v.rflame.scale.y = 0.6 + Math.random() * 0.3;
+        v.umbilical.rotation.y = -Math.min(1, launching.t * 2.5) * Math.PI * 0.5;
+        v.rflame.scale.y = 0.86 + 0.14 * Math.sin(launching.t * 51);
         v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6);
         v.rocket.position.x = (Math.random() - 0.5) * 0.02;
       }
