@@ -22,8 +22,9 @@ const Ground = (() => {
 
   // Push a colour away from its own grey. The paintings are made in soft colours and then all of them are pushed by the
   // same amount, so the palette can be turned up or down in one place.
+  const grey = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
   const vivid = (r, g, b) => {
-    const l = 0.299 * r + 0.587 * g + 0.114 * b,
+    const l = grey(r, g, b),
       f = c => Math.max(0, Math.min(255, l + (c - l) * VIVID));
     return [f(r), f(g), f(b)];
   };
@@ -320,10 +321,12 @@ const Ground = (() => {
         const img = g.getImageData(x, y, CELL, CELL),
           d = img.data;
         for (let q = 0; q < d.length; q += 4) {
-          const [r, gg, b] = vivid(d[q], d[q + 1], d[q + 2]);
-          d[q] = r;
-          d[q + 1] = gg;
-          d[q + 2] = b;
+          // Same mix as vivid. ImageData already clamps to a byte, so avoid
+          // allocating an RGB array and a channel function per painted texel.
+          const l = grey(d[q], d[q + 1], d[q + 2]);
+          d[q] = l + (d[q] - l) * VIVID;
+          d[q + 1] = l + (d[q + 1] - l) * VIVID;
+          d[q + 2] = l + (d[q + 2] - l) * VIVID;
         }
         g.putImageData(img, x, y);
       }
@@ -533,9 +536,11 @@ const Ground = (() => {
       geo.setAttribute(name, a);
       return a;
     };
-    const glowB = attr(bodyGeo, 'aGlow', 3),
-      glowL = attr(lidGeo, 'aGlow', 3),
+    // A tile glows as a unit. Both meshes live and retire together, so they
+    // can bind the same instance buffer and upload selection pulses only once.
+    const glowAttr = attr(bodyGeo, 'aGlow', 3),
       cell = attr(lidGeo, 'aCell', 2);
+    lidGeo.setAttribute('aGlow', glowAttr);
     // Tile centres lie on a staggered half-hex lattice. Cache heights only
     // when geometry moves, independent of day, weather and the shadow map.
     const rise = attr(lidGeo, 'aRise', 3),
@@ -596,6 +601,21 @@ const Ground = (() => {
       soil = new Float32Array(n * 3), // the colour of each body before any tint
       seen = new Float32Array(n * 6), // the last tint and glow sent for each tile
       dirty = { matrix: false, color: false, glow: false, cell: false, shore: false };
+    // Three r128 accepts a single contiguous update range and resets its
+    // count to -1 after upload. Accumulate until then, even across flushes.
+    function markTile(attribute, i) {
+      const range = attribute.updateRange,
+        size = attribute.itemSize,
+        start = i * size;
+      if (range.count === -1) {
+        range.offset = start;
+        range.count = size;
+      } else {
+        const end = Math.max(range.offset + range.count, start + size);
+        range.offset = Math.min(range.offset, start);
+        range.count = end - range.offset;
+      }
+    }
     seen.fill(-1);
     const white = new THREE.Color(1, 1, 1);
     for (let i = 0; i < n; i++) {
@@ -628,6 +648,7 @@ const Ground = (() => {
         soil[i * 3 + 1] = C.g;
         soil[i * 3 + 2] = C.b;
         seen[i * 6] = -1; // its tint must be sent again
+        markTile(cell, i);
         dirty.cell = true;
       },
       // how a tile is lit: a colour its top is multiplied by, and a glow added over it. Nothing is sent if neither changed.
@@ -639,14 +660,16 @@ const Ground = (() => {
           seen[o + 2] = tint.b;
           lids.setColorAt(i, tint);
           bodies.setColorAt(i, C.setRGB(soil[i * 3] * tint.r, soil[i * 3 + 1] * tint.g, soil[i * 3 + 2] * tint.b));
+          markTile(bodies.instanceColor, i);
+          markTile(lids.instanceColor, i);
           dirty.color = true;
         }
         if (Math.abs(seen[o + 3] - glow.r) + Math.abs(seen[o + 4] - glow.g) + Math.abs(seen[o + 5] - glow.b) > 0.002) {
           seen[o + 3] = glow.r;
           seen[o + 4] = glow.g;
           seen[o + 5] = glow.b;
-          glowB.setXYZ(i, glow.r, glow.g, glow.b);
-          glowL.setXYZ(i, glow.r, glow.g, glow.b);
+          glowAttr.setXYZ(i, glow.r, glow.g, glow.b);
+          markTile(glowAttr, i);
           dirty.glow = true;
         }
       },
@@ -683,7 +706,7 @@ const Ground = (() => {
           bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
         }
         if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
-        if (dirty.glow) glowB.needsUpdate = glowL.needsUpdate = true;
+        if (dirty.glow) glowAttr.needsUpdate = true;
         if (dirty.cell) cell.needsUpdate = true;
         dirty.matrix = dirty.color = dirty.glow = dirty.cell = dirty.shore = false;
       },
