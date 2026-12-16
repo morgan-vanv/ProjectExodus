@@ -367,6 +367,7 @@
   function paintSea(t) {
     surfClock.value = t;
     surfDetail.value = gfxAt;
+    breeze.value = gfxAt === 0 || st.fx.calm ? 0 : st.fx.storm || st.fx.cyclone ? 2.4 : 1;
     if (coastDirty) paintCoast();
   }
   // Extend Phong only on the upward ocean face. Keep the existing lighting,
@@ -693,75 +694,250 @@
     return x - Math.floor(x);
   }
 
-  // How grown a forest looks, in nine steps, and whether foul air is killing it. A tile is redrawn when this changes.
-  const standQ = t => Math.round(Math.max(0, Math.min(1, t.stand)) * 8) * 2 + (t.poll > 0.5 ? 1 : 0);
-  // What grows where: broadleaf on low ground, pine on high, a mix between.
-  const PINES = elev => (elev >= 5 ? 0.92 : elev >= 3 ? 0.55 : 0.12);
-  // A forest of a given growth (0 to 1) on a tile. Saplings are a few thin stems; a full forest crowds the tile edge to
-  // edge. The trees are laid out on a spiral from the middle, so a forest fills from the inside as it grows.
-  function trees(d, t, g) {
-    const sap = g < 0.34,
-      n = sap ? 4 + Math.round(g * 9) : Math.round(4 + 7 * g),
+  // Nine sizes and four stages of dieback. Only rebuild when a stage changes,
+  // so rising pollution gradually strips more crowns even on fully grown land.
+  const growthStage = t => Math.round(Math.max(0, Math.min(1, t.stand)) * 8),
+    diebackStage = t => Math.max(0, Math.min(4, Math.ceil((t.poll - 0.5) * 8))),
+    standQ = t => growthStage(t) * 5 + diebackStage(t);
+  // Plant geometry is welded directly into the tile. A fourth channel records
+  // how freely each point can move, with zero at the root. The region copies
+  // these bytes once, including on regrowth, and the GPU bends the branches.
+  function foliage(d) {
+    const positions = [],
+      colors = [],
+      flex = [],
+      paint = new THREE.Color();
+    function vertex(p, tint, weight) {
+      positions.push(p[0], p[1], p[2]);
+      paint.setHex(tint);
+      const light = p[3] ?? 1;
+      colors.push(paint.r * light, paint.g * light, paint.b * (0.24 + 0.76 * light));
+      flex.push(Math.round(255 * Math.max(0, Math.min(1, p[1] * weight))));
+    }
+    function tri(a, b, c, tint, weight = 0.88) {
+      vertex(a, tint, weight);
+      vertex(b, tint, weight);
+      vertex(c, tint, weight);
+    }
+    function twig(x, z, h, r, dx, dz, tint) {
+      // Taper the trunk as it bends into the canopy.
+      const ring = (a, high) => [
+        x + high * dx + Math.sin(a) * r * (1 - 0.52 * high),
+        high * h,
+        z + high * dz + Math.cos(a) * r * (1 - 0.52 * high),
+        0.68 + 0.42 * high,
+      ];
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 0.4,
+          b = (i + 1) * Math.PI * 0.4;
+        tri(ring(a, 1), ring(a, 0), ring(b, 1), tint);
+        tri(ring(b, 1), ring(a, 0), ring(b, 0), tint);
+      }
+    }
+    function crown(x, y, z, r, h, turn, tint, pine = false) {
+      // Deciduous crowns have a broad shoulder. Alternating long branch
+      // tips give firs a broken skirt and a much sharper profile.
+      const n = pine ? 8 : 6,
+        top = [x + 0.115 * r * Math.cos(turn), y + h, z + 0.115 * r * Math.sin(turn), 1.23],
+        base = [x, y - h * (pine ? 0.16 : 0.89), z, 0.58],
+        ring = (i, upper) => {
+          const a = turn + (i * 2 * Math.PI) / n + upper * 0.36,
+            reach = r * (upper ? 0.69 : 1) * (pine && i % 2 ? 0.78 : 1) * (0.97 + 0.08 * Math.cos(3 * a)),
+            rise = (pine ? (i % 2 ? 0.18 : -0.06) : 0.13 * Math.sin(2 * a)) + upper * 0.69;
+          return [x + Math.sin(a) * reach, y + rise * h, z + Math.cos(a) * reach * (pine ? 1 : 0.9), 0.86 + 0.23 * upper];
+        };
+      for (let i = 0; i < n; i++) {
+        const a = ring(i, 0),
+          b = ring(i + 1, 0);
+        tri(b, a, base, tint);
+        if (pine) tri(a, b, top, tint);
+        else {
+          const c = ring(i, 1),
+            e = ring(i + 1, 1);
+          tri(c, a, e, tint);
+          tri(e, a, b, tint);
+          tri(c, e, top, tint);
+        }
+      }
+    }
+    function stalk(x, y, z, h, r, tint) {
+      // Two crossing slivers keep short stems legible from every azimuth.
+      for (let i = 0; i < 2; i++) {
+        const u = i ? r : 0,
+          v = i ? 0 : r;
+        const a = [x - u, y, z - v],
+          b = [x + u, y, z + v],
+          c = [x + u * 0.6, y + h, z + v * 0.6],
+          e = [x - u * 0.6, y + h, z - v * 0.6];
+        tri(a, b, c, tint, 3.4);
+        tri(c, e, a, tint, 3.4);
+        tri(c, b, a, tint, 3.4);
+        tri(a, e, c, tint, 3.4);
+      }
+    }
+    function tuft(x, z, turn, h, tint, bloom, y = 0) {
+      // A fan of folded blades under a small, upward-facing blossom.
+      for (let j = 0; j < 4; j++) {
+        const a = turn + j * 2.4,
+          dx = Math.sin(a),
+          dz = Math.cos(a),
+          w = 0.135 * h,
+          reach = h * (j % 2 ? 0.69 : 0.35),
+          rise = h * (j % 2 ? 0.57 : 0.95),
+          left = [x - dz * w, y, z + dx * w, 0.64],
+          right = [x + dz * w, y, z - dx * w, 0.64],
+          tip = [x + dx * reach, y + rise, z + dz * reach, 1.23];
+        tri(left, right, tip, tint, 3.4);
+        tri(right, left, tip, tint, 3.4);
+      }
+      if (!bloom) return;
+      stalk(x, y, z, h, 0.037 * h, tint);
+      const radius = 0.28 * h,
+        mid = [x, y + h, z, 1.15],
+        corner = a => [x + Math.sin(a) * radius, y + h * (1.04 + Math.cos(a) * 0.07), z + Math.cos(a) * radius];
+      for (let j = 0; j < 6; j++) {
+        const a = turn + (j * Math.PI) / 3;
+        tri(corner(a), corner(a + Math.PI / 3), mid, bloom, 3.4);
+      }
+    }
+    function reed(x, y, z, a, h, tint, head) {
+      tuft(x, z, a, h * 0.7, tint, 0, y);
+      stalk(x, y, z, h, 0.01, tint);
+      if (head) stalk(x, y + h * 0.76, z, h * 0.26, 0.023, 0x86482d);
+    }
+    function finish() {
+      if (!positions.length) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setAttribute('aFlex', new THREE.Uint8BufferAttribute(flex, 1, true));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, PAINT);
+      mesh.userData.baked = true;
+      mesh.castShadow = mesh.receiveShadow = true;
+      d.add(mesh);
+    }
+    return { twig, crown, tuft, reed, finish };
+  }
+
+  const PINES = elev => (elev >= 5 ? 0.89 : elev >= 3 ? 0.55 : 0.14),
+    NEEDLES = [
+      [0x1d624c, 0x267b56, 0x449463],
+      [0x245c53, 0x31786a, 0x52977d],
+      [0x356d43, 0x508944, 0x70a951],
+    ],
+    LEAVES = [
+      [0x528c3d, 0x78a744],
+      [0x398551, 0x6eaa50],
+      [0x669c44, 0x9cbf52],
+      [0x307d51, 0x51a766],
+      [0x7a9a3d, 0xbeae44],
+    ];
+
+  function trees(d, plants, t, g) {
+    // Root positions and species are stable as the stand fills out. New
+    // seedlings replace the exact stumps of the trees cut on this tile.
+    const count = growth => Math.round(4 + growth * 7),
+      n = count(g),
       pines = PINES(t.elev),
-      dying = t.poll > 0.5 ? Math.min(0.7, (t.poll - 0.4) * 1.5) : 0;
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.4 + hash(t, i) * 0.9,
-        r = 0.1 + 0.66 * Math.sqrt((i + 0.5) / n),
-        s = (0.3 + 0.7 * g) * (0.75 + hash(t, i + 5) * 0.5) * (i < 3 ? 1.15 : 1),
+      sap = g < 0.34,
+      dying = diebackStage(t) * 0.175,
+      turn = hash(t, 125) * Math.PI * 2;
+    t.v.most = Math.max(t.v.most || 0, g);
+    for (let i = 0; i < count(t.v.most); i++) {
+      const a = turn + i * 2.4 + (hash(t, i) - 0.5) * 0.54,
+        r = 0.08 + 0.66 * Math.sqrt((i + 0.4) / 11),
         x = Math.cos(a) * r,
         z = Math.sin(a) * r,
+        s = (0.29 + 0.71 * g) * (0.72 + 0.52 * hash(t, i + 5)) * (i < 3 ? 1.16 : 1),
+        dx = Math.sin(a) * s * 0.046,
+        dz = Math.cos(a) * s * 0.046,
         pine = hash(t, i + 70) < pines,
-        dead = hash(t, i + 110) < dying;
-      if (sap) {
-        part(d, 'cyl', 0x7a5a38, 0.012, 0.1 + 0.3 * g, 0.012, x, 0.05 + 0.15 * g, z);
-        part(
-          d,
-          pine ? 'cone' : 'rock',
-          pine ? 0x5fb35a : 0x8fd066,
-          0.05 + 0.12 * g,
-          pine ? 0.14 + 0.3 * g : 0.05 + 0.12 * g,
-          0.05 + 0.12 * g,
-          x,
-          0.14 + 0.36 * g,
-          z,
-        );
+        choice = hash(t, i + 90);
+      if (i >= n) {
+        part(d, 'cyl', 0x73513b, 0.055, 0.083, 0.055, x, 0.041, z);
+        part(d, 'cyl', 0xe3bc82, 0.045, 0.006, 0.045, x, 0.085, z);
+        if (g > 0.4) plants.tuft(x + 0.046, z, a, 0.103, 0x8cb450);
         continue;
       }
-      part(d, 'cyl', dead ? 0x54463a : 0x6b4a2e, 0.035 + 0.02 * s, 0.24 * s + 0.06, 0.035 + 0.02 * s, x, 0.12 * s + 0.03, z);
-      if (dead) {
-        // killed by foul air: a bare trunk and a few grey limbs
-        part(d, 'cyl', 0x54463a, 0.022, 0.36 * s, 0.022, x, 0.3 * s + 0.06, z);
-        part(d, 'cyl', 0x62544a, 0.014, 0.2 * s, 0.014, x + 0.05 * s, 0.34 * s, z).rotation.z = -0.9;
-        part(d, 'cyl', 0x62544a, 0.014, 0.16 * s, 0.014, x - 0.04 * s, 0.42 * s, z).rotation.z = 0.9;
-      } else if (!pine) {
-        const c = hash(t, i + 90) < 0.5 ? [0x4f9e3f, 0x74bf52] : [0x5aa83a, 0x8acb58];
-        part(d, 'rock', c[0], 0.27 * s, 0.25 * s, 0.27 * s, x, 0.16 + 0.26 * s, z).rotation.y = a;
-        part(d, 'rock', c[1], 0.17 * s, 0.16 * s, 0.17 * s, x + 0.09 * s, 0.26 + 0.32 * s, z - 0.06 * s);
-        part(d, 'rock', c[0], 0.15 * s, 0.13 * s, 0.15 * s, x - 0.11 * s, 0.2 + 0.24 * s, z + 0.08 * s);
+      if (hash(t, i + 110) < dying) {
+        plants.twig(x, z, 0.56 * s, 0.049 * s, dx, dz, 0x5f504a);
+        for (const sign of [-1, 1])
+          part(d, 'cyl', 0x665444, 0.014 * s, 0.21 * s, 0.014 * s, x + sign * 0.064 * s, (0.36 + sign * 0.046) * s, z).rotation.z =
+            -sign * 0.86;
+        continue;
+      }
+      const tall = !pine && choice > 0.79,
+        h = (tall ? 0.58 : 0.45) * s;
+      plants.twig(x, z, h, 0.051 * s, dx, dz, tall ? 0xb19a72 : 0x785338);
+      const X = x + dx,
+        Z = z + dz;
+      if (pine) {
+        const color = NEEDLES[Math.floor(choice * NEEDLES.length)],
+          tiers = sap ? 2 : 3;
+        const slender = (0.86 + 0.32 * hash(t, i + 170)) * s;
+        for (let k = 0; k < tiers; k++) {
+          const rad = s * (0.267 - 0.046 * k);
+          plants.crown(X, (0.19 + 0.192 * k) * slender, Z, rad, (0.41 - 0.021 * k) * slender, a + k * 1.8, color[k], true);
+        }
       } else {
-        part(d, 'cone', 0x24663a, 0.27 * s, 0.34 * s, 0.27 * s, x, 0.16 + 0.17 * s, z).rotation.y = a;
-        part(d, 'cone', 0x2f7d40, 0.21 * s, 0.3 * s, 0.21 * s, x, 0.16 + 0.37 * s, z).rotation.y = a + 0.5;
-        part(d, 'cone', 0x45994a, 0.14 * s, 0.28 * s, 0.14 * s, x, 0.16 + 0.56 * s, z).rotation.y = a + 1;
+        const color = LEAVES[Math.floor(choice * LEAVES.length)],
+          width = s * (tall ? 0.178 : 0.265);
+        plants.crown(X, h, Z, width, s * (tall ? 0.355 : 0.249), a, color[0]);
+        if (!sap) {
+          const vx = Math.cos(a) * width * 0.55,
+            vz = Math.sin(a) * width * 0.55;
+          plants.crown(X + vx, h + 0.12 * s, Z + vz, width * 0.75, 0.206 * s, a + 0.9, color[1]);
+          if (!tall) plants.crown(X - vx, h + 0.056 * s, Z - vz, width * 0.71, 0.165 * s, a + 0.22, color[0]);
+        }
       }
     }
-    // where a forest has been thinned, the stumps of what stood there are left
-    t.v.most = Math.max(t.v.most || 0, g);
-    if (!sap && t.v.most - g > 0.1) {
-      const was = Math.round(4 + 7 * t.v.most);
-      for (let i = n; i < was; i++) {
-        const a = i * 2.4 + hash(t, i) * 0.9,
-          r = 0.1 + 0.66 * Math.sqrt((i + 0.5) / was);
-        part(d, 'cyl', 0x7a5a38, 0.05, 0.07, 0.05, Math.cos(a) * r, 0.035, Math.sin(a) * r);
-        part(d, 'cyl', 0xd8b98a, 0.045, 0.006, 0.045, Math.cos(a) * r, 0.073, Math.sin(a) * r);
-      }
-    }
-    if (g > 0.5)
-      for (let i = 0; i < 4; i++) {
-        const a = hash(t, i + 80) * 6.28;
-        part(d, 'rock', 0x5aa648, 0.07, 0.05, 0.07, Math.cos(a) * 0.74, 0.04, Math.sin(a) * 0.74);
+    if (g > 0.42)
+      for (let i = 0; i < 6; i++) {
+        const a = turn + i * 1.05;
+        plants.tuft(Math.cos(a) * 0.744, Math.sin(a) * 0.744, a, 0.11 + hash(t, i + 282) * 0.083, i % 2 ? 0x7aab4d : 0x538b4e);
       }
   }
-  // Trees, rocks and the like never move, so each tile's are welded into one mesh a material. A forest tile draws in two calls, not thirty.
+
+  function groundCover(d, plants, t, feat) {
+    if (t.b || t.rail || t.levee || t.river || t.v.worked || t.sapling) return;
+    const hill = t.terrain === 'hill',
+      fresh = t.v.kind === 'meadow',
+      flowers = [0xfff6d6, 0xffbf3c, 0xf4916d, 0xc5b4fc, 0xffec96],
+      clusters = hill ? 2 : fresh ? 2 + Math.floor(hash(t, 137) * 3) : 2;
+    for (let i = 0; i < clusters; i++) {
+      const seed = 315 + i * 23,
+        a = hash(t, 357) * 6.28 + i * 2.4,
+        r = t.find || feat || t.spring ? 0.62 : 0.282 + hash(t, seed) * 0.38,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r,
+        tint = hill ? 0x98a34f : fresh ? 0x669c46 : 0xaa994a,
+        bloom = fresh && hash(t, seed + 9) > 0.28 ? flowers[Math.floor(hash(t, seed + 10) * flowers.length)] : 0;
+      for (let j = 0; j < (bloom ? 5 : 3); j++) {
+        const b = a + j * 2.4,
+          out = 0.067 * Math.sqrt(j),
+          h = (hill ? 0.09 : 0.116) + hash(t, seed + j) * 0.084;
+        plants.tuft(x + Math.cos(b) * out, z + Math.sin(b) * out, b, h, tint, j % 3 === 2 ? 0 : bloom);
+      }
+    }
+    if (!hill) return;
+    // Broken shelves of granite on the hilltops, with scree and lichen on
+    // one side. Leave the centre clear for discovered veins and ruins.
+    const a = hash(t, 472) * 6.28,
+      size = 0.115 + hash(t, 474) * 0.135;
+    for (let i = 0; i < 2 + Math.floor(hash(t, 479) * 3); i++) {
+      const b = a + i * 0.25,
+        out = 0.57 + hash(t, 481 + i) * 0.09,
+        x = Math.cos(b) * out,
+        z = Math.sin(b) * out,
+        s = size / (1 + 0.42 * i);
+      const stone = part(d, 'puff', i === 0 ? 0x8b7f74 : i % 2 ? 0xab9e88 : 0x766d6c, s * 1.13, s * 0.77, s * 0.95, x, s * 0.23, z);
+      stone.rotation.set(0.18, b, hash(t, 495 + i) * 0.35);
+      if (i === 0 && t.elev < 6) part(d, 'puff', 0x96a259, s * 0.72, s * 0.28, s * 0.67, x, s * 0.77, z).rotation.y = b;
+    }
+  }
+
+  // Weld the remaining static pieces by material before region batching.
   const flat = new Map(),
     _m4 = new THREE.Matrix4(),
     _n3 = new THREE.Matrix3(),
@@ -1675,7 +1851,7 @@
   // ---- what a tile shows of the tile beside it ----
   // Open ground beside a forest has a few of its saplings and bushes along that edge; beside a marsh, a few reeds.
   const SPILLS = n => n.terrain === 'forest' && n.stand > 0.5; // a forest grown enough to seed the ground beside it
-  function spill(d, t) {
+  function spill(plants, t) {
     for (const n of S.nbrs(st, t)) {
       if (!n || n.flooded) continue;
       const wood = SPILLS(n),
@@ -1690,13 +1866,12 @@
           z = Math.sin(a) * out + Math.cos(a) * along;
         if (wood) {
           if (i === 0) {
-            part(d, 'cyl', 0x7a5a38, 0.012, 0.16, 0.012, x, 0.08, z);
-            part(d, PINES(n.elev) > 0.5 ? 'cone' : 'rock', 0x5fb35a, 0.08, PINES(n.elev) > 0.5 ? 0.2 : 0.08, 0.08, x, 0.2, z);
-          } else part(d, 'rock', i === 1 ? 0x5aa648 : 0x6fb752, 0.07, 0.05, 0.07, x, 0.04, z);
+            const pine = PINES(n.elev) > 0.5;
+            plants.twig(x, z, 0.17, 0.015, 0.01, 0.01, 0x7a5a38);
+            plants.crown(x, 0.15, z, 0.093, pine ? 0.23 : 0.124, a, pine ? 0x357f56 : 0x7cb852, pine);
+          } else plants.crown(x, 0.047, z, 0.083, 0.07, a, i === 1 ? 0x6ea249 : 0x508947);
         } else {
-          const h = 0.14 + hash(t, seed + i + 20) * 0.12;
-          part(d, 'cyl', 0x9aa85a, 0.011, h, 0.011, x, h / 2, z);
-          if (i === 0) part(d, 'cyl', 0x6b4a2e, 0.02, 0.055, 0.02, x, h, z);
+          plants.reed(x, 0, z, a, 0.16 + hash(t, seed + i + 20) * 0.14, 0x93a648, i === 0);
         }
       }
     }
@@ -2022,8 +2197,30 @@
       part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
     },
   };
+  // The same small displacement is applied in the colour and shadow passes.
+  // Its phase follows the paused world clock, not the camera clock.
+  const breeze = { value: 1 },
+    leafPaint = PAINT.clone(),
+    leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  leafPaint.onBeforeCompile = leafDepth.onBeforeCompile = shader => {
+    shader.uniforms.uBreeze = breeze;
+    shader.uniforms.uTime = surfClock;
+    shader.vertexShader =
+      'attribute float aFlex; uniform float uBreeze,uTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      if (uBreeze > 0.0 && aFlex > 0.0) {
+        float front = dot(position.xz,vec2(0.95,0.57));
+        float gust = 0.62 + 0.38*sin(front*0.74-uTime*1.45);
+        float flutter = sin(front*3.2-uTime*3.8) + 0.4*sin(front*6.5-uTime*5.2);
+        float sway = aFlex*uBreeze*(0.035*gust + 0.012*flutter);
+        transformed.xz += vec2(sway,0.4*sway);
+      }`,
+      );
+  };
   // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
-  // small regions. Animals, water, lights and anything animated stay independent.
+  // small regions. Animals, water and lights stay independent.
   const regions = new Map(),
     dirtyRegions = new Set();
   function registerDecor(t) {
@@ -2070,7 +2267,19 @@
           }
           geo.setAttribute(name, new THREE.BufferAttribute(data, 3));
         }
-        const mesh = new THREE.Mesh(geo, PAINT);
+        const moving = pieces.some(m => m.geometry.attributes.aFlex);
+        if (moving) {
+          const flex = new Uint8Array(size / 3);
+          let start = 0;
+          for (const m of pieces) {
+            const { position, aFlex } = m.geometry.attributes;
+            if (aFlex) flex.set(aFlex.array, start);
+            start += position.count;
+          }
+          geo.setAttribute('aFlex', new THREE.BufferAttribute(flex, 1, true));
+        }
+        const mesh = new THREE.Mesh(geo, moving ? leafPaint : PAINT);
+        if (moving) mesh.customDepthMaterial = leafDepth;
         mesh.receiveShadow = true;
         mesh.castShadow = cast;
         mesh.userData.baked = true;
@@ -2110,10 +2319,11 @@
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
     for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
     if (t.flooded && t.terrain !== 'sea') return;
+    const plants = foliage(d);
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
       t.v.spills = SPILLS(t);
-      trees(d, t, Math.max(0.08, (t.v.q >> 1) / 8));
+      trees(d, plants, t, Math.max(0.08, growthStage(t) / 8));
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       else {
@@ -2140,14 +2350,16 @@
               z,
             ).castShadow = false;
         }
-    } else if (t.terrain === 'hill' && !t.river && !t.b) {
-      for (let i = 0; i < 2; i++) {
-        const a = hash(t, i) * 6.28;
-        part(d, 'rock', 0x8a7f66, 0.13, 0.1, 0.13, Math.cos(a) * 0.62, 0.05, Math.sin(a) * 0.62);
-      }
     } else if (t.terrain === 'barren' && !t.b) {
-      const a = hash(t, 1) * 6.28;
-      part(d, 'cyl', 0x4d4034, 0.025, 0.3, 0.025, Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5);
+      const a = hash(t, 1) * 6.28,
+        x = Math.cos(a) * 0.54,
+        z = Math.sin(a) * 0.54;
+      plants.twig(x, z, 0.38, 0.033, 0.047, -0.04, 0x836044);
+      part(d, 'cyl', 0x966c4e, 0.016, 0.18, 0.016, x - 0.027, 0.237, z).rotation.z = 0.76;
+      for (let i = 0; i < 5; i++) {
+        const b = a + i * 2.4;
+        plants.tuft(Math.sin(b) * 0.65, Math.cos(b) * 0.65, b, 0.14, 0xc2a15e);
+      }
     } else if (t.terrain === 'marsh') {
       // A marsh is water first: a shallow sheet of it over the whole tile, wearing the sea's web of light, with low
       // green hummocks standing out of it and reeds on the hummocks. A new marsh is nearly bare water; it thickens as
@@ -2184,10 +2396,8 @@
         for (let k = 0; k < reeds; k++) {
           const b = hash(t, i * 7 + k) * 6.28,
             q = sz * 0.6 * hash(t, i * 5 + k + 30),
-            h = (0.18 + hash(t, i * 3 + k + 40) * 0.2) * (0.5 + 0.5 * age),
-            reed = part(d, 'cyl', dry ? 0xb3a273 : 0x9aa85a, 0.012, h, 0.012, x + Math.cos(b) * q, 0.06 + h / 2, z + Math.sin(b) * q);
-          reed.rotation.z = (hash(t, i + k + 50) - 0.5) * 0.25;
-          if (k % 2 === 0) part(d, 'cyl', 0x6b4a2e, 0.022, 0.07, 0.022, x + Math.cos(b) * q, 0.06 + h, z + Math.sin(b) * q); // a cattail head
+            h = (0.18 + hash(t, i * 3 + k + 40) * 0.25) * (0.5 + 0.5 * age);
+          plants.reed(x + Math.cos(b) * q, 0.07, z + Math.sin(b) * q, b, h, dry ? 0xb3a273 : k % 2 ? 0x9db051 : 0x819843, k % 2 === 0);
         }
       }
       for (let i = 0; !dry && i < Math.round(1 + age * 3); i++) {
@@ -2360,14 +2570,13 @@
           else part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, Math.cos(a) * r, 0.11, Math.sin(a) * r);
         }
     }
-    if (t.kelp)
-      for (const [x, z, hh] of [
-        [-0.3, -0.1, 0.34],
-        [0.05, 0.25, 0.42],
-        [0.28, -0.2, 0.3],
-        [-0.05, -0.32, 0.38],
-      ])
-        part(d, 'box', 0x4f7f3a, 0.07, hh, 0.07, x, hh / 2 - 0.08, z);
+    if (t.kelp) {
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4,
+          r = 0.16 + hash(t, i + 111) * 0.38;
+        plants.tuft(Math.cos(a) * r, Math.sin(a) * r, a, 0.38 + hash(t, 209 + i) * 0.26, i % 3 ? 0x4f823b : 0x6c984b);
+      }
+    }
     if (t.platform && t.flooded && !t.b) {
       for (const [x, z] of [
         [-0.34, -0.34],
@@ -2575,10 +2784,12 @@
         ).rotation.set(i, a, i * 2);
       }
     }
-    if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
+    if (t.sapling > 0) trees(d, plants, t, 0.08); // planted, and not yet a forest
+    if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(d, plants, t, feat);
     if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
-    if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
+    if (t.terrain === 'meadow' && !t.b && !t.river && !t.rail) spill(plants, t);
+    plants.finish();
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
