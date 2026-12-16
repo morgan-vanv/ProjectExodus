@@ -493,27 +493,35 @@ const Ground = (() => {
       B = brush(g, 9091 + ends),
       img = g.createImageData(W, Hh),
       d = img.data,
-      S1 = vivid(217, 197, 143),
-      S2 = vivid(196, 174, 122),
-      S3 = vivid(236, 222, 180);
+      wet = vivid(163, 142, 112),
+      wash = vivid(196, 162, 119),
+      shell = vivid(251, 233, 195),
+      dry = vivid(231, 202, 149),
+      dune = vivid(214, 183, 128),
+      ease = k => (k >= 1 ? 1 : k <= 0 ? 0 : k * k * (3 - 2 * k));
     for (let x = 0; x < W; x++) {
-      const u = x / W,
-        ease = k => (k >= 1 ? 1 : k <= 0 ? 0 : k * k * (3 - 2 * k)),
+      // Both halves of a wrap use the same profile, measured from their shared seaward tip.
+      const u = x / (W - 1),
+        w = ends === 5 ? 1 - u : u,
         taper =
-          ends === 4
-            ? ease(1 - u / SAND_TAPER)
-            : ends === 5
-              ? ease(1 - (1 - u) / SAND_TAPER)
-              : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
-        wrack = 0.15 + 0.035 * Math.sin(2 * Math.PI * u) + 0.014 * Math.sin(10 * Math.PI * u),
-        edge =
-          (0.66 + 0.11 * Math.sin(u * 6.2832 * 2 + 0.6) + 0.07 * Math.sin(u * 6.2832 * 5 + 2.1) + 0.04 * Math.sin(u * 6.2832 * 9)) * taper; // where the sand stops
+          ends >= 4
+            ? ease(1 - w / SAND_TAPER)
+            : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
+        t = w * 2 * Math.PI,
+        bay = Math.sin(t / 2) ** 2,
+        ripple = 0.022 * Math.sin(5 * t) + 0.014 * Math.sin(9 * t) + 0.009 * Math.sin(19 * t),
+        // A dark, damp apron, then the broken ribbon of shells at the high-water mark.
+        tide = (0.215 + 0.092 * bay + 0.045 * Math.sin(2 * t) + ripple * 0.54) * taper,
+        foam = 0.027 + 0.018 * Math.sin(3 * t) + 0.012 * Math.sin(13 * t),
+        edge = (0.74 + 0.095 * bay + 0.07 * Math.sin(2 * t) + 0.038 * Math.sin(3 * t) + ripple) * taper;
       for (let y = 0; y < Hh; y++) {
-        const v = y / Hh, // 0 at the water, 1 toward the middle of the tile
+        const v = y / Hh,
           i = (y * W + x) * 4,
-          a = (v < edge - 0.12 ? 1 : v < edge ? 0.55 : v < edge + 0.1 ? 0.22 : 0) * Math.min(1, taper * 4), // sand, then two thinner bands where it scatters into the grass
-          grain = (B.r() - 0.5) * 15,
-          col = v < wrack - 0.04 ? S2 : v < wrack + 0.015 ? S3 : S1; // wet at the water's edge, then a pale line the last wave left
+          grain = (B.r() - 0.5) * 13,
+          delta = v - tide + grain * 0.001,
+          bank = edge - v + grain * 0.002,
+          a = ease((bank + 0.083) / 0.17) * Math.min(1, taper * 5),
+          col = delta < -0.091 ? wet : delta < -foam ? wash : delta < foam ? shell : bank < 0.13 + ripple ? dune : dry;
         d[i] = col[0] + grain;
         d[i + 1] = col[1] + grain;
         d[i + 2] = col[2] + grain;
@@ -521,14 +529,18 @@ const Ground = (() => {
       }
     }
     g.putImageData(img, 0, 0);
-    for (let i = 0; i < 40; i++) {
-      const x = B.r() * W,
-        y = (0.12 + B.r() * 0.4) * Hh;
-      if (ends > 3 || (ends & 1 && x < W * SAND_TAPER) || (ends & 2 && x > W * (1 - SAND_TAPER))) continue; // no pebbles where the sand thins
-      g.fillStyle = i % 3 ? 'rgba(170,150,105,.9)' : 'rgba(244,236,214,.95)';
-      g.beginPath();
-      g.ellipse(x, y, 1.5 + B.r() * 2, 1.2 + B.r(), 0, 0, 6.2832);
-      g.fill();
+    // Small deposits rather than even confetti. Keep their shadows inside the painted beach.
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 7; i++) {
+      const x = 18 + B.r() * (W - 36),
+        y = (0.3 + B.r() * 0.36) * Hh;
+      for (let k = 0; k < 4; k++) {
+        const px = x + B.r() * 24 - 12,
+          py = y + B.r() * 10 - 5,
+          r = 1 + 3 * B.r();
+        B.blob(px, py + 1.5, r, '#815e47', 0.56, 6);
+        B.blob(px, py, r, k === 0 ? '#9c8167' : '#fff2d1', 0.91, 6);
+      }
     }
     return c;
   }
@@ -558,13 +570,28 @@ const Ground = (() => {
     const m = new THREE.MeshStandardMaterial({ map: sand, transparent: true, depthWrite: false, roughness: 0.95 });
     m.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader
-        .replace('void main() {', 'attribute vec2 aSand; varying float vDry; void main() {')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n vDry=uv.y; vUv = aSand + uv * 0.25;');
+        .replace('void main() {', 'attribute vec2 aSand; varying vec4 vBeach; void main() {')
+        .replace(
+          '#include <uv_vertex>',
+          `#include <uv_vertex>
+          vec2 coast = instanceMatrix[3].xz + instanceMatrix[2].xz;
+          vec2 shape = fract(vec2(dot(coast, vec2(0.31831, 0.75487)), dot(coast, vec2(0.6357, -0.3835)))) - 0.5;
+          vBeach = vec4(uv, shape);
+          vUv = aSand + uv * 0.25;`,
+        );
+      // Let the dunes widen or recede from edge to edge. Pin all four sides of the UV rectangle
+      // so the next strip starts at the same tide line, with no new atlas cells or texture reads.
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying float vDry; void main() {')
+        .replace('void main() {', 'varying vec4 vBeach; void main() {')
+        .replace(
+          '#include <map_fragment>',
+          `vec2 arch = vBeach.xy * (1.0 - vBeach.xy);
+          float warp = 1.55 * mix(vBeach.z, vBeach.w, vBeach.x) * arch.x * arch.y;
+          ${THREE.ShaderChunk.map_fragment.replace('vUv', 'vUv + vec2(0.0, warp)')}`,
+        )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\n roughnessFactor *= mix(0.44,1.0,smoothstep(0.02,0.23,vDry));',
+          '#include <roughnessmap_fragment>\n roughnessFactor *= mix(0.37,1.0,smoothstep(0.10,0.34,vBeach.y));',
         );
     };
     return m;
@@ -759,38 +786,27 @@ const Ground = (() => {
         Ri = Ro * SHORE_IN,
         sx = Math.sin(Math.PI / 6),
         cz = Math.cos(Math.PI / 6);
-      // Continue the beach down the bevel, with the very tips cut back
-      // to keep the sand inside the chamfered corners.
+      // Meet at the midpoint of the lid's chamfer. Stopping at its ends leaves green triangular
+      // gaps at every wet corner. Match the shoulder and the top exactly before crossing the turf.
       const Rb = Ro - BEVEL * LID_R,
-        v = (Ro - Rb) / (Ro - Ri);
-      shoreGeo.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(
-          [
-            -sx * Ro * 0.88,
-            -DROP,
-            cz * Ro,
-            sx * Ro * 0.88,
-            -DROP,
-            cz * Ro,
-            -sx * Rb,
-            0,
-            cz * Rb,
-            sx * Rb,
-            0,
-            cz * Rb,
-            -sx * Ri,
-            0,
-            cz * Ri,
-            sx * Ri,
-            0,
-            cz * Ri,
-          ],
-          3,
-        ),
-      );
-      shoreGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, v, 1, v, 0, 1, 1, 1], 2));
-      shoreGeo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
+        pos = [],
+        uv = [],
+        idx = [];
+      for (const r of [Ro, Rb]) {
+        for (const u of [0, 0.06, 0.94, 1]) {
+          const mid = u === 0 || u === 1,
+            x = mid ? (u - 0.5) * 0.97 : u - 0.5;
+          pos.push(x * r, r === Ro ? -DROP : 0, cz * r * (mid ? 0.97 : 1));
+          uv.push(u, (Ro - r) / (Ro - Ri));
+        }
+      }
+      pos.push(-sx * Ri, 0, cz * Ri, sx * Ri, 0, cz * Ri);
+      uv.push(0, 1, 1, 1);
+      for (let j = 0; j < 3; j++) idx.push(j, j + 1, j + 5, j, j + 5, j + 4);
+      idx.push(4, 5, 8, 5, 6, 9, 5, 9, 8, 6, 7, 9);
+      shoreGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      shoreGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      shoreGeo.setIndex(idx);
       shoreGeo.computeVertexNormals();
     }
     // Each dry edge can carry two wraps, one from each neighbouring beach.
