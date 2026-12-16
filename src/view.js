@@ -7095,7 +7095,7 @@
         E.options
           .map(
             (o, i) =>
-              `<button class="opt" data-o="${i}"><b>${esc(o.label)}</b><small>${esc(S.optNote(st, o))} <span class="faint">This is what happens if you wait.</span></small></button>`,
+              `<div class="tleave"><button class="link" data-o="${i}" title="${esc(S.optNote(st, o))}">${esc(o.label)}: send the ship on its way</button></div>`,
           )
           .join('') +
         '<div id="cardBar"><i></i></div>';
@@ -7120,7 +7120,7 @@
     set(
       'tGo',
       q
-        ? `<button class="opt${q.why ? ' no' : ''}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
+        ? `<button class="tradeGo${q.why ? ' no' : ' ready'}" data-trade="1" title="${esc(q.why)}"><b>Trade ${q.cost} ${RES[tPay].name.toLowerCase()} for ${tQty} ${RES[tWant].name.toLowerCase()}</b><small>${q.why ? `<span class="bad">${esc(q.why)}.</span>` : `You have ${Math.floor(st.res[tPay])} ${RES[tPay].name.toLowerCase()} and ${Math.floor(st.res[tWant])} ${RES[tWant].name.toLowerCase()}.`}</small></button>`
         : '',
     );
     const hb = $('tHold');
