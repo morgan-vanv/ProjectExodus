@@ -3972,19 +3972,43 @@
       part(g, 'box', 0x8a6238, 0.3, 0.02, 0.1, -0.2, 0.09, 0.42); // a table and two benches
       for (const z of [0.33, 0.51]) part(g, 'box', 0x6b4a2e, 0.3, 0.015, 0.05, -0.2, 0.055, z);
       for (const x of [-0.32, -0.08]) part(g, 'box', 0x6b4a2e, 0.02, 0.08, 0.1, x, 0.04, 0.42);
-      part(g, 'box', glow(0xffe9a8), 0.03, 0.04, 0.03, -0.2, 0.12, 0.42).castShadow = false; // a candle
+      const amber = glow(0xffcf86);
+      part(g, 'box', amber, 0.03, 0.04, 0.03, -0.2, 0.12, 0.42); // a candle
+      // Bake the lamps in service order. Shortages trim just the lit part of the
+      // single weld, leaving the unlit lanterns and dormers on the building.
+      v.pubEnds = [0];
+      const finishTier = () => {
+        let count = 0;
+        for (const m of g.children)
+          if (m.material === amber) {
+            m.castShadow = false;
+            count += flatGeo(m.geometry).pos.length / 3;
+          }
+        v.pubEnds.push(count);
+      };
+      finishTier();
       for (let i = 0; i < 3; i++)
         part(g, 'cyl', i === 2 ? 0x9a6a3a : 0x8a6238, 0.055, 0.11, 0.055, 0.4 + (i === 2 ? 0.045 : i * 0.1), i === 2 ? 0.165 : 0.055, -0.1); // barrels
       if (b.level >= 2) {
-        part(g, 'box', 0xd9c9a3, 0.44, 0.2, 0.36, -0.06, 0.4, 0);
-        part(g, 'roof', 0x6f3f2a, 0.38, 0.2, 0.32, -0.06, 0.6, 0);
-        part(g, 'box', glow(0xffcf86), 0.1, 0.08, 0.02, -0.06, 0.42, 0.19);
+        for (const side of [-1, 1]) {
+          const put = seat(g, 0.183 * side, 0.038, side * Math.PI / 2);
+          put('box', 0xe3c69b, 0.196, 0.156, 0.194, 0, 0.485, 0);
+          put('gable', 0x95492f, 0.238, 0.104, 0.248, 0, 0.563, 0);
+          put('box', DIORAMA.slate, 0.142, 0.12, 0.015, 0, 0.485, 0.098);
+          for (const x of [-0.032, 0.032]) put('box', amber, 0.052, 0.088, 0.018, x, 0.485, 0.102);
+        }
+        finishTier();
       }
       if (b.level >= 3) {
         for (const x of [-0.42, 0.42]) part(g, 'cyl', 0x4a3524, 0.025, 0.7, 0.025, x, 0.35, 0.36);
         part(g, 'box', 0xc9553a, 0.84, 0.05, 0.02, 0, 0.66, 0.36);
-        for (const x of [-0.28, 0, 0.28]) part(g, 'box', glow(0xffcf86), 0.06, 0.06, 0.06, x, 0.58, 0.36);
+        for (const x of [-0.28, 0, 0.28]) {
+          part(g, 'cyl', DIORAMA.cedar, 0.045, 0.025, 0.045, x, 0.626, 0.36);
+          part(g, 'cyl', 0xad5839, 0.035, 0.081, 0.035, x, 0.574, 0.36);
+          part(g, 'cyl', amber, 0.038, 0.066, 0.038, x, 0.574, 0.36);
+        }
         part(g, 'cyl', 0x8a7350, 0.5, 0.03, 0.5, 0.05, 0.015, 0.3);
+        finishTier();
       }
     } else if (ty === 'sawmill') {
       // a sawmill: an open shed on posts, a log on the bench under it running into the blade, planks stacked to one
@@ -11384,7 +11408,9 @@
     // buildings
     for (const b of st.bld) {
       const old = views.get(b.id);
-      if (old && old.kind === b.type) continue;
+      // The inn's dormers and lanterns are welded into its main model at upgrade time.
+      const pubUpgrade = old && old.kind === 'pub' && old.level && old.level !== b.level;
+      if (old && old.kind === b.type && !pubUpgrade) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
@@ -11392,6 +11418,7 @@
         if (old.badge) old.badge.remove();
       }
       const v = model(b);
+      if (pubUpgrade) v.born = 0.6;
       v.kind = b.type;
       views.set(b.id, v);
     }
@@ -11503,7 +11530,15 @@
           for (const m of v.windows) m.visible = home;
         }
       }
-      if (v.lit && v.on !== b.out > 0) {
+      if (v.pubEnds) {
+        const tier = b.out > 0 && !v.wrecked && !b.tile.flooded ? S.pubAt(b) : 0;
+        if (v.on !== tier) {
+          v.on = tier;
+          const lamps = v.lit[0];
+          lamps.visible = tier > 0;
+          lamps.geometry.setDrawRange(0, v.pubEnds[tier]);
+        }
+      } else if (v.lit && v.on !== b.out > 0) {
         v.on = b.out > 0;
         for (const m of v.lit) m.visible = v.on;
       }

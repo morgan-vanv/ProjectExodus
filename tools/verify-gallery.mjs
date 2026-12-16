@@ -67,6 +67,12 @@ try {
       ['mine', 1, 'flood'],
     ])
       await render(name, level, state, tier);
+  // Shortages douse the festival lanterns, then the upstairs lights, without
+  // replacing the hall or splitting its lighting into separate submissions.
+  const hall = [];
+  for (const state of ['working', 'no fuel', 'no power', 'idle']) hall.push(await render('pub', 3, state, 'balanced'));
+  assert(hall.every((sample, i) => !i || sample.triangles < hall[i - 1].triangles), 'pub lamps follow each working tier');
+  assert(hall.slice(1, 3).every(sample => sample.calls === hall[0].calls), 'pub lamps stay welded');
   const repeated = [];
   for (let i = 0; i < 5; i++) {
     await render('habitat', 3, 'working', 'balanced');

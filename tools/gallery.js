@@ -81,6 +81,7 @@ function studio() {
     herd: ['Full', 'Thinned'],
     shoal: ['Full', 'Thinned'],
     habitat: S.HOME.names,
+    pub: S.PUB_TIERS.map(t => t.name),
   };
   function choices(name) {
     options(
@@ -92,6 +93,7 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
+    if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
     options(
       'condition',
@@ -177,6 +179,7 @@ function studio() {
         lit: active,
         wreck: state === 'wrecked',
       };
+      if (name === 'pub') t.b.eff = state === 'no power' ? 1 : state === 'no fuel' ? Math.min(2, level) : level;
       st.bld.push(t.b);
       if (name === 'pad') {
         st.pad = t.b;
