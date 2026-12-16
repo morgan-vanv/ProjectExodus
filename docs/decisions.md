@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **16 Dec** Cooking branches are for trying things, with no review; `main` is what Morgan and Charles both agree on, reached by a pull request one opens and the other reviews. This repo is the demo, so process stays light everywhere else. Admin merges only to set the repo up (#64).
 - **16 Dec** Small pull requests from here on, each tied to an issue. PR #50 grew to cover two weeks of work and could not be reviewed.
 - **16 Dec** Open work lives in GitHub issues, not in chat or a backlog file, so Charles can see and answer it.
 - **16 Dec** Browser checks play a fixed island with no events of the game's own choosing. Checks that failed by luck taught us nothing.

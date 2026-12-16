@@ -15,9 +15,13 @@ An incremental-inspired colony game on a hex island; the warming is the player's
 
 ## Branches and pull requests
 
-- `main` is the live game (`/ProjectExodus/`). It is protected: a pull request needs one approving review. Morgan can merge past that as admin; do so only when he says to.
-- `morgan-cooking` is the working branch and has its own preview at `/ProjectExodus/morgan/`. Charles's is `charles-cooking` at `/charles/`.
-- **Small pull requests.** One feature or fix each, `morgan-cooking` into `main`, merged before the next begins. Name the issue it closes (`Closes #n`) and Charles as reviewer. The description says what changed for a player, what to look at, and what was verified.
+This repo is the demo: it is here to prototype fast, make playtesting easy and find the shape of the game. The real game will probably be built in Godot, with the full process. So the process here stays light, except at `main`.
+
+- **Cooking branches are for trying things.** `morgan-cooking` (preview at `/ProjectExodus/morgan/`) is Morgan's and `charles-cooking` (at `/charles/`) is Charles's. Each pushes there freely, with no review, and plays the other's preview.
+- **`main` is the version both agree on** (the live game at `/ProjectExodus/`). Once both have tried something and agree on it, its author opens a pull request from their cooking branch into `main`, and the other reviews it. `main` is protected: one approving review.
+- **Never push to, merge into or rewrite the other person's cooking branch.** Claude sessions working for Morgan stay off `charles-cooking`.
+- **Pull requests into `main` stay small**: one agreed feature or fix each, naming the issue it closes (`Closes #n`). The description says what changed for a player, what to look at, and what was verified.
+- **Admin merges** past the review are for setting up the repo and tooling, and only when Morgan says to.
 - `morgan-cooking-slop` is a rendering experiment by another session. Do not take more from it until the tile rework there is finished.
 - Open and held work lives in **GitHub issues** (labels: `balance`, `tooling`, `held`, and GitHub's own). Something found and not fixed becomes an issue, not a line in a chat.
 
