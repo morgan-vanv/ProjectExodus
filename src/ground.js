@@ -370,48 +370,109 @@ const Ground = (() => {
     t.anisotropy = 4;
     return (sheet = t);
   }
-  // Layers of earth for the sides of a body. Grey, so it takes the colour of the soil it is drawn on.
+  // Paint the whole circumference at once. The joints stagger from one bed to
+  // the next, and the grain continues around the corners of the rock.
   let layers = null;
   function strata(THREE) {
     if (layers) return layers;
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d'),
+    const c = document.createElement('canvas'),
+      w = (c.width = 512),
+      h = (c.height = 128),
+      g = c.getContext('2d'),
       B = brush(g, 4242);
-    // Each seam wraps at both ends. Broken mineral veins, undercuts and
-    // short faults read as chipped ledges even on a single exposed step.
-    g.fillStyle = '#ebdfd6';
-    g.fillRect(0, 0, 128, 128);
-    const seams = [0, 12, 18, 39, 51, 65, 71, 91, 103, 119, 128],
-      rock = ['#d6c4bb', '#faeed6', '#ded0c9', '#ece1d3', '#cfc6cc', '#fff2d9', '#dfc9bb', '#cec0b6', '#e8ddd2', '#d6c4bb'];
-    for (let i = 0; i < rock.length; i++) {
-      const y = seams[i],
-        phase = B.r() * 6.28;
-      g.beginPath();
-      for (let x = 0; x <= 128; x += 8) {
-        const p = (x * Math.PI) / 64;
-        g.lineTo(x, y + (i ? 3.2 * Math.sin(p) + 1.8 * Math.cos(3 * p + phase) : 0));
-      }
-      g.lineTo(128, 128);
-      g.lineTo(0, 128);
-      g.fillStyle = rock[i];
-      g.fill();
-      if (i) {
-        g.strokeStyle = i % 3 ? '#ac9592' : '#988784';
-        g.lineWidth = i % 3 ? 1.4 : 2.6;
-        g.stroke();
-      }
-      for (let k = 0; k < 3; k++) {
-        const x = 6 + B.r() * 116;
-        B.line(x, y, 1.8, 2.6, 2 + Math.floor(B.r() * 3), '#7d7780', 1.35, 0.75, 0.55);
-        B.line(x, y + 3, 0, 4.4, 2, '#ffffe9', 1.4, 0.36, 0.74);
+    const beds = ['#b5b3bc', '#edd3b8', '#c3b5ad', '#e7d8c8', '#bac0ca', '#fae3c0', '#c7b6af', '#ded3c7'],
+      levels = [0, 19, 25, 41, 66, 78, 84, 107, h];
+    g.fillStyle = '#aea3a1';
+    g.fillRect(0, 0, w, h);
+    // Draw across the repeat boundaries, including the partial slabs at the bottom.
+    const edge = (x, i) => {
+      const p = (x * Math.PI * 2) / w;
+      return levels[i] + 4 * Math.sin(3 * p) + 2.3 * Math.sin(7 * p) + 1.3 * Math.cos(14 * p + i * Math.PI / 2);
+    };
+    for (let i = 0; i < beds.length; i++) {
+      const start = -B.r() * 56;
+      for (let x = start; x < start + w; ) {
+        let end = Math.min(x + 19 + B.r() * 55, start + w);
+        if (start + w - end < 13) end = start + w;
+        const cut = 2 + B.r() * 6,
+          tint = B.r();
+        for (const dx of [0, w]) {
+          if (dx && x > 0) break;
+          for (const dy of [0, -h, h]) {
+            if ((dy < 0 && i < 7) || (dy > 0 && i)) continue;
+            g.save();
+            g.translate(dx, dy);
+            g.beginPath();
+            for (let j = 0; j <= 5; j++) {
+              const u = x + ((end - x) * j) / 5;
+              g.lineTo(u, edge(u, i));
+            }
+            g.lineTo(end - cut, edge(end, i + 1) + 5);
+            g.lineTo(x - 8, edge(x, i + 1) + 5);
+            g.closePath();
+            g.fillStyle = beds[i];
+            g.fill();
+            g.fillStyle = tint < 0.5 ? 'rgba(54,55,78,0.22)' : 'rgba(255,246,218,0.22)';
+            g.fill();
+            const y = edge(x, i);
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + (end - x) * 0.64, edge(x + (end - x) * 0.64, i) + 1);
+            g.lineTo(x + 3, y + 2.4);
+            g.lineTo(x - cut * 0.6, edge(x, i + 1));
+            g.fillStyle = 'rgba(56,52,64,0.47)';
+            g.fill();
+            g.restore();
+          }
+        }
+        x = end;
       }
     }
-    B.patches(90, 1, 4, ['#523f3a', '#fff9db'], 0.14, 5);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(6, 1); // once for each of the six sides
     return (layers = t);
+  }
+
+  // Recess the soil beneath the turf, then flare into an irregular stone
+  // shelf. Only the shelf has extra vertices. The lid and seabed close the
+  // ends, so this uses 48 triangles per column with no separate rock draws.
+  function cliffGeometry(THREE) {
+    const g = new THREE.BufferGeometry(),
+      pos = [],
+      uv = [],
+      idx = [],
+      slope = [0.023, 0.058, 0.034, 0.072, 0.027, 0.046],
+      notch = [0.881, 0.962, 0.872, 0.95, 0.889, 0.937];
+    const vertex = (u, r, drop) => {
+      const a = Math.floor(u) * Math.PI / 3,
+        b = a + Math.PI / 3,
+        t = u % 1;
+      pos.push((Math.sin(a) * (1 - t) + Math.sin(b) * t) * r, 0.5 - drop, (Math.cos(a) * (1 - t) + Math.cos(b) * t) * r);
+      uv.push(u / 6, 1 - drop);
+    };
+    for (let j = 0; j <= 6; j++) {
+      const i = j % 6,
+        k = (i + 1) % 6,
+        f = [0.31, 0.64, 0.42, 0.73, 0.27, 0.55][i];
+      vertex(j, 0.965, 0);
+      vertex(j, notch[i], slope[i]);
+      vertex(j, i % 2 ? 0.974 : 0.997, slope[i] + 0.012);
+      vertex(j, 0.995, 1);
+      if (j === 6) break;
+      const bed = notch[i] * (1 - f) + notch[k] * f;
+      vertex(j + f, i % 2 ? 1.003 : bed + 0.016, slope[i] * (1 - f) + slope[k] * f + (i % 2 ? 0.018 : 0.007));
+      const a = 5 * j,
+        b = a + 5,
+        m = a + 4;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+      idx.push(a + 1, a + 2, m, a + 1, m, b + 1, m, b + 2, b + 1);
+      idx.push(a + 2, a + 3, m, m, a + 3, b + 3, m, b + 3, b + 2);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
   }
 
   // Sand for one edge of a tile: opaque along the edge, with a wandering line where it gives way to the ground. The line
@@ -587,7 +648,7 @@ const Ground = (() => {
           ${
             lid
               ? 'diffuseColor.rgb *= vec3(1.0) + vec3(0.115,0.078,0.026)*vRim*vRim*vRim*vRim;'
-              : 'diffuseColor.rgb *= mix(vec3(0.66,0.69,0.74),vec3(1.22,1.18,1.13),smoothstep(0.0,0.094,vRim));'
+              : 'diffuseColor.rgb *= mix(vec3(0.69,0.74,0.82),vec3(1.40,1.58,1.84),smoothstep(0.0,0.115,vRim));'
           }
         `,
         )
@@ -642,7 +703,7 @@ const Ground = (() => {
   }
 
   function create(THREE, n) {
-    const bodyGeo = new THREE.CylinderGeometry(0.965, 0.995, 1, 6),
+    const bodyGeo = cliffGeometry(THREE),
       lidGeo = lidGeometry(THREE);
     const attr = (geo, name, size) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
@@ -783,10 +844,9 @@ const Ground = (() => {
         heights.set(keys[i], top);
         indices.set(keys[i], i);
         const h = Math.max(0.02, top - LID - bot);
-        Q.setFromAxisAngle(UP, 0);
+        Q.setFromAxisAngle(UP, (turn % 6) * (Math.PI / 3));
         M.compose(P.set(x, bot + h / 2, z), Q, SC.set(BODY_R, h, BODY_R));
         bodies.setMatrixAt(i, M);
-        Q.setFromAxisAngle(UP, (turn % 6) * (Math.PI / 3));
         M.compose(P.set(x, top - LID / 2 + 0.002, z), Q, SC.set(LID_R, LID, LID_R));
         lids.setMatrixAt(i, M);
         dirty.matrix = true;
