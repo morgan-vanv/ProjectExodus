@@ -792,18 +792,56 @@
       }
       if (!bloom) return;
       stalk(x, y, z, h, 0.037 * h, tint);
-      const radius = 0.28 * h,
-        mid = [x, y + h, z, 1.15],
-        corner = a => [x + Math.sin(a) * radius, y + h * (1.04 + Math.cos(a) * 0.07), z + Math.cos(a) * radius];
-      for (let j = 0; j < 6; j++) {
-        const a = turn + (j * Math.PI) / 3;
-        tri(corner(a), corner(a + Math.PI / 3), mid, bloom, 3.4);
-      }
+      const mid = [x, y + h, z, 0.85],
+        petal = i => {
+          const a = turn + (i * Math.PI) / 5,
+            r = h * (i % 2 ? 0.19 : 0.33);
+          return [x + Math.sin(a) * r, y + h * (1.06 + Math.cos(a) * 0.08), z + Math.cos(a) * r, 1.12];
+        };
+      for (let j = 0; j < 10; j++) tri(petal(j), petal(j + 1), mid, bloom, 3.4);
     }
     function reed(x, y, z, a, h, tint, head) {
       tuft(x, z, a, h * 0.7, tint, 0, y);
       stalk(x, y, z, h, 0.01, tint);
       if (head) stalk(x, y + h * 0.76, z, h * 0.26, 0.023, 0x86482d);
+    }
+    // A split slab with a pitched top. Rigid vertices share the same region
+    // as the flexible stems, so wind only catches the plants growing around it.
+    function slab(x, z, a, w, depth, h, stone, cap) {
+      const c = Math.cos(a),
+        s = Math.sin(a),
+        rim = [[-1, -0.46], [-0.8, 0.72], [0.3, 1], [1, 0.4], [0.75, -0.85], [-0.42, -0.96]],
+        ring = (i, top) => {
+          const [u, v] = rim[i % 6],
+            l = w * (top ? u * 0.76 + 0.11 : u),
+            r = depth * (top ? v * 0.66 - 0.06 : v);
+          return [x + c * l - s * r, top ? h * (0.84 + 0.24 * u - 0.15 * v) : -0.024, z + s * l + c * r, top ? 1.08 : 0.56];
+        };
+      for (let i = 0; i < 6; i++) {
+        const a = ring(i, true),
+          b = ring(i + 1, true),
+          base = ring(i, false),
+          next = ring(i + 1, false);
+        tri(a, base, next, stone, 0);
+        tri(next, b, a, stone, 0);
+        tri(a, b, [x, h * 0.96, z, 1.17], i < 2 ? cap : stone, 0);
+      }
+    }
+    // The leaves make a single low mass, with folded ridges that catch the
+    // light. Stressed plants flatten, leaving rusty seed heads above the straw.
+    function rosette(x, z, turn, size, tint, dry) {
+      for (let j = 0; j < 7; j++) {
+        const a = turn + j * 2.4,
+          r = size * (j % 2 ? 1 : 0.72),
+          u = Math.cos(a) * r,
+          v = Math.sin(a) * r,
+          y = r * (j % 2 ? 0.5 : 0.91) * (1 - 0.32 * dry),
+          root = [x, 0.002, z, 0.58],
+          tip = [x + u, y, z + v, 1.22],
+          leaf = k => [x + u * 0.53 - v * k, y * 0.83, z + v * 0.53 + u * k, k > 0 ? 0.92 : 1.05];
+        tri(root, leaf(0.21), tip, tint, 3);
+        tri(root, tip, leaf(-0.21), tint, 3);
+      }
     }
     function finish() {
       if (!positions.length) return;
@@ -817,7 +855,7 @@
       mesh.castShadow = mesh.receiveShadow = true;
       d.add(mesh);
     }
-    return { twig, crown, tuft, reed, finish };
+    return { twig, crown, tuft, reed, slab, rosette, finish };
   }
 
   const PINES = elev => (elev >= 5 ? 0.89 : elev >= 3 ? 0.55 : 0.14),
@@ -899,41 +937,72 @@
       }
   }
 
-  function groundCover(d, plants, t, feat) {
+  function groundCover(plants, t, feat) {
     if (t.b || t.rail || t.levee || t.river || t.v.worked || t.sapling) return;
     const hill = t.terrain === 'hill',
-      fresh = t.v.kind === 'meadow',
-      flowers = [0xfff6d6, 0xffbf3c, 0xf4916d, 0xc5b4fc, 0xffec96],
-      clusters = hill ? 2 : fresh ? 2 + Math.floor(hash(t, 137) * 3) : 2;
-    for (let i = 0; i < clusters; i++) {
-      const seed = 315 + i * 23,
-        a = hash(t, 357) * 6.28 + i * 2.4,
-        r = t.find || feat || t.spring ? 0.62 : 0.282 + hash(t, seed) * 0.38,
-        x = Math.cos(a) * r,
-        z = Math.sin(a) * r,
-        tint = hill ? 0x98a34f : fresh ? 0x669c46 : 0xaa994a,
-        bloom = fresh && hash(t, seed + 9) > 0.28 ? flowers[Math.floor(hash(t, seed + 10) * flowers.length)] : 0;
-      for (let j = 0; j < (bloom ? 5 : 3); j++) {
-        const b = a + j * 2.4,
-          out = 0.067 * Math.sqrt(j),
-          h = (hill ? 0.09 : 0.116) + hash(t, seed + j) * 0.084;
-        plants.tuft(x + Math.cos(b) * out, z + Math.sin(b) * out, b, h, tint, j % 3 === 2 ? 0 : bloom);
+      reserved = t.find || feat || t.spring,
+      dry = t.v.kind === 'wilt2' ? 2 : t.v.kind === 'wilt1' ? 1 : 0;
+    // Follow the foot of a mountain or the high side of a terrace. In the
+    // lowlands, favour the damp grass next to woods and fresh water.
+    let turn = hash(t, 472) * 6.28,
+      best = 0,
+      sheltered = false;
+    for (const n of S.nbrs(st, t)) {
+      if (!n || n.flooded) continue;
+      const green = n.terrain === 'forest' || n.terrain === 'marsh' || n.terrain === 'lake' || n.river,
+        score = hash(n, 357) + (hill ? (n.terrain === 'peak' ? 3 : Math.max(0, n.elev - t.elev)) : green ? 2 : 0);
+      if (score > best) {
+        best = score;
+        turn = Math.atan2(n.z - t.z, n.x - t.x) + (hash(t, 374) - 0.5) * 0.63;
+        sheltered = green;
       }
     }
-    if (!hill) return;
-    // Broken shelves of granite on the hilltops, with scree and lichen on
-    // one side. Leave the centre clear for discovered veins and ruins.
-    const a = hash(t, 472) * 6.28,
-      size = 0.115 + hash(t, 474) * 0.135;
-    for (let i = 0; i < 2 + Math.floor(hash(t, 479) * 3); i++) {
-      const b = a + i * 0.25,
-        out = 0.57 + hash(t, 481 + i) * 0.09,
-        x = Math.cos(b) * out,
-        z = Math.sin(b) * out,
-        s = size / (1 + 0.42 * i);
-      const stone = part(d, 'puff', i === 0 ? 0x8b7f74 : i % 2 ? 0xab9e88 : 0x766d6c, s * 1.13, s * 0.77, s * 0.95, x, s * 0.23, z);
-      stone.rotation.set(0.18, b, hash(t, 495 + i) * 0.35);
-      if (i === 0 && t.elev < 6) part(d, 'puff', 0x96a259, s * 0.72, s * 0.28, s * 0.67, x, s * 0.77, z).rotation.y = b;
+    if (hill) {
+      const c = Math.cos(turn),
+        s = Math.sin(turn),
+        scale = reserved ? 0.64 : 0.67 + 0.42 * hash(t, 474),
+        side = hash(t, 477) > 0.5 ? 1 : -1,
+        radius = reserved ? 0.625 : 0.497,
+        high = t.elev > 5 || best > 3,
+        rock = high ? 0x867b79 : 0x98846f,
+        lichen = high ? 0xc6b594 : 0x9da65c;
+      // Fractures follow the contour. The largest block sits uphill and a
+      // low fan of scree trails away from the split end.
+      const block = (u, v, yaw, w, depth, h, stone, cap) => {
+        const r = radius + v * scale,
+          x = c * r - s * u * scale * side,
+          z = s * r + c * u * scale * side;
+        plants.slab(x, z, turn + yaw * side, w * scale, depth * scale, h * scale, stone, cap);
+      };
+      block(-0.08, 0.05, 1.36, 0.324, 0.196, (high ? 0.27 : 0.18) + 0.15 * hash(t, 478), rock, lichen);
+      block(0.157, -0.094, 1.77, 0.228, 0.135, 0.152, 0xa79781, 0xcaba94);
+      block(-0.31, -0.115, 1.28, 0.12, 0.09, 0.098, 0x716766, rock);
+      if (hash(t, 479) > 0.45) block(0.398, -0.042, 1.86, 0.083, 0.07, 0.078, rock, 0xb8a482);
+      const foot = radius - 0.188 * scale,
+        along = side * 0.127 * scale;
+      plants.rosette(c * foot + s * along, s * foot - c * along, turn, 0.193 * scale, 0x849448, 0);
+      turn += 2.16;
+    }
+    const flowers = sheltered ? [0xfff4d9, 0xdfadff, 0xffc867] : [0xffe689, 0xfff6db, 0xff9172],
+      bloom = flowers[Math.floor(hash(t, 315) * flowers.length)],
+      clusters = hill || reserved || dry === 2 ? 2 : 3;
+    for (let i = 0; i < clusters; i++) {
+      const seed = 315 + i * 23,
+        a = turn + (i === 1 ? 0.86 : i === 2 ? 3.26 : 0),
+        r = reserved ? 0.636 : 0.32 + hash(t, seed + 2) * 0.244,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r,
+        tint = hill ? 0x98a34f : dry === 2 ? 0xbc8144 : dry ? 0xb5a549 : sheltered ? 0x478a4a : 0x71a443,
+        size = (reserved ? 0.143 : hill ? 0.152 : 0.228) * (i === 0 ? 1 : 0.72);
+      plants.rosette(x, z, a, size, tint, dry);
+      if (hill) continue;
+      if (dry) plants.reed(x, 0, z, a, size * (1.12 - dry * 0.19), 0xb88e45, true);
+      for (let j = 0; j < (dry ? 2 : i ? 3 : 5); j++) {
+        const b = a + j * 2.4,
+          out = size * 0.36 * Math.sqrt(j),
+          h = size * (0.72 + hash(t, seed + j) * 0.49);
+        plants.tuft(x + Math.cos(b) * out, z + Math.sin(b) * out, b, h * (1 - dry * 0.22), tint, dry || j % 3 === 2 ? 0 : bloom);
+      }
     }
   }
 
@@ -2812,10 +2881,10 @@
       }
     }
     if (t.sapling > 0) trees(d, plants, t, 0.08); // planted, and not yet a forest
-    if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(d, plants, t, feat);
+    if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
     if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
-    if (t.terrain === 'meadow' && !t.b && !t.river && !t.rail) spill(plants, t);
+    if (t.terrain === 'meadow' && !t.b && !t.river && !t.rail && !t.levee && !t.v.worked && t.v.kind !== 'wilt2') spill(plants, t);
     plants.finish();
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
