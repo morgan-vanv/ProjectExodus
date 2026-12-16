@@ -12,7 +12,9 @@ const three = fs.readFileSync(new URL('../node_modules/three/build/three.min.js'
 export const launch = () =>
   chromium.launch({
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
-    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: process.env.NATIVE_GL
+      ? ['--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist']
+      : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
 
 // One check on a fresh page with its own storage. Returns what failed, as a list of sentences.
@@ -26,6 +28,11 @@ export async function run(browser, script) {
       ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     }),
     page = await context.newPage();
+  const seed = process.env.ISLAND_SEED ?? mod?.seed;
+  if (seed !== undefined)
+    await page.addInitScript(n => {
+      window.TIDEFALL_SEED = n;
+    }, Number(seed));
   const errors = [],
     failed = [];
   const expect = (ok, what) => {

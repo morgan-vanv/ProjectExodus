@@ -218,7 +218,7 @@
     hemi.color.copy(fair.sky).lerp(hot.sky, heat).lerp(rain.sky, storm);
     sun.color.copy(fair.key).lerp(hot.key, heat).lerp(rain.key, storm);
     // Cloud cover diffuses the key more strongly than the ambient skylight.
-    hemi.intensity = daylight.sky * (1 - 0.28 * storm) + flash;
+    hemi.intensity = daylight.sky * (1 - 0.2 * storm) + flash;
     sun.intensity = daylight.key * (1 - 0.78 * storm);
     scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
     scene.fog.near = Math.max(0, cam.dist - 2);
@@ -558,7 +558,7 @@
       return el;
     });
   }
-  let seed = (Date.now() % 100000) | 0,
+  let seed = Number.isInteger(window.TIDEFALL_SEED) ? window.TIDEFALL_SEED : (Date.now() % 100000) | 0,
     mapId = 'island';
   try {
     const m = localStorage.getItem(MAP_KEY);
@@ -1935,7 +1935,67 @@
       part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
     },
   };
+  // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
+  // small regions. Animals, water, lights and anything animated stay independent.
+  const regions = new Map(),
+    dirtyRegions = new Set();
+  function registerDecor(t) {
+    const key = Math.floor(t.q / 4) + ',' + Math.floor(t.r / 4);
+    let region = regions.get(key);
+    if (!region) regions.set(key, (region = { groups: [], meshes: [] }));
+    region.groups.push(t.v.decor);
+    t.v.region = region;
+  }
+  function flushDecor() {
+    for (const region of dirtyRegions) {
+      for (const mesh of region.meshes) {
+        world.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      region.meshes.length = 0;
+      for (const cast of [false, true]) {
+        const pieces = [];
+        let size = 0;
+        for (const group of region.groups)
+          for (const m of group.children) {
+            if (!m.userData.baked || m.material !== PAINT || m.castShadow !== cast) continue;
+            m.visible = false;
+            pieces.push(m);
+            size += m.geometry.attributes.position.array.length;
+          }
+        if (!size) continue;
+        const geo = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          const data = new Float32Array(size);
+          let offset = 0;
+          for (const m of pieces) {
+            const src = m.geometry.attributes[name].array;
+            data.set(src, offset);
+            if (name === 'position') {
+              const p = m.parent.position;
+              for (let i = offset; i < offset + src.length; i += 3) {
+                data[i] += p.x;
+                data[i + 1] += p.y;
+                data[i + 2] += p.z;
+              }
+            }
+            offset += src.length;
+          }
+          geo.setAttribute(name, new THREE.BufferAttribute(data, 3));
+        }
+        const mesh = new THREE.Mesh(geo, PAINT);
+        mesh.receiveShadow = true;
+        mesh.castShadow = cast;
+        mesh.userData.baked = true;
+        region.meshes.push(mesh);
+        world.add(mesh);
+      }
+    }
+    dirtyRegions.clear();
+  }
   function decorate(t) {
+    dirtyRegions.add(t.v.region);
+    shadowDirty = true;
     const d = t.v.decor;
     while (d.children.length) {
       const c = d.children[0];
@@ -2978,7 +3038,7 @@
   const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
-    const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    const flash = !paused && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
     lightIsland(stormK, flash);
     if (stormK < 0.02) {
       if (rainMesh) rainMesh.visible = false;
@@ -4482,8 +4542,25 @@
     shadowDirty = true;
   }
 
+  let horizon = [];
   function buildWorld() {
-    if (world) scene.remove(world);
+    if (world) {
+      scene.remove(world);
+      world.traverse(m => {
+        if (m.userData.baked) m.geometry.dispose();
+      });
+      // These objects own their materials. The shelf shares the hex geometry.
+      for (const root of horizon)
+        root.traverse(m => {
+          if (!m.isMesh) return;
+          if (m.geometry !== GEO.hex) m.geometry.dispose();
+          if (m.isInstancedMesh) m.dispose();
+          if (m.material.map) m.material.map.dispose();
+          m.material.dispose();
+        });
+    }
+    regions.clear();
+    dirtyRegions.clear();
     for (const m of freshMaterials) m.dispose();
     freshMaterials.clear();
     world = new THREE.Group();
@@ -4529,6 +4606,7 @@
         world.add(c);
         t.v.cap = c;
       }
+      registerDecor(t);
       world.add(decor);
     }
     for (const t of st.list) {
@@ -4556,8 +4634,8 @@
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
-    world.add(mistRing(14.1 * WIDE));
-    world.add(shelf());
+    horizon = [mistRing(14.1 * WIDE), shelf()];
+    world.add(...horizon);
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -10596,7 +10674,8 @@
     }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowAt = 0,
+  let wasMoving = false,
+    shadowAt = 0,
     shadowTick = 0,
     fitsFor = null,
     fitsAt = -1;
@@ -11100,6 +11179,9 @@
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
+    flushDecor();
+    if (wasMoving && !live) shadowDirty = true;
+    wasMoving = !!live;
     const shadowStride = gfxAt === 2 ? 3 : 6;
     if (sun.castShadow && (shadowDirty || (++shadowTick >= shadowStride && time >= shadowAt))) {
       renderer.shadowMap.needsUpdate = true;
