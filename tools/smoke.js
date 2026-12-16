@@ -3883,29 +3883,36 @@ for (const id of Object.keys(S.EVENTS)) {
   st.research = null;
   check(S.knowCap(st) === Infinity, 'research: with everything known the stash has no limit');
 }
-// the tray: six tabs, each a few named rows
+// the tray: seven tabs of much the same size, each on its first letter
 {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
     tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
-    row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1];
+    row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1],
+    size = x => x.rows.reduce((a, r) => a + r[1].length, 0),
+    all = tray.flatMap(x => x.rows.flatMap(r => r[1]));
   check(
-    tray.map(x => x.name).join() === 'Resources,Industry,Town,Logistics,Land,Ship',
+    tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
-    tray.every(x => x.rows.length <= 4 && x.rows.every(r => r[1].length <= 9)),
-    'tray: no tab has more than four rows, and no row more than nine things',
+    tray.every(x => size(x) >= 6 && size(x) <= 11 && x.rows.length <= 3),
+    `tray: no tab is tiny and none is huge: six to eleven things, in at most three rows (${tray.map(x => `${x.name} ${size(x)}`).join(', ')})`,
   );
+  check(tray.every(x => x.key === x.name[0].toLowerCase()) && new Set(tray.map(x => x.key)).size === tray.length, "tray: every tab's key is its first letter, and no two share one");
+  check(new Set(all).size === all.length, 'tray: nothing is in two places');
+  const placed = Object.keys(S.DEFS).filter(k => !all.includes(k) && !['pit'].includes(k)); // a coal mine is a mine put on a seam
+  check(!placed.length, `tray: every building can be found in it (${placed})`);
   check(
-    row('Ship', '').join() === 'cryo,pad' &&
-      row('Resources', 'Stone and ore').includes('bore') &&
-      row('Resources', 'Food').join().endsWith('dock,boat,reef') &&
-      row('Logistics', 'Power').includes('substation') &&
+    row('Industry', 'Ship').join() === 'cryo,pad' &&
+      row('Materials', 'Stone and ore').includes('bore') &&
+      row('Town', 'Stores and rail').includes('storehouse') &&
+      row('Town', 'People').join() === 'habitat,pub,lab' &&
+      row('Power', '').includes('substation') &&
       row('Land', 'Ground').includes('pump') &&
-      row('Land', 'Clean-up').includes('capture') &&
+      row('Nature', 'Clean-up').includes('capture') &&
       row('Land', 'Ground').join().startsWith('fill,level') &&
-      row('Land', 'Nature').includes('kelp'),
+      row('Nature', 'Growing').includes('kelp'),
     'tray: things are where a player would look, and Lower stands next to Raise',
   );
 }
