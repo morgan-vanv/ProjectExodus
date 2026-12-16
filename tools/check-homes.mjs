@@ -10,6 +10,9 @@ export default async function (p, expect) {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(S.TECH)) st.tech[k] = true;
     st.tech.sanitation = false;
+    // Either placement can claim a neighbouring ruin. Its free project would
+    // unlock sanitation, the one missing tech, and cancel the kiln penalty.
+    for (const t of st.list) if (t.find === 'ruin') t.find = null;
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
     st.res.know = 0;
     const nb = t => S.nbrs(st, t).filter(Boolean),
