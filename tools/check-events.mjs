@@ -5,6 +5,21 @@ export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
   await p.click('#mapGo');
+  // Settlement and docks can claim every ruin on some seeds. Inspect a real
+  // find before construction and close its card before testing the camera.
+  const findCard = await p.evaluate(() => {
+    const { st, select } = window.__tidefall;
+    const ruin = st.list.find(t => t.find === 'ruin');
+    if (!ruin) throw new Error(`No ruin generated on island seed ${st.seed}`);
+    select(ruin);
+    const text = document.getElementById('insp').innerText.replace(/\s+/g, ' ');
+    select(null);
+    return text;
+  });
+  expect(
+    /A ruin/.test(findCard) && /Build on it or beside it/.test(findCard),
+    `a find's tile says what it is and how to claim it (${findCard.slice(0, 160)})`,
+  );
   await p.evaluate(() => window.__tidefall.settle());
   await p.waitForTimeout(500);
   await p.evaluate(() => {
@@ -105,7 +120,7 @@ export default async function (p, expect) {
   await p.waitForTimeout(1200);
   await T(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
   await p.waitForTimeout(300);
-  let card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
+  const card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
   expect(
     /Wrecked by the cyclone/.test(card) && /Rebuild/.test(card) && !/A good home/.test(card),
     `a wreck's card says so and offers to rebuild (${card.slice(0, 200)})`,
@@ -145,17 +160,4 @@ export default async function (p, expect) {
   await T(() => window.__tidefall.S.resolveDilemma(window.__tidefall.st, 0));
   await p.waitForTimeout(700);
   expect(await T(() => !window.__tidefall.ship || window.__tidefall.ship.state === 'out'), 'when the trade is done it sails on');
-  // a find says what it is
-  await T(() => {
-    const { st, select, look } = window.__tidefall;
-    const f = st.list.find(t => t.find === 'ruin');
-    look(f, 8, 0.95);
-    select(f);
-  });
-  await p.waitForTimeout(500);
-  card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
-  expect(
-    /A ruin/.test(card) && /Build on it or beside it/.test(card),
-    `a find's tile says what it is and how to claim it (${card.slice(0, 160)})`,
-  );
 }

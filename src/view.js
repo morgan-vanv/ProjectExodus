@@ -189,19 +189,41 @@
     );
     camera.lookAt(cam.target);
   }
-  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5);
-  scene.add(hemi);
-  const HEMI0 = new THREE.Color(0xfff0d8),
-    HEMI1 = new THREE.Color(0xffb27a);
-  const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
-  sun.position.set(11, 18, 8);
+  // The key grazes the ridges from screen right in the opening view. The sky fills their
+  // shaded faces and the sea bounces blue-green light up under the trees.
+  const daylight = { sky: 0.53, key: 0.76 };
+  const hemi = new THREE.HemisphereLight(0xdaefff, 0x506a7d, daylight.sky);
+  const sun = new THREE.DirectionalLight(0xffe4bb, daylight.key);
+  sun.position.set(22, 24, -7);
+  scene.add(hemi, sun);
+  // Keep the texel grid fixed in world space through orbit, pan and zoom. Cover the
+  // outermost hex plus its corners, and leave room for high ground in light space.
+  const extent = Math.ceil(Math.sqrt(3) * NN + 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 60 });
-  sun.shadow.bias = -0.0015;
-  scene.add(sun);
-  const SUN0 = new THREE.Color(0xffdfae),
-    SUN1 = new THREE.Color(0xff8a5c);
+  Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 9, far: 54 });
+  sun.shadow.camera.updateProjectionMatrix();
+  // A small normal offset keeps steep faces clean without floating buildings above the ground.
+  sun.shadow.bias = -0.00032;
+  sun.shadow.normalBias = 0.012;
+
+  // Fog is evaluated by the existing materials, in the main pass. Anchor its start to
+  // the focal plane so pulling the camera out never washes out the whole island.
+  scene.fog = new THREE.Fog(0xa7cfdb);
+  const fair = { sky: new THREE.Color(0xdaefff), key: new THREE.Color(0xffe4bb), air: new THREE.Color(0xa7cfdb) },
+    hot = { sky: new THREE.Color(0xffbb92), key: new THREE.Color(0xff925f), air: new THREE.Color(0xf1ad84) },
+    rain = { sky: new THREE.Color(0xb1caff), key: new THREE.Color(0xc5dcff), air: new THREE.Color(0x7794aa) };
+  let heat = 0;
+  function lightIsland(storm, flash) {
+    hemi.color.copy(fair.sky).lerp(hot.sky, heat).lerp(rain.sky, storm);
+    sun.color.copy(fair.key).lerp(hot.key, heat).lerp(rain.key, storm);
+    // Cloud cover diffuses the key more strongly than the ambient skylight.
+    hemi.intensity = daylight.sky * (1 - 0.2 * storm) + flash;
+    sun.intensity = daylight.key * (1 - 0.78 * storm);
+    scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
+    scene.fog.near = Math.max(0, cam.dist - 2);
+    scene.fog.far = cam.dist + 57 - 11 * heat - 17 * storm;
+  }
 
   const mats = new Map();
   const mat = c => {
@@ -284,69 +306,130 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // The sea's surface, drawn like a painted game tile: the water's own colour, darker pools, and a pale web of light over them.
-  // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
-  // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
+  // One mipmapped painting shared by the water maps. Interference between two
+  // moving scales makes crests break up without repainting and uploading four
+  // canvases every eighth of a second.
   let swellTex = null,
     seaMats = [];
-  const SEA_TONE = { base: 220, trough: 203, crest: 252 }; // gentle: a tenth lighter for the web, a tenth darker for the pools
-  // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
-  // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
-  const SEA_N = 128,
-    SEA_WAVES = {
-      // [turns across, turns down, where it starts, weight, how fast it moves]
-      // low, slow patches: the darker pools inside the web
-      trough: [
-        [2, 3, 0.4, 1, 0.3],
-        [-3, 2, 2.2, 0.8, -0.22],
-        [1, -4, 4.1, 0.7, 0.4],
-        [4, 1, 5.3, 0.5, -0.28],
-      ],
-      // The web: waves running every which way, none longer than another. Where their sum crosses zero is a closed, wandering
-      // line, and those lines join up into a net, the way light does on the floor of shallow water.
-      crest: [
-        [3, 5, 1.1, 1, 0.5],
-        [-5, 3, 3.3, 0.9, -0.38],
-        [6, -2, 0.2, 0.8, 0.62],
-        [2, -6, 2.6, 0.7, -0.45],
-        [-4, -4, 4.9, 0.6, 0.3],
-      ],
-    };
-  let seaCtx = null,
-    seaImg = null,
-    seaAt = -9;
-  function paintSea(t) {
-    const N = SEA_N,
-      d = seaImg.data,
-      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        // the web is where its waves cross zero; a pool is a low patch of the slower ones
-        const web = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.26,
-          k = web ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -0.9 ? SEA_TONE.trough : SEA_TONE.base,
-          i = (y * N + x) * 4;
-        d[i] = d[i + 1] = d[i + 2] = k;
-        d[i + 3] = 255;
-      }
-    seaCtx.putImageData(seaImg, 0, 0);
-    swellTex.needsUpdate = true;
-    for (const k in waterTex) waterTex[k].needsUpdate = true; // the ponds and rivers show the same picture
-  }
+  const SEA_TONE = { base: 220, trough: 196, crest: 255 };
   function swell() {
-    if (swellTex) return swellTex;
-    const c = document.createElement('canvas');
-    c.width = c.height = SEA_N;
-    seaCtx = c.getContext('2d');
-    seaImg = seaCtx.createImageData(SEA_N, SEA_N);
-    swellTex = new THREE.CanvasTexture(c);
-    swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
-    paintSea(0);
+    if (!swellTex)
+      swellTex = ripple(
+        256,
+        [
+          [3, 5, 1.1, 1],
+          [-5, 3, 3.3, 0.9],
+          [6, -2, 0.2, 0.8],
+          [2, -6, 2.6, 0.7],
+          [-4, -4, 4.9, 0.6],
+          [1, 12, 1.2, 0.28],
+        ],
+        v => (Math.abs(v) < 0.24 ? SEA_TONE.crest : v < -1.25 ? SEA_TONE.trough : SEA_TONE.base),
+      );
     return swellTex;
   }
-  // Fresh water wears the sea's own moving web of light, so sea, pond and river are plainly the same stuff. Each is its
-  // own texture over the one picture the sea repaints, because each is drawn at its own scale: a pond at the sea's, and a
-  // river drawn out along its length and run the way the water goes (one copy toward the middle of a tile, one away).
+
+  // A narrow distance field along the coast. Draw all edges in one path per
+  // contour, so the foam wraps around corners without bright double blends.
+  const coastCanvas = document.createElement('canvas');
+  coastCanvas.width = coastCanvas.height = 512;
+  const coast = new THREE.CanvasTexture(coastCanvas),
+    coastSpan = 2 * (Math.sqrt(3) * NN + 2),
+    surfClock = { value: 0 },
+    surfDetail = { value: 1 };
+  coast.flipY = false;
+  let coastDirty = true;
+  function paintCoast() {
+    const g = coastCanvas.getContext('2d'),
+      n = coastCanvas.width;
+    g.setTransform(n / coastSpan, 0, 0, n / coastSpan, n / 2, n / 2);
+    g.fillStyle = 'black';
+    g.fillRect(-coastSpan / 2, -coastSpan / 2, coastSpan, coastSpan);
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const t of st.list) {
+      if (t.v.atSea) continue;
+      for (const other of S.nbrs(st, t)) {
+        if (!other || !other.v.atSea) continue;
+        const { x, z, ux, uz } = edgeOf(t, other);
+        g.moveTo(t.x + x - uz / 2, t.z + z + ux / 2);
+        g.lineTo(t.x + x + uz / 2, t.z + z - ux / 2);
+      }
+    }
+    for (let i = 1; i <= 12; i++) {
+      g.lineWidth = (13 - i) * 0.12;
+      g.strokeStyle = 'rgb(' + i * 21 + ',0,0)';
+      g.stroke();
+    }
+    coast.needsUpdate = true;
+    coastDirty = false;
+  }
+  function paintSea(t) {
+    surfClock.value = t;
+    surfDetail.value = gfxAt;
+    if (coastDirty) paintCoast();
+  }
+  // Extend Phong only on the upward ocean face. Keep the existing lighting,
+  // fog, warming and transparent overlay order, including pollution above surf.
+  function oceanSurface(shader) {
+    shader.uniforms.uCoast = { value: coast };
+    shader.uniforms.uTime = surfClock;
+    shader.uniforms.uDetail = surfDetail;
+    shader.vertexShader =
+      'varying vec2 vSea;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSea = (modelMatrix * vec4(position, 1.0)).xz;');
+    // High uses the analytic gradient of three crossed waves for sun reflections.
+    // Only the normal changes. The water line, pick surface and shore stay fixed.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      if (uDetail == 2) {
+        vec3 phase = vec3(dot(vSea,vec2(2.7,4.9)),dot(vSea,vec2(-5.3,2.2)),dot(vSea,vec2(7.4,9.1)))
+          + vec3(1.65,-1.19,2.36)*uTime;
+        vec3 slope = cos(phase)*vec3(0.014,0.009,0.003);
+        vec2 tilt = vec2(dot(slope,vec3(2.7,-5.3,7.4)),dot(slope,vec3(4.9,2.2,9.1)));
+        normal = normalize(mat3(viewMatrix)*vec3(-tilt.x,1.0,-tilt.y));
+      }`,
+    );
+    shader.fragmentShader =
+      `
+      varying vec2 vSea;
+      uniform sampler2D uCoast;
+      uniform float uTime;
+      uniform int uDetail;
+    ` +
+      shader.fragmentShader.replace(
+        '#include <envmap_fragment>',
+        `
+      #include <envmap_fragment>
+      float shore = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).r;
+      // In Phong, the two diffuse terms already include the material colour.
+      // Recover incident light so the white water cools and dims in a storm.
+      vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
+        / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
+      float wash = shore;
+      if (uDetail > 0) {
+        float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+        float glitter = smoothstep(0.89, 0.995, lace);
+        float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
+        wash += shore * (0.085 * wave + 0.5 * (lace - 0.86));
+        glitter *= smoothstep(0.15, 0.9, wave);
+        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+      }
+      float foam = smoothstep(0.81, 0.97, wash)
+        + 0.38 * (1.0 - smoothstep(0.015, 0.075, abs(wash - 0.63)));
+      outgoingLight += lightTint * vec3(0.13, 0.23, 0.19) * shore;
+      outgoingLight = mix(outgoingLight, lightTint * vec3(0.85, 0.98, 0.94), foam * 0.78);
+      diffuseColor.a += foam * 0.22;
+    `,
+      );
+  }
+  // Each freshwater map has its own UV transform for pond, stream or waterfall.
   const waterTex = {};
+  // Surface and waterfall materials belong to one tile. Their textures and
+  // the marsh material live across maps and must survive a tile rebuild.
+  const freshMaterials = new Set();
   const SEA_SPAN = 26.2 / 3.5; // how far across the island one copy of the sea's picture reaches
   const waterOf = key => {
     if (!waterTex[key]) {
@@ -488,7 +571,7 @@
       return el;
     });
   }
-  let seed = (Date.now() % 100000) | 0,
+  let seed = Number.isInteger(window.TIDEFALL_SEED) ? window.TIDEFALL_SEED : (Date.now() % 100000) | 0,
     mapId = 'island';
   try {
     const m = localStorage.getItem(MAP_KEY);
@@ -693,7 +776,49 @@
     }
     return f;
   }
-  function bake(group, keep) {
+  // The model palette already distinguishes steel from plaster, timber and earth.
+  // Carry its finish through the weld in one byte per vertex, keeping a single draw.
+  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const BUILDING_PAINT = PAINT.clone();
+  BUILDING_PAINT.onBeforeCompile = shader => {
+    shader.vertexShader =
+      'attribute float aSteel; varying float vSteel;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSteel = aSteel;');
+    shader.fragmentShader =
+      'varying float vSteel;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.47, vSteel);',
+      );
+  };
+
+  // Only broad static parts shelter their neighbours. Measure in each part's
+  // own axes so a rotated terrace casts no tint beyond its eaves.
+  function buildingShelter(parts) {
+    const blocks = [];
+    for (const part of parts) {
+      const { x, y, z } = part.scale;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      part.updateMatrix();
+      blocks.push({ part, inverse: part.matrix.clone().invert() });
+    }
+    const q = new THREE.Vector3();
+    return (part, p, normal) => {
+      // Fade cool contact colour up from the footing. Offset along the face
+      // normal so the outside of a flush join stays bright.
+      let shade = Math.max(0, 1 - Math.max(0, p.y) / 0.22) * 0.24 * (1 - Math.max(0, normal.y));
+      for (const b of blocks) {
+        if (part === b.part) continue;
+        q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
+        const size = b.part.scale;
+        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
+        shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
+      }
+      return shade;
+    };
+  }
+  function bake(group, keep, building = false) {
     const by = new Map();
     for (const c of group.children)
       if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) {
@@ -710,13 +835,17 @@
       for (const c of list) total += flatGeo(c.geometry).pos.length;
       const pos = new Float32Array(total),
         nor = new Float32Array(total),
-        col = material === PAINT ? new Float32Array(total) : null;
+        col = material === PAINT ? new Float32Array(total) : null,
+        steel = building && col ? new Uint8Array(total / 3) : null,
+        shelter = steel ? buildingShelter(list) : null,
+        point = steel ? new THREE.Vector3() : null;
       let o = 0;
       for (const c of list) {
         c.updateMatrix();
         _m4.copy(c.matrix);
         _n3.getNormalMatrix(_m4);
         const f = flatGeo(c.geometry);
+        if (steel && STEEL.has(c.material.color.getHex())) steel.fill(255, o / 3, (o + f.pos.length) / 3);
         for (let k = 0; k < f.pos.length; k += 3) {
           _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4);
           pos[o + k] = _v.x;
@@ -730,9 +859,10 @@
           nor[o + k + 2] = _v.z;
           if (col) {
             const cc = c.material.color;
-            col[o + k] = cc.r;
-            col[o + k + 1] = cc.g;
-            col[o + k + 2] = cc.b;
+            const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
+            col[o + k] = cc.r * (1 - shade);
+            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
@@ -742,7 +872,8 @@
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, material);
+      if (steel) g.setAttribute('aSteel', new THREE.BufferAttribute(steel, 1, true));
+      const m = new THREE.Mesh(g, steel ? BUILDING_PAINT : material);
       m.castShadow = cast;
       m.receiveShadow = true;
       m.userData.baked = true;
@@ -1376,14 +1507,43 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  function school(t, g, time, y) {
+  // Keep each school under its own tile so fog, flooding and tile redraws
+  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  const schools = new Set(),
+    fishPose = new THREE.Object3D(),
+    tailPose = new THREE.Object3D(),
+    fishMatrix = new THREE.Matrix4();
+  function createSchool(t) {
+    const g = new THREE.Group(),
+      bodies = new THREE.InstancedMesh(GEO.rock, FISH, SCHOOL.most),
+      tails = new THREE.InstancedMesh(GEO.cone, FISH, SCHOOL.most);
+    for (const mesh of [bodies, tails]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      g.add(mesh);
+    }
+    const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
+    const shoal = { g, bodies, tails, sizes };
+    schools.add(shoal);
+    t.v.decor.add(g);
+    return shoal;
+  }
+  function disposeSchool(shoal) {
+    if (!schools.delete(shoal)) return;
+    shoal.bodies.dispose();
+    shoal.tails.dispose();
+  }
+  function clearSchools() {
+    for (const shoal of schools) disposeSchool(shoal);
+  }
+  function school(t, { g, bodies, tails, sizes }, time, y) {
     const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
       dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
       s0 = time * SCHOOL.pace + dart;
     g.position.y = y;
-    g.children.forEach((f, i) => {
-      f.visible = i < n;
-      if (!f.visible) return;
+    bodies.count = tails.count = n;
+    for (let i = 0; i < n; i++) {
+      const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
       schoolAt(t, s, _f0);
@@ -1391,10 +1551,20 @@
       const dx = _f1.x - _f0.x,
         dz = _f1.z - _f0.z,
         L = Math.hypot(dx, dz) || 1;
-      f.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
-      f.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12; // the way it is going, with a wriggle
-      f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
-    });
+      fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.updateMatrix();
+      fishMatrix.makeScale(0.045 * sz, 0.03 * sz, 0.125 * sz).premultiply(fishPose.matrix);
+      bodies.setMatrixAt(i, fishMatrix);
+
+      // Apply the tail motion around its own pivot before following the body.
+      tailPose.position.z = -0.16 * sz;
+      tailPose.rotation.set(Math.PI / 2, Math.sin(time * 9 + i * 1.3) * 0.5, 0);
+      tailPose.scale.set(0.055 * sz, 0.08 * sz, 0.012);
+      tailPose.updateMatrix();
+      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+    }
+    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -1628,7 +1798,7 @@
     g.fillRect(0, 0, 512, 512);
     const m = new THREE.Mesh(
       new THREE.CircleGeometry(R * OUT, 72),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), // hidden by whatever stands in front of it
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }), // hidden by whatever stands in front of it
     );
     m.rotation.x = -Math.PI / 2;
     m.position.y = MIST_Y;
@@ -1640,8 +1810,7 @@
   // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
   // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
-  const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
-    SUN = { x: 0.81, z: 0.59 }, // where the light comes from, along the ground
+  const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
       tall: 1.2, // a summit above its tile
       saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
@@ -1762,7 +1931,7 @@
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, RANGE_MAT);
+    const m = new THREE.Mesh(geo, PAINT);
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
@@ -1817,16 +1986,83 @@
       part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
     },
   };
+  // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
+  // small regions. Animals, water, lights and anything animated stay independent.
+  const regions = new Map(),
+    dirtyRegions = new Set();
+  function registerDecor(t) {
+    const key = Math.floor(t.q / 4) + ',' + Math.floor(t.r / 4);
+    let region = regions.get(key);
+    if (!region) regions.set(key, (region = { groups: [], meshes: [] }));
+    region.groups.push(t.v.decor);
+    t.v.region = region;
+  }
+  function flushDecor() {
+    for (const region of dirtyRegions) {
+      for (const mesh of region.meshes) {
+        world.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      region.meshes.length = 0;
+      for (const cast of [false, true]) {
+        const pieces = [];
+        let size = 0;
+        for (const group of region.groups)
+          for (const m of group.children) {
+            if (!m.userData.baked || m.material !== PAINT || m.castShadow !== cast) continue;
+            m.visible = false;
+            pieces.push(m);
+            size += m.geometry.attributes.position.array.length;
+          }
+        if (!size) continue;
+        const geo = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          const data = new Float32Array(size);
+          let offset = 0;
+          for (const m of pieces) {
+            const src = m.geometry.attributes[name].array;
+            data.set(src, offset);
+            if (name === 'position') {
+              const p = m.parent.position;
+              for (let i = offset; i < offset + src.length; i += 3) {
+                data[i] += p.x;
+                data[i + 1] += p.y;
+                data[i + 2] += p.z;
+              }
+            }
+            offset += src.length;
+          }
+          geo.setAttribute(name, new THREE.BufferAttribute(data, 3));
+        }
+        const mesh = new THREE.Mesh(geo, PAINT);
+        mesh.receiveShadow = true;
+        mesh.castShadow = cast;
+        mesh.userData.baked = true;
+        mesh.userData.region = true;
+        region.meshes.push(mesh);
+        world.add(mesh);
+      }
+    }
+    dirtyRegions.clear();
+  }
   function decorate(t) {
+    dirtyRegions.add(t.v.region);
+    shadowDirty = true;
     const d = t.v.decor;
     while (d.children.length) {
       const c = d.children[0];
-      if (c.userData.baked) c.geometry.dispose();
+      disposeBaked(c);
       d.remove(c);
     }
+    if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
     t.v.herd = null;
     t.v.flow = null;
+    if (t.v.fresh)
+      for (const m of t.v.fresh.m) {
+        m.dispose();
+        freshMaterials.delete(m);
+      }
     t.v.fresh = null;
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
@@ -1936,6 +2172,7 @@
         flatShading: true,
         depthWrite: false,
       });
+      freshMaterials.add(wm);
       t.v.fresh = { m: [wm], lake, mesh: null };
       const loose = (geo, m, sx, sy, sz, x, y, z, yaw) => {
         const k = part(d, geo, m, sx, sy, sz, x, y, z);
@@ -2025,6 +2262,7 @@
         fm.vertexColors = false;
         fm.emissive.setHex(FRESH.water).multiplyScalar(0.3); // a falling sheet catches the light whichever way it faces
         fm.userData.fall = true;
+        freshMaterials.add(fm);
         t.v.fresh.m.push(fm);
         const f = part(
           d,
@@ -2227,22 +2465,7 @@
         part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
     }
-    if (feat === 'shoal') {
-      // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
-      const g = new THREE.Group();
-      d.add(g);
-      t.v.shoal = g;
-      for (let i = 0; i < SCHOOL.most; i++) {
-        const sz = 0.8 + hash(t, i + 90) * 0.5,
-          f = new THREE.Group();
-        g.add(f);
-        const body = part(f, 'rock', FISH, 0.045 * sz, 0.03 * sz, 0.125 * sz, 0, 0, 0),
-          tail = part(f, 'cone', FISH, 0.055 * sz, 0.08 * sz, 0.012, 0, 0, -0.16 * sz);
-        tail.rotation.x = Math.PI / 2;
-        body.castShadow = tail.castShadow = false;
-        f.userData.tail = tail;
-      }
-    }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       if (t.terrain === 'sea' || t.flooded) {
         // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
@@ -2847,15 +3070,14 @@
   // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks
   // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
   // the storm has put out of action has its own dark cloud over it.
-  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, dim: 0.55, flashEvery: 6.5 };
+  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, flashEvery: 6.5 };
   let rainMesh = null,
     stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
   const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
-    const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
-    hemi.intensity = 0.5 * (1 - RAIN.dim * stormK) + flash;
-    sun.intensity = 0.6 * (1 - RAIN.dim * stormK);
+    const flash = !paused && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    lightIsland(stormK, flash);
     if (stormK < 0.02) {
       if (rainMesh) rainMesh.visible = false;
       return;
@@ -4215,7 +4437,7 @@
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
-      bake(g, keep);
+      bake(g, keep, true);
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -4349,7 +4571,7 @@
       p.rotation.y = -a;
       v.pips.add(p);
     }
-    bake(v.extras, []);
+    bake(v.extras, [], true);
     bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
@@ -4358,8 +4580,40 @@
     shadowDirty = true;
   }
 
+  function disposeBaked(root) {
+    root.traverse(m => {
+      if (m.userData.baked) m.geometry.dispose();
+    });
+  }
+  let horizon = [];
   function buildWorld() {
-    if (world) scene.remove(world);
+    clearSchools();
+    if (world) {
+      scene.remove(world);
+      disposeBaked(world);
+      // Direct instance batches are map effects or people with private materials.
+      // Ground, shoals and the horizon are nested and have their own owners.
+      for (const m of world.children)
+        if (m.isInstancedMesh) {
+          m.dispose();
+          m.material.dispose();
+          if (m === slickMesh?.oil || m === slickMesh?.sheen) m.geometry.dispose();
+        }
+      // These objects own their materials. The shelf shares the hex geometry.
+      for (const root of horizon)
+        root.traverse(m => {
+          if (!m.isMesh) return;
+          if (m.geometry !== GEO.hex) m.geometry.dispose();
+          if (m.isInstancedMesh) m.dispose();
+          if (m.material.map) m.material.map.dispose();
+          m.material.dispose();
+        });
+      world.clear();
+    }
+    regions.clear();
+    dirtyRegions.clear();
+    for (const m of freshMaterials) m.dispose();
+    freshMaterials.clear();
     world = new THREE.Group();
     scene.add(world);
     views.forEach(v => {
@@ -4403,11 +4657,13 @@
         world.add(c);
         t.v.cap = c;
       }
+      registerDecor(t);
       world.add(decor);
     }
     for (const t of st.list) {
       decorate(t);
     }
+    for (const material of seaMats) material.dispose();
     water = new THREE.Mesh(
       GEO.hex,
       // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
@@ -4425,11 +4681,13 @@
           }),
       )),
     );
+    seaMats[1].onBeforeCompile = oceanSurface;
+    water.receiveShadow = true;
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
-    world.add(mistRing(14.1 * WIDE));
-    world.add(shelf());
+    horizon = [mistRing(14.1 * WIDE), shelf()];
+    world.add(...horizon);
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -6381,8 +6639,7 @@
     if (drawer) renderColony();
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
-    sun.color.copy(SUN0).lerp(SUN1, k);
-    hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
+    heat = k;
     for (const m of seaMats)
       m.color
         .copy(SEA0)
@@ -10469,7 +10726,9 @@
     }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowTick = 0,
+  let wasMoving = false,
+    shadowAt = 0,
+    shadowTick = 0,
     fitsFor = null,
     fitsAt = -1;
   const fits = new Set();
@@ -10539,11 +10798,6 @@
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
       swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
-      if (gfxAt > 0 && time - seaAt > 0.12) {
-        // about eight frames a second: enough to read as moving water, and cheap. On low graphics the picture is still.
-        seaAt = time;
-        paintSea(time);
-      }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
@@ -10667,6 +10921,10 @@
         const wet = t.flooded || t.terrain === 'sea',
           lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
+        if (v.atSea !== wet) {
+          v.atSea = wet;
+          coastDirty = true;
+        }
         f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
@@ -10763,6 +11021,8 @@
       if (old && old.kind === b.type) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
+        disposeBaked(old.g);
+        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
         if (old.pips.parent) world.remove(old.pips);
@@ -10784,10 +11044,15 @@
           v.badge.remove();
           v.badge = null;
         }
-        if (v.pips.parent) world.remove(v.pips);
+        if (v.pips.parent) {
+          disposeBaked(v.pips);
+          world.remove(v.pips);
+        }
         if (v.dying > 2.2) {
+          disposeBaked(g);
           world.remove(g);
           views.delete(id);
+          shadowDirty = true;
         }
         return;
       }
@@ -10861,6 +11126,7 @@
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
         g.scale.setScalar(v.born * s * size);
+        if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
       } else if (g.scale.x !== size) g.scale.setScalar(size);
       if (v.afloat) {
         const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
@@ -10968,13 +11234,22 @@
     }
 
     placeCam();
-    if (shadowDirty || ++shadowTick >= 6) {
+    // The camera never changes the light projection. Refresh moving casters on
+    // simulation time, and always redraw immediately after a structural change.
+    // Also cap the fraction of frames spent on shadows on slower devices.
+    flushDecor();
+    if (wasMoving && !live) shadowDirty = true;
+    wasMoving = !!live;
+    const shadowStride = gfxAt === 2 ? 3 : 6;
+    if (sun.castShadow && (shadowDirty || (++shadowTick >= shadowStride && time >= shadowAt))) {
       renderer.shadowMap.needsUpdate = true;
       shadowDirty = false;
       shadowTick = 0;
+      shadowAt = time + shadowStride / 60;
     }
     {
       const p0 = performance.now();
+      paintSea(time);
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
@@ -11047,7 +11322,7 @@
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = 'other';
+        let kind = x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
@@ -11065,7 +11340,7 @@
       return o;
     },
     perf(reset) {
-      const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
+      const o = { ...PERF, meshes: 0, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
       o.seen = 0;
       o.tiles = st.list.length;
       o.casters = 0;
