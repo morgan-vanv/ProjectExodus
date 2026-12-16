@@ -1494,14 +1494,43 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  function school(t, g, time, y) {
+  // Keep each school under its own tile so fog, flooding and tile redraws
+  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  const schools = new Set(),
+    fishPose = new THREE.Object3D(),
+    tailPose = new THREE.Object3D(),
+    fishMatrix = new THREE.Matrix4();
+  function createSchool(t) {
+    const g = new THREE.Group(),
+      bodies = new THREE.InstancedMesh(GEO.rock, FISH, SCHOOL.most),
+      tails = new THREE.InstancedMesh(GEO.cone, FISH, SCHOOL.most);
+    for (const mesh of [bodies, tails]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      g.add(mesh);
+    }
+    const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
+    const shoal = { g, bodies, tails, sizes };
+    schools.add(shoal);
+    t.v.decor.add(g);
+    return shoal;
+  }
+  function disposeSchool(shoal) {
+    if (!schools.delete(shoal)) return;
+    shoal.bodies.dispose();
+    shoal.tails.dispose();
+  }
+  function clearSchools() {
+    for (const shoal of schools) disposeSchool(shoal);
+  }
+  function school(t, { g, bodies, tails, sizes }, time, y) {
     const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
       dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
       s0 = time * SCHOOL.pace + dart;
     g.position.y = y;
-    g.children.forEach((f, i) => {
-      f.visible = i < n;
-      if (!f.visible) return;
+    bodies.count = tails.count = n;
+    for (let i = 0; i < n; i++) {
+      const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
       schoolAt(t, s, _f0);
@@ -1509,10 +1538,20 @@
       const dx = _f1.x - _f0.x,
         dz = _f1.z - _f0.z,
         L = Math.hypot(dx, dz) || 1;
-      f.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
-      f.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12; // the way it is going, with a wriggle
-      f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
-    });
+      fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.updateMatrix();
+      fishMatrix.makeScale(0.045 * sz, 0.03 * sz, 0.125 * sz).premultiply(fishPose.matrix);
+      bodies.setMatrixAt(i, fishMatrix);
+
+      // Apply the tail motion around its own pivot before following the body.
+      tailPose.position.z = -0.16 * sz;
+      tailPose.rotation.set(Math.PI / 2, Math.sin(time * 9 + i * 1.3) * 0.5, 0);
+      tailPose.scale.set(0.055 * sz, 0.08 * sz, 0.012);
+      tailPose.updateMatrix();
+      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+    }
+    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -2002,6 +2041,7 @@
       if (c.userData.baked) c.geometry.dispose();
       d.remove(c);
     }
+    if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
     t.v.herd = null;
     t.v.flow = null;
@@ -2412,22 +2452,7 @@
         part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
     }
-    if (feat === 'shoal') {
-      // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
-      const g = new THREE.Group();
-      d.add(g);
-      t.v.shoal = g;
-      for (let i = 0; i < SCHOOL.most; i++) {
-        const sz = 0.8 + hash(t, i + 90) * 0.5,
-          f = new THREE.Group();
-        g.add(f);
-        const body = part(f, 'rock', FISH, 0.045 * sz, 0.03 * sz, 0.125 * sz, 0, 0, 0),
-          tail = part(f, 'cone', FISH, 0.055 * sz, 0.08 * sz, 0.012, 0, 0, -0.16 * sz);
-        tail.rotation.x = Math.PI / 2;
-        body.castShadow = tail.castShadow = false;
-        f.userData.tail = tail;
-      }
-    }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       if (t.terrain === 'sea' || t.flooded) {
         // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
@@ -4544,6 +4569,7 @@
 
   let horizon = [];
   function buildWorld() {
+    clearSchools();
     if (world) {
       scene.remove(world);
       world.traverse(m => {
