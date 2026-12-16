@@ -92,7 +92,12 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 - The pull is toward homes beside work; the push is polluted ground, which costs homes rooms and mood and now spreads. Homes want to be close, upwind and upstream.
 - **Working track is lit.** Track that joins two stations into a line, or two working warehouses, glows, and a light runs along it. When a line first opens the light runs its length, the ends ring, the line says what it has joined, and each site now reached by rail shows what it gets done.
 - The placement overlay marks part-housed tiles with `⌂60%`.
-- **The build preview answers "where, and why" at a glance.** The three best places for the tool in hand wear a star (`BEST_PLACES`); the rank counts what the site makes with every multiplier and what it does for the sites around it. With a habitat in hand a tile says how many workplaces its people could reach ("staffs 2"). Pointing at a tile tints the ground the site would polluted, in three strengths, from the same plume the rules use (`plumeOf`), and the card under the sum says four things in plain lines: the crew that can live within reach and what that is worth, each neighbour it lifts or hurts, how many tiles it pollutes and whether homes, food or water are under it, and why the place is one of the best (`tipContext`). The tile's number stays the site's own figure: goods differ, so a neighbour's ore is not added to a smelter's steel.
+- **The build preview ranks by one thing: what the colony would make** (`siteGain`). For every tile, that is the new site's own output at full crew and power, plus what it adds to every site it touches (beside it, through a storehouse, through its cluster, within its people's reach), less what it takes away. Building on forest fells it, and what the felling costs each camp is worked out apart from what the new site adds, so a gain cannot hide a loss. A rule test holds the figure against really building there on a copy of the colony.
+  - **On the tile, without hovering:** the net change a minute in the site's own good; marks for a storehouse in reach, its cluster and its crew; `▲` what it adds to other sites and `▼` what it takes. A tile that would cost the colony output is red and starts with a minus. The three that make the most say **most** (`BEST_PLACES`).
+  - **On hover:** Makes, Adds (each site, by how much, and how it reaches it), Takes (with "Building here fells this forest"), In all; then where it would foul, which is shown but never ranked on.
+  - **What it does not count, and says so on every tip:** pollution, soil and forest wearing thin, whether the crew and power are there now, and anything the colony will want later. That is why the word is "most", not "best".
+  - **Homes show two numbers**: rooms, and what their people add to the sites they can walk to (all goods added together). They are ranked on both, each as a share of the best on offer. *Candidate for simplifying (owner, 16 Dec): one number for a home.*
+  - **Storehouses** show the number of sites they join and are ranked on all they add to them; power sources show power.
 
 ## Power
 
@@ -285,7 +290,7 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 
 ## Placement overlay
 
-With a building selected, every tile it could stand on shows what the site would make there and, under the number, why: `×1.35` a storehouse, `◆×1.25` a cluster, `▲2` neighbours it would lift, `▼1` neighbours it would hurt. Tiles are ranked by what the whole colony gains; the best wear a gold ring on the ground. The tile under the pointer shows the sum, and the tiles of the cluster it would join are ringed. Shift shows every line.
+With a building selected, every tile it could stand on shows what the colony would make a minute if it were built there and, under the number, why: `×1.35` a storehouse, `◆×1.25` a cluster, `▲0.7` what it adds to other sites, `▼1.7` what it takes from them. The three that make the most say so and wear a gold ring.
 
 ## Working on the code
 

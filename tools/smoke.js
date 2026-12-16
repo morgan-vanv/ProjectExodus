@@ -4441,6 +4441,69 @@ for (const id of Object.keys(S.EVENTS)) {
   );
   console.log(`event cards checked: ${shown} effects shown`);
 }
+// The build preview's one measure: what the colony would make, and what building there takes away
+{
+  const st = S.create(4);
+  S.settle(st);
+  for (const k in S.TECH) st.tech[k] = true;
+  const rich = (s = st) => {
+    for (const k in s.res) s.res[k] = 5000;
+  };
+  rich();
+  const nb = t => S.nbrs(st, t).filter(Boolean);
+  const f = st.list.find(
+    t =>
+      S.canPlace(st, 'camp', t).ok &&
+      nb(t).filter(n => n.terrain === 'forest' && !n.b).length >= 2 &&
+      nb(t).some(n => n.terrain === 'meadow' && !n.b && !n.river),
+  );
+  S.place(st, 'camp', f);
+  st.pop = 20;
+  for (let i = 0; i < 8; i++) S.tick(st, 0.25);
+  const total = s => {
+    const m = {};
+    for (const b of s.bld) {
+      const u = S.unitOf(b.type);
+      if (u) m[u] = (m[u] || 0) + S.perMin(b.type, S.effect(s, b.type, b.tile, b.level).val);
+    }
+    return m;
+  };
+  // against really building it, on a copy: every kind of site, on forest and on open ground
+  let off = '';
+  for (const ty of ['sawmill', 'habitat', 'camp', 'storehouse', 'kiln', 'farm'])
+    for (const t of nb(f).filter(n => S.canPlace(st, ty, n).ok)) {
+      const g = S.siteGain(st, ty, t, 1),
+        s2 = S.deserialize(S.serialize(st));
+      rich(s2);
+      for (const x of s2.list) x.find = null;
+      const b0 = total(st);
+      S.place(s2, ty, s2.list[t.i]);
+      const b1 = total(s2);
+      for (const u of new Set([...Object.keys(b0), ...Object.keys(b1), ...Object.keys(g.by)]))
+        if (Math.abs((b1[u] || 0) - (b0[u] || 0) - (g.by[u] || 0)) > 0.01)
+          off += ` ${ty} on ${t.terrain}: ${u} said ${(g.by[u] || 0).toFixed(2)}, was ${((b1[u] || 0) - (b0[u] || 0)).toFixed(2)};`;
+    }
+  check(!off, `preview: what it says the colony would make is what building there makes (${off})`);
+  const wood = nb(f).find(n => n.terrain === 'forest' && !n.b && S.canPlace(st, 'sawmill', n).ok),
+    open = nb(f).find(n => n.terrain === 'meadow' && !n.b && !n.river && S.canPlace(st, 'sawmill', n).ok),
+    gw = S.siteGain(st, 'sawmill', wood, 1),
+    go = S.siteGain(st, 'sawmill', open, 1),
+    row = gw.rows.find(r => r.i === f.i);
+  check(
+    go.net > gw.net && go.unit === 'timber',
+    `preview: a sawmill on open ground beats one on the forest the camp works (${go.net.toFixed(2)} against ${gw.net.toFixed(2)})`,
+  );
+  check(
+    row && row.fells && row.lost < 0 && row.n - row.lost > 0,
+    'preview: what the felling takes from the camp is kept apart from what the sawmill adds to it',
+  );
+  check(wood.terrain === 'forest' && wood.stand > 0 && !wood.b, 'preview: asking leaves the ground as it was');
+  const hg = S.siteGain(st, 'habitat', open, 1);
+  check(
+    hg.unit === 'rooms' && hg.own.n > 0 && typeof hg.goods === 'number',
+    'preview: a home is counted in rooms, with what its people add counted beside',
+  );
+}
 // The research tree: merged lines, costs worked out from the era, and the last projects
 {
   const T = S.TECH,

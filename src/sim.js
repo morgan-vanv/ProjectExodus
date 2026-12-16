@@ -4125,16 +4125,85 @@
       }; // a stand-in: it must look enough like a site for everything that reads one
     tile.b = fake;
     st.trial = fake;
+    // the ground as it would be: building on forest fells it, and whatever was working that forest loses it
+    // Worked out twice where that matters: with the forest standing, and felled. The difference is what the felling costs
+    // each site, kept apart from what the new site adds to it, so a gain cannot hide a loss.
+    const ground = [tile.terrain, tile.stand],
+      fells = tile.terrain === 'forest' && !keep,
+      beside = nbrs(st, tile),
+      standing = fells ? around.map(n => (beside.includes(n) ? effect(st, n.b.type, n, n.b.level).val : null)) : [];
+    if (fells) {
+      tile.terrain = 'meadow';
+      tile.stand = 0;
+    }
     const out = [];
     around.forEach((n, k) => {
       const a = effect(st, n.b.type, n, n.b.level).val,
-        b = before[k];
-      if (b > 0 && Math.abs(a - b) / b > 0.005) out.push({ i: n.i, pct: Math.round((a / b - 1) * 100) });
-      else if (b === 0 && a > 0) out.push({ i: n.i, pct: 100 });
+        b = before[k],
+        lost = fells && standing[k] !== null ? Math.min(0, a - standing[k]) : 0,
+        row = { i: n.i, was: b, now: a, lost, fells: lost < 0 };
+      if (b > 0 && Math.abs(a - b) / b > 0.005) out.push({ ...row, pct: Math.round((a / b - 1) * 100) });
+      else if (b === 0 && a > 0) out.push({ ...row, pct: 100 });
     });
+    [tile.terrain, tile.stand] = ground;
     tile.b = keep;
     st.trial = null;
     return out;
+  }
+  // What a kind of site is counted in, and how much of it a minute a yield comes to. Rooms and power are counted as they
+  // stand; everything a site makes is counted by the minute.
+  const unitOf = type =>
+    type === 'habitat' ? 'rooms' : SOURCES.includes(type) ? 'power' : typeof DEFS[type].out === 'string' ? DEFS[type].out : null;
+  const perMin = (type, val) => (type === 'habitat' || SOURCES.includes(type) ? val : val * 60);
+  // What the colony gains by building here: the one measure the build preview ranks by. It is the new site's own
+  // output at full crew and power, plus what it adds to every site it touches (beside it, through a storehouse, through
+  // its cluster, within its people's reach), less what it takes away. Output only: it knows nothing of pollution, of
+  // soil or forest wearing thin, or of what the colony will want later.
+  //   own   { unit, n }                 what the new site itself makes
+  //   rows  [{ i, type, unit, n, lost, via, fells }]  each site it changes, by how much a minute in all (`n`), how much of
+  //                                     that is taken by felling the forest under it (`lost`), and how it reaches it
+  //   by    { unit: n }                 the whole change, a unit at a time
+  //   unit, net                         the headline: the change in the site's own unit, or for a site that makes
+  //                                     nothing itself, in the unit it changes most
+  //   goods                             everything but rooms and power, added together: a rough size for what a home's
+  //                                     people or a storehouse add across many kinds of site
+  function siteGain(st, type, tile, level, alone) {
+    type = siteFor(type, tile);
+    const ef = effect(st, type, tile, level || 1),
+      u0 = unitOf(type),
+      own = { unit: u0, n: u0 ? perMin(type, ef.val) : 0 },
+      hubs = new Set(hubsNear(st, tile).flatMap(h => linkedBy(st, h))),
+      club = clusterAt(st, tile, type),
+      beside = nbrs(st, tile),
+      by = {},
+      rows = [];
+    if (u0) by[u0] = own.n;
+    for (const r of alone ? [] : ripple(st, type, tile, level || 1)) {
+      const n = st.list[r.i],
+        unit = unitOf(n.b.type);
+      if (!unit) continue;
+      const d = perMin(n.b.type, r.now - r.was);
+      by[unit] = (by[unit] || 0) + d;
+      rows.push({
+        i: r.i,
+        type: n.b.type,
+        unit,
+        n: d,
+        lost: perMin(n.b.type, r.lost), // the part of that which is the forest under the new site being felled (0 or less)
+        fells: r.fells,
+        via: beside.includes(n) ? 'beside' : hubs.has(n) ? 'storehouse' : club && club.tiles.includes(n) ? 'cluster' : 'reach',
+      });
+    }
+    const unit = u0 || Object.keys(by).sort((a, b) => Math.abs(by[b]) - Math.abs(by[a]))[0] || null;
+    return {
+      own,
+      rows,
+      by,
+      unit,
+      net: unit ? by[unit] || 0 : 0,
+      goods: Object.entries(by).reduce((a, [k, v]) => a + (k === 'rooms' || k === 'power' ? 0 : v), 0),
+      ef,
+    };
   }
 
   // ---------- building ----------
@@ -7538,6 +7607,9 @@
     blighted,
     settlers,
     startEvent,
+    siteGain,
+    unitOf,
+    perMin,
     homeComfort,
     homeRoom,
     homeFor,

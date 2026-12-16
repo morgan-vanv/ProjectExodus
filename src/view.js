@@ -7044,8 +7044,10 @@
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
   // ×n for a storehouse, ◆ for a cluster, and ▲ / ▼ for neighbours it would lift or hurt.
-  // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
+  // Tiles are ranked by one thing: what the colony would make a minute if the site were built there (`S.siteGain`).
   const BEST_PLACES = 3;
+  // an amount a minute, as it is written on a tile: whole above ten, one place below
+  const amount = n => `${n > 0 ? '+' : '−'}${Math.abs(n) >= 9.95 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
@@ -7078,59 +7080,65 @@
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
       const lvl = same ? t.b.level + 1 : 1,
-        ef = S.effect(st, tool, t, lvl);
-      const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
-      const rip = busy ? S.ripple(st, tool, t, lvl) : [];
-      const up = rip.filter(r => r.pct > 0),
-        down = rip.filter(r => r.pct < 0),
-        lift = rip.reduce((a, r) => a + r.pct, 0);
+        busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b))),
+        g = S.siteGain(st, tool, t, lvl, !busy), // with nothing near, there is nothing for it to change
+        ef = g.ef;
       const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
-      const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
+      const home = S.siteFor(tool, t) === 'habitat',
+        mine = r => (home ? r.unit !== 'rooms' : r.unit === g.unit),
+        lifts = g.rows.filter(mine).reduce((a, r) => a + Math.max(0, r.n - r.lost), 0), // what it adds, before anything it takes
+        takes = g.rows.filter(mine).reduce((a, r) => a + Math.min(0, r.n - r.lost) + r.lost, 0); // what it takes, the felled forest with it
       out.push({
         t,
         same,
         ok: ok.ok,
-        own,
+        g,
         ef,
         x,
-        up: up.length,
-        staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
-        down: down.length,
-        lift,
+        lifts,
+        takes,
+        unplugged: !!ef.unplugged,
         text: same
           ? '▲'
-          : own === -1
+          : ef.unplugged
             ? 'ϟ'
-            : isSrc
-              ? `${Math.round(ef.val)}`
-              : tool === 'storehouse'
-                ? own
-                  ? `+${own}`
-                  : '·'
-                : yieldText(S.siteFor(tool, t), own) || '·',
+            : tool === 'storehouse'
+              ? ef.links.length
+                ? `+${ef.links.length}`
+                : '·'
+              : home || isSrc
+                ? `${Math.round(g.own.n)}`
+                : g.unit && Math.abs(g.net) > 0.04
+                  ? amount(g.net)
+                  : '·',
       });
     }
-    // rank: what the site makes, as a share of the best, plus what it does for the others
-    const top = Math.max(0.0001, ...out.filter(d => !d.same).map(d => Math.max(0, d.own)));
-    for (const d of out)
-      d.score = (d.own <= 0 ? 0 : d.own / top) + (d.lift / 100) * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
+    // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
+    // in what its people add to the sites they can reach, each as a share of the best on offer; a storehouse by all it
+    // adds to the sites it joins. (The home's two numbers are a candidate for one: see docs/design.md.)
+    const fresh = out.filter(d => !d.same && !d.unplugged),
+      top = k => Math.max(0.0001, ...fresh.map(k));
+    const topRooms = top(d => d.g.own.n),
+      topGoods = top(d => d.g.goods);
+    for (const d of out) {
+      const g = d.g,
+        ty = S.siteFor(tool, d.t);
+      d.score = d.unplugged
+        ? 0
+        : ty === 'habitat'
+          ? g.own.n / topRooms + Math.max(0, g.goods) / topGoods
+          : tool === 'storehouse'
+            ? g.goods
+            : g.net;
+    }
     const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
-    // the three best places wear a star: enough to give a choice, few enough to read at a glance
+    // the three that make the most say so: enough to give a choice, few enough to read at a glance
     const top3 = new Set(
       out
         .filter(d => !d.same && d.ok && d.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, BEST_PLACES),
     );
-    for (const d of out) {
-      d.why = [
-        d.x.hub > 1.004 && 'a storehouse in reach',
-        d.x.cluster > 1.004 && 'its cluster',
-        d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
-        d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
-        d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
-      ].filter(Boolean);
-    }
     for (const d of out)
       d.rank = d.same ? 'up' : top3.has(d) ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
     return (ovCache = out);
@@ -7155,17 +7163,23 @@
         o = { t, el };
       } else have.delete(t.i);
       const marks = [];
-      if (!d.same && d.own > 0) {
-        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
-        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
+      if (!d.same && !d.unplugged) {
+        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="a storehouse in reach">×${+d.x.hub.toFixed(2)}</i>`);
+        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen
+        if (d.lifts > 0.04) marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
-      if (d.staffs) marks.push(`<i class="mu" title="sites its people could walk to work at">staffs ${d.staffs}</i>`);
-      if (d.up - d.staffs) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up - d.staffs}</i>`);
-      if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>★ best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const cls =
+        'lab ' +
+        d.rank +
+        (!d.same && d.g.net < -0.04 ? ' neg' : '') +
+        (d.ok ? '' : ' poor') +
+        (marks.length ? ' rich' : '') +
+        (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -7177,8 +7191,7 @@
     overlay = next;
     markBest();
   }
-  // The best tiles for the tool in hand, counting neighbours, storehouse, cluster and what the new site does for the others,
-  // wear a gold ring on the ground that breathes; the next best wear a fainter one.
+  // The tiles that make the most for the tool in hand wear a gold ring on the ground that breathes; the next wear a fainter one.
   let bestRings = [];
   const bestMat = {
     best: new THREE.MeshBasicMaterial({ color: 0xffcf86, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -9085,7 +9098,10 @@
           'Placement matters',
           'A building alone is weak. What stands beside it decides what it makes.',
           [
-            fact('cursor', 'Pick a building: every tile shows what it would make there, and the best glow.'),
+            fact(
+              'cursor',
+              'Pick a building: every tile shows what the colony would make if you built there, and the three that make the most say so.',
+            ),
             fact('hexes', 'Neighbours, a storehouse and a cluster multiply each other.'),
             fact('people', 'A site wants its crew housed within reach, and power from a source beside it.'),
           ],
@@ -10202,7 +10218,7 @@
     );
   }
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
-  // what it would foul, and whether it is one of the best places for the tool in hand.
+  // what it would foul, and whether it is one of the places that make the most for the tool in hand.
   function tipContext(type, t) {
     if (type === 'habitat') {
       const c = S.homeComfort(st, t, null, 1);
@@ -10213,7 +10229,6 @@
   function tipContextRest(type, t) {
     const out = [],
       cm = S.commute(st, type, t, 1),
-      rip = S.ripple(st, type, t, 1),
       d = ovCache.find(x => x.t === t);
     if (cm.crew) {
       const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
@@ -10224,23 +10239,36 @@
         }${housed < cm.crew ? `. Homes nearby would add ${S.WALK.bonus - pct}%` : ''}</div>`,
       );
     }
-    const say = r =>
-        `${DEFS[st.list[r.i].b.type].name} <span class="${r.pct > 0 ? 'good' : 'bad'}">${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%</span>`,
-      line = (head, list) =>
+    // What the colony would make: the site's own output, each site it changes and how it reaches it, and what it takes away.
+    const g = S.siteGain(st, type, t, 1),
+      word = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : `${S.RES[u] ? S.RES[u].name.toLowerCase() : u} a minute`),
+      VIA = {
+        beside: '',
+        storehouse: ' through a storehouse',
+        cluster: ' in its cluster',
+        reach: type === 'habitat' ? ' its people can walk to' : ' in reach',
+      },
+      say = r =>
+        `${S.nameOf(st.list[r.i].b)}${VIA[r.via]} <span class="${r.n > 0 ? 'good' : 'bad'}">${amount(r.n)} ${word(r.unit).replace(' a minute', '')}</span>`,
+      line = (head, list, tail) =>
         list.length &&
         out.push(
           `<div class="cx"><b>${head}</b> ${list
-            .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+            .sort((a, b) => Math.abs(b.n) - Math.abs(a.n))
             .slice(0, 4)
             .map(say)
-            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}</div>`,
-        ),
-      staffed = r => type === 'habitat' && r.pct > 0 && S.commutes(st.list[r.i].b.type);
-    line('Staffs', rip.filter(staffed));
-    line(
-      'Around it',
-      rip.filter(r => !staffed(r)),
-    );
+            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}${tail || ''}</div>`,
+        );
+    if (g.own.unit && g.own.n > 0.04) out.push(`<div class="cx good"><b>Makes</b> ${amount(g.own.n).slice(1)} ${word(g.own.unit)}</div>`);
+    // a site may gain from the new one and lose the forest under it at once: the two are said apart
+    const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
+      takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
+    line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
+    if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
+      out.push(
+        `<div class="cx"><b>In all</b> <span class="${g.net > 0 ? 'good' : 'bad'}">${amount(g.net)} ${word(g.unit)}</span> for the colony</div>`,
+      );
     const plume = S.plumeOf(st, type, t, 1).filter(o => o.c >= FOUL_TINT.least && o.t !== t);
     if (plume.length) {
       const hit = [
@@ -10261,10 +10289,10 @@
         }${water ? `; ${water}` : ''}</div>`,
       );
     }
-    if (rip.length || S.effect(st, type, t, 1).links.length)
+    if (g.rows.length || g.ef.links.length)
       out.push('<div class="cx key"><i class="good">━</i> helps <i class="bad">━</i> hurts: the links drawn on the map</div>');
-    if (d && d.rank === 'best' && d.ok)
-      out.push(`<div class="cx star">★ One of the ${BEST_PLACES} best places${d.why.length ? `: ${d.why.join(', ')}` : ''}</div>`);
+    if (d && d.rank === 'best' && d.ok) out.push(`<div class="cx star">One of the ${BEST_PLACES} places this makes the most</div>`);
+    out.push('<div class="cx dim scope">Output only, with a full crew and power. Not pollution, and not what comes later.</div>');
     return out.join('');
   }
   let tipEv = null;
