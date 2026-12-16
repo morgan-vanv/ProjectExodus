@@ -1150,26 +1150,29 @@
           dz = q.z - o.z,
           L = Math.hypot(dx, dz) || 1;
         return { x: -dz / L, z: dx / L };
-      });
+      }),
+      // A river bank has a different section at each point. Roads and rails keep a fixed profile.
+      cuts = pts.map((p, i) => (typeof across === 'function' ? across(p, side[i], loop) : across));
     let run = 0;
     const at = [0];
     for (let i = 1; i < n; i++) at.push((run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)));
     for (let i = 0; i < n - 1; i++)
-      for (let k = 0; k < across.length - 1; k++) {
-        const corner = (ii, kk) => [pts[ii].x + side[ii].x * across[kk][0], across[kk][1], pts[ii].z + side[ii].z * across[kk][0]],
-          quad = [
-            [i, k],
-            [i + 1, k + 1],
-            [i + 1, k],
-            [i, k],
-            [i, k + 1],
-            [i + 1, k + 1],
-          ]; // wound so that the top of the ribbon faces up
+      for (let k = 0; k < cuts[i].length - 1; k++) {
+        const quad = [
+          [i, k],
+          [i + 1, k + 1],
+          [i + 1, k],
+          [i, k],
+          [i, k + 1],
+          [i + 1, k + 1],
+        ]; // wound so that the top of the ribbon faces up
         if (tint) C.setHex(tint[k]);
         for (const [ii, kk] of quad) {
-          buf.pos.push(...corner(ii, kk));
-          buf.uv.push(kk / (across.length - 1), at[ii]);
-          if (tint) buf.col.push(C.r, C.g, C.b);
+          const [w, h, color] = cuts[ii][kk];
+          buf.pos.push(pts[ii].x + side[ii].x * w, h, pts[ii].z + side[ii].z * w);
+          buf.uv.push(kk / (cuts[ii].length - 1), at[ii]);
+          if (color !== undefined) C.setHex(color);
+          if (tint || color !== undefined) buf.col.push(C.r, C.g, C.b);
         }
       }
     return buf;
@@ -1235,14 +1238,6 @@
     bed: 0.012, // how high the bed, a river and a pond lie above the ground of the tile
     surface: 0.045,
     swell: 0.004, // all fresh water rises and falls together by this much
-    // the bank, from the water outward: [how far out, how high], and the colour of each face (the last is the tile's own grass)
-    bank: [
-      [0, 0.012],
-      [0.02, 0.085],
-      [0.13, 0.085],
-      [0.25, 0],
-    ],
-    earth: [0x5d5140, 0x6d5f47],
     fine: 0.004, // points of the outline nearer than this to a straight line are dropped
     flare: 0.45, // a stream opens out to a broader mouth over this share of its length
     corner: 0.3, // how far the water reaches from a corner where three waters meet
@@ -1383,8 +1378,9 @@
   // How far outside the tile's water a point is: the nearest of its shapes, with the corners where two of them meet
   // rounded off. The rounding fades to nothing at the edge of the tile, where the water is exactly the one reach that
   // crosses there, so the tile beyond draws the same width and the two banks meet.
-  function waterField(plan) {
-    const shapes = plan.shapes,
+  function waterField(plan, t) {
+    const phase = hash(t, 373) * Math.PI * 2,
+      shapes = plan.shapes,
       d = new Array(shapes.length);
     return (x, z) => {
       let m = Infinity;
@@ -1392,11 +1388,18 @@
         d[i] = shapeReach(shapes[i], x, z);
         if (d[i] < m) m = d[i];
       }
-      const k = SHORE.blend * Math.min(1, Math.max(0, -offTile(x, z) / SHORE.ease));
-      if (k < 1e-3 || shapes.length < 2) return m;
-      let sum = 0;
-      for (let i = 0; i < shapes.length; i++) sum += Math.exp(-(d[i] - m) / k);
-      return m - k * Math.log(sum);
+      const inside = -offTile(x, z),
+        k = SHORE.blend * Math.min(1, Math.max(0, inside / SHORE.ease));
+      if (k >= 1e-3 && shapes.length > 1) {
+        let sum = 0;
+        for (let i = 0; i < shapes.length; i++) sum += Math.exp(-(d[i] - m) / k);
+        m -= k * Math.log(sum);
+      }
+      // Bend the common field of the bed, bank and surface. Leave a full marching cell untouched
+      // along every boundary, including its diagonal, so crossing widths and falls stay fixed.
+      const f = Math.max(0, Math.min(1, (inside - 0.105) / 0.2));
+      if (!f) return m;
+      return m + f * f * (3 - 2 * f) * (0.044 * Math.sin(5 * x + 4 * z + phase) + 0.021 * Math.sin(10 * z - 8 * x - phase));
     };
   }
   // The part of a grid a field is below zero on. `piece` is given each cell's share of it (a whole cell, or what the
@@ -1449,7 +1452,8 @@
       const [a, b] = todo.pop(),
         dx = pts[b].x - pts[a].x,
         dz = pts[b].z - pts[a].z,
-        L = Math.hypot(dx, dz) || 1;
+        // A closed pond starts with a zero-length chord. Keep the most distant point before splitting it.
+        L = Math.hypot(dx, dz);
       let worst = eps,
         at = -1;
       for (let i = a + 1; i < b; i++) {
@@ -2430,17 +2434,54 @@
       };
       // The shore: one bank round all the tile's water, the bed under it and the surface over it (see "Fresh water").
       const plan = waterPlan(t),
-        F = waterField(plan),
+        F = waterField(plan, t),
         shore = waterShore(F),
         grass = Ground.top(lake ? 'meadow' : t.v.kind), // the bank slopes up out of whatever the tile is
         solid = { pos: [], uv: [], col: [] },
         C = new THREE.Color(RIVER_BED);
       t.v.fresh.F = F;
+      const margins = [];
       for (const b of shore.banks) {
-        const out = SHORE.bank.map(([x, y]) => [x * b.land, y]),
-          tint = [...SHORE.earth, grass];
-        // a ribbon's cross-section runs from one side to the other, so a bank with the land on the near side is laid backwards
-        ribbonInto(solid, b.pts, b.land > 0 ? out : out.reverse(), b.land > 0 ? tint : tint.reverse());
+        ribbonInto(solid, b.pts, (p, side, loop) => {
+          const inside = -offTile(p.x, p.z),
+            fade = Math.max(0, Math.min(1, inside / 0.25)),
+            grain = Math.sin(14 * p.x + 11 * p.z + t.i) * fade,
+            bar = Math.cos(8 * p.z - 6 * p.x - t.i) * fade,
+            h = 0.084 + grain * 0.011,
+            reach = 0.125 + 0.034 * bar + 0.013 * grain;
+          // The shallow shelf broadens into gravel bars, then climbs into a broken turf shoulder.
+          // Pin the sloping section to one height and width at both mouths.
+          // On a round pool the bank must fit between the water and the nearest dry edge.
+          const scale = lake && loop ? Math.min(1, inside / 0.24) : 1,
+            outward = scale * b.land,
+            strip = [
+              [0, SHORE.bed, 0x51463e],
+              [0.028 * outward, 0.057 + grain * 0.005, 0x8a775a],
+              [(reach - 0.037) * outward, h - 0.012, bar > 0.3 ? 0xd5bd85 : 0xb09a72],
+              [reach * outward, h, grain > 0.27 ? 0x9ca558 : grass],
+              [(0.212 + 0.024 * grain) * outward, 0.001, grass],
+            ];
+          if (inside > 0.16) margins.push({ ...p, nx: side.x * b.land, nz: side.z * b.land });
+          return b.land > 0 ? strip : strip.reverse();
+        });
+      }
+      // Root rushes and shingle on the actual bank instead of scattering them over the tile.
+      // Keep the waterway, mill site and mouth of every tributary open.
+      for (let i = 0; i < (lake ? 6 : 4) && margins.length; i++) {
+        const { x, z, nx, nz } = margins[Math.floor(hash(t, 374 + i) * margins.length)];
+        for (let j = margins.length - 1; j >= 0; j--)
+          if (Math.hypot(margins[j].x - x, margins[j].z - z) < 0.32) margins.splice(j, 1);
+        if ((t.b && Math.hypot(x, z) < 0.53) || F(x + nx * 0.1, z + nz * 0.1) < 0.067) continue;
+        const a = hash(t, 389 + i) * 6.28,
+          size = 0.072 + hash(t, 401 + i) * 0.052;
+        if (i % 2) {
+          plants.reed(x + nx * 0.07, 0.057, z + nz * 0.07, a, size * 2.45, 0x6e994c, i === 1);
+          plants.tuft(x + nx * 0.11 - nz * 0.052, z + nz * 0.11 + nx * 0.052, a, size * 1.44, 0x95b556, 0, 0.066);
+        } else {
+          part(d, 'puff', i ? 0x877b6e : 0x656768, size, size * 0.7, size * 0.82, x, 0.058, z).rotation.y = a;
+          part(d, 'puff', 0xb7a88b, size * 0.72, size * 0.45, size * 0.63, x + nx * 0.049 - nz * size, 0.067, z + nz * 0.049 + nx * size);
+          plants.tuft(x + nx * 0.13, z + nz * 0.13, a, size * 1.4, 0x789245, 0, 0.065);
+        }
       }
       for (const ring of shore.bed)
         for (let i = 1; i < ring.length - 1; i++)
@@ -2549,45 +2590,12 @@
       for (const n of S.nbrs(st, t)) if (n !== plan.to && waterLinked(t, n)) fall(edgeOf(t, n), topY(t) - topY(n));
       if (plan.to) fall(plan.out, topY(t) - (plan.to.terrain === 'sea' || plan.to.flooded ? st.sea * H - 0.07 : topY(plan.to)));
       if (lake) {
-        // lily pads on the pond, reeds and stones on its bank
+        // lily pads on the pond
         for (let i = 0; i < 3; i++) {
           const a = hash(t, i + 2) * 6.28;
           loose('cyl', i % 2 ? 0x6fa860 : 0x7fb86c, 0.08, 0.008, 0.08, Math.cos(a) * 0.35, 0.052, Math.sin(a) * 0.35);
         }
-        for (let i = 0; i < 7; i++) {
-          const a = hash(t, i + 12) * 6.28,
-            r = POND.r + 0.06,
-            h = 0.16 + hash(t, i + 20) * 0.16;
-          if (F(Math.cos(a) * r, Math.sin(a) * r) < 0.03) continue; // nothing grows in a mouth
-          if (i < 5) {
-            part(d, 'cyl', 0x9aa85a, 0.012, h, 0.012, Math.cos(a) * r, 0.085 + h / 2, Math.sin(a) * r);
-            if (i % 2) part(d, 'cyl', 0x6b4a2e, 0.022, 0.06, 0.022, Math.cos(a) * r, 0.085 + h, Math.sin(a) * r);
-          } else part(d, 'rock', 0x8d8676, 0.07, 0.05, 0.06, Math.cos(a) * (r + 0.05), 0.09, Math.sin(a) * (r + 0.05));
-        }
       }
-      for (const n of S.nbrs(st, t)) {
-        if (!n || n.flooded || n.river || n.terrain === 'lake' || !lake) continue;
-        const dx = n.x - t.x,
-          dz = n.z - t.z,
-          L = Math.hypot(dx, dz),
-          ux = dx / L,
-          uz = dz / L;
-        for (let k = -1; k <= 1; k += 2) {
-          const s = 0.05 + hash(n, k + 3) * 0.05;
-          part(d, 'rock', 0x8f8a78, s, s * 0.7, s, ux * 0.78 - uz * 0.26 * k, 0.09, uz * 0.78 + ux * 0.26 * k);
-        }
-        if (hash(n, t.i) > 0.45) part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, ux * 0.7 - uz * 0.05, 0.16, uz * 0.7 + ux * 0.05);
-      }
-      if (!lake)
-        for (let i = 0; i < 5; i++) {
-          // stones and reeds on the open ground of a river tile, clear of the channel
-          const a = hash(t, i + 40) * 6.28,
-            r = 0.62 + hash(t, i + 50) * 0.2,
-            sz = 0.05 + hash(t, i + 60) * 0.05;
-          if (t.v.fresh.F(Math.cos(a) * r, Math.sin(a) * r) < 0.3) continue; // clear of the water and its bank
-          if (i < 3) part(d, 'rock', 0x8f8a78, sz, sz * 0.7, sz, Math.cos(a) * r, 0.03, Math.sin(a) * r);
-          else part(d, 'cyl', 0x7fa35a, 0.012, 0.22, 0.012, Math.cos(a) * r, 0.11, Math.sin(a) * r);
-        }
     }
     if (t.kelp) {
       for (let i = 0; i < 11; i++) {
