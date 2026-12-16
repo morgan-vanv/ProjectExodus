@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **16 Dec** Homes show one number in the build preview, their rooms (#54). What their people add still counts in the ranking and moves to the hover card: two numbers on a tile were hard to read, and dropping work from the ranking would lose the pull toward homes near work.
 - **16 Dec** Cooking branches are for trying things, with no review; `main` is what Morgan and Charles both agree on, reached by a pull request one opens and the other reviews. This repo is the demo, so process stays light everywhere else. Admin merges only to set the repo up (#64).
 - **16 Dec** Small pull requests from here on, each tied to an issue. PR #50 grew to cover two weeks of work and could not be reviewed.
 - **16 Dec** Open work lives in GitHub issues, not in chat or a backlog file, so Charles can see and answer it.
