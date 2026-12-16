@@ -1439,7 +1439,10 @@ for (const id of Object.keys(S.EVENTS)) {
   S.tick(st, 0.25);
   check(!st.over, 'pub: the test colony is still running');
   st.tech.masonry = false;
-  check(/Level 2 needs research: Masonry/.test(S.canUpgrade(st, pt).why), `pub: level 2 of anything needs Masonry (${S.canUpgrade(st, pt).why})`);
+  check(
+    /Level 2 needs research: Masonry/.test(S.canUpgrade(st, pt).why),
+    `pub: level 2 of anything needs Masonry (${S.canUpgrade(st, pt).why})`,
+  );
   st.tech.masonry = true;
   st.tech.guilds = false;
   check(
@@ -4474,30 +4477,48 @@ for (const id of Object.keys(S.EVENTS)) {
   st.tech.masonry = true;
   const c2 = S.upgradeCost(st, ft.b),
     base = S.DEFS.farm.cost.timber;
-  check(c2.timber === base * 2 && c2.stone === base / 2 && !c2.steel, `upgrades: level 2 costs the site again, doubled, and half its first cost in stone (${JSON.stringify(c2)})`);
+  check(
+    c2.timber === base * 2 && c2.stone === base / 2 && !c2.steel,
+    `upgrades: level 2 costs the site again, doubled, and half its first cost in stone (${JSON.stringify(c2)})`,
+  );
   st.res.stone = 0;
   check(!S.canUpgrade(st, ft).ok, 'upgrades: with the project and no stone, no level 2');
   rich();
-  check(S.upgrade(st, ft) && ft.b.level === 2 && S.upgrade(st, ht) && S.nameOf(ht.b) === 'Block', 'upgrades: with stone, a farm reaches level 2 and a cottage becomes a block');
+  check(
+    S.upgrade(st, ft) && ft.b.level === 2 && S.upgrade(st, ht) && S.nameOf(ht.b) === 'Block',
+    'upgrades: with stone, a farm reaches level 2 and a cottage becomes a block',
+  );
   check(/Level 3 needs research: Construction/.test(S.canUpgrade(st, ft).why), 'upgrades: level 3 needs Construction');
   st.tech.construction = true;
   const c3 = S.upgradeCost(st, ft.b);
-  check(c3.timber === base * 4 && c3.steel === base / 2 && !c3.stone, `upgrades: level 3 costs four times the first, and half the first cost in steel (${JSON.stringify(c3)})`);
+  check(
+    c3.timber === base * 4 && c3.steel === base / 2 && !c3.stone,
+    `upgrades: level 3 costs four times the first, and half the first cost in steel (${JSON.stringify(c3)})`,
+  );
   // every site: the extra is half the first cost, in round numbers; and the project that opens a level is the way to what it is built in
-  const odd = Object.keys(S.DEFS).filter(k => S.upExtra(k) % 5 || Math.abs(S.upExtra(k) - Object.values(S.DEFS[k].cost).reduce((a, n) => a + n, 0) / 2) > 2.5);
+  const odd = Object.keys(S.DEFS).filter(
+    k => S.upExtra(k) % 5 || Math.abs(S.upExtra(k) - Object.values(S.DEFS[k].cost).reduce((a, n) => a + n, 0) / 2) > 2.5,
+  );
   check(!odd.length, `upgrades: the stone or steel is half of what a site first cost, for every site (${odd})`);
-  const leadsTo = (id, want, seen = new Set()) => id === want || (!seen.has(id) && (seen.add(id), S.TECH[id].pre.some(p => leadsTo(p, want, seen))));
+  const leadsTo = (id, want, seen = new Set()) =>
+    id === want || (!seen.has(id) && (seen.add(id), S.TECH[id].pre.some(p => leadsTo(p, want, seen))));
   check(
     S.DEFS.quarry.tech === S.UP_TECH[0] && leadsTo(S.UP_TECH[1], 'smelting') && S.DEFS.smelter.tech === 'smelting',
     'upgrades: Masonry brings the quarry, and Construction stands on Smelting: each project opens a level and the way to what it is built in',
   );
   check(
-    S.PUB_TIERS[1].tech === 'guilds' && S.PUB_TIERS[2].tech === 'apartments' && /Tavern/.test(JSON.stringify(S.TECH.guilds.gives)) && /Festival hall/.test(JSON.stringify(S.TECH.apartments.gives)),
+    S.PUB_TIERS[1].tech === 'guilds' &&
+      S.PUB_TIERS[2].tech === 'apartments' &&
+      /Tavern/.test(JSON.stringify(S.TECH.guilds.gives)) &&
+      /Festival hall/.test(JSON.stringify(S.TECH.apartments.gives)),
     'upgrades: the tavern comes with Guilds and the festival hall with Urbanism, and the projects say so',
   );
   // the words on the merged projects are the new ones (an entry with a field written twice keeps the wrong one)
   check(
-    /×3/.test(JSON.stringify(S.TECH.guilds.gives)) && /Clean homes/.test(JSON.stringify(S.TECH.medicine.gives)) && /terminus/.test(S.TECH.logistics.blurb) && /tower/.test(JSON.stringify(S.TECH.arcology.gives)),
+    /×3/.test(JSON.stringify(S.TECH.guilds.gives)) &&
+      /Clean homes/.test(JSON.stringify(S.TECH.medicine.gives)) &&
+      /terminus/.test(S.TECH.logistics.blurb) &&
+      /tower/.test(JSON.stringify(S.TECH.arcology.gives)),
     'tree: the merged projects say what they now give',
   );
 }
