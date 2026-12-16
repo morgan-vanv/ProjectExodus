@@ -648,13 +648,15 @@ const Ground = (() => {
         sh.vertexShader = sh.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          if (radius > 0.84 && joined > 0.5 && position.y > 0.0) {
+          // Only extend the painted shoulder. Keep the duplicated side-wall
+          // vertices recessed, so an internal wall cannot win a depth sample.
+          if (radius > 0.84 && joined > 0.5 && position.y > 0.0 && uv.y > 0.02) {
             transformed.y = 0.5;
-            transformed.xz /= ${(0.965 * LID_R).toFixed(6)};
+            transformed.xz *= 1.0 / ${(0.965 * LID_R).toFixed(6)};
             // Fill the little triangular hole only when the third tile is
             // level too. Preserve the cut corners on cliffs and beaches.
             if (dot(step(vec3(0.78),reach),step(vec3(0.5),joins)) > 1.5)
-              transformed.xz = floor(position.xz / vec2(0.8660254,0.5) + 0.5) * vec2(0.8660254,0.5) / ${LID_R};
+              transformed.xz = floor(position.xz / vec2(0.8660254,0.5) + 0.5) * vec2(0.8660254,0.5) * 1.0 / ${LID_R};
           }`,
         );
       sh.fragmentShader = sh.fragmentShader
@@ -664,7 +666,9 @@ const Ground = (() => {
           '#include <map_fragment>' + (lid ? `
           // Let the painted flecks break through the shared wash. Apply
           // weather, pollution, and the player's highlight afterwards.
-          vec3 soilWash = vGround.rgb / max(0.001, vGround.a);
+          // Multisample interpolation can extrapolate across a narrow triangle.
+          // Keep the denominator inside the wash's support, even off the edge.
+          vec3 soilWash = clamp(vGround.rgb / max(0.38, vGround.a), 0., 1.);
           float fringe = vGround.a + 0.21 * (diffuseColor.g - soilWash.g);
           diffuseColor.rgb = mix(diffuseColor.rgb, soilWash, 0.69 * smoothstep(0.49,0.88,fringe));` : ''),
         )
@@ -712,7 +716,7 @@ const Ground = (() => {
     const top = ring(0.965 - BEVEL, 0.5, false),
       shoulder = ring(0.965, 0.5 - DROP / LID, false),
       lip = ring(0.965, 0.5 - DROP / LID, true),
-      bottom = ring(0.949, -0.5, true);
+      bottom = ring(0.949, -0.54, true); // overlap the rock by 0.0024 even at a grazing angle
     for (let i = 0; i < 12; i++) {
       const j = (i + 1) % 12;
       idx.push(0, top + i, top + j);
