@@ -3431,8 +3431,6 @@
   }
   const GLASS = new THREE.MeshStandardMaterial({ color: 0xcfeee4, transparent: true, opacity: 0.42, roughness: 0.2, depthWrite: false });
   const COOLING = new THREE.MeshStandardMaterial({ color: 0xe3e7e7, roughness: 0.9, side: THREE.DoubleSide }); // a shell, seen from both sides
-  const YARD = new THREE.MeshStandardMaterial({ color: 0xb59a6e, roughness: 1 }),
-    YARD_WORN = new THREE.MeshStandardMaterial({ color: 0xa3885f, roughness: 1 });
   const PYLON = { top: 1.22, arms: [0.84, 1.0, 1.16] }; // a transmission tower: its height, and where its cross-arms are
   // A straight bar between two points: a post, a brace, a rail.
   const _up = new THREE.Vector3(0, 1, 0),
@@ -3455,132 +3453,7 @@
       return m;
     };
   };
-  // The colours every home is built in, so a cottage, a block and a tower read as one family.
-  const HOME_LOOK = { wall: 0xf2e6cc, wall2: 0xe9dcc0, roof: 0xb5533a, roof2: 0x9c4630, stone: 0x8f8674, wood: 0x6b4a2e, lamp: 0xffcf86 };
-  // A terrace: `n` houses of two floors under one long roof, wall to wall, each with its own door, windows and chimney.
-  // The doors are on its long side, which faces the way it is turned.
-  function terrace(g, x, z, w, l, h, yaw, wall, roof, n) {
-    const put = seat(g, x, z, yaw),
-      L = HOME_LOOK,
-      each = l / n;
-    put('box', L.stone, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
-    put('box', wall, w, h, l, 0, 0.04 + h / 2, 0);
-    put('gable', roof, w + 0.1, w * 0.6, l + 0.08, 0, 0.04 + h, 0);
-    put('box', L.roof2, w + 0.012, 0.02, l + 0.012, 0, 0.04 + h * 0.5, 0); // the line between the floors
-    for (let i = 0; i < n; i++) {
-      const lz = -l / 2 + each * (i + 0.5),
-        f = w / 2 + 0.005;
-      put('box', L.wood, 0.02, h * 0.34, 0.06, f, 0.04 + h * 0.17, lz - each * 0.2); // its door
-      put('box', L.stone, 0.05, 0.02, 0.09, f + 0.02, 0.03, lz - each * 0.2).castShadow = false; // and step
-      put('box', glow(L.lamp), 0.02, 0.07, 0.07, f, 0.04 + h * 0.26, lz + each * 0.2).castShadow = false;
-      for (const dz of [-0.2, 0.2]) put('box', glow(L.lamp), 0.02, 0.07, 0.06, f, 0.04 + h * 0.76, lz + each * dz).castShadow = false;
-      put('box', glow(L.lamp), 0.02, 0.06, 0.06, -f, 0.04 + h * 0.76, lz).castShadow = false; // a back window
-      if (i) put('box', L.wall2 === wall ? L.wall : L.wall2, 0.014, h, 0.02, f, 0.04 + h / 2, lz - each / 2); // the wall they share
-      put('box', 0x9a8f80, 0.06, w * 0.42, 0.06, -w * 0.12, 0.04 + h + w * 0.36, lz); // chimney
-      put('box', 0x6f675c, 0.08, 0.022, 0.08, -w * 0.12, 0.04 + h + w * 0.58, lz);
-    }
-  }
-  // What stands on a home's tile at each size. A cottage: a hamlet about a yard, with its garden. A block: two terraces
-  // face to face across a cobbled court. A tower: one tall house of many floors over a small square, with its own
-  // transformer, because it runs on power.
-  const HOMES = [
-    g => {
-      const L = HOME_LOOK;
-      cottage(g, -0.2, -0.14, 0.42, 0.34, 0.24, 0, L.wall, L.roof, true);
-      cottage(g, 0.34, 0.2, 0.3, 0.3, 0.2, Math.PI / 2, L.wall2, L.roof2, true);
-      cottage(g, -0.36, 0.42, 0.2, 0.22, 0.14, 0.5, 0xc9b28a, 0xcdb26a, false); // a thatched shed
-      for (let i = 0; i < 4; i++) part(g, 'cyl', 0xcbbf9f, 0.05, 0.012, 0.045, -0.1 + i * 0.07, 0.008, 0.14 + i * 0.1).castShadow = false; // the path
-      part(g, 'box', 0x7a5c3e, 0.26, 0.02, 0.2, 0.36, 0.012, -0.36); // the patch
-      for (let i = 0; i < 6; i++)
-        part(g, 'rock', i % 2 ? 0x6fb752 : 0x8fc24a, 0.035, 0.035, 0.035, 0.27 + (i % 3) * 0.09, 0.04, -0.41 + Math.floor(i / 3) * 0.1);
-      for (let i = 0; i < 5; i++) part(g, 'box', 0xa87440, 0.02, 0.09, 0.02, 0.2 + i * 0.08, 0.045, -0.5); // its fence
-      part(g, 'box', 0xa87440, 0.36, 0.015, 0.015, 0.36, 0.07, -0.5);
-      for (let i = 0; i < 3; i++)
-        part(g, 'cyl', 0xa87440, 0.03, 0.16, 0.03, 0.02, 0.035 + (i === 2 ? 0.05 : 0), -0.44 + (i === 2 ? 0.03 : i * 0.06)).rotation.z =
-          Math.PI / 2; // woodpile
-      part(g, 'cyl', 0x8a6238, 0.045, 0.09, 0.045, 0.12, 0.045, 0.02); // a water butt
-    },
-    g => {
-      const L = HOME_LOOK;
-      terrace(g, -0.36, -0.04, 0.3, 0.92, 0.36, 0, L.wall, L.roof, 4);
-      terrace(g, 0.4, -0.12, 0.28, 0.7, 0.36, Math.PI, L.wall2, L.roof2, 3);
-      // the court between them: cobbles, a well, a lamp, and washing on a line from one row to the other
-      for (let i = 0; i < 7; i++)
-        part(g, 'cyl', i % 2 ? 0xbdb39a : 0xa9a08a, 0.075, 0.012, 0.07, 0.02 + (i % 2) * 0.05 - 0.02, 0.014, -0.46 + i * 0.15).castShadow =
-          false;
-      part(g, 'cyl', 0x9a968c, 0.07, 0.08, 0.07, 0.03, 0.04, -0.1);
-      part(g, 'cyl', 0x49b4c6, 0.052, 0.01, 0.052, 0.03, 0.082, -0.1).castShadow = false;
-      for (const dx of [-0.06, 0.06]) part(g, 'box', L.wood, 0.016, 0.16, 0.016, 0.03 + dx, 0.12, -0.1);
-      part(g, 'gable', L.roof2, 0.18, 0.05, 0.12, 0.03, 0.2, -0.1);
-      beam(g, 0x4a4640, 0.04, 0, 0.3, 0.04, 0.3, 0.3, 0.018); // the lamp
-      part(g, 'puff', glow(L.lamp), 0.03, 0.03, 0.03, 0.04, 0.32, 0.3).castShadow = false;
-      beam(g, 0xd8d2c4, -0.2, 0.3, -0.34, 0.25, 0.3, -0.34, 0.006);
-      [0xe6e0d0, 0xc9553a, 0x7fa8c9, 0xe6e0d0].forEach(
-        (c, i) => (part(g, 'box', c, 0.06, 0.07, 0.008, -0.13 + i * 0.1, 0.262, -0.34).castShadow = false),
-      );
-      for (const [x, z] of [
-        [-0.14, 0.34],
-        [0.2, -0.42],
-      ]) {
-        part(g, 'cyl', 0x8a6238, 0.04, 0.05, 0.04, x, 0.025, z); // a tub of green by a door
-        part(g, 'rock', 0x6fb752, 0.045, 0.045, 0.045, x, 0.075, z);
-      }
-      for (let i = 0; i < 3; i++) part(g, 'box', L.wood, 0.02, 0.07, 0.02, 0.3 + i * 0.09, 0.035, 0.36); // a fence closing the short row's end
-      part(g, 'box', L.wood, 0.22, 0.014, 0.014, 0.39, 0.06, 0.36);
-    },
-    g => {
-      const L = HOME_LOOK,
-        x = -0.14,
-        z = -0.12,
-        w = 0.46,
-        floors = 6,
-        fh = 0.165,
-        base = 0.14,
-        top = base + floors * fh;
-      part(g, 'cyl', 0xbdb39a, 0.72, 0.016, 0.72, 0, 0.012, 0).castShadow = false; // the square it stands in
-      part(g, 'box', L.stone, w + 0.1, base, w + 0.1, x, base / 2, z); // a stone foot, with the way in
-      part(g, 'box', L.wood, 0.1, 0.1, 0.02, x, 0.05, z + w / 2 + 0.056);
-      part(g, 'box', L.roof2, 0.2, 0.014, 0.1, x, 0.12, z + w / 2 + 0.09); // the porch over the door
-      part(g, 'box', L.wall, w, floors * fh, w, x, base + (floors * fh) / 2, z);
-      for (let f = 0; f < floors; f++) {
-        const y = base + fh * (f + 0.55);
-        if (f) part(g, 'box', L.wall2, w + 0.014, 0.016, w + 0.014, x, base + fh * f, z); // a line at every floor
-        for (const d of [-0.12, 0.12]) {
-          part(g, 'box', glow(L.lamp), 0.07, 0.08, 0.02, x + d, y, z + w / 2 + 0.004).castShadow = false;
-          part(g, 'box', glow(L.lamp), 0.07, 0.08, 0.02, x + d, y, z - w / 2 - 0.004).castShadow = false;
-          part(g, 'box', glow(L.lamp), 0.02, 0.08, 0.07, x + w / 2 + 0.004, y, z + d).castShadow = false;
-          part(g, 'box', glow(L.lamp), 0.02, 0.08, 0.07, x - w / 2 - 0.004, y, z + d).castShadow = false;
-        }
-        if (f % 2 === 0) part(g, 'box', L.roof, 0.3, 0.035, 0.05, x, base + fh * f + 0.03, z + w / 2 + 0.03); // balconies, every other floor
-      }
-      part(g, 'box', L.wall2, w + 0.05, 0.03, w + 0.05, x, top + 0.015, z); // the eaves
-      part(g, 'box', L.wall, w * 0.62, 0.12, w * 0.62, x, top + 0.09, z); // the house on the roof
-      part(g, 'box', glow(L.lamp), 0.12, 0.05, 0.02, x, top + 0.09, z + w * 0.31 + 0.004).castShadow = false;
-      part(g, 'roof', L.roof, w * 0.52, 0.16, w * 0.52, x, top + 0.23, z).rotation.y = Math.PI / 4; // and the same red roof as a cottage
-      part(g, 'cyl', 0x8a6238, 0.055, 0.09, 0.055, x + w * 0.36, top + 0.075, z - w * 0.34); // a water tank
-      beam(g, 0x55524c, x - w * 0.36, top + 0.03, z - w * 0.34, x - w * 0.36, top + 0.34, z - w * 0.34, 0.012); // an aerial
-      part(g, 'puff', glow(0xff6b5a), 0.016, 0.016, 0.016, x - w * 0.36, top + 0.35, z - w * 0.34).castShadow = false;
-      // at its foot: a row of shops with rooms over them, the transformer that feeds it, trees and a bench
-      terrace(g, 0.44, 0.06, 0.24, 0.5, 0.26, Math.PI, L.wall2, L.roof2, 2);
-      transformer(g, -0.5, 0.42);
-      for (const [tx, tz, k] of [
-        [0.1, 0.5, 1],
-        [0.42, -0.42, 0.85],
-      ]) {
-        part(g, 'cyl', 0x7a5a3a, 0.02, 0.14 * k, 0.02, tx, 0.07 * k, tz);
-        part(g, 'ball', 0x5fa64a, 0.1 * k, 0.1 * k, 0.1 * k, tx, 0.2 * k, tz);
-      }
-      part(g, 'box', L.wood, 0.16, 0.014, 0.05, -0.16, 0.05, 0.42); // the bench
-      for (const dx of [-0.06, 0.06]) part(g, 'box', L.wood, 0.014, 0.04, 0.05, -0.16 + dx, 0.022, 0.42);
-      for (const [lx, lz] of [
-        [0.2, 0.22],
-        [-0.46, -0.44],
-      ]) {
-        beam(g, 0x4a4640, lx, 0, lz, lx, 0.26, lz, 0.016);
-        part(g, 'puff', glow(L.lamp), 0.026, 0.026, 0.026, lx, 0.28, lz).castShadow = false;
-      }
-    },
-  ];
+  /*HABITATS*/
   function cottage(g, x, z, w, l, h, yaw, wall, roof, chimney) {
     const put = seat(g, x, z, yaw);
     put('chamfer', 0x8f8674, w + 0.03, 0.04, l + 0.03, 0, 0.02, 0); // footing
@@ -3605,21 +3478,7 @@
     const ty = b.type;
     let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
     if (ty === 'habitat') {
-      // A yard of trodden earth and a lane out to the edge of the tile. What stands on it goes by the home's size, and
-      // is raised with it (`HOMES`, in `setPips`).
-      for (const [seed, r, y, m] of [
-        [130, 0.74, 0.006, YARD],
-        [131, 0.4, 0.01, YARD_WORN],
-      ]) {
-        const yard = new THREE.Mesh(blob(b.tile, seed, r), m);
-        yard.position.y = y;
-        yard.castShadow = false;
-        yard.receiveShadow = true;
-        yard.userData.baked = true;
-        g.add(yard);
-      }
-      for (let i = 0; i < 5; i++)
-        part(g, 'box', i % 2 ? 0xb39a72 : 0xa88f68, 0.16, 0.012, 0.13, 0.06 + i * 0.02, 0.012, 0.42 + i * 0.12).castShadow = false;
+      HABITATS.homeYard(g, b.tile);
     } else if (ty === 'farm') {
       // a field in strips, with the crop standing in rows, a red barn, a silo and a scarecrow
       part(g, 'cyl', 0x8a6a3a, 0.82, 0.04, 0.82, 0, 0.02, 0).rotation.y = 0.26;
@@ -4765,7 +4624,7 @@
         part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3);
       }
     } else if (v.b.type === 'habitat') {
-      HOMES[Math.min(HOMES.length, n) - 1](v.extras);
+      HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.

@@ -225,7 +225,12 @@ function studio() {
       FOLK.tones.forEach((tone, i) => m.tunic.setColorAt(i, new THREE.Color(tone)));
       m.tunic.instanceColor.needsUpdate = true;
     }
-    cam.target.set(0, Math.max(topY(t), st.sea * H) + (name === 'pad' || t.terrain === 'peak' ? 0.76 : name === 'people' ? 0.12 : 0.31), 0);
+    cam.target.set(
+      0,
+      Math.max(topY(t), st.sea * H) +
+        (name === 'pad' || t.terrain === 'peak' || (name === 'habitat' && level === 3) ? 0.76 : name === 'people' ? 0.12 : 0.31),
+      0,
+    );
     if (t.b) {
       const v = model(t.b);
       v.kind = name;

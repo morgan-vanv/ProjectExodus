@@ -5,6 +5,7 @@ const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';
 const view = src('view.js')
   .replace('/*KIT*/', () => src('kit.js'))
+  .replace('/*HABITATS*/', () => src('habitats.js'))
   .replace('/*WORKS*/', () => src('works.js'));
 const page = src('page.html')
   .replace('/*SIM*/', () => src('sim.js'))
