@@ -47,7 +47,13 @@ export default async function (p, expect) {
   const g = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/Height \d/.test(g), 'clicking Ground opens the tile under the site');
   // with the pointer resting on the card, the upgrade button still follows what the colony can afford
-  await p.evaluate(() => (window.__tidefall.st.res.timber = 0));
+  await p.evaluate(() => {
+    // a second level needs Masonry and is built in stone: have both, so that timber is all that is wanting
+    const { st } = window.__tidefall;
+    st.tech.masonry = true;
+    st.res.stone = 400;
+    st.res.timber = 0;
+  });
   await p.hover('#insp h2');
   await p.waitForTimeout(700);
   const poor = await p.evaluate(() => document.querySelector('#insp .build.up').classList.contains('no'));

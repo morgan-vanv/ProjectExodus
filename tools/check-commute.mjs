@@ -108,6 +108,8 @@ export default async function (p, expect) {
   await p.keyboard.press('Escape');
   await p.keyboard.press('t');
   await p.waitForTimeout(400);
+  await p.evaluate(() => window.__tidefall.showTool('lab'));
+  await p.waitForTimeout(200);
   expect(
     (await p.evaluate(() => document.querySelectorAll('#tools .tool .pw').length)) >= 1,
     'tools that need power are marked in the tray',

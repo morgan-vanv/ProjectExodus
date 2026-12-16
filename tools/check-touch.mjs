@@ -61,6 +61,8 @@ export default async function (p, expect) {
   // Chromium can swallow the first tap as a fling stop immediately after a fast swipe.
   // Separate the gestures so the tap reaches the button as a click.
   await p.waitForTimeout(420);
+  await p.tap('.catb[data-cat="Town"]');
+  await p.waitForTimeout(200);
   await p.tap('.tool[data-t="habitat"]');
   await p.waitForTimeout(300);
   expect(
@@ -75,7 +77,7 @@ export default async function (p, expect) {
     for (const k in S.TECH) st.tech[k] = true;
   });
   await p.waitForTimeout(700);
-  await p.tap('.catb[data-cat="Resources"]');
+  await p.tap('.catb[data-cat="Industry"]');
   await p.waitForTimeout(300);
   const strip = () =>
     p.evaluate(() => {
@@ -89,11 +91,11 @@ export default async function (p, expect) {
     });
   const s1 = await strip();
   expect(
-    s1.names === 'Food*,Wood,Stone and ore,Fuel' && !s1.fold && s1.fits,
+    s1.names === 'Fuel*,Works,Ship' && !s1.fold && s1.fits,
     'on a phone a tab shows its rows as a strip of names: ' + JSON.stringify(s1),
   );
-  await p.tap('.trowb[data-row="3"]');
+  await p.tap('.trowb[data-row="1"]');
   await p.waitForTimeout(300);
   const s2 = await strip();
-  expect(s2.tools.startsWith('kiln,still') && s2.fits, 'tapping a name shows that row: ' + s2.tools);
+  expect(s2.tools.startsWith('smelter,arc') && s2.fits, 'tapping a name shows that row: ' + s2.tools);
 }

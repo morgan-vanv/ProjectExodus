@@ -5123,9 +5123,9 @@
     return proj.z < 1 && Math.abs(proj.x) < DIRECT.edge && proj.y < DIRECT.top && proj.y > -0.45;
   };
   const camMoved = () => !!directed && !camGo && Math.hypot(cam.target.x - directed.set.x, cam.target.z - directed.set.z) > 0.2;
-  function direct(t, card) {
+  function direct(t, card, word) {
     if (!t || !started) return;
-    beacon(t, card ? 20 : 10);
+    beacon(t, card ? 20 : 10, word);
     pulse(t, 0xffcf86);
     if (tool || down || pinch || speed > 4 || inView(t)) return;
     if (!directed) directed = { home: { x: cam.target.x, z: cam.target.z } };
@@ -5146,18 +5146,26 @@
       directed = null; // the player has it
     else if (!directed.card && time > directed.until) directHome();
   }
-  function beacon(t, secs) {
+  // The pointer: one at a time, to where something has happened. Over the tile it is a slim pin that drops in and
+  // settles; when the tile is off screen it is a small chevron at the edge of the view with a word or two on it, which
+  // can be clicked to go there. A new one takes the place of the old; pointing at the tile, or selecting it, lets it go.
+  function beacon(t, secs, word, hold) {
     if (!t) return;
     const old = beacons.find(b => b.t === t);
     if (old) {
       old.until = Math.max(old.until, time + secs);
+      old.hold = !!hold;
+      if (word) old.el.querySelector('b').textContent = old.word = word;
       return;
     }
+    for (const b of beacons) if (!b.hold) b.until = Math.min(b.until, time + 0.25); // the old one bows out
     const el = document.createElement('div');
-    el.className = 'beacon';
-    el.innerHTML = '<i></i>';
+    el.className = 'beacon in';
+    el.innerHTML = '<i></i><b></b>';
+    el.querySelector('b').textContent = word || '';
+    el.onclick = () => fly(t);
     $('labels').appendChild(el);
-    beacons.push({ t, el, until: time + secs });
+    beacons.push({ t, el, until: time + secs, born: time, word: word || '', hold: !!hold });
   }
   const note = (text, kind) => {
     logLine(text);
@@ -5612,12 +5620,12 @@
         floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
       } else if (e.type === 'forecast') {
         note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
-        if (e.tile) direct(e.tile);
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'weather') {
-        if (e.tile) direct(e.tile);
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
-        direct(e.tile);
+        direct(e.tile, false, EVENTS.meteor.name);
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
@@ -5639,7 +5647,7 @@
       } else if (e.type === 'sail') {
         shipSail(e.course, -1);
       } else if (e.type === 'decision') {
-        if (e.tile) direct(e.tile, true);
+        if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd('decision');
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
@@ -6943,26 +6951,38 @@
   // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
   // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
   // A row with no name is a tab's only row.
+  // The build tray, in one table: seven tabs of much the same size, each opened by its first letter. Land and Nature are
+  // the two answers the research tree calls Hold the sea and Cool the world.
   const TRAY = [
+    { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
     {
-      name: 'Resources',
-      key: 'f',
+      name: 'Materials',
+      key: 'm',
       rows: [
-        ['Food', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat', 'reef']],
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
-        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore']],
-        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
       ],
     },
-    { name: 'Industry', key: 'i', rows: [['', ['smelter', 'arc', 'factory', 'drill', 'platform']]] },
-    { name: 'Town', key: 't', rows: [['', ['habitat', 'pub', 'lab']]] },
     {
-      name: 'Logistics',
-      key: 'g',
+      name: 'Industry',
+      key: 'i',
       rows: [
-        ['Power', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']],
-        ['Storage', ['storehouse', 'hole']],
-        ['Rail', ['rail', 'tunnel', 'station']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
+        ['Works', ['smelter', 'arc', 'factory']],
+        ['Ship', ['cryo', 'pad']],
+      ],
+    },
+    {
+      name: 'Power',
+      key: 'p',
+      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
+    },
+    {
+      name: 'Town',
+      key: 't',
+      rows: [
+        ['People', ['habitat', 'pub', 'lab']],
+        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
       ],
     },
     {
@@ -6971,26 +6991,31 @@
       rows: [
         ['Ground', ['fill', 'level', 'levee', 'pump', 'reclaim']], // shaping the island
         ['Water', ['channel', 'pond', 'unriver', 'irrigate']],
-        ['Nature', ['plant', 'marsh', 'kelp']], // healing it
+      ],
+    },
+    {
+      name: 'Nature',
+      key: 'n',
+      rows: [
+        ['Growing', ['plant', 'marsh', 'kelp', 'reef']], // healing it
         ['Clean-up', ['treat', 'remediate', 'capture']],
       ],
     },
-    { name: 'Ship', key: 'h', rows: [['', ['cryo', 'pad']]] },
   ];
   const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
     CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
     TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
-  let cat = 'Food',
+  let cat = 'Food', // the tab the tool in hand is from
     cardFor = null,
     sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
-  // The tray shows its tabs and, at rest, one row of the tab in use: the row last built from. Pointing at a tab opens the
-  // whole of it above the bar, every row at once, so nothing is ever behind a second click; a click holds it open. On a
-  // phone there is no pointing, and no room for every row: the rows of a tab are a strip of names, one shown at a time.
+  // At rest the tray is only its tabs, and the map has the room. Pointing at a tab (or clicking it) opens the whole of it
+  // above the bar, every row at once; it stays while the pointer is anywhere in the tray and folds away when it leaves.
+  // On a phone there is no pointing: a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
   const rowOf = {}; // the row each tab last built from
   let peek = null, // the tab being pointed at
     pinned = false, // the tab in use is pinned open
@@ -7024,7 +7049,8 @@
     const shown = peek || cat,
       rows = rowsOf(shown),
       at = rows.find(r => r.i === rowOf[shown]) || rows[0],
-      whole = !small() && (peek || pinned) && rows.length > 1,
+      whole = !small() && !!peek, // on a desk the tray is open only while it is pointed at
+      rest = !small() && !peek, // and otherwise only its tabs
       button = ty => {
         const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
         const isNew = fresh && techOf(ty) === fresh;
@@ -7033,24 +7059,27 @@
       tools = r => r.list.map(button).join(''),
       hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
     $('tools').innerHTML =
-      (whole
-        ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
-        : (small() && rows.length > 1
-            ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
-            : '') + `<div class="trow">${tools(at)}</div>`) +
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat ? ' on' : ''}${k === shown && k !== cat ? ' peek' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
+      (rest
+        ? ''
+        : whole
+          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
+          : (small() && rows.length > 1
+              ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
+              : '') + `<div class="trow">${tools(at)}</div>`) +
+      `<div class="cats">${cats.map(k => `<button class="catb${(small() ? k === cat : tool && CATS[k].includes(tool)) ? ' on' : ''}${k === peek ? ' peek' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
     $('tools').classList.toggle('open', !!whole);
     for (const b of $('tools').querySelectorAll('.catb')) {
       b.onclick = () => {
-        pinned = b.dataset.cat === cat ? !pinned : true; // a click holds the tab open; a second lets it go
+        // a click opens it too, for a hand with no pointer; on a phone a second tap on the tab folds it
+        if (small()) pinned = b.dataset.cat === cat ? !pinned : true;
         cat = b.dataset.cat;
-        peek = null;
+        peek = small() ? null : cat;
         fresh = null;
         buildTools();
         hud();
       };
       b.onpointerenter = e => {
-        if (e.pointerType !== 'mouse' || peek === b.dataset.cat || (!peek && pinned && b.dataset.cat === cat)) return;
+        if (e.pointerType !== 'mouse' || peek === b.dataset.cat) return;
         peek = b.dataset.cat;
         buildTools();
         hud();
@@ -7333,8 +7362,10 @@
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
   // ×n for a storehouse, ◆ for a cluster, and ▲ / ▼ for neighbours it would lift or hurt.
-  // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
+  // Tiles are ranked by one thing: what the colony would make a minute if the site were built there (`S.siteGain`).
   const BEST_PLACES = 3;
+  // an amount a minute, as it is written on a tile: whole above ten, one place below
+  const amount = n => `${n > 0 ? '+' : '−'}${Math.abs(n) >= 9.95 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
@@ -7367,59 +7398,65 @@
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
       const lvl = same ? t.b.level + 1 : 1,
-        ef = S.effect(st, tool, t, lvl);
-      const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
-      const rip = busy ? S.ripple(st, tool, t, lvl) : [];
-      const up = rip.filter(r => r.pct > 0),
-        down = rip.filter(r => r.pct < 0),
-        lift = rip.reduce((a, r) => a + r.pct, 0);
+        busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b))),
+        g = S.siteGain(st, tool, t, lvl, !busy), // with nothing near, there is nothing for it to change
+        ef = g.ef;
       const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
-      const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
+      const home = S.siteFor(tool, t) === 'habitat',
+        mine = r => (home ? r.unit !== 'rooms' : r.unit === g.unit),
+        lifts = g.rows.filter(mine).reduce((a, r) => a + Math.max(0, r.n - r.lost), 0), // what it adds, before anything it takes
+        takes = g.rows.filter(mine).reduce((a, r) => a + Math.min(0, r.n - r.lost) + r.lost, 0); // what it takes, the felled forest with it
       out.push({
         t,
         same,
         ok: ok.ok,
-        own,
+        g,
         ef,
         x,
-        up: up.length,
-        staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
-        down: down.length,
-        lift,
+        lifts,
+        takes,
+        unplugged: !!ef.unplugged,
         text: same
           ? '▲'
-          : own === -1
+          : ef.unplugged
             ? 'ϟ'
-            : isSrc
-              ? `${Math.round(ef.val)}`
-              : tool === 'storehouse'
-                ? own
-                  ? `+${own}`
-                  : '·'
-                : yieldText(S.siteFor(tool, t), own) || '·',
+            : tool === 'storehouse'
+              ? ef.links.length
+                ? `+${ef.links.length}`
+                : '·'
+              : home || isSrc
+                ? `${Math.round(g.own.n)}`
+                : g.unit && Math.abs(g.net) > 0.04
+                  ? amount(g.net)
+                  : '·',
       });
     }
-    // rank: what the site makes, as a share of the best, plus what it does for the others
-    const top = Math.max(0.0001, ...out.filter(d => !d.same).map(d => Math.max(0, d.own)));
-    for (const d of out)
-      d.score = (d.own <= 0 ? 0 : d.own / top) + (d.lift / 100) * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
+    // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
+    // in what its people add to the sites they can reach, each as a share of the best on offer; a storehouse by all it
+    // adds to the sites it joins. (The home's two numbers are a candidate for one: see docs/design.md.)
+    const fresh = out.filter(d => !d.same && !d.unplugged),
+      top = k => Math.max(0.0001, ...fresh.map(k));
+    const topRooms = top(d => d.g.own.n),
+      topGoods = top(d => d.g.goods);
+    for (const d of out) {
+      const g = d.g,
+        ty = S.siteFor(tool, d.t);
+      d.score = d.unplugged
+        ? 0
+        : ty === 'habitat'
+          ? g.own.n / topRooms + Math.max(0, g.goods) / topGoods
+          : tool === 'storehouse'
+            ? g.goods
+            : g.net;
+    }
     const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
-    // the three best places wear a star: enough to give a choice, few enough to read at a glance
+    // the three that make the most say so: enough to give a choice, few enough to read at a glance
     const top3 = new Set(
       out
         .filter(d => !d.same && d.ok && d.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, BEST_PLACES),
     );
-    for (const d of out) {
-      d.why = [
-        d.x.hub > 1.004 && 'a storehouse in reach',
-        d.x.cluster > 1.004 && 'its cluster',
-        d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
-        d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
-        d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
-      ].filter(Boolean);
-    }
     for (const d of out)
       d.rank = d.same ? 'up' : top3.has(d) ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
     return (ovCache = out);
@@ -7444,17 +7481,23 @@
         o = { t, el };
       } else have.delete(t.i);
       const marks = [];
-      if (!d.same && d.own > 0) {
-        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
-        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
+      if (!d.same && !d.unplugged) {
+        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="a storehouse in reach">×${+d.x.hub.toFixed(2)}</i>`);
+        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen
+        if (d.lifts > 0.04) marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
-      if (d.staffs) marks.push(`<i class="mu" title="sites its people could walk to work at">staffs ${d.staffs}</i>`);
-      if (d.up - d.staffs) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up - d.staffs}</i>`);
-      if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>★ best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const cls =
+        'lab ' +
+        d.rank +
+        (!d.same && d.g.net < -0.04 ? ' neg' : '') +
+        (d.ok ? '' : ' poor') +
+        (marks.length ? ' rich' : '') +
+        (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -7466,8 +7509,7 @@
     overlay = next;
     markBest();
   }
-  // The best tiles for the tool in hand, counting neighbours, storehouse, cluster and what the new site does for the others,
-  // wear a gold ring on the ground that breathes; the next best wear a fainter one.
+  // The tiles that make the most for the tool in hand wear a gold ring on the ground that breathes; the next wear a fainter one.
   let bestRings = [];
   const bestMat = {
     best: new THREE.MeshBasicMaterial({ color: 0xffcf86, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -8212,27 +8254,31 @@
               : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) +
               `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'pub': {
-        const P = S.pubT(b.level),
-          where = P.reach > 1 ? 'within two tiles' : 'beside it';
+        const at = S.pubAt(b),
+          P = S.pubT(at),
+          where = P.reach > 1 ? 'within two tiles' : 'beside it',
+          // working below its level: say as what, and why
+          low =
+            at < b.level
+              ? ` It is working as a ${P.name.toLowerCase()}: ${at < 2 ? 'a tavern needs 1 power' : 'a festival hall needs fuel'}.`
+              : '';
         return b.out > 0
-          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.`
+          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.${serves(b)}${low}`
           : st.res.food <= 1
             ? 'Nothing to serve. It does no good until there is food.'
-            : P.fuel && st.res.fuel <= 0.5
-              ? 'No fuel to light the hall. It does no good until there is some.'
-              : `Shut.${short}`;
+            : `Shut.${short}`;
       }
       case 'crane':
         return b.out > 0
-          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
+          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${S.CATALYST.crane.pct * b.level}%.${serves(b)}`
           : `Standing idle. It boosts nothing without a crew.${short}`;
       case 'mill':
         return b.out > 0
-          ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
+          ? `Milling${pct}. Farms and pastures in its reach make +${S.CATALYST.mill.pct * b.level}%.${serves(b)}`
           : `Not milling. It boosts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
-          ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
+          ? `Sawing${pct}. Timber sites in its reach make +${S.CATALYST.sawmill.pct * b.level}%.${serves(b)}`
           : `Not sawing. It boosts nothing without a crew.${short}`;
       case 'station': {
         const n = S.lineOf(st, b).length,
@@ -9374,7 +9420,10 @@
           'Placement matters',
           'A building alone is weak. What stands beside it decides what it makes.',
           [
-            fact('cursor', 'Pick a building: every tile shows what it would make there, and the best glow.'),
+            fact(
+              'cursor',
+              'Pick a building: every tile shows what the colony would make if you built there, and the three that make the most say so.',
+            ),
             fact('hexes', 'Neighbours, a storehouse and a cluster multiply each other.'),
             fact('people', 'A site wants its crew housed within reach, and power from a source beside it.'),
           ],
@@ -10491,7 +10540,7 @@
     );
   }
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
-  // what it would foul, and whether it is one of the best places for the tool in hand.
+  // what it would foul, and whether it is one of the places that make the most for the tool in hand.
   function tipContext(type, t) {
     if (type === 'habitat') {
       const c = S.homeComfort(st, t, null, 1);
@@ -10502,7 +10551,6 @@
   function tipContextRest(type, t) {
     const out = [],
       cm = S.commute(st, type, t, 1),
-      rip = S.ripple(st, type, t, 1),
       d = ovCache.find(x => x.t === t);
     if (cm.crew) {
       const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
@@ -10513,23 +10561,36 @@
         }${housed < cm.crew ? `. Homes nearby would add ${S.WALK.bonus - pct}%` : ''}</div>`,
       );
     }
-    const say = r =>
-        `${DEFS[st.list[r.i].b.type].name} <span class="${r.pct > 0 ? 'good' : 'bad'}">${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%</span>`,
-      line = (head, list) =>
+    // What the colony would make: the site's own output, each site it changes and how it reaches it, and what it takes away.
+    const g = S.siteGain(st, type, t, 1),
+      word = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : `${S.RES[u] ? S.RES[u].name.toLowerCase() : u} a minute`),
+      VIA = {
+        beside: '',
+        storehouse: ' through a storehouse',
+        cluster: ' in its cluster',
+        reach: type === 'habitat' ? ' its people can walk to' : ' in reach',
+      },
+      say = r =>
+        `${S.nameOf(st.list[r.i].b)}${VIA[r.via]} <span class="${r.n > 0 ? 'good' : 'bad'}">${amount(r.n)} ${word(r.unit).replace(' a minute', '')}</span>`,
+      line = (head, list, tail) =>
         list.length &&
         out.push(
           `<div class="cx"><b>${head}</b> ${list
-            .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+            .sort((a, b) => Math.abs(b.n) - Math.abs(a.n))
             .slice(0, 4)
             .map(say)
-            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}</div>`,
-        ),
-      staffed = r => type === 'habitat' && r.pct > 0 && S.commutes(st.list[r.i].b.type);
-    line('Staffs', rip.filter(staffed));
-    line(
-      'Around it',
-      rip.filter(r => !staffed(r)),
-    );
+            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}${tail || ''}</div>`,
+        );
+    if (g.own.unit && g.own.n > 0.04) out.push(`<div class="cx good"><b>Makes</b> ${amount(g.own.n).slice(1)} ${word(g.own.unit)}</div>`);
+    // a site may gain from the new one and lose the forest under it at once: the two are said apart
+    const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
+      takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
+    line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
+    if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
+      out.push(
+        `<div class="cx"><b>In all</b> <span class="${g.net > 0 ? 'good' : 'bad'}">${amount(g.net)} ${word(g.unit)}</span> for the colony</div>`,
+      );
     const plume = S.plumeOf(st, type, t, 1).filter(o => o.c >= FOUL_TINT.least && o.t !== t);
     if (plume.length) {
       const hit = [
@@ -10550,10 +10611,10 @@
         }${water ? `; ${water}` : ''}</div>`,
       );
     }
-    if (rip.length || S.effect(st, type, t, 1).links.length)
+    if (g.rows.length || g.ef.links.length)
       out.push('<div class="cx key"><i class="good">━</i> helps <i class="bad">━</i> hurts: the links drawn on the map</div>');
-    if (d && d.rank === 'best' && d.ok)
-      out.push(`<div class="cx star">★ One of the ${BEST_PLACES} best places${d.why.length ? `: ${d.why.join(', ')}` : ''}</div>`);
+    if (d && d.rank === 'best' && d.ok) out.push(`<div class="cx star">One of the ${BEST_PLACES} places this makes the most</div>`);
+    out.push('<div class="cx dim scope">Output only, with a full crew and power. Not pollution, and not what comes later.</div>');
     return out.join('');
   }
   let tipEv = null;
@@ -10816,6 +10877,13 @@
     wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
     cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
   };
+  // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
+  const serves = b => {
+    const n = S.servedBy(st, b);
+    return n.all
+      ? ` Serving ${n.all} site${n.all > 1 ? 's' : ''} now${n.through ? (n.beside ? `: ${n.beside} beside it and ${n.through} through a store or station` : ', all through a store or station') : ''}.`
+      : ' Nothing in its reach to serve yet.';
+  };
   // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
   const BAND = {
     good: ['A good home', 'People move in as they come.'],
@@ -10965,14 +11033,21 @@
     el.classList.toggle('lft', left < x);
   }
   // Put a marker over a tile. If the tile is off the screen the marker waits at the edge nearest it and points the way.
-  function placeAt(el, t, lift) {
+  // `clear`: keep an edge mark inside the open part of the view, clear of the top bar, the left column and the tray
+  function placeAt(el, t, lift, clear) {
     proj.set(t.x, Math.max(topY(t), t.flooded ? st.sea * H : -9) + lift, t.z).project(camera);
-    const off = proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.9,
-      m = off ? Math.max(Math.abs(proj.x) / 0.92, Math.abs(proj.y) / 0.84, 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
+    // the open part of the view, as shares of the half-width and half-height: all of it for an ordinary mark; for a
+    // pointer, inside the left column, the top bar and the tray
+    const R = clear ? { l: 0.5, r: 0.9, t: 0.7, b: 0.76 } : { l: 0.92, r: 0.92, t: 0.84, b: 0.84 },
+      pad = clear ? 0.04 : 0.05,
+      off = proj.z > 1 || proj.x > R.r + pad || proj.x < -R.l - pad || proj.y > R.t + pad || proj.y < -R.b - pad,
+      m = off ? Math.max(proj.x / (proj.x > 0 ? R.r : -R.l), proj.y / (proj.y > 0 ? R.t : -R.b), 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
       x = off ? proj.x / m : proj.x,
       y = off ? proj.y / m : proj.y;
     el.classList.toggle('edge', off);
-    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off ? ` rotate(${Math.atan2(-y, x) + Math.PI / 2}rad)` : ''}`;
+    const rot = off ? Math.atan2(-y, x) + Math.PI / 2 : 0;
+    if (clear) el.style.setProperty('--rot', `${rot}rad`); // only its arrow turns: the word on it stays level
+    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off && !clear ? ` rotate(${rot}rad)` : ''}`;
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
@@ -10982,9 +11057,6 @@
     hudT = 0,
     time = 0,
     droughtOn = null;
-  const markEl = document.createElement('div');
-  markEl.className = 'mark';
-  markEl.textContent = '◆';
   function resize() {
     const want = pixelRatio();
     if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
@@ -11105,16 +11177,20 @@
       tm.opacity = [0.28, 0.5, 0.8][i] * breathe;
     });
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
-    if (!markEl.isConnected) $('labels').appendChild(markEl);
-    markEl.style.display = dm ? '' : 'none';
     placeInsp();
-    if (dm) placeAt(markEl, dm, 1.5 + Math.sin(time * 3) * 0.08);
+    if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
     beacons = beacons.filter(b => {
+      if (!b.hold && (hover === b.t || sel === b.t) && time - b.born > 0.6) b.until = Math.min(b.until, time + 0.25); // seen
       if (time > b.until || !b.el.isConnected) {
         b.el.remove();
         return false;
       }
-      placeAt(b.el, b.t, 1.35 + Math.abs(Math.sin(time * 4)) * 0.18);
+      // it drops in over a third of a second, then rides a slow, small swell
+      const drop = Math.max(0, 1 - (time - b.born) / 0.35);
+      // over its tile it rides a slow, small swell; at the edge it holds still, so it can be clicked
+      placeAt(b.el, b.t, 1.25 + (b.el.classList.contains('edge') ? 0 : drop * drop * 1.4 + Math.sin(time * 2.2) * 0.05), true);
+      b.el.classList.toggle('in', time - b.born < 0.05);
+      b.el.classList.toggle('out', b.until - time < 0.25);
       return true;
     });
     if (camGo) {
@@ -11562,6 +11638,17 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
+    // open the tab a tool is in, as pointing at it would
+    showTool(ty) {
+      const c = Object.keys(CATS).find(k => CATS[k].includes(ty));
+      if (small()) ((cat = c), (rowOf[c] = rowWith(c, ty)));
+      else peek = c;
+      buildTools();
+      hud();
+    },
+    get tray() {
+      return { peek, cat, tool };
+    },
     get ship() {
       return (
         ship && {

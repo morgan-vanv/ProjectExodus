@@ -12,6 +12,7 @@ export default async function (p) {
   console.log('start groups:', await cats(), '| advice:', await p.evaluate(() => document.getElementById('advice').innerText));
   await p.keyboard.press('f');
   await p.keyboard.press('Escape');
+  await p.evaluate(() => window.__tidefall.showTool('farm'));
   await p.hover('.tool[data-t="farm"]');
   await p.waitForTimeout(200);
   console.log('farm card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));
@@ -32,8 +33,9 @@ export default async function (p) {
   });
   await p.waitForTimeout(700);
   console.log('all groups:', await cats());
-  await p.keyboard.press('g');
+  await p.keyboard.press('p');
   await p.waitForTimeout(200);
+  await p.evaluate(() => window.__tidefall.showTool('burner'));
   await p.hover('.tool[data-t="burner"]');
   await p.waitForTimeout(200);
   await p.screenshot({ path: `tray-${tag}-2.png` });

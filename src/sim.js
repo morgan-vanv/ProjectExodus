@@ -783,9 +783,10 @@
   // the pub's three tiers: what the crews in reach gain, how far it reaches, what it eats and burns a second, and the project that unlocks it
   const PUB_TIERS = [
     { name: 'Pub', lift: 75, reach: 1, food: 30 / 60, fuel: 0, tech: null },
-    { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'apartments' },
-    { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'arcology' },
+    { name: 'Tavern', lift: 125, reach: 1, food: 60 / 60, fuel: 0, tech: 'guilds' },
+    { name: 'Festival hall', lift: 200, reach: 2, food: 120 / 60, fuel: 6 / 60, tech: 'apartments' },
   ];
+  const pubAt = b => Math.min(b.level, b.eff || b.level); // the tier a pub is working at: lower than its level with no power, or no fuel
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
   const REACTOR = { p: 60, u: 0.008, grace: 45 },
     FUSION = { p: 150, u: 0.012 };
@@ -1098,7 +1099,8 @@
       row: 2,
       pre: ['mining'],
       pay: [], // the way to stone asks no goods: a colony short of timber can still reach it
-      blurb: 'Unlocks the quarry, and stone.',
+      gives: [['Level 2', 'for every site, built in stone: a home becomes a block']],
+      blurb: 'Unlocks the quarry, and stone. With stone, every site can be raised to a second level, and a cottage to a block.',
     },
     construction: {
       name: 'Construction',
@@ -1107,12 +1109,12 @@
       row: 0,
       pre: ['smelting', 'masonry'],
       pay: ['steel', 'stone'],
-      gives: [['Level 3', 'for every site']],
+      gives: [['Level 3', 'for every site, built in steel']],
       now: st => {
         const k = sitesOf(st).filter(b => b.level === 2).length;
         return k ? `${howMany(k, 'site')} at level 2 could go up now.` : 'None of your sites is at level 2 yet.';
       },
-      blurb: 'Sites can reach level 3.',
+      blurb: 'Every site can be raised to a third level, built in steel.',
     },
     landcare: {
       name: 'Land care',
@@ -1187,12 +1189,6 @@
       row: 1,
       pre: ['commons', 'waterworks'],
       pay: ['food', 'stone'],
-      gives: [
-        ['Faster births', 'children arrive sooner when there is room and food'],
-        ['Hardy crews', 'a crew works as well on ground its own site pollutes'],
-      ],
-      blurb:
-        'Children arrive sooner when there is room and food, and the crew of a site that pollutes its own ground no longer works the worse for it.',
     },
     wind: {
       name: 'Wind power',
@@ -1330,8 +1326,6 @@
         ['Terminus', 'a station upgrade: three tiles of range, and its homes hold double'],
         ['Long-distance travel', 'people ride a rail line any distance'],
       ],
-      blurb:
-        'A warehouse can be upgraded to a logistics hub. It reaches two tiles, uses every bit of spare power it can get, and the more it uses the more everything in its reach makes.',
     },
     singularity: {
       name: 'Singularity containment',
@@ -1402,12 +1396,16 @@
       row: 0,
       pre: ['medicine'],
       pay: ['steel', 'stone'],
-      gives: [['Tower', 'a block can be raised to a tower: 20 rooms, and it draws 1 power']],
+      gives: [
+        ['Tower', 'a block can be raised to a tower: 20 rooms, and it draws 1 power'],
+        ['Festival hall', 'a tavern upgrade: it reaches two tiles'],
+      ],
       now: st => {
         const k = sitesOf(st, 'habitat').filter(b => b.level === 2).length;
         return k ? `${howMany(k, 'block')} could go up now.` : 'None of your homes is a block yet.';
       },
-      blurb: 'A block can be raised to a tower: twice the rooms on the same ground. A tower draws 1 power, and with none it is a bad home.',
+      blurb:
+        'A block can be raised to a tower: twice the rooms on the same ground. A tower draws 1 power, and with none it is a bad home. A tavern can be raised to a festival hall.',
     },
     rail: {
       name: 'Rail',
@@ -1513,18 +1511,15 @@
         ['×3', 'what an experienced crew is worth'],
         ['+25%', 'for every working site beside a lab'],
         ['3 tiles', 'people will walk to work'],
+        ['Tavern', 'a pub upgrade: it lifts the crews beside it by more'],
       ],
       era: 2,
       side: 'society',
       row: 2,
       pre: ['commons'],
       pay: ['food'],
-      gives: [
-        ['×2', 'the bonus for an experienced crew'],
-        ['3 tiles', 'people will walk to work'],
-      ],
       blurb:
-        'Crews learn their trade twice as fast, and an experienced crew is worth three times what it was. A lab teaches its neighbours: every working site beside a lab makes a quarter more. People will walk three tiles to work.',
+        'Crews learn their trade twice as fast, and an experienced crew is worth three times what it was. A lab teaches its neighbours: every working site beside a lab makes a quarter more. People will walk three tiles to work, and a pub can be raised to a tavern.',
     },
     arcology: {
       name: 'Arcologies',
@@ -1537,10 +1532,6 @@
       row: 0,
       pre: ['apartments', 'greenhouses'],
       pay: ['steel', 'elec'],
-      gives: [
-        ['½', 'the warming from each person'],
-        ['−20%', 'food eaten'],
-      ],
       now: st => `${Math.round(towered(st) * 100)}% of your people live in lit towers.`,
       blurb: 'A tower that closes its own loops. Everyone who lives in a lit tower warms the world half as much and eats a fifth less.',
     },
@@ -2514,9 +2505,17 @@
   const count = (st, type) => st.bld.filter(b => b.type === type).length;
   const levels = (st, type) => st.bld.reduce((n, b) => n + (b.type === type ? b.level : 0), 0);
   const placeCost = (st, type) => scale(DEFS[type].cost, WIDE_GROWTH ** count(st, type));
+  // What each level above the first is built in, and the project that opens it for every site. A site with named tiers
+  // (home, storehouse, pub, station) asks for its own project as well.
+  const UP_BUILT = ['stone', 'steel'],
+    UP_TECH = ['masonry', 'construction'];
+  const upExtra = type => Math.max(5, Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / 2 / 5) * 5);
   function upgradeCost(st, b) {
-    const c = scale(DEFS[b.type].cost, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level);
-    if (b.level >= 2) c.steel = (c.steel || 0) + 20;
+    const base = DEFS[b.type].cost,
+      c = scale(base, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level),
+      built = UP_BUILT[b.level - 1];
+    // a second level is built in stone and a third in steel: half of what the site first cost, in that
+    if (built) c[built] = (c[built] || 0) + upExtra(b.type);
     return c;
   }
   // power a site draws when fully staffed: by the level for most, nothing for the first level of a hand-dug site, and a steep table for labs
@@ -2576,7 +2575,7 @@
       stops = stationsOver(st, tile);
     for (const b of pubs)
       if (
-        hexDist(b.tile, tile) <= pubT(b.level).reach ||
+        hexDist(b.tile, tile) <= pubT(pubAt(b)).reach ||
         hubs.some(l => l.includes(b.tile)) ||
         stops.some(s => hexDist(b.tile, s.tile) <= stnRange(s))
       )
@@ -3371,6 +3370,11 @@
       add(WATERED.river * rivers.length, rivers.length > 1 ? 'the river beside it' : 'a river beside it', rivers);
       add(WATERED.pond * ponds.length, ponds.length > 1 ? 'ponds beside it' : 'a pond beside it', ponds);
     };
+    // what it comes through, by name: a storehouse, a warehouse, a logistics hub, a station
+    const storeWord = tiles => {
+      const h = (tiles || []).map(n => via.get(n)).find(x => x && x.b);
+      return h ? nameOf(h.b).toLowerCase() : 'storehouse';
+    };
     const add = (pct, text, tiles) => {
       if (!pct) return;
       if (pct > 0) pct *= ADJ;
@@ -3378,7 +3382,7 @@
       mult += pct / 100;
       pips.push({
         good: pct > 0,
-        text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}${hub ? (hub === tiles.length ? ', through the storehouse' : ', partly through the storehouse') : ''}`,
+        text: `${pct > 0 ? '+' : '−'}${Math.abs(Math.round(pct))}% ${text}${hub ? `, ${hub === tiles.length ? '' : 'partly '}through the ${storeWord(tiles)}` : ''}`,
       });
       for (const n of tiles || []) links.push(via.has(n) ? { i: n.i, good: pct > 0, via: via.get(n).i } : { i: n.i, good: pct > 0 });
     };
@@ -3917,13 +3921,20 @@
         });
       for (const [text, g] of byText) per(g.list, g.pct, text);
     }
-    if (producer && type !== 'lab' && has(st, 'guilds')) per(of('lab'), 25, 'a lab beside it, teaching');
+    if (producer && type !== 'lab' && has(st, 'guilds'))
+      per(
+        of('lab').filter(n => n.b.id === -1 || n.b.out > 0), // only a lab that is working teaches
+        25,
+        'a working lab, teaching',
+      );
     if (DEFS[type].jobs && type !== 'pub') {
-      const best = pubsFor(st, tile).sort((a, b) => pubT(b.level).lift - pubT(a.level).lift || b.level - a.level)[0];
+      const best = pubsFor(st, tile).sort((a, b) => pubT(pubAt(b)).lift - pubT(pubAt(a)).lift || b.level - a.level)[0];
       if (best)
-        add(pubT(best.level).lift, `a ${pubT(best.level).name.toLowerCase()} ${hexDist(best.tile, tile) <= 1 ? 'beside it' : 'in reach'}`, [
-          best.tile,
-        ]);
+        add(
+          pubT(pubAt(best)).lift,
+          `a ${pubT(pubAt(best)).name.toLowerCase()} ${hexDist(best.tile, tile) <= 1 ? 'beside it' : 'in reach'}`,
+          [best.tile],
+        );
     } // only the best one counts
     if (SOURCES.includes(type)) {
       if (tier >= 2) {
@@ -4125,16 +4136,99 @@
       }; // a stand-in: it must look enough like a site for everything that reads one
     tile.b = fake;
     st.trial = fake;
+    // the ground as it would be: building on forest fells it, and whatever was working that forest loses it
+    // Worked out twice where that matters: with the forest standing, and felled. The difference is what the felling costs
+    // each site, kept apart from what the new site adds to it, so a gain cannot hide a loss.
+    const ground = [tile.terrain, tile.stand],
+      fells = tile.terrain === 'forest' && !keep,
+      beside = nbrs(st, tile),
+      standing = fells ? around.map(n => (beside.includes(n) ? effect(st, n.b.type, n, n.b.level).val : null)) : [];
+    if (fells) {
+      tile.terrain = 'meadow';
+      tile.stand = 0;
+    }
     const out = [];
     around.forEach((n, k) => {
       const a = effect(st, n.b.type, n, n.b.level).val,
-        b = before[k];
-      if (b > 0 && Math.abs(a - b) / b > 0.005) out.push({ i: n.i, pct: Math.round((a / b - 1) * 100) });
-      else if (b === 0 && a > 0) out.push({ i: n.i, pct: 100 });
+        b = before[k],
+        lost = fells && standing[k] !== null ? Math.min(0, a - standing[k]) : 0,
+        row = { i: n.i, was: b, now: a, lost, fells: lost < 0 };
+      if (b > 0 && Math.abs(a - b) / b > 0.005) out.push({ ...row, pct: Math.round((a / b - 1) * 100) });
+      else if (b === 0 && a > 0) out.push({ ...row, pct: 100 });
     });
+    [tile.terrain, tile.stand] = ground;
     tile.b = keep;
     st.trial = null;
     return out;
+  }
+  // The sites a booster is lifting now (a pub, a mill, a sawmill, a crane, a working lab): how many it touches, and how
+  // many it reaches only through a store or a station. Read from the sites themselves, so it cannot disagree with them.
+  function servedBy(st, b) {
+    let beside = 0,
+      through = 0;
+    for (const x of st.bld) {
+      if (x === b || x.tile.flooded) continue;
+      const l = effect(st, x.type, x.tile, x.level).links.find(k => k.i === b.tile.i && k.good);
+      if (!l) continue;
+      if (l.via !== undefined || hexDist(x.tile, b.tile) > 1) through++;
+      else beside++;
+    }
+    return { beside, through, all: beside + through };
+  }
+  // What a kind of site is counted in, and how much of it a minute a yield comes to. Rooms and power are counted as they
+  // stand; everything a site makes is counted by the minute.
+  const unitOf = type =>
+    type === 'habitat' ? 'rooms' : SOURCES.includes(type) ? 'power' : typeof DEFS[type].out === 'string' ? DEFS[type].out : null;
+  const perMin = (type, val) => (type === 'habitat' || SOURCES.includes(type) ? val : val * 60);
+  // What the colony gains by building here: the one measure the build preview ranks by. It is the new site's own
+  // output at full crew and power, plus what it adds to every site it touches (beside it, through a storehouse, through
+  // its cluster, within its people's reach), less what it takes away. Output only: it knows nothing of pollution, of
+  // soil or forest wearing thin, or of what the colony will want later.
+  //   own   { unit, n }                 what the new site itself makes
+  //   rows  [{ i, type, unit, n, lost, via, fells }]  each site it changes, by how much a minute in all (`n`), how much of
+  //                                     that is taken by felling the forest under it (`lost`), and how it reaches it
+  //   by    { unit: n }                 the whole change, a unit at a time
+  //   unit, net                         the headline: the change in the site's own unit, or for a site that makes
+  //                                     nothing itself, in the unit it changes most
+  //   goods                             everything but rooms and power, added together: a rough size for what a home's
+  //                                     people or a storehouse add across many kinds of site
+  function siteGain(st, type, tile, level, alone) {
+    type = siteFor(type, tile);
+    const ef = effect(st, type, tile, level || 1),
+      u0 = unitOf(type),
+      own = { unit: u0, n: u0 ? perMin(type, ef.val) : 0 },
+      hubs = new Set(hubsNear(st, tile).flatMap(h => linkedBy(st, h))),
+      club = clusterAt(st, tile, type),
+      beside = nbrs(st, tile),
+      by = {},
+      rows = [];
+    if (u0) by[u0] = own.n;
+    for (const r of alone ? [] : ripple(st, type, tile, level || 1)) {
+      const n = st.list[r.i],
+        unit = unitOf(n.b.type);
+      if (!unit) continue;
+      const d = perMin(n.b.type, r.now - r.was);
+      by[unit] = (by[unit] || 0) + d;
+      rows.push({
+        i: r.i,
+        type: n.b.type,
+        unit,
+        n: d,
+        lost: perMin(n.b.type, r.lost), // the part of that which is the forest under the new site being felled (0 or less)
+        fells: r.fells,
+        via: beside.includes(n) ? 'beside' : hubs.has(n) ? 'storehouse' : club && club.tiles.includes(n) ? 'cluster' : 'reach',
+      });
+    }
+    const unit = u0 || Object.keys(by).sort((a, b) => Math.abs(by[b]) - Math.abs(by[a]))[0] || null;
+    return {
+      own,
+      rows,
+      by,
+      unit,
+      net: unit ? by[unit] || 0 : 0,
+      goods: Object.entries(by).reduce((a, [k, v]) => a + (k === 'rooms' || k === 'power' ? 0 : v), 0),
+      ef,
+    };
   }
 
   // ---------- building ----------
@@ -4297,6 +4391,8 @@
               ? `A tower needs research: ${TECH[HOME.top].name}`
               : `Level ${topLevel(st, b)} is as far as one site goes`,
       };
+    if (b.level === 1 && !has(st, UP_TECH[0]))
+      return { ok: false, why: `${b.type === 'habitat' ? 'A block' : 'Level 2'} needs research: ${TECH[UP_TECH[0]].name}` };
     if (b.type === 'pub' && b.level < MAXLVL) {
       const nx = PUB_TIERS[b.level];
       if (!has(st, nx.tech)) return { ok: false, why: `A ${nx.name.toLowerCase()} needs research: ${TECH[nx.tech].name}` };
@@ -5229,25 +5325,33 @@
     st.events.push({ type: 'scrapped', tile: t });
     return true;
   }
+  // Stores that are joined work as one. Two that stand side by side are joined, whatever they are: that is how a
+  // colony first sees it. Track joins warehouses at any distance. The join itself is worth something: each tile of
+  // track, and each pair standing side by side, adds to everything the joined stores touch.
   function network(st, h) {
-    if (!isWare(h)) return Object.assign([h], { link: 1, track: 0 });
+    if (!isHub(h)) return Object.assign([h], { link: 1, track: 0 });
     if (!st.netMemo) st.netMemo = new Map();
     if (st.netMemo.has(h.i)) return st.netMemo.get(h.i);
     const seen = new Set([h]),
       todo = [h],
       hubs = [];
-    let track = 0;
+    let track = 0,
+      sides = 0;
     while (todo.length) {
       const t = todo.pop();
-      if (isWare(t)) hubs.push(t);
+      if (isHub(t)) hubs.push(t);
       else if (t.rail) track++;
-      for (const n of nbrs(st, t))
-        if (n && !seen.has(n) && !n.flooded && (n.rail || isWare(n)) && (t.rail || n.rail)) {
-          seen.add(n);
-          todo.push(n);
-        }
+      for (const n of nbrs(st, t)) {
+        if (!n || seen.has(n) || n.flooded) continue;
+        const side = isHub(t) && isHub(n), // side by side
+          line = (t.rail && (n.rail || isWare(n))) || (isWare(t) && n.rail); // along track, which only a warehouse takes
+        if (!side && !line) continue;
+        if (side) sides++;
+        seen.add(n);
+        todo.push(n);
+      }
     }
-    hubs.track = hubs.length > 1 ? track : 0;
+    hubs.track = hubs.length > 1 ? track + sides : 0;
     hubs.link = 1 + Math.min(TRACK.max, TRACK.each * hubs.track);
     for (const x of hubs) st.netMemo.set(x.i, hubs);
     return hubs;
@@ -5565,7 +5669,12 @@
       b.pneed = need; // what it asked for and what it got, for the card and the badge over it
       b.pgot = got;
       b.out = d.hand ? (b.staff * (1 + (b.level - 1) * pf)) / b.level : b.staff * pf; // an unpowered mine still works as its first level
-      if (b.type === 'pub' && (st.res.food <= 1 || (pubT(b.level).fuel && st.res.fuel <= 0.5))) b.out = 0; // nothing to serve, or nothing to light the hall
+      if (b.type === 'pub') {
+        // It works at the tier it can: a tavern with no power is still a pub, and a festival hall with no fuel still a
+        // tavern. Only an empty larder shuts it.
+        b.eff = pf < 0.99 ? 1 : b.level >= 3 && st.res.fuel <= 0.5 ? 2 : b.level;
+        b.out = st.res.food <= 1 ? 0 : b.staff;
+      }
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd'))
         b.status = 'nothing';
@@ -6821,7 +6930,7 @@
       b.issue = null;
       if (b.out <= 0) continue;
       if (b.type === 'pub') {
-        const P = pubT(b.level),
+        const P = pubT(pubAt(b)),
           x = Math.min(spare(st, 'food'), P.food * b.out * dt);
         st.res.food -= x;
         used.food += x;
@@ -7513,6 +7622,9 @@
     knowCap,
     knowHeld,
     HOME,
+    UP_BUILT,
+    UP_TECH,
+    upExtra,
     ERA_GOODS,
     TECH_MOVED,
     RARE,
@@ -7538,6 +7650,11 @@
     blighted,
     settlers,
     startEvent,
+    siteGain,
+    servedBy,
+    pubAt,
+    unitOf,
+    perMin,
     homeComfort,
     homeRoom,
     homeFor,
