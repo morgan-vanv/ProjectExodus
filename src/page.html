@@ -253,6 +253,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #cardBar{height:3px;background:rgba(241,228,200,.12)}#cardBar i{display:block;height:100%;background:var(--amber)}
 #toasts{grid-column:3;grid-row:2;align-self:start;justify-self:end;width:270px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .toast{background:var(--panel);border-left:3px solid var(--sea);padding:6px 10px;font-size:14.5px;transition:opacity .5s}.toast.good{border-color:var(--good)}.toast.bad{border-color:var(--bad)}.toast.warn{border-color:var(--amber)}.toast.out{opacity:0}
+.toast{pointer-events:auto;position:relative;padding-right:26px}.toast .tx{position:absolute;top:2px;right:4px;padding:0 5px;font-size:16px;line-height:1.2;color:var(--ink-dim);opacity:.5}.toast:hover .tx{opacity:1}.toast .tx:hover{color:var(--ink)}
 #left{grid-column:1;grid-row:3;align-self:end;width:280px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #log{grid-column:auto;grid-row:auto;width:auto;align-self:stretch}
 #alerts{display:flex;flex-direction:column;gap:3px;font-size:14.500px;pointer-events:auto}
