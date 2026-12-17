@@ -5,11 +5,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './shot.mjs';
 
 const out = process.env.OUT || 'dist/rail',
-  html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace(
-    'window.__tidefall = {',
-    'window.__tidefall = { topY, rayPick: pick, drainEvents, loadGame, animRail, TRAIN, ' +
-      'hold: () => { speed = 0; camGo = null; }, rolling: () => trains, viewOf: t => views.get(t.b.id),',
-  ),
+  html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8')
+    .replace('function train(tiles, off) {', 'function train(tiles, off) { window.route = tiles.map(t => t.i);')
+    .replace(
+      'window.__tidefall = {',
+      'window.__tidefall = { topY, rayPick: pick, drainEvents, loadGame, animRail, TRAIN, ' +
+        'hold: () => { speed = 0; camGo = null; }, rolling: () => trains, viewOf: t => views.get(t.b.id),',
+    ),
   fixtures = [
     {
       seed: 3645,
@@ -319,5 +321,17 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
     pick(id);
   }
   snap('flood');
+  // A platform can stand on track, including one that continues beyond it.
+  // Once the coast floods, the inland stub must not make a train double back.
+  if (seed === 3645) {
+    stock();
+    for (const id of [206, 207]) check(S.work(T.st, 'rail', tile(id)), 'cannot extend track to ' + id);
+    build(204);
+    frame(10);
+    check(T.live.trains === 1 && ['204,205,206', '206,205,204'].includes(window.route?.join()), 'unexpected route through stop ' + window.route);
+    aim(204, 6.3, 1.02, T.viewOf(tile(204)).g.rotation.y + 0.3);
+    frame(1);
+    snap('through');
+  }
   return { shots, issues, picks, memory, cost, motion };
 }

@@ -18477,29 +18477,8 @@ function furnaceWorks(v) {
         world.add(m);
         railGlow.push({ m, mat, d, len });
       }
-      // Extend the existing distance field to the platforms. Even one track
-      // tile between two working stops now has a complete out-and-back route.
-      const start = l.stations[0]?.tile || l.wares[0],
-        far = new Map(l.tiles.map(o => [o.i, o.d]));
-      let end = null,
-        distance = -1;
-      for (const { i, d } of l.tiles) {
-        if (d <= distance) continue;
-        const stop = S.nbrs(st, st.list[i]).find(n => n && n !== start && (l.stations.includes(n.b) || S.isWare(n)));
-        if (stop) {
-          end = [stop, st.list[i]];
-          distance = d;
-        }
-      }
-      if (end) {
-        while (distance > 0) {
-          const n = S.nbrs(st, end.at(-1)).find(n => n && far.get(n.i) === distance - 1);
-          if (!n) break;
-          end.push(n);
-          distance--;
-        }
-        if (!distance) trains.push(train([...end, start], k * 2.3));
-      }
+      const path = trainPath(l);
+      if (path.length > 1) trains.push(train(path, k * 2.3));
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
         const far = len * 0.07;
@@ -18525,6 +18504,28 @@ function furnaceWorks(v) {
       }
     });
   }
+  // Only the renderer needs a single journey. Follow the active component
+  // reported by liveTrack, marking stops on first arrival. A station can
+  // itself carry track, so going via its far neighbour could double back.
+  function trainPath(line) {
+    const start = line.stations[0]?.tile || line.wares[0],
+      track = new Set(line.tiles.map(o => st.list[o.i])),
+      parent = new Map([[start, null]]),
+      queue = [start];
+    let last;
+    for (const t of queue) {
+      for (const n of S.nbrs(st, t)) {
+        if (!joinedTrack(t, n) || parent.has(n)) continue;
+        if (track.has(n)) queue.push(n);
+        else if (n.rail || !track.has(t)) continue;
+        parent.set(n, t);
+        if (line.stations.includes(n.b) || S.isWare(n)) last = n;
+      }
+    }
+    const path = [];
+    for (let n = last; n; n = parent.get(n)) path.push(n);
+    return path;
+  }
   // ---- trains ----
   // A train is an engine and two wagons. It follows the rails: its way is the chain of curves the track makes through
   // each tile of the line, end to end, and each car is set on that chain a little behind the one ahead.
@@ -18538,8 +18539,9 @@ function furnaceWorks(v) {
         next = tiles[i + 1],
         // through the tile from the tile before to the tile after; at an end of the line, from wherever else the
         // track on this tile goes, or from its buffer
-        a = prev ? to(prev) : ends.find(e => e.n !== next),
-        b = next ? to(next) : ends.find(e => e.n !== prev),
+        beyond = e => ends.filter(o => o !== e).sort((u, v) => (u.x - v.x) * e.x + (u.z - v.z) * e.z)[0],
+        a = prev ? to(prev) : beyond(to(next)),
+        b = next ? to(next) : beyond(to(prev)),
         way = a && b ? trackCurve(a, b, ends.length > 2) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
         top = topY(t);
       way.forEach((p, k) => {
