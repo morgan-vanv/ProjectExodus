@@ -1,18 +1,18 @@
 // Sound: every cue the game plays, and the levels the player sets. Kept apart from view.js so the sound can grow
 // (music, a mood that follows the world, a cue for each event: issue #80) without the page's drawing code around it.
 //
-// Sound is mixed on buses, the way Godot mixes it, so the port can keep the same shape: effects and the sea each
-// have their own level, under one master. Music joins as a bus of its own when there is music.
+// Sound is mixed on buses, the way Godot mixes it, so the port can keep the same shape: effects and interface, music,
+// and ambience (the sea, later the weather) each have their own level, under one master that is only on or off.
 //
 // A cue is a recipe of a few synthesized notes and hisses. Nothing is loaded from a file: the single-file build has
 // to stay small, and the demo is for trying sounds, not shipping them.
 (function (G) {
   const KEY = 'tidefall-audio',
     OLD_MUTE = 'tidefall-mute',
-    BUSES = ['master', 'fx', 'sea'],
-    LEVELS = { master: 0.8, fx: 0.8, sea: 0.6 },
-    // how loud each bus is at its top level: the cues were made against a master of 0.5, and the sea is a bed, not a voice
-    TOP = { master: 0.5, fx: 1, sea: 1 };
+    BUSES = ['fx', 'music', 'amb'],
+    LEVELS = { fx: 0.8, music: 0.6, amb: 0.6 },
+    // the master is not a slider: the cues were made against a master of 0.5 at a level of 0.8
+    MASTER = 0.32;
   let store = null;
   try {
     store = G.localStorage || null;
@@ -24,6 +24,7 @@
   try {
     const saved = store && JSON.parse(store.getItem(KEY) || 'null');
     if (saved) {
+      if (typeof saved.sea === 'number' && typeof saved.amb !== 'number') saved.amb = saved.sea; // the bus was called the sea
       for (const b of BUSES) if (typeof saved[b] === 'number') level[b] = Math.max(0, Math.min(1, saved[b]));
       muted = !!saved.muted;
     } else muted = !!store && store.getItem(OLD_MUTE) === '1';
@@ -43,10 +44,10 @@
     noiseBuf = null;
   const bus = {};
   // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
-  const gainOf = b => (b === 'master' && muted ? 0 : TOP[b] * level[b] * level[b]);
+  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
   function syncGains() {
     if (!AC) return;
-    for (const b of BUSES) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
+    for (const b of ['master', ...BUSES]) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
   }
   function context() {
     if (AC) return AC;
@@ -58,11 +59,10 @@
     bus.master = AC.createGain();
     bus.master.connect(AC.destination);
     for (const b of BUSES) {
-      if (b === 'master') continue;
       bus[b] = AC.createGain();
       bus[b].connect(bus.master);
     }
-    for (const b of BUSES) bus[b].gain.value = gainOf(b);
+    for (const b of ['master', ...BUSES]) bus[b].gain.value = gainOf(b);
     const len = AC.sampleRate * 2;
     noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -88,7 +88,7 @@
     lg.connect(g.gain);
     src.connect(lp);
     lp.connect(g);
-    g.connect(bus.sea);
+    g.connect(bus.amb);
     src.start();
     lfo.start();
   }
@@ -220,6 +220,6 @@
     // cues the page asked for that were not there (for the checks)
     asked: () => [...asked],
     // the bus gains as they are now (for the checks; empty before the first sound)
-    gains: () => (AC ? Object.fromEntries(BUSES.map(b => [b, bus[b].gain.value])) : {}),
+    gains: () => (AC ? Object.fromEntries(['master', ...BUSES].map(b => [b, bus[b].gain.value])) : {}),
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -2568,7 +2568,7 @@
   }
   // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
   // level can be heard while it is set.
-  const SND_NAMES = { master: 'All sound', fx: 'Effects', sea: 'The sea' };
+  const SND_NAMES = { fx: 'Effects and UI', music: 'Music', amb: 'Ambience' };
   $('sndLevels').innerHTML = Sound.BUSES.map(
     b =>
       `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
@@ -2576,7 +2576,7 @@
   for (const r of $('sndLevels').querySelectorAll('input')) {
     r.value = Math.round(Sound.level(r.dataset.bus) * 100);
     r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
-    r.onchange = () => r.dataset.bus !== 'sea' && snd('tick');
+    r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
   }
   function syncMute() {
     $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
