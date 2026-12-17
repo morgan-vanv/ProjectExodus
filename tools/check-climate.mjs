@@ -13,7 +13,7 @@ export default async function (p) {
     st.warm = 29.6;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(5000);
+  await p.waitForTimeout(2500);
   await p.screenshot({ path: 'climate-1.png' });
   console.log(
     'alert:',
@@ -25,7 +25,7 @@ export default async function (p) {
     const { st } = window.__tidefall;
     st.warm = 66;
   });
-  await p.waitForTimeout(6000);
+  await p.waitForTimeout(3000);
   await p.screenshot({ path: 'climate-2.png' });
   console.log('later alert:', await p.evaluate(() => (document.getElementById('climAlert') || {}).innerText || 'none'));
 }

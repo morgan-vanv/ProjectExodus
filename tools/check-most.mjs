@@ -15,14 +15,13 @@ export default async function (p, expect) {
     };
     const nb = t => S.nbrs(st, t).filter(Boolean);
     // a camp with one forest beside it, and open ground beside it too
-    fill();
     const f = st.list.find(
       t =>
         S.canPlace(st, 'camp', t).ok &&
-        nb(t).some(n => n.terrain === 'forest' && S.canPlace(st, 'sawmill', n).ok) &&
-        nb(t).some(n => n.terrain === 'meadow' && S.canPlace(st, 'sawmill', n).ok),
+        nb(t).filter(n => n.terrain === 'forest' && !n.b).length >= 1 &&
+        nb(t).some(n => n.terrain === 'meadow' && !n.b && !n.river),
     );
-    if (!f) throw Error('No legal camp with adjoining forest and meadow sawmill sites');
+    fill();
     S.place(st, 'camp', f);
     st.pop = 20;
     fill();
@@ -68,5 +67,5 @@ export default async function (p, expect) {
     `the tip says what building there adds and what it takes away (${tip.slice(0, 260)})`,
   );
   expect(/Output only/.test(tip) && /Not pollution/.test(tip), 'and says what it does not count');
-  await p.screenshot({ path: 'dist/most.png' });
+  await p.screenshot({ path: 'most.png' });
 }

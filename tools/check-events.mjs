@@ -153,6 +153,22 @@ export default async function (p, expect) {
     marked[0] > 0 && marked[0] === Math.min(96, marked[1]) && marked[2] > 30,
     `with it, the ground the surge will reach is ringed a minute ahead (${marked})`,
   );
+  // A levee changes the footprint without changing sea level or site count.
+  const protectedTile = await T(async () => {
+    const { st, S } = window.__tidefall;
+    const t = S.surgeTiles(st).find(t => !t.levee);
+    if (!t) return false;
+    const old = t.levee;
+    try {
+      t.levee = true;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const targets = S.surgeTiles(st);
+      return !targets.includes(t) && window.__tidefall.marks.surge === Math.min(96, targets.length);
+    } finally {
+      t.levee = old;
+    }
+  });
+  expect(protectedTile, 'a new levee immediately removes its tile from the surge warning');
   await T(() => (window.__tidefall.st.ev.pending.t = 0.05));
   await p.waitForTimeout(700);
   await T(() => (window.__tidefall.st.ev.active.t = window.__tidefall.S.EVENTS.storm.dur / 2));
@@ -186,7 +202,7 @@ export default async function (p, expect) {
   expect(await T(() => !window.__tidefall.st.list[window.__home].b.wreck), 'the button rebuilds it');
   // an eclipse darkens the island
   await T(() => window.__tidefall.S.devEvent(window.__tidefall.st, 'eclipse'));
-  await p.waitForTimeout(3500);
+  await p.waitForFunction(() => +document.getElementById('dark').style.opacity > 0.3, null, { timeout: 8000 }).catch(() => {});
   const dark = await T(() => +document.getElementById('dark').style.opacity);
   expect(dark > 0.3, `an eclipse darkens the island (${dark})`);
   await T(() => (window.__tidefall.st.ev.active = null));

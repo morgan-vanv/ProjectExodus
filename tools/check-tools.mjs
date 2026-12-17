@@ -28,7 +28,7 @@ export default async function (p) {
     st.warm = 24;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(1750);
   console.log(
     'gauge:',
     await p.evaluate(() =>

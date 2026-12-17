@@ -28,7 +28,14 @@ export async function run(browser, script) {
       ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     }),
     page = await context.newPage();
-  const seed = process.env.ISLAND_SEED ?? mod?.seed;
+  // Every check plays the same island each time it runs: its own, from its name, unless it or the caller names one. A
+  // check that failed on a Tuesday can then be run again on a Tuesday's island.
+  const named = [...(script || 'page')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 99991, 7),
+    seed = process.env.ISLAND_SEED ?? mod?.seed ?? named;
+  // And nothing happens on it that the check did not ask for: no weather, ships or strikes of the game's own choosing,
+  // which would open a card over a button or move the camera mid-check. A check brings events on itself (S.startEvent,
+  // S.devEvent); one that wants the game's own asks for them with `export const weather = true`.
+  if (!(mod && mod.weather)) await page.addInitScript(() => (window.TIDEFALL_CALM = true));
   if (seed !== undefined)
     await page.addInitScript(n => {
       window.TIDEFALL_SEED = n;

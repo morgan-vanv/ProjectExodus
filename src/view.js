@@ -159,7 +159,8 @@
   ];
   // The browser checks draw in software, where pixels are dear: they ask for a sketch (a quarter of the pixels each way, no
   // shadows). Everything else, the layout and what is clicked included, is as the player has it.
-  const SKETCH = !!window.TIDEFALL_SKETCH;
+  const SKETCH = !!window.TIDEFALL_SKETCH,
+    CALM = !!window.TIDEFALL_CALM; // the browser checks: no events of the game's own choosing, only what a check brings on
   let gfxAt = 1;
   try {
     const k = localStorage.getItem('tidefall-gfx');
@@ -3246,7 +3247,7 @@
   const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
   const marks = {};
   function setMarks(kind, tiles) {
-    const sig = tiles.map(t => t.i).join();
+    const sig = tiles.map(t => (kind === 'surge' ? t.i + ':' + topY(t) : t.i)).join();
     let m = marks[kind];
     if (m && m.sig === sig && m.mesh.parent === world) return;
     if (!m || m.mesh.parent !== world) {
@@ -3307,6 +3308,8 @@
       frontG.visible = true;
       frontG.position.set(Math.cos(ang) * d, 5.2, Math.sin(ang) * d);
       frontG.rotation.y = -ang;
+      // Flood thresholds also depend on levees, pumps and mature marshes.
+      // During a forecast keep membership exact. setMarks skips unchanged uploads.
       setMarks('surge', S.surgeTiles(st));
     } else {
       if (frontG) frontG.visible = false;
@@ -3345,10 +3348,22 @@
     }
     // a red tide: the water it has taken
     const bloom = a && a.id === 'redtide' && a.ti >= 0 ? st.list[a.ti] : null;
-    setMarks('bloom', bloom ? st.list.filter(t => t.terrain === 'sea' && S.hexDist(t, bloom) <= 2) : []);
+    if (animEvents.bloomAt !== bloom) {
+      animEvents.bloomAt = bloom;
+      animEvents.bloom = bloom ? st.list.filter(t => t.terrain === 'sea' && S.hexDist(t, bloom) <= 2) : [];
+    }
+    setMarks('bloom', animEvents.bloom || []);
     // an eclipse: the light goes
     darkK += ((a && a.id === 'eclipse' ? 1 : 0) - darkK) * Math.min(1, dt * 0.8);
-    $('dark').style.opacity = (darkK * 0.62).toFixed(3);
+    {
+      const op = darkK < 0.004 ? '' : (darkK * 0.62).toFixed(2),
+        el = $('dark');
+      if (el._op !== op) {
+        el._op = op;
+        el.style.display = op ? 'block' : 'none'; // off the page altogether when there is no eclipse: a full-screen layer is not free
+        el.style.opacity = op || '0';
+      }
+    }
     animShip(time, dt);
     for (const m of stars) {
       m.k += dt / 1.1;
@@ -6619,6 +6634,23 @@
     flowFor = null;
     syncFlow();
   });
+  // A place to write HTML that only writes when the HTML has changed. The HUD is rebuilt four times a second and most of
+  // it is the same each time; an unchanged write still costs the browser a restyle.
+  const puts = new WeakMap();
+  const put = el => {
+    if (typeof el === 'string') el = $(el);
+    let p = puts.get(el);
+    if (!p) {
+      p = {
+        last: null,
+        set innerHTML(v) {
+          if (v !== this.last) el.innerHTML = this.last = v;
+        },
+      };
+      puts.set(el, p);
+    }
+    return p;
+  };
   function hud(force) {
     if (flowFor) syncFlow();
     document.body.classList.toggle('paused', paused && started && !st.over);
@@ -6635,7 +6667,7 @@
     const sig = known.join();
     if (force || sig !== sigStores) {
       sigStores = sig;
-      $('stores').innerHTML =
+      put('stores').innerHTML =
         `<div class="store" id="stPop" style="--c:#f1e4c8">${rico('people', '#f1e4c8')}<span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
         known
           .map(
@@ -6647,14 +6679,14 @@
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
-    $('sPop').innerHTML =
+    put('sPop').innerHTML =
       `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
     $('stPop').removeAttribute('title'); // the panel under it says more
     for (const r of known) {
       const el = $('s_' + r),
         cap = S.capOf(st, r),
         full = st.res[r] >= cap - 0.01;
-      el.innerHTML = `<span class="${r === 'food' && st.res.food < 1 ? 'bad' : ''}">${Math.floor(st.res[r])}</span> ${trend(net(r))}`;
+      put(el).innerHTML = `<span class="${r === 'food' && st.res.food < 1 ? 'bad' : ''}">${Math.floor(st.res[r])}</span> ${trend(net(r))}`;
       el.classList.toggle('fullv', full);
       const nn = net(r),
         ln = lastNet[r];
@@ -6672,7 +6704,7 @@
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
-    $('sPow').innerHTML =
+    put('sPow').innerHTML =
       `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small>/${Math.round(p.supply)}</small>`;
     $('stPow').title =
       `${Math.round(p.used)} of ${Math.round(p.supply)} power used.\n` +
@@ -6748,7 +6780,7 @@
     else if (W >= S.TIP1) words = rate < -0.15 ? 'Past the tipping point, but cooling.' : 'Past the tipping point, and holding.';
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
-    $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT(((nextT.at - W) / rate) * 60)}</b> at this rate` : words;
+    put('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT(((nextT.at - W) / rate) * 60)}</b> at this rate` : words;
     $('tideWords').textContent =
       `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.` +
       (S.has(st, 'climate') && Math.abs(rate) > 0.15
@@ -6763,7 +6795,7 @@
         .join('');
     if ($('heatChips').dataset.sig !== chips) {
       $('heatChips').dataset.sig = chips;
-      $('heatChips').innerHTML = chips;
+      put('heatChips').innerHTML = chips;
     }
     const cool = [
         ['Forest', w.green, 'plant'],
@@ -6776,7 +6808,7 @@
       .join('');
     if ($('coolChips').dataset.sig !== cchips) {
       $('coolChips').dataset.sig = cchips;
-      $('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : '';
+      put('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : '';
     }
     const sb = $('seedBtn'),
       cs = S.canSeed(st),
@@ -6828,7 +6860,7 @@
       (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
     if ($('marks').dataset.sig !== marks) {
       $('marks').dataset.sig = marks;
-      $('marks').innerHTML = marks;
+      put('marks').innerHTML = marks;
     }
     const rising = seaSpeed > 0.0005;
     const fh = S.fishHealth(st),
@@ -6847,7 +6879,7 @@
       $('seaBtn').title = rising && low ? `The sea takes your ${DEFS[low.type].name.toLowerCase()} in ${fmtT(left)}` : 'The sea is holding';
       climMark('seaBtn', String(half));
     }
-    $('seaLead').innerHTML =
+    put('seaLead').innerHTML =
       rising && low
         ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>`
         : low
@@ -6883,7 +6915,7 @@
         `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`;
       if ($('shipGoal').dataset.sig !== html) {
         $('shipGoal').dataset.sig = html;
-        $('shipGoal').innerHTML = html;
+        put('shipGoal').innerHTML = html;
       }
     }
     if (showShip) {
@@ -6912,7 +6944,7 @@
           : '');
       if ($('shipList').dataset.sig !== rows) {
         $('shipList').dataset.sig = rows;
-        $('shipList').innerHTML = rows;
+        put('shipList').innerHTML = rows;
       }
       $('shipWords').textContent = !st.pad
         ? ''
@@ -7045,7 +7077,7 @@
       const c = b.querySelector('.c'),
         h = costHtml(cost);
       if (c._h !== h) {
-        c.innerHTML = h;
+        put(c).innerHTML = h;
         c._h = h;
       }
     }
@@ -7526,6 +7558,7 @@
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
+  const OV_STALE = 8000; // how long the build preview's figures stand when nothing it depends on has changed
   function overlayData() {
     const sig =
         tool +
@@ -7536,9 +7569,16 @@
         '|' +
         Object.keys(st.tech).length +
         '|' +
-        Math.floor(st.sea * 4),
+        Math.floor(st.sea * 4) +
+        '|' +
+        st.bld.reduce((a, b) => a + (b.status === 'ok' ? 0 : 1) + (b.wreck ? 3 : 0), 0) + // what has stopped
+        '|' +
+        Object.keys(st.fx || {}).join() + // the weather
+        '|' +
+        st.list.reduce((a, t) => a + (t.terrain === 'forest' ? 1 : 0) + (t.river ? 3 : 0) + (t.levee ? 5 : 0) + (t.flooded ? 7 : 0), 0), // the ground
       now = performance.now();
-    if (sig === ovSig && now - ovAt < 2000) {
+    // nothing it depends on has changed: keep the figures, and look again only now and then, for what drifts (soil, thinning)
+    if (sig === ovSig && now - ovAt < OV_STALE) {
       for (const d of ovCache) {
         const same = d.t.b && d.t.b.type === S.siteFor(tool, d.t);
         d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
@@ -7547,6 +7587,7 @@
     }
     ovSig = sig;
     ovAt = now;
+    PERF.overlays = (PERF.overlays || 0) + 1;
     const out = [],
       isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
@@ -7589,8 +7630,8 @@
       });
     }
     // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
-    // in what its people add to the sites they can reach, each as a share of the best on offer; a storehouse by all it
-    // adds to the sites it joins. (The home's two numbers are a candidate for one: see docs/design.md.)
+    // in what its people add to the sites they can reach, each as a share of the best on offer, though its tile shows
+    // only its rooms; a storehouse by all it adds to the sites it joins.
     const fresh = out.filter(d => !d.same && !d.unplugged),
       top = k => Math.max(0.0001, ...fresh.map(k));
     const topRooms = top(d => d.g.own.n),
@@ -7643,8 +7684,10 @@
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
-        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen
-        if (d.lifts > 0.04) marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen.
+        // A home shows one number, its rooms: what its people add is in the ranking and on the hover card, not on the tile.
+        if (d.lifts > 0.04 && S.siteFor(tool, t) !== 'habitat')
+          marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
         if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
       const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
@@ -10743,6 +10786,9 @@
     const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
       takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
     line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    // the figure a home is ranked on besides its rooms, which its tile does not show
+    if (type === 'habitat' && g.goods > 0.04)
+      out.push(`<div class="cx good"><b>Its people</b> add ${amount(g.goods).slice(1)} goods a minute to the sites they can walk to</div>`);
     line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
     if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
       out.push(
@@ -11035,11 +11081,19 @@
     cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
   };
   // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
+  const served = new WeakMap(); // b -> { at, sig, text }: worked out when the colony changes, and at most every few seconds
   const serves = b => {
-    const n = S.servedBy(st, b);
-    return n.all
-      ? ` Serving ${n.all} site${n.all > 1 ? 's' : ''} now${n.through ? (n.beside ? `: ${n.beside} beside it and ${n.through} through a store or station` : ', all through a store or station') : ''}.`
-      : ' Nothing in its reach to serve yet.';
+    const sig = st.bld.length + '|' + st.bld.reduce((a, x) => a + x.level + (x.status === 'ok' ? 0 : 7), 0),
+      now = performance.now(),
+      had = served.get(b);
+    if (had && had.sig === sig && now - had.at < 4000) return had.text;
+    PERF.serveds = (PERF.serveds || 0) + 1;
+    const n = S.servedBy(st, b),
+      text = n.all
+        ? ` Serving ${n.all} site${n.all > 1 ? 's' : ''} now${n.through ? (n.beside ? `: ${n.beside} beside it and ${n.through} through a store or station` : ', all through a store or station') : ''}.`
+        : ' Nothing in its reach to serve yet.';
+    served.set(b, { at: now, sig, text });
+    return text;
   };
   // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
   const BAND = {
@@ -11168,8 +11222,16 @@
     SCORCH = new THREE.Color(0xb8763a),
     TIRED = new THREE.Color(0xcdbb8c),
     proj = new THREE.Vector3();
-  const W2 = () => canvas.clientWidth,
-    H2 = () => canvas.clientHeight;
+  // The canvas's size on the page. Asking the page for it forces a layout if anything has been written since, and it is
+  // asked for once per label per frame: so it is read once a frame and kept.
+  let viewW = 0,
+    viewH = 0;
+  const W2 = () => viewW || (viewW = canvas.clientWidth),
+    H2 = () => viewH || (viewH = canvas.clientHeight);
+  // put an element somewhere on the page, and touch the page only if it has moved
+  const move = (el, tf) => {
+    if (el._tf !== tf) el.style.transform = el._tf = tf;
+  };
   function placeInsp() {
     const el = $('insp');
     if (!sel || el.hidden) return;
@@ -11203,12 +11265,18 @@
       y = off ? proj.y / m : proj.y;
     el.classList.toggle('edge', off);
     const rot = off ? Math.atan2(-y, x) + Math.PI / 2 : 0;
-    if (clear) el.style.setProperty('--rot', `${rot}rad`); // only its arrow turns: the word on it stays level
-    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off && !clear ? ` rotate(${rot}rad)` : ''}`;
+    if (clear && el._rot !== (el._rot = rot.toFixed(2))) el.style.setProperty('--rot', `${el._rot}rad`); // only its arrow turns: the word on it stays level
+    move(
+      el,
+      `translate(${((((x + 1) / 2) * W2()) / UI).toFixed(1)}px,${((((1 - y) / 2) * H2()) / UI).toFixed(1)}px) translate(-50%,-50%)${off && !clear ? ` rotate(${rot.toFixed(3)}rad)` : ''}`,
+    );
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
-    el.style.transform = `translate(${(((proj.x + 1) / 2) * W2()) / UI}px,${(((1 - proj.y) / 2) * H2()) / UI}px) translate(-50%,-50%)`;
+    move(
+      el,
+      `translate(${((((proj.x + 1) / 2) * W2()) / UI).toFixed(1)}px,${((((1 - proj.y) / 2) * H2()) / UI).toFixed(1)}px) translate(-50%,-50%)`,
+    );
   }
   let last = performance.now(),
     hudT = 0,
@@ -11261,6 +11329,7 @@
     requestAnimationFrame(frame);
   }
   function frameBody(now) {
+    viewW = viewH = 0; // read afresh, once, the first time this frame asks
     const pf0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000),
       // While the game is paused the world holds still: water, wheels, sails, trains, animals and smoke all stop.
@@ -11277,6 +11346,7 @@
         acc -= 0.25;
         {
           const p0 = performance.now();
+          if (CALM && st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9; // nothing of the game's own choosing
           S.tick(st, 0.25);
           PERF.tick += performance.now() - p0;
           PERF.ticks++;
@@ -11786,6 +11856,27 @@
       PERF.tris = renderer.info.render.triangles;
       PERF.frame += performance.now() - pf0;
     }
+    devPerf(now);
+  }
+  // Dev mode: what a frame costs on this machine, said once a second. Frames a second and the longest wait between two
+  // frames are the two that are felt; the rest say where the time went.
+  const DP = { at: 0, last: 0, worst: 0, snap: null };
+  function devPerf(now) {
+    if (DP.last) DP.worst = Math.max(DP.worst, now - DP.last);
+    DP.last = now;
+    if (now - DP.at < 1000) return;
+    const el = $('devPerf'),
+      a = DP.snap,
+      b = { ...PERF },
+      secs = (now - DP.at) / 1000;
+    DP.snap = b;
+    DP.at = now;
+    if (el && el.offsetParent && a && b.frames > a.frames) {
+      const n = b.frames - a.frames,
+        per = (k, c) => (b[c] > a[c] ? ((b[k] - a[k]) / (b[c] - a[c])).toFixed(1) : '–');
+      el.textContent = `${Math.round(n / secs)} frames a second · longest wait ${Math.round(DP.worst)} ms · script ${per('frame', 'frames')} ms a frame (draw ${per('render', 'frames')}) · rules ${per('tick', 'ticks')} ms a tick · HUD ${per('hud', 'huds')} ms a pass · ${b.calls} draw calls`;
+    }
+    DP.worst = 0;
   }
 
   /*STUDIO*/

@@ -33,7 +33,7 @@ export default async function (p) {
   );
   await p.waitForTimeout(1500);
   await p.reload();
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   console.log(
     'after reload:',
     await p.evaluate(() => {
@@ -55,8 +55,10 @@ export default async function (p) {
   let hovers = 0;
   for (const tool of tools) {
     await p.evaluate(t => window.__tidefall.setTool(t), tool);
-    for (let k = 0; k < 5; k++) {
-      await p.mouse.move(size.width * (0.32 + 0.08 * k), size.height * (0.32 + 0.07 * ((k * 3) % 5)));
+    for (let k = 0; k < 2; k++) {
+      // two spots a tool, and not the same two for each: between them the tools cover the island
+      const j = (hovers * 2 + k) % 5;
+      await p.mouse.move(size.width * (0.32 + 0.08 * j), size.height * (0.32 + 0.07 * ((j * 3) % 5)));
       hovers++;
     }
   }

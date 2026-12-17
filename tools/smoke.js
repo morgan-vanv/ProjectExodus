@@ -3899,7 +3899,10 @@ for (const id of Object.keys(S.EVENTS)) {
     tray.every(x => size(x) >= 6 && size(x) <= 11 && x.rows.length <= 3),
     `tray: no tab is tiny and none is huge: six to eleven things, in at most three rows (${tray.map(x => `${x.name} ${size(x)}`).join(', ')})`,
   );
-  check(tray.every(x => x.key === x.name[0].toLowerCase()) && new Set(tray.map(x => x.key)).size === tray.length, "tray: every tab's key is its first letter, and no two share one");
+  check(
+    tray.every(x => x.key === x.name[0].toLowerCase()) && new Set(tray.map(x => x.key)).size === tray.length,
+    "tray: every tab's key is its first letter, and no two share one",
+  );
   check(new Set(all).size === all.length, 'tray: nothing is in two places');
   const placed = Object.keys(S.DEFS).filter(k => !all.includes(k) && !['pit'].includes(k)); // a coal mine is a mine put on a seam
   check(!placed.length, `tray: every building can be found in it (${placed})`);

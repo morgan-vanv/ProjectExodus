@@ -77,7 +77,7 @@ export default async function (p) {
     S.place(st, 'burner', src);
     return T.screen(t);
   });
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(1250);
   await p.mouse.move(fp[0], fp[1]);
   await p.mouse.move(fp[0] + 1, fp[1] + 1);
   await p.waitForTimeout(400);

@@ -15,6 +15,16 @@ An incremental-inspired colony game on a hex island. You start with nothing, and
 - **Shapes, not only blobs.** Clusters reward packing; a site that uses what its neighbours make wants them gathered round it; diggings want to be spread out.
 - **Buildings sustain, the hand takes.** A building takes only what grows back. For a lot at once you take it yourself, once, for good.
 - **Clean alternatives exist for every dirty one**, and cost more or come later.
+- **Every mechanic leans on another.** An event tests the stores; an upgrade asks for a research; a home is judged by its neighbours. Something that stands alone is a candidate for cutting.
+
+## How we balance
+
+- **Round numbers.** 25%, 50%, a half, a quarter, double. A figure a player can hold in the head.
+- **Derived, not typed.** A cost comes from a table by era or level (research from the era, an upgrade as half the first cost). Change the table, not forty entries.
+- **One place for each fact.** A site is its entry in `DEFS`; a card reads from the rules.
+- **Bots are not a guide to balance.** They find what breaks. What is fun is found by playing.
+- **Colours pop, words are plain.** If a new player would have to ask what a word means, it does not go on a card.
+- **Fast and tidy underneath too.** The code is held to the same standard as the screen.
 
 ## The start
 
@@ -98,7 +108,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
   - **On the tile, without hovering:** the net change a minute in the site's own good; marks for a storehouse in reach, its cluster and its crew; `▲` what it adds to other sites and `▼` what it takes. A tile that would cost the colony output is red and starts with a minus. The three that make the most say **most** (`BEST_PLACES`).
   - **On hover:** Makes, Adds (each site, by how much, and how it reaches it), Takes (with "Building here fells this forest"), In all; then where it would foul, which is shown but never ranked on.
   - **What it does not count, and says so on every tip:** pollution, soil and forest wearing thin, whether the crew and power are there now, and anything the colony will want later. That is why the word is "most", not "best".
-  - **Homes show two numbers**: rooms, and what their people add to the sites they can walk to (all goods added together). They are ranked on both, each as a share of the best on offer. *Candidate for simplifying (owner, 16 Dec): one number for a home.*
+  - **Homes show one number, their rooms** (16 Dec). They are still ranked on rooms and on what their people add to the sites they can walk to (all goods added together), each as a share of the best on offer, so "most" favours homes near work. The hover card says that second figure ("Its people add …"), after Staffs.
   - **Storehouses** show the number of sites they join and are ranked on all they add to them; power sources show power.
 
 ## Power
@@ -251,6 +261,8 @@ Five parts (Hull, Propellant tanks, Propulsion, Life support, Navigation), each 
 - **The ground** (`src/ground.js`) is two instanced meshes for the whole island: the bodies (soil and rock, with layers down their sides) and the lids (a painted top for each tile, a little wider than its body). A kind of ground is one entry in `KINDS`: the colour of its top, the earth under it, and a function that paints it. Each kind is painted three times into one sheet and a tile shows one of the three, turned one of six ways. A third mesh lays a strip of sand along each edge that touches water (the sea for low ground, a pond for ground level with it), and only along those edges. The sea floor is painted by how far it is from land, and a pond has the bed of the shallows. One number, `VIVID`, sets how saturated all of the ground is. Weather, warming, flooding and pollution tint the painting; nothing is sent to the graphics card unless a tile changed. An empty island went from about 490 draw calls to about 220, and what is left is the trees, rocks and water on each tile.
 - **Water is one thing.** Sea, pond and river all wear the same moving web of light, repainted from one picture: a pond at the sea's scale, a river drawn out along its length and run the way the water goes. Fresh water is the sea's blue-green, a little lighter. Anything new that is water should use the same surface.
 - **Measuring.** `npm run perf` reports draw calls and where script time goes for a 90-site colony. Still one mesh a tile (271): the next thing to weld if more is needed. In the rules, `recompute` runs on every tick and is the first place to look if a large colony slows.
+- **The page around the picture.** The HUD is rebuilt four times a second, and the browser restyles and lays out whatever is written to it, changed or not. So nothing is written unless it changed: HUD text goes through `put` (which remembers what an element last held), label positions through `move`, and the two costly sums (the build preview's "what would each tile make", and a booster's "who it serves") are worked out again only when the colony, the tool or the ground changes. The dark sheet an eclipse uses is off the page until there is an eclipse. `check-budget` holds this: on a 90-site colony it counts restyles and layouts a frame and how often the two sums are redone, and fails if any climbs. The counts do not depend on the machine.
+- **On your own machine.** Dev mode's panel shows frames a second, the longest wait between two frames, and the script time of a frame, a rules tick and a HUD pass. The checks run without a graphics card, so this readout is the only measure of what the lighting and water cost on a real one.
 
 
 ### What grows and swims on a tile
@@ -302,13 +314,16 @@ With a building selected, every tile it could stand on shows what the colony wou
 - `src/sim.js` holds every rule and runs under Node. What a site is lives in one place, its entry in `DEFS`: cost, crew, power, what it emits, whether it is a power source, a digging, and so on. Lists such as `SOURCES` and `EMIT` are read off those entries. A number that matters has a name and one home (`WALK`, `STN`, `POLLUTE`, `OIL`, `CATALYST`, `SCORE`).
 - `src/view.js` draws and never decides: anything it shows comes from the rules, so a card cannot disagree with the game.
 - `npm test` runs the rules test (about 25 seconds). It includes a registry check (every site is in the tray, has an icon and is in the build and crew orders) and a words check (figures on cards match the constants).
-- `npm run check` runs every browser check in one headless Chrome (about four minutes on two cores). `npm run check -- tree card` runs only the checks with those words in their names. The checks draw a sketch (a sixteenth of the pixels, no shadows), because Chrome draws in software there and the game's clock follows its frames.
+- `npm run check:quick` is for while you work: the rules test and the eight browser checks nearest the parts most often changed (about two and a half minutes). The list is `QUICK` in `tools/checks.mjs`.
+- `npm run check` runs every browser check in one headless Chrome (about eight minutes on two cores, slowest first). Run it once before a push. Each check plays the same island every time, named from the check, with no weather or ships of the game's own choosing (`TIDEFALL_CALM`): a check brings on the events it wants, and a failure can be run again on the island it failed on. A new check should wait for the thing it expects (`waitForFunction`), not for a length of time. `npm run check -- tree card` runs only the checks with those words in their names. The checks draw a sketch (a sixteenth of the pixels, no shadows), because Chrome draws in software there and the game's clock follows its frames.
 - `npm run verify` builds and runs both. Run it before opening a pull request.
 - `npm run fuzz` plays every map at random from a seed and prints a fingerprint of each final state. Run it before and after a refactor: the same fingerprints mean the same game.
 - `npm run format` formats the source with Prettier. Run it before committing.
 - A pull request into `main` runs the rules test and the browser checks. Pushing to `main` runs the rules test, then builds and deploys.
 
 ## Open questions
+
+Open and held work is in GitHub issues. What was decided, and why, is in `decisions.md`.
 
 - **Words.** Cards say upgrade (not raise a level), boost (not lift), remove (not take down), build (not raise), and experienced crew for the bonus a site earns by being kept working. A word a new player would have to ask about does not go on a card.
 - **Parked:** tiers for the sawmill, level 1 caps for gathering sites, refits, exclusive research choices.

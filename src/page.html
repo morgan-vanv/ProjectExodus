@@ -177,7 +177,7 @@ kbd{font:500 10.500px var(--mono);border:1px solid rgba(241,228,200,.25);border-
 .gbtn,.rm{display:inline-flex;align-items:center;gap:6px}.row.crew>svg{color:var(--ink-dim)}
 .build.up{display:flex;align-items:center;gap:10px}.build.up>svg{width:20px;height:20px;color:var(--good)}.build.up.no>svg{color:var(--ink-faint)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
-#dark{position:fixed;inset:0;background:#05081a;opacity:0;pointer-events:none}
+#dark{position:fixed;inset:0;background:#05081a;opacity:0;pointer-events:none;display:none}
 .home{margin:6px 0 8px;padding:6px 8px;border-left:3px solid var(--good);background:rgba(255,255,255,.04);border-radius:0 6px 6px 0}.home.poor{border-color:var(--amber)}.home.bad{border-color:var(--bad)}.home .hb{display:flex;flex-direction:column;gap:1px}.home .hb b{color:var(--good)}.home.poor .hb b{color:var(--amber)}.home.bad .hb b{color:var(--bad)}.home .hb small{color:var(--ink-dim)}.home .chips{margin-top:5px;display:flex;flex-wrap:wrap;gap:4px}.home .chip.bad{border-color:var(--bad);color:var(--bad)}
 .chip{font:12.5px var(--mono);padding:1px 8px;border-radius:11px;border:1px solid var(--ink-faint);color:var(--ink-dim);white-space:nowrap}.chip.good{border-color:var(--good);color:var(--good)}.chip.bad{border-color:var(--bad);color:#ff9a8a}.chip.amb{border-color:var(--amber);color:var(--amber-hi);background:rgba(255,207,134,.1)}
 .row.foot{justify-content:space-between;margin-top:10px;flex-wrap:nowrap;gap:6px}.row.foot .rm,.gbtn{white-space:nowrap}.row.foot .rm{padding:0 9px}
@@ -795,6 +795,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <div class="devRow"><input id="devName" placeholder="Name this save" maxlength="40"><button data-dev="save">Save</button></div>
   <div id="devList"></div>
   <button data-dev="import">Import a save file…</button><input type="file" id="devFile" accept=".json,application/json" hidden>
+  <small id="devPerf" title="What a frame costs on this machine, once a second"></small>
   <small id="devNote"></small>
 </div>
 <div class="veil" id="endVeil"><div class="card panel">
