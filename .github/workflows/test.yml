@@ -1,17 +1,19 @@
 name: Test
 
-# Every pull request into main: the rules test must pass and the game must build.
-# The browser checks run beside them and report; they draw in software and can be slow, so they do not block a merge.
+# A push to a cooking branch: the rules test, the build and the quick tier of browser checks (a few minutes).
+# A pull request, into main or a cooking branch: the same with every browser check.
+# The rules test must pass. The browser checks draw in software and can be slow, so they report and do not block a merge.
 
 on:
+  push:
+    branches: [morgan-cooking, charles-cooking]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,6 +30,7 @@ jobs:
       - run: npm test
 
   browser:
+    name: browser (${{ github.event_name == 'pull_request' && 'every check' || 'quick tier' }})
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -38,4 +41,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run check
+      - run: node tools/checks.mjs ${{ github.event_name == 'pull_request' && '' || '--quick' }}

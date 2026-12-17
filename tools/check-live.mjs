@@ -1,20 +1,19 @@
 // Browser check: the island moves. People walk between homes and work, a train runs on a working line, track turns to meet track,
 // and the welcome and help screens are short.
+import { until } from './wait.mjs';
 export default async function (p, expect) {
   const words = await p.evaluate(() => document.getElementById('welcome').innerText.split(/\s+/).length);
   expect(words < 110, 'the welcome screen is short: ' + words + ' words');
   await p.click('#howBtn');
-  await p.waitForTimeout(200);
+  await until(p, () => document.querySelector('#guideVeil.show'));
   expect(
     (await p.evaluate(() => document.querySelectorAll('#guideVeil.show .gstart section .hexfig').length)) >= 3,
     'help opens on three steps, each with a picture',
   );
   await p.click('#guideClose');
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const made = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -63,7 +62,7 @@ export default async function (p, expect) {
     return { farms, line: !!line, ok, laid, tracks: S.liveTrack(st).length };
   });
   console.log(JSON.stringify(made));
-  await p.waitForTimeout(2500);
+  await until(p, line => window.__tidefall.live.walking > 0 && (!line || window.__tidefall.live.trains > 0), made.line && made.tracks > 0);
   const live = await p.evaluate(() => window.__tidefall.live);
   console.log(JSON.stringify(live));
   expect(made.farms > 0 && live.walking > 0, 'people walk between a home and the farm beside it: ' + live.walking);

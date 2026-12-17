@@ -1,10 +1,9 @@
 // Browser check: the power ladder. Tidal mill, dam and its pond, oil plant, reactor and uranium mine on the island; the reef; the six-era tree.
+import { clock, frames, until } from './wait.mjs';
 export default async function (p) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   const out = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -44,7 +43,7 @@ export default async function (p) {
   });
   console.log(out);
   await p.click('.spd[data-s="2"]');
-  await p.waitForTimeout(1750);
+  await clock(p, 3.5); // long enough for the grid to settle
   console.log(
     'status:',
     await p.evaluate(() =>
@@ -58,21 +57,20 @@ export default async function (p) {
   );
   await p.screenshot({ path: 'power-1.png' });
   await p.keyboard.press('g');
-  await p.waitForTimeout(200);
   await p.evaluate(() => window.__tidefall.showTool('reactor'));
   await p.hover('.tool[data-t="reactor"]');
-  await p.waitForTimeout(300);
+  await until(p, () => document.getElementById('toolCard').innerText.trim());
   console.log('tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));
   console.log('reactor card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ').slice(0, 330)));
   await p.screenshot({ path: 'power-2.png' });
   await p.keyboard.press('Escape');
   await p.keyboard.press('r');
-  await p.waitForTimeout(600);
+  await until(p, () => document.querySelector('#techNodes .tnode'));
   await p.evaluate(() => {
     const sc = document.getElementById('techScroll');
     sc.scrollLeft = sc.scrollWidth;
   });
-  await p.waitForTimeout(400);
+  await frames(p, 2);
   await p.screenshot({ path: 'power-3.png' });
   console.log('eras:', await p.evaluate(() => [...document.querySelectorAll('.tera')].map(x => x.textContent).join(' | ')));
 }

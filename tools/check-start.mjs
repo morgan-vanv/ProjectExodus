@@ -1,11 +1,10 @@
 // Browser check: the zero start (fell by hand, first habitat, people arrive), and the colony drawer, alert chips, chronicle and inspector card.
+import { clock, frames, hud, until } from './wait.mjs';
 export default async function (p) {
   const size = p.viewportSize();
   const tag = process.env.TAG || `${size.width}`;
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
-  await p.waitForTimeout(700);
   const read = () =>
     p.evaluate(() => {
       const { st } = window.__tidefall;
@@ -39,21 +38,21 @@ export default async function (p) {
     }, sel);
   let [x, y] = await at('forest');
   await p.mouse.click(x, y);
-  await p.waitForTimeout(300);
+  await until(p, () => document.querySelector('#insp [data-a="take"]'));
   console.log('forest card:', await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / ').slice(0, 160)));
   await p.screenshot({ path: `start-${tag}-1.png` });
   await p.click('#insp [data-a="take"]');
-  await p.waitForTimeout(300);
+  await until(p, () => window.__tidefall.st.res.timber > 0);
   console.log('felled:', JSON.stringify(await read()));
   await p.keyboard.press('Escape');
   await p.keyboard.press('t');
-  await p.waitForTimeout(200);
+  await until(p, () => window.__tidefall.tray.tool === 'habitat');
   [x, y] = await at('meadow');
   await p.mouse.click(x, y);
-  await p.waitForTimeout(400);
+  await until(p, () => window.__tidefall.st.bld.length > 0);
   await p.keyboard.press('Escape');
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(1250);
+  await clock(p, 5);
   console.log('landed:', JSON.stringify(await read()));
   // grow it by hand so the drawer and the alerts have something to say
   await p.evaluate(() => {
@@ -66,9 +65,10 @@ export default async function (p) {
       if (t) S.place(st, ty, t);
     }
   });
-  await p.waitForTimeout(1500);
+  await hud(p);
   await p.keyboard.press('c');
-  await p.waitForTimeout(400);
+  await until(p, () => document.getElementById('colony').innerText.trim());
+  await frames(p, 3);
   await p.screenshot({ path: `start-${tag}-2.png` });
   console.log('drawer:', await p.evaluate(() => document.getElementById('colony').innerText.replace(/\n+/g, ' / ').slice(0, 420)));
   console.log(
@@ -83,11 +83,11 @@ export default async function (p) {
     await p.evaluate(() =>
       document.querySelector('#alerts button[data-go^="t"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
     );
-    await p.waitForTimeout(500);
+    await until(p, () => document.querySelector('#insp h2'));
     console.log('chip jumped to:', await p.evaluate(() => document.querySelector('#insp h2')?.innerText));
   }
   await p.click('#chronBtn');
-  await p.waitForTimeout(200);
+  await until(p, () => document.getElementById('chron').classList.contains('open'));
   console.log('chronicle lines:', await p.evaluate(() => [...document.querySelectorAll('#log p')].filter(x => x.offsetParent).length));
   await p.screenshot({ path: `start-${tag}-3.png` });
 }

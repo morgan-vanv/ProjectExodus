@@ -1,16 +1,14 @@
 // Browser check: the map screen opens for every new colony, felling by hand works from the inspector,
 // storehouse links draw, and a troubled site explains itself on hover.
+import { frames, hud, until } from './wait.mjs';
 export default async function (p) {
   const shot = n => p.screenshot({ path: `hub-${n}.png` });
   await p.click('#beginBtn');
-  await p.waitForTimeout(500);
   await shot('maps');
   await p.click('#mapCards [data-m="archipelago"]');
   await p.click('#mapRoll');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
   console.log(
     'landed on',
     await p.evaluate(() => window.__tidefall.st.map),
@@ -26,10 +24,10 @@ export default async function (p) {
     window.__f = f;
     return st.res.timber;
   });
-  await p.waitForTimeout(300);
+  await until(p, () => document.querySelector('#insp [data-a="take"]'));
   await shot('fell');
   await p.click('#insp [data-a="take"]');
-  await p.waitForTimeout(300);
+  await frames(p, 2);
   console.log(
     'felled by hand:',
     await p.evaluate(b => {
@@ -58,10 +56,10 @@ export default async function (p) {
     }
     return null;
   });
-  await p.waitForTimeout(400);
+  await frames(p, 2);
   await p.mouse.move(pt[0], pt[1]);
   await p.mouse.move(pt[0] + 1, pt[1] + 1);
-  await p.waitForTimeout(500);
+  await until(p, () => document.getElementById('tip').style.display !== 'none' && document.getElementById('tip').innerText.trim());
   await shot('link');
   console.log('tip:', (await p.evaluate(() => document.getElementById('tip').innerText)).replace(/\n/g, ' / ').slice(0, 260));
   // an electronics works with no vein mine explains itself on hover
@@ -77,10 +75,10 @@ export default async function (p) {
     S.place(st, 'burner', src);
     return T.screen(t);
   });
-  await p.waitForTimeout(1250);
+  await hud(p);
   await p.mouse.move(fp[0], fp[1]);
   await p.mouse.move(fp[0] + 1, fp[1] + 1);
-  await p.waitForTimeout(400);
+  await frames(p, 3);
   await shot('badge');
   console.log(
     'works status:',
@@ -93,7 +91,7 @@ export default async function (p) {
   console.log('trouble tip:', (await p.evaluate(() => document.getElementById('tip').innerText)).replace(/\n/g, ' / ').slice(0, 300));
   await p.click('#menuBtn');
   await p.click('#newBtn');
-  await p.waitForTimeout(400);
+  await until(p, () => document.getElementById('mapVeil').classList.contains('show'));
   console.log(
     'New opens the map screen:',
     await p.evaluate(() => document.getElementById('mapVeil').classList.contains('show')),
@@ -101,6 +99,5 @@ export default async function (p) {
     await p.evaluate(() => document.getElementById('mapBack').textContent),
   );
   await p.click('#mapBack');
-  await p.waitForTimeout(200);
   console.log('still the same colony:', await p.evaluate(() => window.__tidefall.st.map));
 }

@@ -1,12 +1,11 @@
 // Browser check: ship parts wait to be commissioned, upgrades show what they buy, boats only fit shoals,
 // and a storehouse can stand on a coal seam.
+import { clock, frames, hud } from './wait.mjs';
 export default async function (p) {
   const shot = n => p.screenshot({ path: `ship-${n}.png` });
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   console.log(
     await p.evaluate(() => {
       const T = window.__tidefall,
@@ -37,7 +36,7 @@ export default async function (p) {
       return out.join(' | ');
     }),
   );
-  await p.waitForTimeout(1250);
+  await hud(p);
   await shot('hold');
   console.log(
     'before starting:',
@@ -47,7 +46,7 @@ export default async function (p) {
     ),
   );
   await p.click('#shipList [data-c="hull"]');
-  await p.waitForTimeout(1500);
+  await clock(p, 1.5); // the hull takes in its first goods
   console.log(
     'hull started:',
     await p.evaluate(() => {
@@ -57,6 +56,6 @@ export default async function (p) {
   );
   console.log('upgrade button:', (await p.evaluate(() => document.querySelector('#insp [data-a="up"]').innerText)).replace(/\n+/g, ' / '));
   await p.click('#insp [data-a="up"]');
-  await p.waitForTimeout(350);
+  await frames(p, 3);
   await shot('upgrade');
 }

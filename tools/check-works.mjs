@@ -1,10 +1,9 @@
 // Browser check: marsh in the shallows, reclaiming it, track between storehouses, a pair of substations and their cable.
+import { hud, until } from './wait.mjs';
 export default async function (p) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   console.log(
     await p.evaluate(() => {
       const T = window.__tidefall,
@@ -61,17 +60,16 @@ export default async function (p) {
       return r.join(' | ');
     }),
   );
-  await p.waitForTimeout(1500);
+  await hud(p);
   console.log('marsh card:', await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / ').slice(0, 220)));
   await p.screenshot({ path: 'works-1.png' });
   await p.keyboard.press('Escape');
   await p.keyboard.press('l');
-  await p.waitForTimeout(200);
   console.log('land tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));
   await p.keyboard.press('g');
   await p.evaluate(() => window.__tidefall.showTool('substation'));
   await p.hover('.tool[data-t="substation"]');
-  await p.waitForTimeout(300);
+  await until(p, () => document.getElementById('toolCard').innerText.trim());
   console.log(
     'substation card:',
     await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ').slice(0, 260)),
