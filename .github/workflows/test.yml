@@ -41,4 +41,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: node tools/checks.mjs ${{ github.event_name == 'pull_request' && '' || '--quick' }}
+      # (an empty string counts as false in these expressions, so the test is written the other way round)
+      - run: node tools/checks.mjs ${{ github.event_name != 'pull_request' && '--quick' || '' }}
