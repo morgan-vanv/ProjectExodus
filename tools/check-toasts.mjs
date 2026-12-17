@@ -50,7 +50,7 @@ export default async function (p, expect) {
     // mark the newest notice, then wait for a new one above it that says this first
     await p.evaluate(k => {
       window.__top = document.querySelector('#toasts .toast');
-      delete window.__tidefall.st.miles[k];
+      delete window.__tidefall.notes.miles[k];
     }, k);
     const came = await until(
       p,
@@ -71,7 +71,7 @@ export default async function (p, expect) {
   );
   // firsts that land in the same moment: one notice that says all of them
   await p.evaluate(() => {
-    const m = window.__tidefall.st.miles;
+    const m = window.__tidefall.notes.miles;
     delete m.elec;
     delete m.fuel;
   });
