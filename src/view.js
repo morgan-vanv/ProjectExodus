@@ -970,22 +970,18 @@
     const hill = t.terrain === 'hill',
       reserved = t.find || feat || t.spring,
       dry = t.v.kind === 'wilt2' ? 2 : t.v.kind === 'wilt1' ? 1 : 0;
-    // Follow the foot of a mountain or the high side of a terrace. In the
-    // lowlands, favour the damp grass next to woods and fresh water.
-    let turn = hash(t, 472) * 6.28,
-      best = 0,
-      sheltered = false;
-    for (const n of S.nbrs(st, t)) {
-      if (!n || n.flooded) continue;
-      const green = n.terrain === 'forest' || n.terrain === 'marsh' || n.terrain === 'lake' || n.river,
-        score = hash(n, 357) + (hill ? (n.terrain === 'peak' ? 3 : Math.max(0, n.elev - t.elev)) : green ? 2 : 0);
-      if (score > best) {
-        best = score;
-        turn = Math.atan2(n.z - t.z, n.x - t.x) + (hash(t, 374) - 0.5) * 0.63;
-        sheltered = green;
-      }
-    }
+    let turn = t.spring ? Math.PI * 1.25 : hash(t, 472) * 6.28; // away from spring at (+0.3, +0.3)
     if (hill) {
+      // The outcrop sits uphill. Leave its downhill side for shrubs.
+      let best = 0;
+      for (const n of S.nbrs(st, t)) {
+        if (!n || n.flooded) continue;
+        const score = hash(n, 357) + (n.terrain === 'peak' ? 3 : Math.max(0, n.elev - t.elev));
+        if (!t.spring && score > best) {
+          best = score;
+          turn = Math.atan2(n.z - t.z, n.x - t.x) + (hash(t, 374) - 0.5) * 0.63;
+        }
+      }
       const c = Math.cos(turn),
         s = Math.sin(turn),
         scale = reserved ? 0.64 : 0.67 + 0.42 * hash(t, 474),
@@ -1008,30 +1004,37 @@
       if (hash(t, 479) > 0.45) block(0.398, -0.042, 1.86, 0.083, 0.07, 0.078, rock, 0xb8a482);
       const foot = radius - 0.188 * scale,
         along = side * 0.127 * scale;
-      plants.rosette(c * foot + s * along, s * foot - c * along, turn, 0.193 * scale, 0x849448, 0);
-      turn += 2.16;
+      plants.rosette(c * foot + s * along, s * foot - c * along, turn, 0.215 * scale, 0x849448, 0);
+      plants.tuft(c * foot - s * along, s * foot + c * along, turn, 0.16 * scale, 0xb0a955);
+      if (!reserved) spill(plants, t, dry, turn);
+      return;
     }
-    const flowers = sheltered ? [0xfff4d9, 0xdfadff, 0xffc867] : [0xffe689, 0xfff6db, 0xff9172],
-      bloom = flowers[Math.floor(hash(t, 315) * flowers.length)],
-      clusters = hill || reserved || dry === 2 ? 2 : 3;
-    for (let i = 0; i < clusters; i++) {
-      const seed = 315 + i * 23,
-        a = turn + (i === 1 ? 0.86 : i === 2 ? 3.26 : 0),
-        r = reserved ? 0.636 : 0.32 + hash(t, seed + 2) * 0.244,
-        x = Math.cos(a) * r,
-        z = Math.sin(a) * r,
-        tint = hill ? 0x98a34f : dry === 2 ? 0xbc8144 : dry ? 0xb5a549 : sheltered ? 0x478a4a : 0x71a443,
-        size = (reserved ? 0.143 : hill ? 0.152 : 0.228) * (i === 0 ? 1 : 0.72);
-      plants.rosette(x, z, a, size, tint, dry);
-      if (hill) continue;
-      if (dry) plants.reed(x, 0, z, a, size * (1.12 - dry * 0.19), 0xb88e45, true);
-      for (let j = 0; j < (dry ? 2 : i ? 3 : 5); j++) {
-        const b = a + j * 2.4,
-          out = size * 0.36 * Math.sqrt(j),
-          h = size * (0.72 + hash(t, seed + j) * 0.49);
-        plants.tuft(x + Math.cos(b) * out, z + Math.sin(b) * out, b, h * (1 - dry * 0.22), tint, dry || j % 3 === 2 ? 0 : bloom);
+
+    // One curved swathe of flowers with a short, broken tail. Its roots
+    // stay put when a neighbour is felled, and as the grass dies back.
+    const c = Math.cos(turn),
+      s = Math.sin(turn),
+      spread = (hash(t, 311) < 0.5 ? -1 : 1) * (0.62 + hash(t, 312) * 0.46),
+      scale = reserved ? 0.55 : 0.86 + hash(t, 314) * 0.27,
+      radius = reserved ? 0.64 : 0.22 + hash(t, 313) * 0.12,
+      bloom = [0xfff1cb, 0xffbc59, 0xd3adf3, 0xeea4a1][Math.floor(hash(t, 315) * 4)],
+      tint = dry === 2 ? 0xbc8144 : dry ? 0xb5a549 : t.elev > 2 ? 0x75983f : 0x569349;
+    for (let i = 0; i < (dry === 2 || reserved ? 2 : 4); i++) {
+      const u = [-0.19, 0, 0.18, 0.43][i] * spread * scale,
+        v = radius + [0.02, -0.08, -0.04, 0.08][i] * scale,
+        x = c * v - s * u,
+        z = s * v + c * u,
+        a = turn + i * 2.4,
+        h = [0.185, 0.24, 0.174, 0.12][i] * scale;
+      plants.rosette(x, z, a, h, tint, dry);
+      if (dry) {
+        if (i < 2) plants.reed(x, 0, z, a, h * (1.3 - dry * 0.23), 0xb88e45, true);
+      } else {
+        if (i < 3) plants.tuft(x, z, a, h * (0.93 + 0.3 * hash(t, i + 329)), tint, bloom);
+        if (i === 1 && !reserved) plants.tuft(x + c * 0.13 * scale, z + s * 0.13 * scale, a + 1, h * 0.87, tint, bloom);
       }
     }
+    if (!reserved && dry < 2) spill(plants, t, dry);
   }
 
   // Weld the remaining static pieces by material before region batching.
@@ -1980,30 +1983,43 @@
     }
   }
   // ---- what a tile shows of the tile beside it ----
-  // Open ground beside a forest has a few of its saplings and bushes along that edge; beside a marsh, a few reeds.
-  const SPILLS = n => n.terrain === 'forest' && n.stand > 0.5; // a forest grown enough to seed the ground beside it
-  function spill(plants, t) {
+  // Match the same discrete stages as the parent stand. The undergrowth
+  // recedes when the canopy is worked thin or lost to pollution.
+  const SPILLS = n => !n.flooded && n.terrain === 'forest' && growthStage(n) > 4 && diebackStage(n) < 3;
+  function spill(plants, t, dry, uphill) {
+    const hill = t.terrain === 'hill';
     for (const n of S.nbrs(st, t)) {
-      if (!n || n.flooded) continue;
-      const wood = SPILLS(n),
-        wet = n.terrain === 'marsh';
-      if (!wood && !wet) continue;
+      if (!n) continue;
+      const salt = (n.flooded || n.terrain === 'sea') && t.elev <= 2,
+        close = !n.flooded && Math.abs(n.elev - t.elev) <= 1,
+        wood = close && SPILLS(n),
+        wet = close && t.elev <= n.elev && (freshAt(n) || n.terrain === 'marsh'),
+        scree = !hill && close && n.terrain === 'hill' && !wet;
+      if (!wood && !wet && !salt && !scree) continue;
       const a = Math.atan2(n.z - t.z, n.x - t.x),
-        seed = Math.round(a * 10) + 300;
+        seed = 523 + Math.round(a * 10);
+      if (hill && Math.cos(a - uphill) > 0.35) continue;
+      if ((salt || scree) && hash(t, seed + 6) < 0.4) continue;
+      // A clump at one end of the shared edge trails along the contour.
+      // Keep even the outermost stems inside the bevel.
+      const c = Math.cos(a),
+        s = Math.sin(a),
+        side = hash(t, seed) < 0.5 ? -1 : 1,
+        start = 0.09 + hash(t, seed + 1) * 0.21,
+        scale = (0.8 + hash(t, seed + 2) * 0.35) * (hill ? 0.82 : 1),
+        tint = dry ? 0xae9141 : salt ? 0xc9b457 : wet ? 0x508b50 : scree ? 0x9aa541 : 0x74a746;
       for (let i = 0; i < 3; i++) {
-        const along = (hash(t, seed + i) - 0.5) * 0.8,
-          out = 0.74 - hash(t, seed + i + 10) * 0.16,
-          x = Math.cos(a) * out - Math.sin(a) * along,
-          z = Math.sin(a) * out + Math.cos(a) * along;
-        if (wood) {
-          if (i === 0) {
-            const pine = PINES(n.elev) > 0.5;
-            plants.twig(x, z, 0.17, 0.015, 0.01, 0.01, 0x7a5a38);
-            plants.crown(x, 0.15, z, 0.093, pine ? 0.23 : 0.124, a, pine ? 0x357f56 : 0x7cb852, pine);
-          } else plants.crown(x, 0.047, z, 0.083, 0.07, a, i === 1 ? 0x6ea249 : 0x508947);
-        } else {
-          plants.reed(x, 0, z, a, 0.16 + hash(t, seed + i + 20) * 0.14, 0x93a648, i === 0);
-        }
+        const u = (start - [0, 0.14, 0.32][i]) * side,
+          v = [0.62, 0.56, 0.64][i] + hash(t, seed + 3 + i) * 0.04,
+          x = c * v - s * u,
+          z = s * v + c * u,
+          h = scale * [0.21, 0.17, 0.13][i];
+        if (dry || i === 2) plants.tuft(x, z, a, h * (dry ? 0.66 : 1), tint);
+        else if (wood && (!i || !hill)) {
+          const evergreen = hill || n.elev >= 3;
+          plants.crown(x, h * 0.38, z, h * 0.84, h * 0.58, a + i, i ? tint : evergreen ? 0x448451 : 0x4c913f);
+        } else if (wet && !i) plants.reed(x, 0, z, a, h * 1.32, tint, true);
+        else plants.rosette(x, z, a + i, h, tint, 0);
       }
     }
   }
@@ -2353,6 +2369,7 @@
   // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
   // small regions. Animals, water and lights stay independent.
   const regions = new Map(),
+    dirtyMargins = new Set(),
     dirtyRegions = new Set();
   function registerDecor(t) {
     const key = Math.floor(t.q / 4) + ',' + Math.floor(t.r / 4);
@@ -2362,6 +2379,9 @@
     t.v.region = region;
   }
   function flushDecor() {
+    // A flood or earthwork can already have repainted both sides. Only
+    // finish outstanding margins once, before packing the region buffers.
+    for (const t of dirtyMargins) decorate(t);
     for (const region of dirtyRegions) {
       for (const mesh of region.meshes) {
         world.remove(mesh);
@@ -2422,6 +2442,15 @@
     dirtyRegions.clear();
   }
   function decorate(t) {
+    dirtyMargins.delete(t);
+    // Construction, fire and pollution can change a stand outside the HUD
+    // growth pass. Carry that change across the edge even if the tile is
+    // no longer forest or has just gone under water.
+    const spills = SPILLS(t);
+    if (t.v.spills !== undefined && t.v.spills !== spills)
+      for (const n of S.nbrs(st, t))
+        if (n && !n.flooded && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
+    t.v.spills = spills;
     dirtyRegions.add(t.v.region);
     shadowDirty = true;
     const d = t.v.decor;
@@ -2453,7 +2482,6 @@
     const plants = foliage(d);
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
-      t.v.spills = SPILLS(t);
       trees(plants, t, Math.max(0.05, growthStage(t) / 8), feat);
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
@@ -2953,7 +2981,6 @@
     if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
     if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
-    if (t.terrain === 'meadow' && !t.b && !t.river && !t.rail && !t.levee && !t.v.worked && t.v.kind !== 'wilt2') spill(plants, t);
     plants.finish();
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
@@ -5104,6 +5131,7 @@
       world.clear();
     }
     regions.clear();
+    dirtyMargins.clear();
     dirtyRegions.clear();
     for (const m of freshMaterials) m.dispose();
     freshMaterials.clear();
@@ -7025,11 +7053,7 @@
     for (const t of st.list) {
       if (t.flooded) continue;
       if (t.terrain === 'meadow' && t.v.kind !== groundKind(t)) decorate(t); // a meadow yellowing, or coming back
-      if ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t))) {
-        const was = t.v.spills;
-        decorate(t);
-        if (was !== t.v.spills) for (const n of S.nbrs(st, t)) if (n && n.v && n.terrain === 'meadow') decorate(n); // its edge of the open ground beside it
-      }
+      if ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t))) decorate(t);
     }
     milestones();
     if (tool) refreshOverlay();
