@@ -3092,12 +3092,45 @@
   }
 
   // ---------- sound: the cues and the levels live in src/audio.js; the page only says when ----------
+  // The living island: how much of each kind of sound-making thing is near the middle of the view, and on which side.
+  // Nearer the middle counts for more; zoomed in, the circle is small and everything in it loud; zoomed out, the circle
+  // takes in most of the island and all of it is quieter, as if heard from the air.
+  function nearSounds() {
+    const SRC = Sound.SOURCES,
+      R = cam.dist * 0.25,
+      close = 1 - (0.75 * (cam.dist - ZOOM.near)) / (ZOOM.far - ZOOM.near),
+      rx = Math.cos(cam.theta),
+      rz = -Math.sin(cam.theta),
+      sum = {},
+      side = {};
+    const add = (k, w, dx) => {
+      sum[k] = (sum[k] || 0) + w;
+      side[k] = (side[k] || 0) + w * dx;
+    };
+    for (const t of st.list) {
+      const ox = t.x - cam.target.x,
+        oz = t.z - cam.target.z,
+        d = Math.hypot(ox, oz);
+      if (d > R || t.flooded) continue;
+      const w = (1 - d / R) * (1 - d / R),
+        dx = (ox * rx + oz * rz) / R;
+      if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
+      else if (SRC.ground[t.terrain] && !(t.poll > 0.5)) add(SRC.ground[t.terrain], w, dx);
+      if (t.terrain === 'sea') continue;
+      if (t.river) add('river', w, dx);
+      if (t.feat === 'herd' && t.stock > 0) add('herd', w, dx);
+      if (S.nbrs(st, t).some(n => !n || n.terrain === 'sea' || n.flooded)) add('surf', w, dx);
+    }
+    const out = {};
+    for (const k in sum) out[k] = [Math.min(1, sum[k] / Sound.NEAR[k].full) * close, Math.max(-1, Math.min(1, side[k] / sum[k]))];
+    return out;
+  }
   function snd(name, soft) {
     if (started) Sound.play(name, soft);
   }
-  // Music begins with the colony. A browser plays nothing until the player has touched the page, so after a reload it
-  // waits for the first touch or key.
-  const music = () => started && Sound.startMusic();
+  // Music begins on the title screen, a quiet Garden while the island is chosen. A browser plays nothing until the
+  // player has touched the page, so it waits for the first touch or key.
+  const music = () => Sound.startMusic();
   addEventListener('pointerdown', music);
   addEventListener('keydown', music);
   // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
@@ -5745,6 +5778,7 @@
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
+          snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
         } else note(`${E.name} have passed as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
@@ -5758,7 +5792,7 @@
           if ((n.slick || 0) > SLICK.show && Math.hypot(n.x - e.tile.x, n.z - e.tile.z) < 6)
             pulse(n, 0x2a2030, Math.hypot(n.x - e.tile.x, n.z - e.tile.z) * 0.12);
         beacon(e.tile, 8);
-        snd('bad');
+        snd('spill');
         note(e.text, 'bad');
       } else if (e.type === 'meltdown') {
         for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
@@ -5768,7 +5802,7 @@
           }
         const mv = views.get(e.b.id);
         if (mv) mv.dying = 1;
-        snd('bad');
+        snd('meltdown');
         note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad');
       } else if (e.type === 'hot') {
         note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad');
@@ -5851,6 +5885,7 @@
         note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'weather') {
+        snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
@@ -5878,7 +5913,7 @@
       } else if (e.type === 'decision') {
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
-        snd('decision');
+        snd(e.id);
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
         toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
         if (e.tile) {
@@ -5916,6 +5951,7 @@
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
+        snd('threshold');
         climate(null, 'bad', `${T.name} passed`, T.desc);
         say(
           e.n === 1
@@ -5925,8 +5961,13 @@
               : 'Collapse. The land is failing.',
           10,
         );
-      } else if (e.type === 'log') logLine(e.text);
-      else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
+      } else if (e.type === 'log') {
+        if (e.strike) snd(e.strike);
+        logLine(e.text);
+      } else if (e.type === 'over') {
+        snd(st.over.win ? 'won' : 'lost');
+        setTimeout(showEnd, st.over.win ? 600 : 900);
+      }
     }
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad');
@@ -7929,6 +7970,7 @@
     const before = snapshot(t),
       was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
+    if (!ok) snd('nope');
     if (ok) {
       snd(big ? 'up' : 'place');
       drainEvents();
@@ -9001,6 +9043,7 @@
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'raze') {
         S.demolish(st, b);
+        snd('raze');
         logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
@@ -9065,6 +9108,7 @@
   };
   let techSig = '',
     techHover = null,
+    techPicked = null, // the project a finger has tapped once: a second tap takes it up
     techPos = null,
     techEls = null;
   // Laid out after Civilization. The tree is a few rows tall and as wide as it needs to be: it only ever scrolls sideways.
@@ -9514,7 +9558,8 @@
         techDetail();
       }
     });
-    sc.addEventListener('pointerleave', () => {
+    sc.addEventListener('pointerleave', ev => {
+      if (ev.pointerType === 'touch') return; // a lifted finger leaves too: the project it showed stays shown
       if (techHover) {
         techHover = null;
         techHighlight();
@@ -9524,6 +9569,14 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
+      // A finger's first tap on a project shows it beside the tree, as pointing does; a second tap on it takes it up (#73)
+      if (byFinger && techPicked !== b.dataset.k) {
+        techPicked = techHover = b.dataset.k;
+        techHighlight();
+        techDetail();
+        return;
+      }
+      techPicked = null;
       // a project that could start now is taken up at once; anything else is queued, with what it stands on
       if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
@@ -9534,8 +9587,10 @@
     });
     // drag the canvas, or turn the wheel, to move along it
     let grab = null,
-      dragged = false;
+      dragged = false,
+      byFinger = false; // the press now ending was a finger's
     sc.addEventListener('pointerdown', ev => {
+      byFinger = ev.pointerType === 'touch';
       grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop };
       dragged = false;
     });
@@ -9579,7 +9634,7 @@
         'beforeend',
         S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''),
       );
-    techHover = null;
+    techHover = techPicked = null;
     veil('techVeil', true);
     renderTech();
     techHighlight();
@@ -10172,12 +10227,14 @@
   }
   $('pauseBtn').onclick = () => {
     paused = !paused;
+    snd(paused ? 'pause' : 'resume');
     syncCtl();
   };
   document.querySelectorAll('.spd').forEach(b => {
     b.onclick = () => {
       speed = +b.dataset.s;
       paused = false;
+      snd('tick');
       syncCtl();
     };
   });
@@ -10511,6 +10568,7 @@
       e.preventDefault();
       if (started) {
         paused = !paused;
+        snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
     } else if (e.key === 'Escape') {
@@ -10981,7 +11039,8 @@
   // Two fingers on the map: pinching them zooms, and dragging them together pulls the ground. One finger turns the island,
   // as the left button does.
   const fingers = new Map();
-  let pinch = null;
+  let pinch = null,
+    armed = null; // the tile a finger has tapped once with a tool in hand: its card is up, and a second tap builds
   const ZOOM = { near: 18, far: 92 };
   const twoFingers = () => {
     const [a, b] = [...fingers.values()];
@@ -11074,11 +11133,25 @@
     }
     const t = pick(ev);
     if (!t) {
+      armed = null; // a tap off the island lets the waiting tile go
+      $('tip').style.display = 'none';
       sel = null;
       renderInsp();
       return;
     }
     if (tool) {
+      // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
+      // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
+      // the finger, not the device, so a touch screen on a laptop or a Steam Deck works the same way.
+      if (d.finger && (armed !== t || $('tip').style.display === 'none')) {
+        armed = t;
+        hover = t;
+        showTip(ev);
+        showLinks(t);
+        if ($('tip').style.display === 'none') armed = null; // nothing to show (no tile under it, say): nothing waits
+        return;
+      }
+      armed = null;
       const up = t.b && t.b.type === S.siteFor(tool, t);
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
@@ -11098,7 +11171,8 @@
     sel = sel === t ? null : t;
     renderInsp();
   });
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', ev => {
+    if (ev.pointerType === 'touch') return; // a lifted finger leaves too, and the card it opened has to stay up for the second tap
     hover = null;
     $('tip').style.display = 'none';
     clearLinks();
@@ -11428,7 +11502,8 @@
       hudT = 0;
       const p0 = performance.now();
       hud();
-      Sound.setWarm(st.warm); // the music follows the warming
+      Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
+      if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
