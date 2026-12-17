@@ -12381,7 +12381,7 @@ function stockFinish(piece, x, y, z) {
       // Follow the full wet opening over the brink. Give each strand a
       // slightly different throw, then fold the sheet back into the pool.
       // Crest, curtain, broken foam and tail share one animated material.
-      const fall = (e, drop) => {
+      const fall = (e, drop, outlet = false) => {
         if (drop <= 0.1) return;
         let lo = 9,
           hi = -9;
@@ -12430,9 +12430,13 @@ function stockFinish(piece, x, y, z) {
         }
         const curtain = mesh(sheet, fm);
         curtain.renderOrder = 2;
+        if (outlet) t.v.fresh.outlet = { curtain, drop };
       };
       for (const n of S.nbrs(st, t)) if (n !== plan.to && waterLinked(t, n)) fall(edgeOf(t, n), topY(t) - topY(n));
-      if (plan.to) fall(plan.out, topY(t) - (plan.to.terrain === 'sea' || plan.to.flooded ? st.sea * H - 0.07 : topY(plan.to)));
+      if (plan.to) {
+        const outlet = plan.to.terrain === 'sea' || plan.to.flooded;
+        fall(plan.out, topY(t) - (outlet ? S.SEA0 * H - 0.015 - SHORE.surface : topY(plan.to)), outlet);
+      }
       if (lake) {
         // lily pads on the pond
         for (let i = 0; i < 3; i++) {
@@ -12981,11 +12985,15 @@ function stockFinish(piece, x, y, z) {
   }
   // ---- events on the map ----
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
-  // list changes.
+  // list or a visible height changes.
   const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
   const marks = {};
   function setMarks(kind, tiles) {
-    const sig = tiles.map(t => (kind === 'surge' ? t.i + ':' + topY(t) : t.i)).join();
+    // A surge can cover a river bed long before the tile floods permanently.
+    // Quantize the moving surface so small ripples need no instance upload.
+    const surface = Math.ceil(seaVis * H * 40) / 40,
+      height = t => (kind === 'surge' || t.flooded ? Math.max(topY(t), surface) : topY(t)),
+      sig = tiles.map(t => t.i + ':' + height(t)).join();
     let m = marks[kind];
     if (m && m.sig === sig && m.mesh.parent === world) return;
     if (!m || m.mesh.parent !== world) {
@@ -13008,7 +13016,7 @@ function stockFinish(piece, x, y, z) {
       .forEach((t, i) =>
         m.mesh.setMatrixAt(
           i,
-          M.compose(new THREE.Vector3(t.x, Math.max(topY(t), t.flooded ? seaVis * H : -9) + 0.07, t.z), q, new THREE.Vector3(k, k, k)),
+          M.compose(new THREE.Vector3(t.x, height(t) + 0.07, t.z), q, new THREE.Vector3(k, k, k)),
         ),
       );
     m.mesh.count = Math.min(96, tiles.length);
@@ -21674,6 +21682,18 @@ function furnaceWorks(v) {
             m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : FRESH.clear + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
           }
           v.fresh.mesh.position.y = SHORE.surface + Math.sin(time * 1.4) * SHORE.swell;
+          if (v.fresh.outlet) {
+            // Pin the crest to the river and the landing to the actual sea.
+            // Once the surge overtops the mouth there is no falling sheet.
+            const { curtain, drop } = v.fresh.outlet,
+              lip = v.fresh.mesh.position.y,
+              height = topY(t) + lip - wy;
+            curtain.visible = height > 0.012 && !droughtOn;
+            if (curtain.visible) {
+              curtain.scale.y = height / drop;
+              curtain.position.y = lip - SHORE.surface * curtain.scale.y;
+            }
+          }
         }
         if (f.visible) {
           f.material = (wet ? murkMat : stainMat)[lvl];
