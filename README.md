@@ -32,6 +32,7 @@ npm run check -- tree card        # only the browser checks with these words in 
 node tools/shot.mjs check-tree.mjs  # one check alone, printing what it sees
 npm run fuzz                      # seeded random play on every map: the same fingerprints before and after a refactor mean the same game
 npm run perf                      # frame cost of a 90-site colony
+npm run shot -- island colony     # full-resolution pictures into shots/; with no names, every scene in tools/scenes.mjs
 ```
 
 ## How changes reach the game
@@ -49,6 +50,7 @@ src/view.js     draws the island with three.js and runs the interface. It shows 
 src/page.html   markup and styles. build.js splices the scripts into it.
 tools/smoke.js  the rules test
 tools/check-*.mjs   browser checks, one subject each; shot.mjs runs one, checks.mjs runs them all
+tools/scenes.mjs  pictures to look at (npm run shot); every picture, the checks' too, lands in shots/
 tools/fuzz.js   random play from a seed
 tools/perf.mjs  a measurement, not a check
 docs/design.md  the design as it stands, rewritten when rules change

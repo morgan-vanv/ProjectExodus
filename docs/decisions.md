@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **17 Dec** Pictures from the checks and from `npm run shot` go in `shots/`, not the repo root. Kept capture scenes live in `tools/scenes.mjs`; a one-off `tools/zz-*.mjs` is for a picture nobody will want again.
 - **17 Dec** The interface's notes live beside the rules' state, not in it (#71): notices already shown and whether the score was recorded are the view's `notes`, saved with the game; dev mode's switches and clearing the event queue are named rules. Old saves keep the notices they had shown. A port keeps the same split: the rules' state is only what the rules read.
 - **17 Dec** Fuzz fingerprints for a fixed answer set are committed, and `npm test` checks them (#70). Every refactor gets a same-game check for about 14 seconds, and a rule change shows up as a changed file in its pull request. The live deploy gates on the rules test alone, so two rule changes merged in turn cannot stop the live game deploying.
 - **17 Dec** The music follows the world (#80, Morgan's call after the first clips): Garden while the island is well, Drift as the weather turns and the tipping point nears, a harder arpeggiated Storm with drums past No return. Every vibe darkens with the warming. Piano stays as a pinned choice, to be reworked: it was too flat and repetitive.
