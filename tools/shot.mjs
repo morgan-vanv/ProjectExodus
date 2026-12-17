@@ -5,6 +5,7 @@
 // A check is a module whose default export takes (page, expect). It fails if expect() is given something false,
 // if the page throws, or if the game stops drawing frames. tools/checks.mjs runs them all in one browser.
 import fs from 'fs';
+import path from 'path';
 import { pathToFileURL } from 'url';
 import { chromium } from 'playwright-core';
 const three = fs.readFileSync(new URL('../node_modules/three/build/three.min.js', import.meta.url), 'utf8');
@@ -17,10 +18,15 @@ export const launch = () =>
       : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
 
-// One check on a fresh page with its own storage. Returns what failed, as a list of sentences.
-export async function run(browser, script) {
+// Every picture a check or a scene takes lands in shots/ at the top of the repo (ignored by git), not loose in the root.
+// Kept here, in the one place every page is made, so a check just names its picture: p.screenshot({ path: 'tree-1.png' }).
+export const SHOTS = path.join(process.cwd(), 'shots');
+
+// One check on a fresh page with its own storage. Returns what failed, as a list of sentences. `given` is a module already
+// loaded (a scene from tools/scenes.mjs); then `script` is only its name, for the island seed.
+export async function run(browser, script, given) {
   // A phone is a finger for a pointer and a small dense screen: TOUCH=1 asks for one, and so does a check that exports `phone`
-  const mod = script ? await import('./' + script) : null,
+  const mod = given || (script ? await import('./' + script) : null),
     phone = process.env.TOUCH || (mod && mod.phone);
   const context = await browser.newContext({
       viewport:
@@ -28,6 +34,11 @@ export async function run(browser, script) {
       ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     }),
     page = await context.newPage();
+  const snap = page.screenshot.bind(page);
+  page.screenshot = (o = {}) => {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    return snap(o.path && !path.isAbsolute(o.path) ? { ...o, path: path.join(SHOTS, o.path) } : o);
+  };
   // Every check plays the same island each time it runs: its own, from its name, unless it or the caller names one. A
   // check that failed on a Tuesday can then be run again on a Tuesday's island.
   const named = [...(script || 'page')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 99991, 7),

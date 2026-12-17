@@ -35,6 +35,7 @@ npm run check        # every browser check: about 3 min on 4 cores, longer on 2.
 node tools/shot.mjs check-x.mjs   # one check, printing what it sees
 npm run format       # Prettier, 140 columns. Before committing
 npm run perf         # frame cost of a 90-site colony
+npm run shot -- island      # a full-resolution picture into shots/ (scenes in tools/scenes.mjs; a check's name runs that check)
 node tools/fuzz.js 2 4            # seeded random play; same fingerprints = same game
 npm run fingerprints # rewrite tools/fingerprints.txt after a rule change made on purpose
 ```
@@ -50,7 +51,7 @@ In the page: `window.__tidefall` has `st`, `S`, `settle()`, `look()`, `select(t)
 - Checks play a fixed, calm island (`TIDEFALL_SEED` from the check's name, `TIDEFALL_CALM`). A check brings on the events it needs with `S.devEvent`. Wait for the thing expected (the helpers in `tools/wait.mjs`), not for a length of time; a fixed wait is only for outlasting a timer on purpose, with a comment saying which.
 - The checks have no graphics card. Script, style and layout cost can be compared there; shader cost cannot. Dev mode's readout (type "uganda") is the measure on a real machine.
 - When merging, look for duplicate keys in the big tables (`TECH`, `DEFS`): the later one wins silently. It cost us four hours of wrong card text once.
-- Throwaway capture scripts are `tools/zz-*.mjs`. Delete them before committing.
+- Every screenshot lands in `shots/` (ignored by git): `tools/shot.mjs` sends a check's `p.screenshot({ path: 'x.png' })` there. A picture worth taking again is a scene in `tools/scenes.mjs`; a one-off capture script is `tools/zz-*.mjs`, deleted before committing.
 - Any change to how the game plays changes `tools/fingerprints.txt`, and `npm test` fails until `npm run fingerprints` is run and the file committed. Two branches that both change rules conflict there, or merge clean and leave it stale: after a merge, run `npm run fingerprints` again.
 - A 403 from `accounts.google.com` in check output is noise.
 
