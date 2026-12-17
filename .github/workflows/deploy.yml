@@ -77,3 +77,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # One line per change in #changelog on the Discord server, once the live game has deployed.
+  # Only a push to main posts: the reruns that preview.yml asks for redeploy the same main, and say nothing new.
+  # The webhook's address is the repository secret DISCORD_CHANGELOG_WEBHOOK; without it this job does nothing.
+  changelog:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          SITE: https://morgan-vanv.github.io/ProjectExodus/
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "No DISCORD_CHANGELOG_WEBHOOK secret: nothing posted."; exit 0; fi
+          # commit messages are read from the event file, never pasted into the script, and mentions in them are switched off
+          jq --arg site "$SITE" '
+            [.commits[] | select(.message | test("^Merge (branch|pull request)") | not)
+              | "- \(.message | split("\n")[0]) ([`\(.id[0:7])`](\(.url)))"] as $lines
+            | {
+                username: "Changelog",
+                allowed_mentions: { parse: [] },
+                content: ((["**New build live:** \($site)"] + $lines[-15:]) | join("\n") | .[0:1900])
+              }' "$GITHUB_EVENT_PATH" > payload.json
+          cat payload.json
+          curl -fsS -H 'Content-Type: application/json' --data @payload.json "$WEBHOOK"
