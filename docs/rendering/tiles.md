@@ -1,6 +1,6 @@
 # Living Diorama · island tiles
 
-[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t3--tidal-shelves-and-storms)
+[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t4--woodland-and-meadow)
 
 ## T1 · 56f9140, published and verified on Pages, 16 December 2026
 
@@ -143,3 +143,73 @@ The faster event check exposed two simultaneous labels when a forecast returned 
 The merged build passed the rules suite and all 45 browser checks in four lanes. The gallery passed 174 stages and 549 variants. The six join views, 18 river edges, 18 terrain picks, 36 coastal views, 180 coastal picks and 456 shore joins passed again on native Chromium. Low, Balanced and High covered both forks and the same homes through surge, recession and flooding.
 
 All seven Balanced camera pairs against `068fd78` matched on draw calls, triangles, geometries and textures. The separate 90-site run at 4× on seed 3645 measured 491–495 draws, 176,572 triangles and 5.85 ms of script per frame over 360 frames, including 3.67 ms of render submission. The desktop and grid limitations above still apply.
+
+## T4 · Woodland and meadow
+
+17 December 2026. The matched baseline is `f87d6992ba611240c398670162dd24eecf94a1a4`. The game build reviewed below is `b6c20464dfd3ce202dddc0004ec2dd9ad76923c0`.
+
+| Lone Island 3645 at distance 56, Balanced | Same camera and clock in T4 |
+| --- | --- |
+| ![Earlier forest belt around the mountain](tiles/t4-before.webp) | ![Mixed stands and open patches around the mountain](tiles/t4-play.webp) |
+
+[Home at distance 25](tiles/t4-close.webp) · [Eleven-site settlement at distance 9](tiles/t4-settlement.webp) · [Seed 505 before and after, Low close and High at play distance](tiles/t4-tiers.webp)
+
+At play distance, look for patches of related colour with breaks between the crowns. Up close, firs have staggered skirts and long leaders. Broadleaf branches fork into overlapping crowns. Slender aspens have pale trunks. Ferns and low shrubs fill the gaps. The same grove appears below at full growth before and after `f453221`.
+
+![Matched gallery portraits of mature woodland, earlier and T4](tiles/t4-crowns.webp)
+
+### Where the forest ends
+
+- `c45701c` incorporates the meadow study from `871a24e`. Flowers follow curved drifts. Low bushes soften the edge of a dense stand. Smaller plants follow scree downhill, reeds gather at freshwater and broken tufts of straw line the tide. Withering flattens the meadow. A stand crossing the growth or pollution threshold refreshes the adjoining planting before the next regional mesh upload.
+- `bb8bfd4` adds pale crosscuts at the old roots after hand felling. They weather in four 30-second steps of the unpaused visual clock. Replanting, construction and flooding clear them. Like the other worked-ground marks they are temporary and omitted from saves. Replanted trees return to the same roots through nine sizes. Four stages of air pollution take them through yellowing, rust and bare forks.
+- Independent review found a green tip through the levee on tile 219 and branches in the path of trains. `0ca0389` trims the outer tips against the six wall planes and uses slim aspens on the corners beside track. The diagnostic checks the curve on 121, junction on 112 and walled forest on 219, allowing for storm sway. [Inspect the curve and the repaired canopy clearance](tiles/t4-clearance.webp).
+
+![Lone Island tile 36, healthy, polluted, felled, replanted, half grown and mature again in reading order](tiles/t4-growth.webp)
+
+[The Spine 505 on High, with a find, a healthy stand, a newly built home and a flooded forest](tiles/t4-spine.webp). The home is a separate legal building site. The flood returns to the forest camera. The diagnostic uses the real rules for consuming, planting, building and flooding and sets stand age and pollution directly for repeatable comparisons.
+
+![Gallery rows show young, halfway and upland growth, cache, oil and spring openings, three degrees of pollution, then cutting, fire and flood](tiles/t4-gallery.webp)
+
+For the mature gallery view use `dist/gallery.html?model=forest&level=9&quality=balanced&yaw=44&pitch=25&zoom=3.3&still&clean`. The gallery also offers rail and walled conditions. Its synthetic fixtures exercise the production renderer.
+
+### Upstream review and recovery
+
+The first run began with Morgan `a93ac24` integrated. Recovery resumed at published preview `c45701c` with the clearing work and the lifecycle probe from `1531220` pending. The incoming changes added no site, upgrade, technology, resource, unit, event or environmental state IDs. Existing models, animation, construction previews, overlays, damage, repair, idle and flood paths still apply.
+
+| Fetched Morgan revision | Integrated coverage |
+| --- | --- |
+| `34b1d54092c0904b9f448367233dd2b832d084ce` via `5f02a3b` | Effects, music and ambience controls, warming-driven music, rebuild cue, location notices, combined milestones, stricter browser checks and fixed game fingerprints. The portable game includes the mixer. The gallery gives it isolated storage and no audio devices. [Inspect the sound menu at 915 × 380](tiles/t4-sound.webp). |
+| `1bd0d5f9286d184d28fdfe839d3f552390e86790` via `b6c2046` | The interface carries milestone and score notes alongside the rules in version 13 saves, including older saves and named runs. Event draining and developer controls use the new rules helpers. Notes, notices, score, developer controls and reload checks passed. The preview kept its separate save and audio keys. |
+
+### Validation and cost
+
+Native Chromium, ANGLE OpenGL on RTX 3070, 1440 × 900. Each stand uses the existing regional buffers for colour, normals and wind weights. All eleven matched pairs retained their draw and geometry counts and ten textures.
+
+| Fixture | Draws on both builds | Triangles at f87d699 → T4 |
+| --- | ---: | ---: |
+| 3645 Balanced, island normal | 124 | 124,242 → 114,020 |
+| 3645 Balanced, island close | 92 | 112,850 → 104,458 |
+| 3645 Balanced, eleven-site detail | 106 | 103,760 → 100,610 |
+| 3645 Balanced, 90-site normal | 477 | 174,400 → 171,380 |
+| 3645 Balanced, 90-site close | 329 | 139,454 → 137,166 |
+| 505 Low and High, island normal | 122 | 125,882 → 115,856 |
+| 505 Low and High, island close | 105 | 123,560 → 113,534 |
+
+The separate live 90-site run at 4× measured 491–495 draws, 173,552 triangles and 5.83 ms of script per frame over 361 frames, including 3.73 ms of render submission.
+
+- Rules passed for 34 site kinds, 39 event effects, 41 decisions and 12 game fingerprints. All 48 browser checks passed in four lanes with one automatic retry. The tray check initially saw the four starting tabs before the HUD registered the unlocked technologies. It now waits for that HUD pass. The seven-tab assertion and the rest of the check passed alongside notes, notices and reload.
+- The full gallery passed 174 stages and 558 variants. Five returns held at 25 geometries and 11 textures without writing player storage. Six join views passed with 18 directed river crossings and 18 terrain picks.
+- The vegetation diagnostic captured 54 views with ground picks on two maps across Low, Balanced and High, plus five clearance views. It compared positions, colour and wind weights after rebuilds, replanting and save reload, and checked neighbouring ground after fire, pollution and inundation.
+
+```sh
+export CHROME=/usr/bin/chromium NATIVE_GL=1
+node tools/preview.mjs && npm run gallery
+npm test && LANES=4 npm run check
+VARIANTS=1 npm run verify:gallery
+node tools/verify-joins.mjs && node tools/verify-vegetation.mjs
+BASE=f87d699 TIERS=balanced ISLAND_SEED=3645 npm run compare
+BASE=f87d699 TIERS=low,high FIXTURES=island ISLAND_SEED=505 OUT=dist/tiers505 npm run compare
+FULL=1 ISLAND_SEED=3645 npm run perf
+```
+
+**Limits.** These measurements cover a desktop and emulated touch. Physical mobile GPU cost remains unmeasured. Where a rail crosses a lower edge that also carries a wall, the existing wall can still obscure the track. The clearance work addresses foliage only.

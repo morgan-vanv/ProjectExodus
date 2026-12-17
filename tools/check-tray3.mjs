@@ -1,7 +1,7 @@
 // Browser check: the build tray. Seven tabs of much the same size, each opened by its first letter; at rest it is only its
 // tabs; pointing at a tab opens every row of it at once, and it folds away when the pointer leaves the tray; a tool picked
 // from it stays in hand with its tab lit; with a tile picked out, what cannot go on it steps back.
-import { frames, until } from './wait.mjs';
+import { frames, hud, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.click('#mapGo');
@@ -11,7 +11,7 @@ export default async function (p, expect) {
     for (const k in S.TECH) st.tech[k] = true;
     for (const k in st.res) st.res[k] = 5000;
   });
-  await frames(p, 3);
+  await hud(p, 1); // The next HUD pass rebuilds the tabs after unlocking replanting and industry.
   const see = () =>
     p.evaluate(() => ({
       tabs: [...document.querySelectorAll('.catb')].map(b => b.dataset.cat).join(),
