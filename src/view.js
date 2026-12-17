@@ -438,7 +438,7 @@
       const t = new THREE.CanvasTexture(swellTex.image);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       if (key === 'pond') t.repeat.set(1.9 / SEA_SPAN, 1.9 / SEA_SPAN);
-      else t.repeat.set(0.2, 0.2);
+      else t.repeat.set(0.2, key === 'in' ? 1 : 0.2);
       waterTex[key] = t;
     }
     return waterTex[key];
@@ -1544,15 +1544,13 @@
       nz = 2 * Math.ceil(1.02 / h) + 1,
       x0 = (-(nx - 1) / 2) * h,
       z0 = (-(nz - 1) / 2) * h,
-      open = new Float32Array(nx * nz), // the water, wherever it lies
-      mine = new Float32Array(nx * nz); // the water on this tile
+      open = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
         const x = x0 + i * h,
           z = z0 + j * h,
           v = F(x, z) || 1e-7; // never exactly on the line
         open[j * nx + i] = v;
-        mine[j * nx + i] = Math.max(v, offTile(x, z) || 1e-7);
       }
     // the surface, cell by cell, and the bed, with the whole cells of each row joined
     const water = [],
@@ -1569,17 +1567,9 @@
           { x: xa, z: za + h },
         ];
       };
-    march(mine, nx, nz, x0, z0, h, (ring, i, j) => (ring ? (water.push(ring), bed.push(ring)) : (full[j * nx + i] = 1)));
-    for (let j = 0; j < nz - 1; j++)
-      for (let i = 0; i < nx - 1; i++) {
-        if (!full[j * nx + i]) continue;
-        let e = i;
-        while (full[j * nx + e + 1]) water.push(cells(e, e++, j));
-        water.push(cells(e, e, j));
-        bed.push(cells(i, e, j));
-        i = e;
-      }
-    // the outline, in short lengths, joined end to end into lines
+    // March the water first, then clip its polygons to the six exact tile
+    // planes. Sampling max(water, hex) on the grid rounds off both sides
+    // of each crossing, leaving a triangular bite beside each bank.
     const next = new Map(),
       key = p => p.x + ',' + p.z,
       begun = new Set();
@@ -1590,9 +1580,49 @@
       x0,
       z0,
       h,
-      () => {},
+      (ring, i, j) => {
+        const nearEdge = offTile(x0 + (i + 0.5) * h, z0 + (j + 0.5) * h) > -h * Math.SQRT1_2;
+        if (!ring && !nearEdge) {
+          full[j * nx + i] = 1;
+          return;
+        }
+        let poly = ring || cells(i, i, j);
+        if (nearEdge) {
+          for (const s of HEX_SIDES) {
+            const dist = p => p.x * s.x + p.z * s.z - HEX_IN;
+            if (poly.every(p => dist(p) <= 0)) continue;
+            const clipped = [];
+            let a = poly.at(-1),
+              da = dist(a);
+            for (const b of poly) {
+              const db = dist(b);
+              if (da * db < 0) {
+                const f = da / (da - db);
+                clipped.push({ x: a.x + f * (b.x - a.x), z: a.z + f * (b.z - a.z) });
+              }
+              if (db <= 0) clipped.push(b);
+              a = b;
+              da = db;
+            }
+            if (clipped.length < 3) return;
+            poly = clipped;
+          }
+        }
+        water.push(poly);
+        bed.push(poly);
+      },
       (a, b) => (next.set(key(a), [a, b]), begun.add(key(b))),
     );
+    for (let j = 0; j < nz - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        if (!full[j * nx + i]) continue;
+        let e = i;
+        while (full[j * nx + e + 1]) water.push(cells(e, e++, j));
+        water.push(cells(e, e, j));
+        bed.push(cells(i, e, j));
+        i = e;
+      }
+    // Join the short segments of the original, unclipped outline into banks.
     const lines = [],
       walk = k => {
         const line = [next.get(k)[0]];
@@ -1669,7 +1699,7 @@
       if (dd < best) ((best = dd), (along = run + f * L), (aside = (dx * bz - dz * bx) / L));
       run += L;
     }
-    return { off: best, along, aside };
+    return { off: best, along, aside, length: run };
   }
 
   // A herd. Each animal walks to a new spot on its tile every so often, then puts its head down and grazes until it
@@ -2579,8 +2609,15 @@
             top.pos.push(p.x, 0, p.z);
             top.col.push(shade, shade, shade);
             if (stream) {
-              const s = alongStream(stream, p.x, p.z);
-              top.uv.push(0.5 + s.aside / RIVER_W, s.along);
+              // One full wave cycle per reach. At the shared edge use its
+              // exact tangent, independent of either curve's tessellation.
+              const s = alongStream(stream, p.x, p.z),
+                end = s.along > s.length * 0.5,
+                e = end ? stream.at(-1) : stream[0];
+              if (Math.abs(p.x * e.x + p.z * e.z - HEX_IN * HEX_IN) < 1e-5) {
+                const aside = ((p.x * e.z - p.z * e.x) * (end ? 1 : -1)) / HEX_IN;
+                top.uv.push(0.5 + aside / RIVER_W, end ? 1 : 0);
+              } else top.uv.push(0.5 + s.aside / RIVER_W, s.along / s.length);
             } else top.uv.push((t.x + p.x) / SPAN, (t.z + p.z) / SPAN);
           }
       }
@@ -2641,11 +2678,11 @@
             glint = hash(t, 350 + i),
             row = [
               [k, -0.055, top - 0.009, 0.83],
-              [k, -0.012 + 0.018 * r, top + 0.008, 1.24 + glint * 0.18],
+              [k, -0.012 + 0.018 * r, top + 0.008, 1.11 + glint * 0.17],
               [k, reach * 0.36, top - 0.024 - 0.035 * r, 0.82 + glint * 0.32],
               [k * 0.94, reach, pool + 0.025 + 0.04 * glint, 0.69 + glint * 0.4],
-              [k, reach + 0.036, pool + 0.012 + 0.024 * r, 1.46],
-              [k * 0.98, reach + 0.055 + glint * 0.085, pool + 0.009, 1.17 + r * 0.25],
+              [k, reach + 0.036, pool + 0.012 + 0.024 * r, 1.21 + glint * 0.17],
+              [k * 0.98, reach + 0.055 + glint * 0.085, pool + 0.009, 0.91 + r * 0.3],
               [k * 0.95, reach + 0.125 + glint * 0.06, pool - 0.014, 0.76],
             ];
           if (prev)

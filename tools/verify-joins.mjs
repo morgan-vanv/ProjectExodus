@@ -123,6 +123,36 @@ try {
     assert(total > 0, 'No visible joins');
     assert(specks / total < 0.0008, 'Thin dark marks concentrated on ' + tier + ' joins at yaw ' + yaw);
   }
+  // The field can report a full-width crossing even if its triangulation
+  // cuts a notch out of each bank. Inspect the actual surface on both tiles.
+  const crossings = await page.evaluate(() => {
+    const { st, S, water } = window.__tidefall;
+    let count = 0;
+    for (const a of st.list.filter(t => t.river && t.v.fresh))
+      for (const b of S.nbrs(st, a)) {
+        if (!b?.river || !water.linked(a, b)) continue;
+        const pos = a.v.fresh.mesh.geometry.attributes.position,
+          dx = (b.x - a.x) / Math.sqrt(3),
+          dz = (b.z - a.z) / Math.sqrt(3),
+          intervals = [];
+        for (let i = 0; i < pos.count; i += 3) {
+          const edge = [];
+          for (let j = i; j < i + 3; j++) {
+            const x = pos.getX(j),
+              z = pos.getZ(j);
+            if (Math.abs(x * dx + z * dz - Math.sqrt(3) / 2) < 1e-5) edge.push(z * dx - x * dz);
+          }
+          if (edge.length >= 2) intervals.push([Math.min(...edge), Math.max(...edge)]);
+        }
+        for (let k = -25; k <= 25; k++)
+          if (water.wet(a, b, k / 100) && !intervals.some(([lo, hi]) => lo - 1e-5 <= k / 100 && hi + 1e-5 >= k / 100))
+            throw Error('Surface stops short of river edge ' + a.i + ' to ' + b.i + ' at ' + k / 100);
+        count++;
+      }
+    return count;
+  });
+  assert(crossings > 0, 'No river crossings');
+  console.log(crossings, 'river edges meet their neighbours');
   const picks = await page.evaluate(() => {
     const { st, S, cam, rayPick, drainEvents } = window.__tidefall;
     for (const k in S.TECH) st.tech[k] = true;
