@@ -4708,6 +4708,14 @@
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
+  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
+  function trimToasts(box) {
+    while (box.children.length > 4) {
+      const old = [...box.children].slice(1).reverse();
+      (old.find(e => !e.classList.contains('go')) || old[0]).remove();
+    }
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
@@ -4715,7 +4723,7 @@
     el.textContent = text;
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
   }
@@ -4803,7 +4811,7 @@
     el.className = 'toast won';
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 8200);
     setTimeout(() => el.remove(), 8800);
   }
@@ -7343,12 +7351,14 @@
   ];
   function milestones() {
     if (!started) return;
+    const got = [];
     for (const [k, test, text] of MILES)
       if (!st.miles[k] && test(st)) {
         st.miles[k] = 1;
-        toast(text, 'mile');
+        got.push(text);
         logLine(text);
       }
+    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
