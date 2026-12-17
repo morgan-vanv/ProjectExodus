@@ -2,7 +2,9 @@
 // low water. The two edges sharing a corner use the same bisector and
 // world-space hash. Tuck it in at a headland and fill out a sheltered bay.
 function coastEdges() {
-  const edges = [];
+  const sandAt = (tile, low) => topY(tile) - low < 0.34 && SANDY.includes(tile.terrain) && !tile.river,
+    edges = [],
+    steps = [0, 0.06, 0.2, 0.36, 0.5, 0.64, 0.8, 0.94, 1];
   for (const t of st.list) {
     if (t.v.atSea) continue;
     const ring = S.nbrs(st, t);
@@ -14,16 +16,19 @@ function coastEdges() {
         mouth = t.river && t.down === sea.i,
         reach = placeHash(mx, mz, 91),
         phase = placeHash(mx, mz, 92) * 6.28,
-        low = Math.max(S.SEA0 * H - 0.015, topY(sea) + 0.025),
-        high = Math.min(topY(t) - 0.032, low + 0.21),
         rows = [];
-      for (let j = 0; j <= 8; j++) {
-        const u = j / 8,
-          side = u < 0.5 ? -1 : 1,
+      for (const u of steps) {
+        const side = u < 0.5 ? -1 : 1,
           a = mx - uz * (u - 0.5),
           b = mz + ux * (u - 0.5),
-          turn = ring[(k - side + 6) % 6]?.v.atSea ? side : -side,
+          third = ring[(k - side + 6) % 6],
+          turn = third?.v.atSea ? side : -side,
           corner = Math.max(0, 1 - 4 * Math.min(u, 1 - u)),
+          end = corner === 1 ? third : null,
+          floor = end?.v.atSea ? Math.max(topY(end), topY(sea)) : topY(sea),
+          lip = end && !end.v.atSea ? Math.min(topY(end), topY(t)) : topY(t),
+          low = Math.min(lip - 0.05, Math.max(S.SEA0 * H - 0.015, floor + 0.025)),
+          high = Math.min(lip - 0.026, low + 0.195 + placeHash(a, b, 70) * 0.066),
           bay = turn !== side,
           tip = (bay ? 0.23 : 0.035) + placeHash(a, b, 93) * (bay ? 0.13 : 0.055),
           bend = Math.sin(Math.PI * u),
@@ -31,12 +36,171 @@ function coastEdges() {
           width = mouth ? 0.025 : Math.max(0.024, scallop + 0.06 * bend),
           across = width * (1 - corner) + tip * corner * Math.sqrt(0.75),
           along = 0.5 * tip * corner * turn;
-        rows.push({ a, b, x: a + ux * across - uz * along, z: b + uz * across + ux * along });
+        // Choose one section for both sides of a sand/rock junction.
+        const beach = sandAt(t, low) || !!(end && !end.v.atSea && sandAt(end, low));
+        rows.push({
+          a,
+          b,
+          low,
+          high,
+          beach,
+          bed: Math.min(low - 0.04, floor - 0.04),
+          tip: corner === 1 && !bay,
+          x: a + ux * across - uz * along,
+          z: b + uz * across + ux * along,
+        });
       }
-      edges.push({ t, sea, rows, ux, uz, low, high, mouth });
+      edges.push({ t, sea, rows, ux, uz, mouth });
     });
   }
   return edges;
+}
+
+// Damp rock and sand catch a low glint above the current waterline. Break
+// up the high-water stain in world space so it crosses the tile boundaries.
+const shelfPaint = PAINT.clone(),
+  waterHeight = { value: 0 };
+shelfPaint.onBeforeCompile = sh => {
+  sh.uniforms.uWaterHeight = waterHeight;
+  const varyings = 'varying vec3 vShelf, vSlope;\n';
+  sh.vertexShader =
+    varyings +
+    sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShelf = position; vSlope = normalMatrix * normal;');
+  sh.fragmentShader =
+    varyings +
+    'uniform float uWaterHeight;\n' +
+    sh.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      float grain = sin(dot(vShelf.xz, vec2(35.7, 17.9))) + 0.63 * sin(dot(vShelf.xz, vec2(-12.4, 51.8)));
+      float rise = vShelf.y - uWaterHeight + 0.009 * grain;
+      float damp = 1.0 - smoothstep(0.034, 0.054, rise);
+      diffuseColor.rgb *= 1.0 + 0.046 * grain - vec3(0.33, 0.23, 0.11) * damp;
+      diffuseColor.rgb += 0.055 * smoothstep(-0.4, 0.5, grain) * (1.0 - smoothstep(0.0, 0.008, abs(rise - 0.059)));
+    `,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `
+      #include <normal_fragment_begin>
+      // Soften the lit faces on sand, retaining the chisel cuts on slate.
+      normal = normalize(mix(normal, vSlope, 0.53 * smoothstep(0.11, 0.24, vColor.r - vColor.b)));
+    `,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= 1.0 - 0.61 * damp;');
+};
+
+// The exposed apron, cut stone and submerged skirt share one draw. Keep the
+// terrace and its CPU pick surface unchanged. Only the outside of the lip
+// descends to the beach. Every submerged toe ends below its neighbour's bed.
+let foreshore;
+function buildForeshore(edges) {
+  if (foreshore?.parent === world) {
+    world.remove(foreshore);
+    foreshore.geometry.dispose();
+  }
+  foreshore = null;
+  if (!edges.length) return;
+  const positions = [],
+    colours = [],
+    indices = [],
+    c = new THREE.Color(),
+    vertex = (x, y, z, colour, shade = 1) => {
+      positions.push(x, y, z);
+      c.setHex(colour);
+      colours.push(c.r * shade, c.g * shade, c.b * shade);
+      return positions.length / 3 - 1;
+    };
+  // A sloping cap above a broken pentagonal skirt. Sink each base into the
+  // sediment, including the little splinters lying just below the surface.
+  function slab(x, z, angle, w, d, bed, top, colour) {
+    const a = Math.cos(angle),
+      b = Math.sin(angle),
+      first = positions.length / 3;
+    for (let j = 0; j < 5; j++) {
+      const phi = (j * 2 * Math.PI) / 5,
+        u = Math.cos(phi) * w,
+        v = Math.sin(phi) * d,
+        facet = 0.86 + 0.32 * placeHash(x, z, 90 + j),
+        dx = (a * u - b * v) * facet,
+        dz = (b * u + a * v) * facet;
+      const foot = 1.16 + Math.min(1.25, (0.38 * (top - bed)) / w);
+      vertex(x + foot * dx, bed, z + foot * dz, 0x3c4545);
+      vertex(x + 0.76 * dx + w * 0.07, top + 0.18 * u - 0.22 * v, z + 0.76 * dz, colour);
+      const i = first + 2 * j,
+        next = first + 2 * ((j + 1) % 5);
+      indices.push(i, i + 1, next, next, i + 1, next + 1);
+      if (j > 0 && j < 4) indices.push(first + 1, next + 1, i + 1);
+    }
+  }
+  for (const { t, rows, ux, uz, mouth } of edges) {
+    const middle = rows[4],
+      r = salt => placeHash(rows[4].a, rows[4].b, salt);
+    let last;
+    for (const p of rows) {
+      const { a, b, x, z, low, high, beach, bed } = p,
+        dx = x - a,
+        dz = z - b,
+        width = Math.hypot(dx, dz),
+        nx = dx / width,
+        nz = dz / width,
+        grain = placeHash(a, b, 107),
+        section = positions.length / 3,
+        inset = beach ? (p.tip ? 0.037 : 0.0056) : 0.082,
+        ledge = beach ? 0.46 : 0.42 + 0.24 * grain,
+        toe = 0.11 + grain * 0.09;
+      vertex(a - inset * nx, high, b - inset * nz, beach ? 0xb99770 : 0x574d49, 0.95 + 0.09 * grain);
+      vertex(
+        a + ledge * dx,
+        low + (high - low) * (beach ? 0.32 : 0.49 + 0.24 * grain),
+        b + ledge * dz,
+        beach ? 0xe0b879 : 0x9e9180,
+        0.8 + 0.26 * grain,
+      );
+      vertex(x, low, z, beach ? 0xb38c63 : 0x717769, 0.83 + 0.28 * grain);
+      vertex(x + toe * nx, bed, z + toe * nz, beach ? 0xceb47b : 0x677a68);
+      if (last !== undefined)
+        for (let j = 0; j < 3; j++) {
+          const i = last + j,
+            k = section + j;
+          indices.push(i, k, i + 1, i + 1, k, k + 1);
+        }
+      last = section;
+    }
+    if (mouth || middle.low - middle.bed < 0.08 || r(121) < (middle.beach ? 0.63 : 0.18)) continue;
+    const p = rows[2 + Math.floor(r(125) * 5)],
+      angle = Math.atan2(ux, -uz) + 0.64 * (r(132) - 0.5),
+      size = (middle.beach ? 0.072 : 0.129) * (0.76 + 0.64 * r(142)),
+      colour = r(134) > 0.45 ? 0x978879 : 0x78817a;
+    for (let i = 0; i < 4; i++) {
+      const k = [1, 0.71, 0.42, 0.29][i],
+        along = (i % 2 ? 1 : -1) * i * size * (0.52 + r(150 + i) * 0.42),
+        across = size * (i * 0.52 - 0.4 + r(160 + i) * 0.55),
+        top = Math.min(topY(t) - 0.044, p.low + size * (1.08 * k - 0.34));
+      slab(
+        p.x + ux * across - uz * along,
+        p.z + uz * across + ux * along,
+        angle + 0.44 * r(170 + i),
+        size * k * 1.46,
+        size * k * 0.86,
+        middle.bed,
+        top,
+        i % 2 ? colour : 0xb2a18c,
+      );
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  foreshore = new THREE.Mesh(geo, shelfPaint);
+  foreshore.name = 'foreshore';
+  foreshore.receiveShadow = true;
+  foreshore.userData.baked = true;
+  world.add(foreshore);
 }
 
 // Pack the breaker distance, contact wash and broken sandbars into one
@@ -63,10 +227,10 @@ function paintCoast(y) {
   g.lineJoin = g.lineCap = 'round';
   const breakers = new Path2D(),
     contact = new Path2D();
-  for (const { rows, ux, uz, low, high, sea } of coastline) {
-    const f = Math.max(0, Math.min(1, (high - y) / Math.max(0.001, high - low)));
+  for (const { rows, ux, uz, sea } of coastline) {
     for (const [i, p] of rows.entries()) {
-      const x = p.a + (p.x - p.a) * f,
+      const f = Math.max(0, Math.min(1, (p.high - y) / Math.max(0.001, p.high - p.low))),
+        x = p.a + (p.x - p.a) * f,
         z = p.b + (p.z - p.b) * f;
       if (i) {
         breakers.lineTo(x, z);
@@ -104,7 +268,11 @@ function paintSea(t) {
   // The little swell animates in the shader. Only move the contour when
   // a surge or a permanent rise shifts it by a fraction of a texel.
   const y = seaVis * H - 0.015;
-  if (coastDirty) coastline = coastEdges();
+  waterHeight.value = y;
+  if (coastDirty) {
+    coastline = coastEdges();
+    buildForeshore(coastline);
+  }
   if (coastDirty || Math.abs(y - coastY) > 0.022) paintCoast(y);
   coastDirty = false;
 }

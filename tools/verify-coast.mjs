@@ -9,7 +9,7 @@ mkdirSync(out, { recursive: true });
 const html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace(
   'window.__tidefall = {',
   `window.__tidefall = { camera, topY, rayPick: pick, drainEvents, markers: marks, site: id => views.get(id),
-    seaY: () => water.position.y + water.scale.y / 2, hold: () => speed = 0,`,
+    seaY: () => water.position.y + water.scale.y / 2, shoreEdges: () => coastline, hold: () => speed = 0,`,
 );
 // Each cut makes a second outlet from a natural river. The home shares an edge with the shallows.
 const cases = [
@@ -168,6 +168,48 @@ try {
       console.log(fixture.seed, stage, 'balanced, low, high');
     }
     console.log(picks, 'coastal ray picks');
+    // The third tile at a corner can be either land or water. Both incident
+    // edges must produce the same cross-section, even by a protected marsh.
+    const joins = await page.evaluate(
+      map => {
+        const T = window.__tidefall;
+        T.newGame(9817, map);
+        T.settle();
+        T.hold();
+        const { st, S } = T;
+        return [0.5, 1.25].map(level => {
+          st.sea = level;
+          S.tick(st, 0.25);
+          T.drainEvents();
+          window.step(12);
+          const edges = T.shoreEdges(),
+            ends = new Map();
+          for (const { t, sea, rows } of edges) {
+            if (t.flooded || !sea.flooded) throw Error('Stale coast on ' + map);
+            for (const p of rows)
+              if (!(p.high > p.low && p.low > p.bed && p.high < T.topY(t))) throw Error('Inverted shelf at ' + t.i + '/' + sea.i);
+            for (const p of [rows[0], rows.at(-1)]) {
+              const key = Math.round(1000 * p.a) + ',' + Math.round(1000 * p.b),
+                other = ends.get(key);
+              if (!other) ends.set(key, p);
+              else {
+                if (
+                  p.beach !== other.beach ||
+                  p.tip !== other.tip ||
+                  ['x', 'z', 'high', 'low', 'bed'].some(k => Math.abs(p[k] - other[k]) > 1e-5)
+                )
+                  throw Error('Mismatched shore at ' + key);
+                ends.delete(key);
+              }
+            }
+          }
+          if (!edges.length || ends.size) throw Error('Open contour on ' + map);
+          return edges.length;
+        });
+      },
+      fixture.map === 'island' ? 'archipelago' : 'crescent',
+    );
+    console.log('9817', fixture.map === 'island' ? 'archipelago' : 'crescent', joins, 'shore joins before and after flooding');
     assert.deepEqual(errors, []);
     await page.close();
   }
