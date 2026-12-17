@@ -641,6 +641,7 @@
     paused = false;
     syncCtl();
     snd('tick');
+    Sound.startMusic();
   };
   $('mapBack').onclick = () => {
     veil('mapVeil', false);
@@ -2566,13 +2567,28 @@
   function snd(name, soft) {
     if (started) Sound.play(name, soft);
   }
+  // Music begins with the colony. A browser plays nothing until the player has touched the page, so after a reload it
+  // waits for the first touch or key.
+  const music = () => started && Sound.startMusic();
+  addEventListener('pointerdown', music);
+  addEventListener('keydown', music);
   // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
   // level can be heard while it is set.
   const SND_NAMES = { fx: 'Effects and UI', music: 'Music', amb: 'Ambience' };
-  $('sndLevels').innerHTML = Sound.BUSES.map(
-    b =>
-      `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
-  ).join('');
+  $('sndLevels').innerHTML =
+    Sound.BUSES.map(
+      b =>
+        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+    ).join('') +
+    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays: a sketch to compare moods while we look for the game's sound"></button></div>`;
+  // the vibe: one music sketch or another, for playtests to compare (#80)
+  const syncVibe = () => ($('vibeBtn').textContent = Sound.vibeName());
+  $('vibeBtn').onclick = () => {
+    const V = Sound.VIBES;
+    Sound.setVibe(V[(V.indexOf(Sound.vibe()) + 1) % V.length]);
+    syncVibe();
+  };
+  syncVibe();
   for (const r of $('sndLevels').querySelectorAll('input')) {
     r.value = Math.round(Sound.level(r.dataset.bus) * 100);
     r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);

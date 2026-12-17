@@ -1,5 +1,7 @@
 // Browser check: every cue the page asks for exists (a missing one is silent, as the rebuild was from 15 to 17 December
 // 2026); the menu has a slider for each sound bus; a slider sets its bus, is kept over a reload, and sound off silences all.
+// The music: each vibe, rendered offline, makes sound and never clips; the vibe button cycles them and is kept; the music
+// starts with the colony.
 import { readFileSync } from 'fs';
 import { until } from './wait.mjs';
 
@@ -17,6 +19,22 @@ export default async function (p, expect) {
   const buses = await p.evaluate(() => window.Sound.BUSES);
   expect(sliders.join() === buses.join(), `a slider for each bus (${sliders.join()} for ${buses.join()})`);
 
+  // every vibe makes sound, and none clips
+  for (const v of await p.evaluate(() => window.Sound.VIBES)) {
+    const r = await p.evaluate(async v => {
+      const L = (await window.Sound.render(v, 14)).getChannelData(0);
+      let peak = 0,
+        sum = 0;
+      for (const x of L) {
+        peak = Math.max(peak, Math.abs(x));
+        sum += x * x;
+      }
+      return { peak, rms: Math.sqrt(sum / L.length) };
+    }, v);
+    expect(r.rms > 0.01 && r.peak < 0.9, `the ${v} vibe makes sound and does not clip (${JSON.stringify(r)})`);
+  }
+
+  await p.evaluate(() => (window.TIDEFALL_MUSIC = true)); // the checks have no ears, so music waits to be asked for
   await p.click('#beginBtn');
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
@@ -25,6 +43,16 @@ export default async function (p, expect) {
   await p.locator(fx).fill('30');
   expect((await p.evaluate(() => window.Sound.level('fx'))) === 0.3, 'the effects slider sets the effects level');
   expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'setting a slider leaves the menu open');
+
+  expect(await until(p, () => window.Sound.musicSteps() > 0), 'the music starts with the colony');
+  const vibe0 = await p.evaluate(() => window.Sound.vibe());
+  await p.click('#vibeBtn');
+  const vibe1 = await p.evaluate(() => window.Sound.vibe());
+  expect(
+    vibe1 !== vibe0 && (await p.textContent('#vibeBtn')) === (await p.evaluate(() => window.Sound.vibeName())),
+    `the vibe button moves to the next vibe (${vibe0} to ${vibe1})`,
+  );
+  expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'and leaves the menu open');
 
   // the level is heard on a curve: 30% along is 9% as loud
   await p.evaluate(() => window.Sound.play('place'));
@@ -41,7 +69,11 @@ export default async function (p, expect) {
   const kept = await p.evaluate(() => ({
     fx: document.querySelector('#sndLevels input[data-bus="fx"]').value,
     muted: window.Sound.muted(),
+    vibe: window.Sound.vibe(),
   }));
-  expect(kept.fx === '30' && kept.muted, `a reload keeps the levels and sound off (${JSON.stringify(kept)})`);
+  expect(
+    kept.fx === '30' && kept.muted && kept.vibe === vibe1,
+    `a reload keeps the levels, sound off and the vibe (${JSON.stringify(kept)})`,
+  );
   expect(!(await p.evaluate(() => window.Sound.asked().length)), 'no cue was asked for that does not exist');
 }
