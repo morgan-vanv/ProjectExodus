@@ -539,6 +539,94 @@
       B.fire = g;
       B.fire.top = 0.12;
     }
+    // ---- the island up close: beds that the camera brings up as it nears what makes them ----
+    const near = (make, top) => {
+      const g = ctx.createGain(),
+        p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      g.gain.value = 0;
+      if (p) {
+        g.connect(p);
+        p.connect(out);
+      } else g.connect(out);
+      make(g);
+      g.top = top;
+      g.pan = p;
+      return g;
+    };
+    // surf: the wash up a beach, slower and nearer than the sea behind it
+    B.surf = near(g => {
+      const lp = filt('lowpass', 900),
+        sw = ctx.createGain();
+      sw.gain.value = 0.5;
+      lfo(0.16, 0.45, sw.gain);
+      loop().connect(lp);
+      lp.connect(sw);
+      sw.connect(g);
+    }, 0.09);
+    // a river: water over stones, a bright band whose loudness flickers
+    B.river = near(g => {
+      const bp = filt('bandpass', 1700, 1.2),
+        bp2 = filt('bandpass', 2900, 2),
+        fl = ctx.createGain();
+      fl.gain.value = 0.6;
+      lfo(3.1, 0.25, fl.gain);
+      lfo(4.7, 0.2, fl.gain);
+      lfo(0.4, 500, bp.frequency);
+      const n = loop();
+      n.connect(bp);
+      n.connect(bp2);
+      bp.connect(fl);
+      bp2.connect(fl);
+      fl.connect(g);
+    }, 0.05);
+    // leaves: a soft high rustle in the trees, coming and going with the breeze
+    B.forest = near(g => {
+      const hp = filt('highpass', 3200),
+        br = ctx.createGain();
+      br.gain.value = 0.5;
+      lfo(0.19, 0.45, br.gain);
+      loop().connect(hp);
+      hp.connect(br);
+      br.connect(g);
+    }, 0.025);
+    // works: the hum of machines, a low chord through a dark filter, beating slowly against itself
+    B.works = near(g => {
+      const lp = filt('lowpass', 380);
+      for (const [f, d] of [
+        [55, 0],
+        [110, 7],
+        [165, -5],
+      ]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = f;
+        o.detune.value = d;
+        o.connect(lp);
+        o.start();
+      }
+      const hiss = filt('bandpass', 1200, 1);
+      const hg = ctx.createGain();
+      hg.gain.value = 0.3;
+      loop().connect(hiss);
+      hiss.connect(hg);
+      hg.connect(g);
+      lp.connect(g);
+    }, 0.03);
+    // a town: many people talking at once, too far off for words
+    B.town = near(g => {
+      const bp = filt('bandpass', 650, 1.6),
+        bp2 = filt('bandpass', 1300, 2.5),
+        fl = ctx.createGain();
+      fl.gain.value = 0.6;
+      lfo(5.3, 0.25, fl.gain);
+      lfo(0.31, 0.2, fl.gain);
+      const n = loop();
+      n.connect(bp);
+      n.connect(bp2);
+      bp.connect(fl);
+      bp2.connect(fl);
+      fl.connect(g);
+    }, 0.05);
     B.sea.top = 1;
     B.out = out;
     B.noise = noise;
@@ -566,6 +654,7 @@
       t = AC.currentTime;
     for (const k in fx.beds) beds[k].gain.setTargetAtTime(fx.beds[k] * beds[k].top, t, 2.5);
     if (fx.beds.fire > 0 && !muted) kit(AC, bus.amb, noiseBuf, t).clicks(0, 0.25, Math.round(3 * fx.beds.fire), 2600, 0.08);
+    if (!muted && level.amb) islandTick(AC, beds, bus.amb, noiseBuf, t, nearNow, uneaseOf(warm), fx.beds.rain, 0.25);
     if (musicFx) {
       const m = fx.music;
       musicFx.lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), t, 1.5);
@@ -575,6 +664,144 @@
         lastWhale = t;
         CUES.whales(kit(AC, musicFx.out, noiseBuf, t + Math.random() * 3));
       }
+    }
+  }
+
+  // ---------- the living island: what is near the camera, heard ----------
+  //
+  // The page says, a couple of times a second, how much of each kind of thing is near the middle of the view and on which
+  // side (Sound.setNear). Some kinds are beds that rise and fall (surf, a river, leaves, machines, a town); some are
+  // sounds that happen now and then, more often the more there is (birds, frogs, crickets, a herd's bell, a mill, a clank
+  // in the works, a wave breaking). Birds and crickets go quiet as the world warms and in the rain.
+  //
+  // SOURCES is what makes each sound: by site, by ground, and a few that the page works out (a shore, a river, a herd).
+  // full is how much of a kind it takes to be heard at full strength.
+  const SOURCES = {
+    sites: {
+      wheel: 'mill',
+      tidal: 'mill',
+      mill: 'mill',
+      sawmill: 'mill',
+      smelter: 'works',
+      arc: 'works',
+      factory: 'works',
+      kiln: 'works',
+      burner: 'works',
+      refinery: 'works',
+      still: 'works',
+      drill: 'works',
+      pump: 'works',
+      bore: 'works',
+      oilplant: 'works',
+      reactor: 'works',
+      turbine: 'works',
+      crane: 'works',
+      pit: 'works',
+      quarry: 'works',
+      mine: 'works',
+      umine: 'works',
+      habitat: 'town',
+      pub: 'town',
+      station: 'town',
+      lab: 'town',
+      farm: 'field',
+      pasture: 'field',
+      greenhouse: 'field',
+    },
+    ground: { forest: 'forest', marsh: 'marsh', meadow: 'field' },
+    worked: ['surf', 'river', 'herd'],
+  };
+  const NEAR = {
+    surf: { full: 6 },
+    forest: { full: 6 },
+    river: { full: 3 },
+    marsh: { full: 2 },
+    field: { full: 5 },
+    herd: { full: 1 },
+    mill: { full: 1.5 },
+    works: { full: 2 },
+    town: { full: 3 },
+  };
+  // the sounds that happen now and then: how many a second at full strength, and the recipe
+  const NOW_AND_THEN = {
+    forest: {
+      rate: 0.9,
+      play(F, pan) {
+        // a bird: a few quick notes, each its own little glide
+        const f = 2400 + Math.random() * 2200,
+          n = 2 + Math.floor(Math.random() * 4),
+          up = Math.random() < 0.5;
+        for (let i = 0; i < n; i++)
+          F.tone(f * (1 + (Math.random() - 0.5) * 0.15), i * 0.11, 0.08 + Math.random() * 0.05, 'sine', 0.09, f * (up ? 1.25 : 0.8), {
+            pan,
+          });
+      },
+    },
+    marsh: {
+      rate: 0.5,
+      play(F, pan) {
+        const f = 180 + Math.random() * 120;
+        for (const at of [0, 0.09]) F.tone(f, at, 0.07, 'square', 0.025, f * 0.85, { pan });
+      },
+    },
+    field: {
+      rate: 0.7,
+      play(F, pan) {
+        // a cricket: three fast pulses of one high note
+        const f = 4300 + Math.random() * 600;
+        for (let i = 0; i < 3; i++) F.tone(f, i * 0.045, 0.03, 'sine', 0.04, null, { pan });
+      },
+    },
+    herd: {
+      rate: 0.25,
+      play(F, pan) {
+        // a bell round a neck: two inharmonic partials, struck softly
+        F.tone(560, 0, 0.5, 'square', 0.02, null, { pan });
+        F.tone(845, 0, 0.35, 'square', 0.015, null, { pan });
+      },
+    },
+    mill: {
+      rate: 0.7,
+      play(F, pan) {
+        // a wheel turning: a wooden knock and a creak
+        F.tone(900, 0, 0.05, 'sine', 0.07, 700, { pan });
+        if (Math.random() < 0.5) F.tone(130, 0.08, 0.45, 'sawtooth', 0.012, 118, { pan, vib: 6, depth: 30 });
+      },
+    },
+    works: {
+      rate: 0.3,
+      play(F, pan) {
+        // metal on metal: three partials that do not agree
+        for (const [f, v] of [
+          [320, 0.04],
+          [811, 0.03],
+          [1453, 0.02],
+        ])
+          F.tone(f * (0.9 + Math.random() * 0.2), 0, 0.4, 'sine', v, null, { pan });
+      },
+    },
+    surf: {
+      rate: 0.12,
+      play(F, pan) {
+        F.hiss(0, 2.6, 600, 0.12, { type: 'lowpass', attack: 1, to: 1800, pan });
+      },
+    },
+  };
+  let nearNow = {},
+    nearAt = {};
+  // a quarter second of the island: the beds move toward what is near, and the now-and-then sounds roll their dice
+  function islandTick(ctx, B, dest, noise, t, nearBy, u, rain, dt) {
+    for (const k of ['surf', 'river', 'forest', 'works', 'town']) {
+      const [v, pan] = nearBy[k] || [0, 0];
+      B[k].gain.setTargetAtTime(v * B[k].top, t, 1.2);
+      if (B[k].pan) B[k].pan.pan.setTargetAtTime(pan, t, 1.2);
+    }
+    for (const k in NOW_AND_THEN) {
+      const [v, pan] = nearBy[k] || [0, 0];
+      // the living things fall quiet as the world warms, and under the rain
+      const alive = k === 'forest' || k === 'field' || k === 'marsh' ? (1 - 0.85 * u) * (1 - 0.8 * rain) : 1;
+      if (v > 0 && Math.random() < NOW_AND_THEN[k].rate * v * alive * dt)
+        NOW_AND_THEN[k].play(kit(ctx, dest, noise, t + Math.random() * dt), Math.max(-1, Math.min(1, pan + (Math.random() - 0.5) * 0.4)));
     }
   }
 
@@ -1283,11 +1510,18 @@
       waiting = decision || null;
     },
     WORLD: Object.keys(WORLD),
+    // what is near the middle of the view: { kind: [how much, 0 to 1, after the camera's distance; side, -1 to 1] }
+    SOURCES,
+    NEAR,
+    setNear(n) {
+      nearNow = n || {};
+    },
+    near: () => nearNow,
     // what the world is doing to the sound now (for the checks)
     worldNow,
     // a scene, rendered offline: the music, the sea and the weather as an event arrives at `at` seconds and lasts. Mixed
     // at the game's default levels. For listening to what an event does to the whole sound.
-    renderScene(v, secs, w, id, at = 8, clicks = []) {
+    renderScene(v, secs, w, id, at = 8, clicks = [], nearBy = null) {
       const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
         ctx = new O(2, Math.round(44100 * secs), 44100),
         noise = noiseOf(ctx),
@@ -1328,6 +1562,7 @@
       const ahead = t => {
         p.schedule(Math.min(t + 1.6, secs - 4));
         for (const [ct, n] of clicks) if (ct >= t && ct < t + 1) CUES[n](kit(ctx, fx, noise, ct, K));
+        if (nearBy) for (let q = 0; q < 4; q++) islandTick(ctx, B, amb, noise, t + q * 0.25, nearBy, uneaseOf(w), 0, 0.25);
         if (t + 1 < secs) ctx.suspend(t + 1).then(() => (ahead(t + 1), ctx.resume()));
       };
       ahead(0);
