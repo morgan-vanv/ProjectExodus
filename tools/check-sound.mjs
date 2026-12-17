@@ -80,6 +80,9 @@ export default async function (p, expect) {
   expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'setting a slider leaves the menu open');
 
   expect(await until(p, () => window.Sound.musicSteps() > 0), 'the music starts with the colony');
+  // the interface plays in the music's key: a struck bar in the scale the music is in, not a beep over it
+  const k = await p.evaluate(() => window.Sound.key());
+  expect(k.root >= 40 && k.root <= 70 && !!k.mode, `the interface takes the music's key (${JSON.stringify(k)})`);
   const vibe0 = await p.evaluate(() => window.Sound.vibe());
   await p.click('#vibeBtn');
   const vibe1 = await p.evaluate(() => window.Sound.vibe());

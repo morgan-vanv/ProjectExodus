@@ -43,7 +43,8 @@
   }
 
   let AC = null,
-    noiseBuf = null;
+    noiseBuf = null,
+    key = { root: 60, mode: 'major' }; // the key the music is in, which the interface plays in too
   const bus = {};
   // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
   const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
@@ -79,7 +80,37 @@
 
   // The instrument every effect is played on: a few synthesized primitives, on any context and into any node, starting
   // at t0. The game plays them live; the checks and the listening clips play them offline.
-  function kit(ctx, dest, noise, t0) {
+  function kit(ctx, dest, noise, t0, K = key) {
+    // a degree of the music's current scale, so the interface plays in the key the music is in: d from 0, oct up or down
+    const note = (d, oct = 0) => {
+      const sc = SCALES[K.mode] || SCALES.major,
+        o = Math.floor(d / sc.length);
+      return 440 * Math.pow(2, (K.root + 12 * (oct + o) + sc[((d % sc.length) + sc.length) % sc.length] - 69) / 12);
+    };
+    // a struck bar, the interface's own instrument: a round fundamental, the bright fourth harmonic a marimba bar is
+    // tuned to, and a little click, the high ones dying first
+    function mallet(f, at, vol, dur, pan) {
+      const t = t0 + at,
+        g = ctx.createGain();
+      g.gain.value = vol;
+      route(g, { pan });
+      for (const [k, a, d] of [
+        [1, 1, dur],
+        [3.98, 0.3, dur * 0.35],
+        [9.7, 0.08, dur * 0.12],
+      ]) {
+        const o = ctx.createOscillator(),
+          e = ctx.createGain();
+        o.frequency.value = f * k;
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(a, t + 0.004);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, d));
+        o.connect(e);
+        e.connect(g);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      }
+    }
     function tone(f, at, dur, type, vol, f2, o2) {
       const t = t0 + at,
         o = ctx.createOscillator(),
@@ -146,56 +177,77 @@
       hiss(at, dur, 180, vol, { type: 'lowpass', attack: 0.06, to: 60 });
       hiss(at + 0.25, dur * 0.8, 320, vol * 0.5, { type: 'lowpass', to: 90 });
     }
-    return { tone, hiss, clicks, rumble };
+    return { tone, hiss, clicks, rumble, mallet, note };
   }
 
-  // Every effect, as a recipe on the kit. The first twelve are the interface's own; the rest are the world's events.
+  // Every effect, as a recipe on the kit: the interface's own, then the world's events and turning points.
   const CUES = {
+    // ---- the interface: struck bars in the music's key, so a click is part of the music and not over it ----
+    tick(F) {
+      F.mallet(F.note(4, 2), 0, 0.05, 0.12);
+    },
     place(F) {
-      F.tone(150, 0, 0.16, 'sine', 0.5, 90);
-      F.hiss(0, 0.09, 1100, 0.2);
+      F.tone(140, 0, 0.14, 'sine', 0.35, 80); // the thump of it landing
+      F.hiss(0, 0.06, 900, 0.12);
+      F.mallet(F.note(0, 0), 0.02, 0.2, 0.6);
     },
     up(F) {
-      F.tone(523, 0, 0.2, 'triangle', 0.25);
-      F.tone(659, 0.08, 0.2, 'triangle', 0.25);
-      F.tone(784, 0.16, 0.34, 'triangle', 0.25);
+      for (const [i, d] of [0, 2, 4].entries()) F.mallet(F.note(d, 1), i * 0.07, 0.17, 0.7, i * 0.2 - 0.2);
     },
     combo(F) {
-      for (const [i, f] of [392, 494, 587, 784].entries()) F.tone(f, i * 0.06, 0.5, 'triangle', 0.2);
+      for (const [i, d] of [0, 2, 4, 7].entries()) F.mallet(F.note(d, 1), i * 0.06, 0.16, 0.9, i * 0.15 - 0.2);
+      for (const [i, d] of [9, 11].entries()) F.tone(F.note(d, 1), 0.28 + i * 0.07, 1.2, 'sine', 0.04);
     },
     research(F) {
-      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) F.tone(f, i * 0.1, 0.45, 'sine', 0.22);
+      for (const [i, d] of [0, 2, 4, 6, 7].entries()) F.mallet(F.note(d, 1), i * 0.09, 0.15, 1.1, i * 0.12 - 0.25);
+      F.tone(F.note(0, -1), 0, 1.8, 'triangle', 0.06, null, { attack: 0.4 });
     },
     decision(F) {
-      F.tone(660, 0, 0.7, 'sine', 0.3);
-      F.tone(1320, 0, 0.5, 'sine', 0.08);
-      F.tone(495, 0.28, 0.8, 'sine', 0.26);
+      F.mallet(F.note(4, 1), 0, 0.22, 1.2);
+      F.mallet(F.note(0, 1), 0.26, 0.22, 1.4);
+      F.tone(F.note(4, 2), 0, 0.8, 'sine', 0.04);
     },
     good(F) {
-      F.tone(587, 0, 0.22, 'triangle', 0.18);
-      F.tone(880, 0.09, 0.3, 'triangle', 0.16);
+      F.mallet(F.note(2, 1), 0, 0.14, 0.5);
+      F.mallet(F.note(4, 1), 0.09, 0.14, 0.6);
     },
     warn(F) {
-      F.tone(330, 0, 0.32, 'triangle', 0.2);
+      F.mallet(F.note(1, 0), 0, 0.14, 0.6);
     },
     bad(F) {
-      F.tone(196, 0, 0.55, 'triangle', 0.26);
-      F.tone(185, 0.02, 0.55, 'triangle', 0.2);
+      // the root and a semitone over it: a bar that rubs
+      F.mallet(F.note(0, 0), 0, 0.15, 0.9);
+      F.mallet(F.note(0, 0) * Math.pow(2, 1 / 12), 0.02, 0.11, 0.9);
+    },
+    raze(F) {
+      for (const [i, d] of [4, 2, 0].entries()) F.mallet(F.note(d, 0), i * 0.08, 0.12, 0.5);
+      F.clicks(0, 0.4, 8, 1600, 0.07);
+      F.hiss(0, 0.35, 400, 0.18, { type: 'lowpass' });
+    },
+    // the site cannot go there: a dull knock, not a scold
+    nope(F) {
+      F.tone(150, 0, 0.12, 'triangle', 0.12, 120);
+      F.tone(142, 0.01, 0.12, 'triangle', 0.08);
+    },
+    pause(F) {
+      F.tone(F.note(4, 1), 0, 0.28, 'sine', 0.08, F.note(0, 1));
+    },
+    resume(F) {
+      F.tone(F.note(0, 1), 0, 0.22, 'sine', 0.08, F.note(4, 1));
     },
     flood(F) {
       F.hiss(0, 1.1, 240, 0.55);
       F.tone(70, 0, 0.9, 'sine', 0.3, 45);
     },
     land(F) {
-      F.hiss(0, 0.3, 500, 0.4);
-      F.tone(110, 0, 0.22, 'sine', 0.4, 70);
+      F.hiss(0, 0.25, 500, 0.3);
+      F.tone(110, 0, 0.2, 'sine', 0.3, 70);
+      F.mallet(F.note(0, -1), 0.03, 0.14, 0.5);
     },
     launch(F) {
       F.hiss(0, 4, 260, 0.7);
       F.tone(60, 0, 4, 'sawtooth', 0.12, 240);
-    },
-    tick(F) {
-      F.tone(1200, 0, 0.04, 'sine', 0.06);
+      for (const [i, d] of [0, 4, 7, 9, 11, 14].entries()) F.mallet(F.note(d, 1), 1 + i * 0.3, 0.12, 1.4);
     },
 
     // ---- the world's events: each its own sound, as it arrives ----
@@ -342,7 +394,7 @@
   };
 
   // how long each long cue rings, for laying cues end to end in a clip (others are taken as 2.5 seconds or less)
-  const CUE_LEN = { whales: 4.6, meteor: 3, launch: 4, threshold: 4.8, meltdown: 4, lost: 5.4, won: 3.4, eclipse: 3.8, cyclone: 3.4 };
+  const CUE_LEN = { whales: 4.6, meteor: 3, launch: 4.6, threshold: 4.8, meltdown: 4, lost: 5.4, won: 3.4, eclipse: 3.8, cyclone: 3.4 };
 
   // A loud cue hushes the soft ones (notices) for a moment, and no cue repeats faster than it can be told apart.
   const at = {},
@@ -671,7 +723,7 @@
 
   // A player plays on any context and into any node: the live game's, or an offline one that renders a clip to listen to.
   // choose(t) says what to play from time t: { pick: a vibe or 'world', warm }.
-  function musicPlayer(ctx, out, choose) {
+  function musicPlayer(ctx, out, choose, onPiece) {
     const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -1109,7 +1161,10 @@
     // schedule everything that starts before `until`
     function schedule(until) {
       while (next < until) {
-        if (!piece) piece = compose(next);
+        if (!piece) {
+          piece = compose(next);
+          if (onPiece) onPiece(piece);
+        }
         const P = piece,
           now = wanted(choose(next));
         if (now !== P.key) {
@@ -1179,7 +1234,12 @@
       o.start();
     }
     musicFx = { lp, duck, drone, out: lp };
-    music = musicPlayer(AC, lp, () => ({ pick: vibe, warm }));
+    music = musicPlayer(
+      AC,
+      lp,
+      () => ({ pick: vibe, warm }),
+      P => (key = { root: P.root, mode: P.mode }),
+    );
     const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
     tick();
     setInterval(tick, 250);
@@ -1205,6 +1265,8 @@
     startMusic,
     // how many steps of music have been scheduled (for the checks)
     musicSteps: () => (music ? music.steps() : 0),
+    // the key the interface plays in: the music's, once there is music
+    key: () => Object.assign({}, key),
     VIBES: VIBE_ORDER,
     vibeName: v => VIBE_NAMES[v || vibe],
     vibe: () => vibe,
@@ -1225,7 +1287,7 @@
     worldNow,
     // a scene, rendered offline: the music, the sea and the weather as an event arrives at `at` seconds and lasts. Mixed
     // at the game's default levels. For listening to what an event does to the whole sound.
-    renderScene(v, secs, w, id, at = 8) {
+    renderScene(v, secs, w, id, at = 8, clicks = []) {
       const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
         ctx = new O(2, Math.round(44100 * secs), 44100),
         noise = noiseOf(ctx),
@@ -1255,16 +1317,24 @@
       lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), at, 1.5);
       duck.gain.setTargetAtTime(1 - m.duck, at, 2);
       if (CUES[id]) CUES[id](kit(ctx, fx, noise, at));
-      const p = musicPlayer(ctx, lp, () => ({ pick: v, warm: w }));
+      // the interface's sounds at their times, in whatever key the music is in by then
+      let K = key;
+      const p = musicPlayer(
+        ctx,
+        lp,
+        () => ({ pick: v, warm: w }),
+        P => (K = { root: P.root, mode: P.mode }),
+      );
       const ahead = t => {
         p.schedule(Math.min(t + 1.6, secs - 4));
+        for (const [ct, n] of clicks) if (ct >= t && ct < t + 1) CUES[n](kit(ctx, fx, noise, ct, K));
         if (t + 1 < secs) ctx.suspend(t + 1).then(() => (ahead(t + 1), ctx.resume()));
       };
       ahead(0);
       return ctx.startRendering();
     },
     // a clip of effects in a row, rendered offline: for listening, and for the checks
-    renderCues(names, gap = 1.2, tail = 4) {
+    renderCues(names, gap = 1.2, tail = 4, K = key) {
       const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
         len = names.reduce((a, n) => a + (CUE_LEN[n] || 2.5) + gap, 0) + tail,
         ctx = new O(2, Math.round(44100 * len), 44100),
@@ -1273,7 +1343,7 @@
       let t = 0.3;
       for (const n of names) {
         times.push(t);
-        CUES[n](kit(ctx, ctx.destination, noise, t));
+        CUES[n](kit(ctx, ctx.destination, noise, t, K));
         t += (CUE_LEN[n] || 2.5) + gap;
       }
       return ctx.startRendering().then(b => ({ b, times }));
