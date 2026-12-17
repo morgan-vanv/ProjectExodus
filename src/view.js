@@ -863,6 +863,23 @@
     [-0.52, -0.39, 0.69],
     [0.29, 0.56, 0.59],
   ];
+  function groveRoot(t, i, turn, clear) {
+    if (t.rail) {
+      // The track ends at face centres, except for an isolated line along Z.
+      // The four oblique corners leave room for the ballast on every route.
+      const x = t.levee ? 0.56 : 0.61;
+      return [i === 0 || i === 3 ? x : -x, (i % 2 ? -x : x) / Math.sqrt(3)];
+    }
+    if (clear) {
+      const angle = turn + (((i * 3) % 8) * Math.PI) / 4,
+        r = t.levee ? 0.56 : 0.65;
+      return [Math.cos(angle) * r, Math.sin(angle) * r];
+    }
+    const [u, v] = GROVE[i],
+      c = Math.cos(turn) * (t.levee ? 0.84 : 1),
+      s = Math.sin(turn) * (t.levee ? 0.84 : 1);
+    return [u * c - v * s + 0.07 * (hash(t, i) - 0.5), u * s + v * c + 0.07 * (hash(t, i + 10) - 0.5)];
+  }
   function trees(plants, t, g, feat) {
     const stage = diebackStage(t),
       turn = hash(t, 125) * Math.PI * 2,
@@ -872,31 +889,25 @@
       pines = PINES(t.elev) + (hash(t, 87) - 0.5) * 0.64,
       leaf = Math.floor(hash(t, 88) * LEAVES.length),
       clear = t.find || feat,
-      rails = t.rail && trackCurves(t).flat(),
-      count = Math.round(4 + 4 * g),
+      count = Math.round((t.rail ? 2 : 4) * (1 + g)),
       pale = stage > 1 ? [0x744736, 0xb76534, 0xd89841] : stage ? [0x736533, 0xa89538, 0xcbae4a] : null;
-    for (let i = 0; i < GROVE.length; i++) {
-      const [u, v, scale] = GROVE[i],
-        a = turn + i * 2.4,
-        // Leave a window onto caches, wrecks, ruins and revealed deposits.
-        angle = turn + (((i * 3) % 8) * Math.PI) / 4,
-        r = t.levee ? 0.56 : 0.65,
-        x = clear ? Math.cos(angle) * r : (u * c - v * s) * (t.levee ? 0.84 : 1) + 0.07 * (hash(t, i) - 0.5),
-        z = clear ? Math.sin(angle) * r : (u * s + v * c) * (t.levee ? 0.84 : 1) + 0.07 * (hash(t, i + 10) - 0.5);
+    for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
+      const [x, z] = groveRoot(t, i, turn, clear),
+        a = turn + i * 2.4;
+      // Leave a window onto caches, wrecks, ruins and revealed deposits.
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
       if (t.spring && Math.hypot(x - 0.3, z - 0.3) < 0.48) continue;
-      if (rails && rails.some(p => Math.hypot(x - p.x, z - p.z) < 0.37)) continue;
-      const size = scale * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * (clear || rails ? 0.68 : 1),
+      if (i >= count) {
+        if (g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
+        continue;
+      }
+      const size = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * (t.rail ? 0.53 : clear ? 0.68 : 1),
         pine = hash(t, i + 70) < pines,
         choice = hash(t, i + 90),
         aspen = !pine && choice > 0.76,
         dx = Math.cos(a) * size,
         dz = Math.sin(a) * size,
         bark = aspen ? 0xc5af82 : 0x774631;
-      if (i >= count) {
-        if (g >= 0.5) plants.twig(x, z, 0.093, 0.065, 0, 0, bark, 0, 0xeabe7b);
-        continue;
-      }
       // Branches emerge from the trunk, including on bare snags. Their
       // vertices share the canopy's bend weight at the same height.
       const bare = (i + Math.floor(turn)) % 4 < stage - 1,
@@ -953,7 +964,7 @@
         }
       }
     }
-    if (clear || rails || t.spring || t.levee) return;
+    if (clear || t.rail || t.spring || t.levee) return;
     // Mounds of low shade leaves and fans of fern in the two canopy gaps.
     for (const side of [-1, 1]) {
       const x = (0.48 * c + 0.415 * s) * side,
@@ -1926,10 +1937,26 @@
     t.v.worked = { id, at: time, step: 0 };
     worked.add(t);
   }
-  function workedGround(d, t) {
+  function workedGround(d, t, plants) {
     const id = t.v.worked.id,
       k = WORKED_LEFT[(t.v.worked.step = workedStep(t))];
     if (!k) return;
+    if (id === 'felled') {
+      // Pale crosscuts and split wood weather away at the old roots.
+      const turn = hash(t, 125) * Math.PI * 2;
+      for (let i = 0; i < 4; i++) {
+        const [x, z] = groveRoot(t, i, turn, false),
+          a = turn + i * 2.4,
+          dx = Math.cos(a),
+          dz = Math.sin(a),
+          r = (0.062 + 0.04 * hash(t, i + 80)) * k;
+        plants.twig(x, z, r * (i % 2 ? 0.77 : 1.18), r, 0, 0, 0x763f24, 0, 0xffca78);
+        plants.slab(x, z, a, 1.85 * r, 1.45 * r, 0.018 * k, 0x654b30, 0x915635);
+        plants.slab(x + 0.14 * dx, z + 0.14 * dz, a + 1, r, 0.026 * k, 0.03 * k, 0x984e2c, 0xe6ae57);
+        plants.tuft(x - 0.1 * dx, z - 0.1 * dz, a, 0.245 - 0.145 * k, 0x759a44);
+      }
+      return;
+    }
     const lay = (seed, r, y, m, x = 0, z = 0) => {
       const g = new THREE.Mesh(blob(t, seed, r), m);
       g.position.set(x, y, z);
@@ -2472,6 +2499,10 @@
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
+    if (t.v.worked?.id === 'felled' && (t.terrain !== 'meadow' || t.flooded || t.b || t.river || feat || t.find || t.spring || t.rail || t.levee)) {
+      t.v.worked = null;
+      worked.delete(t);
+    }
     t.v.kind = groundKind(t);
     const variant = Math.floor(hash(t, 41) * 4);
     const high = t.terrain === 'hill' ? t.elev > 5 : t.elev > 2;
@@ -2980,7 +3011,7 @@
     if (t.sapling > 0) trees(plants, t, 0.08, feat); // planted, and not yet a forest
     if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
     if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
-    if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
+    if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
     plants.finish();
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
@@ -5696,6 +5727,7 @@
         decorate(e.tile);
         logLine('Saplings have grown into forest.');
       } else if (e.type === 'consumed') {
+        if (e.kind === 'forest') markWorked(e.tile, 'felled');
         reshape(e.tile);
         pulse(e.tile, 0xffcf86);
         refreshOverlay();

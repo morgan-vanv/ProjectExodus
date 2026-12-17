@@ -95,6 +95,7 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
+    if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered');
     if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
@@ -155,7 +156,19 @@ function studio() {
       }
       if (state === 'storm') st.surge = S.SURGE;
     }
-    if (name === 'forest') t.stand = (level - 1) / 8;
+    if (name === 'forest') {
+      t.stand = (level - 1) / 8;
+      if (state === 'upland') t.elev = 5;
+      if (state === 'spring') t.spring = true;
+      if (state === 'cache') t.find = 'cache';
+      if (state === 'oil') t.feat = 'oil';
+      if (state === 'yellowing') t.poll = 0.6;
+      if (state === 'stripped') t.poll = 0.95;
+      if (state === 'cleared') {
+        t.terrain = 'meadow';
+        t.stand = 0;
+      }
+    }
     if (name === 'meadow') t.wither = state === 'withered' ? 0.8 : state === 'yellowing' ? 0.45 : 0;
     if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
     if (name === 'spring') t.spring = true;
@@ -222,6 +235,10 @@ function studio() {
     // the unconnected horizon wall is visible through the transparent sea.
     part(world, 'hex', Ground.top('sea2'), 28, 0.02, 28, 0, Math.min(-0.032, topY(t) - 0.032), 0).castShadow = false;
     time = 0;
+    if (name === 'forest' && state === 'cleared') {
+      markWorked(t, 'felled');
+      decorate(t);
+    }
     stormK = state === 'storm' ? 1 : 0;
     trains = name === 'train' ? [train([left, t, right], 1.8)] : [];
     ship = null;
