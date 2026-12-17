@@ -97,7 +97,8 @@ function studio() {
     if (name === 'pasture') states.push('thinned');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered');
-    if (name === 'rail' || name === 'train') states.push('gate');
+    if (name === 'rail' || name === 'train') states.push('gate', 'bend', 'junction');
+    if (name === 'station' || name === 'storehouse') states.push('no power', 'bend', 'terminus', 'junction');
     if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
     options(
@@ -182,10 +183,18 @@ function studio() {
     if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
     if (name === 'kelp' || name === 'levee') t[name] = 1;
     if (FOUND[name]) t.find = name;
-    if (['rail', 'train', 'tunnel', 'station'].includes(name) || (name === 'forest' && state === 'rail')) {
+    const stop = name === 'station' || name === 'storehouse';
+    if (stop || ['rail', 'train', 'tunnel'].includes(name) || (name === 'forest' && state === 'rail')) {
       land(left);
       land(right);
-      left.rail = right.rail = t.rail = true;
+      left.rail = true;
+      t.rail = !stop;
+      right.rail = state !== 'terminus';
+      if (state === 'bend' || state === 'junction') {
+        const branch = st.list.find(t => t.q === 0 && t.r === 1);
+        land(branch).rail = true;
+        if (state === 'bend') right.rail = false;
+      }
       if (state === 'gate') {
         for (const n of S.nbrs(st, t)) land(n);
         right.elev--;
@@ -217,6 +226,7 @@ function studio() {
         lit: active,
         wreck: state === 'wrecked',
       };
+      if (stop) t.b.eff = state === 'no power' ? 1 : level;
       if (name === 'pub') t.b.eff = state === 'no power' ? 1 : state === 'no fuel' ? Math.min(2, level) : level;
       st.bld.push(t.b);
       if (name === 'pad') {
@@ -247,7 +257,8 @@ function studio() {
       decorate(t);
     }
     stormK = state === 'storm' ? 1 : 0;
-    trains = name === 'train' && !t.flooded ? [train([left, t, right], 1.8)] : [];
+    trains =
+      name === 'train' && !t.flooded ? [train([left, t, state === 'bend' ? st.list.find(t => t.q === 0 && t.r === 1) : right], 1.8)] : [];
     ship = null;
     if (name === 'trader') {
       const boat = shipModel();

@@ -1104,7 +1104,12 @@
     const blocks = [];
     for (const part of parts) {
       const { x, y, z } = part.scale;
-      if ((part.geometry !== GEO.box && part.geometry !== GEO.chamfer && part.geometry !== GEO.gable && part.geometry !== GEO.hip) || x * z < 0.045 || y < 0.035) continue;
+      if (
+        (part.geometry !== GEO.box && part.geometry !== GEO.chamfer && part.geometry !== GEO.gable && part.geometry !== GEO.hip) ||
+        x * z < 0.045 ||
+        y < 0.035
+      )
+        continue;
       part.updateMatrix();
       blocks.push({ part, inverse: part.matrix.clone().invert() });
     }
@@ -1274,6 +1279,7 @@
       n = pts.length,
       loop = n > 3 && Math.hypot(pts[0].x - pts[n - 1].x, pts[0].z - pts[n - 1].z) < 1e-6,
       side = pts.map((p, i) => {
+        if (p.side) return p.side;
         const q = pts[loop && i === n - 1 ? 1 : Math.min(n - 1, i + 1)],
           o = pts[loop && i === 0 ? n - 2 : Math.max(0, i - 1)],
           dx = q.x - o.x,
@@ -1315,58 +1321,202 @@
     S.nbrs(st, t)
       .filter(n => joinedTrack(t, n))
       .map(n => ({ x: (n.x - t.x) / 2, z: (n.z - t.z) / 2, rise: Math.max(0, topY(n) - topY(t)), n }));
-  // where a line that ends on a tile stops: a little past the middle
-  const trackStop = e => {
-    const L = Math.hypot(e.x, e.z);
-    return { x: (-e.x / L) * 0.3, z: (-e.z / L) * 0.3 };
-  };
   const TILE_MID = { x: 0, z: 0 };
-  // The curve track takes through a tile from one end to another (or to its buffer, with no second end).
-  function trackCurve(a, b = trackStop(a)) {
-    const pts = pathCurve(a, TILE_MID, TILE_MID, b);
-    // Ease off at the sill. A short level landing also keeps the engine below a gate lintel.
-    const ramp = (e, p) => {
-      if (!e.rise) return 0;
-      const d = Math.hypot(e.x - p.x, e.z - p.z);
-      return e.rise * Math.min(1, Math.max(0, (0.83 - d) / 0.68));
+  const SWITCH = 0.32,
+    GAUGE = 0.13;
+  const alongArm = (e, r) => ({ x: (e.x * r) / HEX_IN, z: (e.z * r) / HEX_IN });
+  const trackStop = e => alongArm(e, -0.52);
+  // Face the running line from the widest empty sector. A terminus runs past
+  // the platform, so count its buffer as an exit on the far side.
+  function trackSide(ends) {
+    if (!ends.length) return { turn: 0, gap: Math.PI };
+    const angles = ends.map(e => Math.atan2(e.x, e.z));
+    if (angles.length === 1) angles.push(angles[0] + Math.PI);
+    angles.sort((a, b) => a - b);
+    let turn = 0,
+      gap = 0;
+    for (let i = 0; i < angles.length; i++) {
+      const width = (angles[i + 1] ?? angles[0] + 2 * Math.PI) - angles[i],
+        face = angles[i] + width / 2 + Math.PI;
+      if (width > gap + 0.001 || (Math.abs(width - gap) < 0.001 && Math.cos(face) > Math.cos(turn))) {
+        turn = face;
+        gap = width;
+      }
+    }
+    return { turn, gap };
+  }
+  function alignStop(v) {
+    if (!v?.extras) return;
+    const { turn, gap } = trackSide(trackEnds(v.b.tile));
+    v.g.rotation.y = turn;
+    const [w, l, z] = gap < 1.5 ? [0.23, 0.48, -0.417] : gap < 2.5 ? [0.57, 0.79, -0.205] : [1, 1, gap > 4 ? 0.096 : 0];
+    v.extras.scale.set(w, 1, l);
+    v.extras.position.z = z;
+  }
+  // Tangent circular fillets avoid the pinch in a cubic pulled twice to the centre.
+  // The terminal normals are exact, including where a branch meets the switch plate.
+  function switchArc(a, b, tangent) {
+    const p = alongArm(a, tangent),
+      q = alongArm(b, tangent),
+      dot = (a.x * b.x + a.z * b.z) / (HEX_IN * HEX_IN),
+      side = (e, sign) => ({ x: (-sign * e.z) / HEX_IN, z: (sign * e.x) / HEX_IN });
+    p.side = side(a, -1);
+    q.side = side(b, 1);
+    if (dot < -0.99) return [p, { x: 0, z: 0 }, q];
+    const cx = (p.x + q.x) / (1 + dot),
+      cz = (p.z + q.z) / (1 + dot),
+      x = p.x - cx,
+      z = p.z - cz,
+      angle = Math.atan2(x * (q.z - cz) - z * (q.x - cx), x * (q.x - cx) + z * (q.z - cz)),
+      count = Math.round(Math.abs(angle) * 5),
+      pts = [p];
+    for (let i = 1; i < count; i++) {
+      const u = (angle * i) / count,
+        c = Math.cos(u),
+        s = Math.sin(u);
+      pts.push({ x: cx + c * x - s * z, z: cz + s * x + c * z });
+    }
+    return pts.concat(q);
+  }
+  // Leave a level landing under the gate. A junction has one common flat frog,
+  // with the entire climb on its approach so every movement shares the same rail.
+  function grade(pts, a, b) {
+    let length = 0;
+    for (let i = 0; i < pts.length; i++) {
+      if (i) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      pts[i].s = length;
+    }
+    const slope = (e, d) => {
+      if (!e?.rise) return 0;
+      const u = Math.min(1, Math.max(0, (d - 0.15) / (Math.min(0.84, b ? length / 2 : length) - 0.15)));
+      return e.rise * (1 - u + u * (1 - u) * (1 - 2 * u) * 0.67);
     };
-    for (const p of pts) p.y = Math.max(ramp(a, p), ramp(b, p));
+    for (const p of pts) p.y = slope(a, p.s) + slope(b, length - p.s);
     return pts;
   }
-  // Every stretch of track on a tile. Two ends make one curve; more make a curve between every pair, so a train can
-  // take any way through a junction; one makes a stub; none makes a short straight.
-  function trackCurves(t) {
-    const ends = trackEnds(t),
-      out = [];
-    if (!ends.length) out.push(trackCurve({ x: 0, z: -0.6 }, { x: 0, z: 0.6 }));
-    else if (ends.length === 1) out.push(trackCurve(ends[0]));
-    else for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) out.push(trackCurve(ends[i], ends[j]));
+  function approach(e, r) {
+    const pts = [{ x: e.x, z: e.z }];
+    if (e.rise) for (const f of [0, 0.2, 0.5, 0.8]) pts.push(alongArm(e, 0.716 + (r - 0.716) * f));
+    return pts;
+  }
+  function trackCurve(a, b, yard = false) {
+    const r = yard ? SWITCH : 0.46;
+    if (!b) return grade([...approach(a, 0.04), alongArm(a, 0.04), trackStop(a)], a);
+    const arc = switchArc(a, b, r);
+    if (!yard) return grade([...approach(a, r), ...arc, ...approach(b, r).reverse()], a, b);
+    const arm = e => grade([...approach(e, r), alongArm(e, r)], e);
+    return [...arm(a), ...arc.slice(1, -1).map(p => ({ ...p, y: 0 })), ...arm(b).reverse()];
+  }
+  // Lay each approach just once. Inside the plate only the diverging steel
+  // continues. Adjacent exits are already joined on their common hex edge.
+  function trackCurves(t, ends = trackEnds(t)) {
+    if (!ends.length)
+      return t.rail || t.b?.type === 'station'
+        ? [
+            grade([
+              { x: -0.59, z: 0 },
+              { x: 0.59, z: 0 },
+            ]),
+          ]
+        : [];
+    if (ends.length < 3) return [trackCurve(...ends)];
+    const out = ends.map(e => grade([...approach(e, SWITCH), alongArm(e, SWITCH)], e));
+    for (let i = 0; i < ends.length; i++)
+      for (let j = i + 1; j < ends.length; j++) {
+        const a = ends[i],
+          b = ends[j];
+        if (
+          a.x * b.x + a.z * b.z > 0 &&
+          a.n.rail &&
+          b.n.rail &&
+          ends.some(e => e !== a && e.x * a.x + e.z * a.z < 0) &&
+          ends.some(e => e !== b && e.x * b.x + e.z * b.z < 0)
+        )
+          continue;
+        out.push(grade(switchArc(a, b, SWITCH)));
+      }
     return out;
   }
-  // Track's cross-section: ballast sloping up to a flat bed, and two rails standing on it.
-  const TRACK = (() => {
-    const B = 0x7a7166,
-      R = 0x2f2b28;
-    return {
-      across: [
-        [-0.27, 0],
-        [-0.255, 0],
-        [-0.2, 0.035],
-        [-0.15, 0.035],
-        [-0.15, 0.065],
-        [-0.11, 0.065],
-        [-0.11, 0.035],
-        [0.11, 0.035],
-        [0.11, 0.065],
-        [0.15, 0.065],
-        [0.15, 0.035],
-        [0.2, 0.035],
-        [0.255, 0],
-        [0.27, 0],
-      ],
-      tint: [0x695e52, B, B, R, R, R, B, R, R, R, B, B, 0x695e52],
-    };
-  })();
+  // Spacing follows the surface, including the incline. Pitch the timbers with
+  // the bed and stagger their stain, without another material or draw call.
+  function sleepers(d, t, pts) {
+    const spans = [];
+    let length = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        dy = b.y - a.y,
+        size = Math.hypot(dx, dz, dy);
+      spans.push({ a, dx, dz, dy, start: length, size });
+      length += size;
+    }
+    const count = Math.max(1, Math.round(length / 0.172));
+    let j = 0;
+    for (let i = 0; i < count; i++) {
+      const s = (length * (i + 0.5)) / count;
+      while (j + 1 < spans.length && s > spans[j + 1].start) j++;
+      const { a, dx, dz, dy, start, size } = spans[j],
+        f = (s - start) / size,
+        color = [0x71432e, 0x89583b, 0x956749, 0x774935][Math.floor(hash(t, 810 + i) * 4)],
+        tie = part(d, 'box', color, 0.426, 0.026, 0.063, a.x + dx * f, a.y + dy * f + 0.038, a.z + dz * f);
+      tie.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ');
+    }
+  }
+  const steelRail = (w, h) => [
+    [w - 0.019, h + 0.034],
+    [w - 0.016, h + 0.065],
+    [w + 0.016, h + 0.065],
+    [w + 0.019, h + 0.034],
+  ];
+  function permanentWay(d, t, ends) {
+    const yard = ends.length > 2,
+      routes = trackCurves(t, ends);
+    if (yard) {
+      part(d, 'cyl', 0x575253, 0.442, 0.05, 0.442, 0, 0.008, 0);
+      part(d, 'cyl', 0x997052, 0.407, 0.014, 0.407, 0, 0.039, 0);
+      part(d, 'cyl', 0x4e4845, 0.353, 0.01, 0.353, 0, 0.05, 0);
+    }
+    const web = 0x39312c,
+      head = 0xbcb4a1;
+    for (const [i, pts] of routes.entries()) {
+      const mesh = (profile, tint) => {
+        const bed = new THREE.Mesh(pathRibbon(pts, profile, tint), PAINT);
+        bed.castShadow = bed.receiveShadow = bed.userData.baked = true;
+        d.add(bed);
+      };
+      if (!yard || i < ends.length) {
+        mesh(
+          p => [
+            [-0.272, -0.045],
+            [-0.247, p.y + 0.009],
+            [-0.203, p.y + 0.032],
+            [0.203, p.y + 0.032],
+            [0.247, p.y + 0.009],
+            [0.272, -0.045],
+          ],
+          [0x52473d, 0x857563, 0xa19683, 0x857563, 0x52473d],
+        );
+        sleepers(d, t, pts);
+      }
+      for (const w of [-GAUGE, GAUGE]) mesh(p => steelRail(w, p.y), [web, head, web]);
+    }
+    if (ends.length === 1 || (!ends.length && routes.length)) {
+      const pts = routes[0];
+      for (const p of ends.length ? [pts.at(-1)] : [pts[0], pts.at(-1)]) {
+        const a = Math.atan2(p.x, p.z);
+        const block = (color, x, y, z, w, h, l) =>
+          (part(d, 'box', color, w, h, l, p.x + x * Math.cos(a) + z * Math.sin(a), y, p.z - x * Math.sin(a) + z * Math.cos(a)).rotation.y =
+            a);
+        block(0xb64128, 0, 0.145, 0, 0.408, 0.07, 0.056);
+        for (const side of [-1, 1]) {
+          block(0x383d43, side * GAUGE, 0.087, 0, 0.04, 0.158, 0.064);
+          block(0xffdfa1, side * 0.092, 0.146, -0.03, 0.052, 0.053, 0.01);
+        }
+      }
+    }
+  }
   // ---- Fresh water: one water, one bank ----
   // Every tile of fresh water is drawn the same way. Its water is a handful of simple shapes: the course of each stream
   // through the tile, a round pool for a pond or a spring, a reach out to each edge the water crosses. The tile's water
@@ -2405,6 +2555,19 @@
       part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
     },
   };
+  // Keep finds available on their original tiles. Move their component
+  // meshes together before the ordinary tile weld, clear of the loading gauge.
+  function offsetFind(d, start, t) {
+    const { turn, gap } = trackSide(trackEnds(t)),
+      r = t.levee ? 0.53 : 0.61,
+      k = gap < 1.5 ? 0.39 : gap < 2.5 ? 0.55 : 0.71;
+    for (const m of d.children.slice(start)) {
+      m.position.multiplyScalar(k);
+      m.scale.multiplyScalar(k);
+      m.position.x -= Math.sin(turn) * r;
+      m.position.z -= Math.cos(turn) * r;
+    }
+  }
   // The same small displacement is applied in the colour and shadow passes.
   // Its phase follows the paused world clock, not the camera clock.
   const breeze = { value: 1 },
@@ -2533,7 +2696,10 @@
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
-    if (t.v.worked?.id === 'felled' && (t.terrain !== 'meadow' || t.flooded || t.b || t.river || feat || t.find || t.spring || t.rail || t.levee)) {
+    if (
+      t.v.worked?.id === 'felled' &&
+      (t.terrain !== 'meadow' || t.flooded || t.b || t.river || feat || t.find || t.spring || t.rail || t.levee)
+    ) {
       t.v.worked = null;
       worked.delete(t);
     }
@@ -2574,7 +2740,7 @@
               z,
             ).castShadow = false;
         }
-    } else if (t.terrain === 'barren' && !t.b) {
+    } else if (t.terrain === 'barren' && !t.b && !t.rail) {
       const a = hash(t, 1) * 6.28,
         x = Math.cos(a) * 0.54,
         z = Math.sin(a) * 0.54;
@@ -2848,33 +3014,8 @@
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       t.v.trackKey = [t.i, topY(t), ...ends.flatMap(e => [e.n.i, e.rise])].join(',');
-      // A stop on an otherwise untracked tile needs a short apron through a shared gate.
-      const routes = t.rail
-        ? trackCurves(t)
-        : ends.filter(e => t.levee || e.n.levee).map(e => trackCurve(e, { x: e.x * 0.45, z: e.z * 0.45 }));
-      const profile = p => TRACK.across.map(([w, h]) => [w, h + (Math.abs(w) === 0.27 ? -0.05 : p.y)]);
-      // Track is a path: it curves from edge to edge through the tile, on a bed of ballast, with a sleeper every so
-      // often (see trackCurves).
-      for (const pts of routes) {
-        const bed = new THREE.Mesh(pathRibbon(pts, profile, TRACK.tint), PAINT);
-        bed.castShadow = bed.receiveShadow = true;
-        bed.userData.baked = true;
-        d.add(bed);
-        for (let i = 1; i < pts.length - 1; i += 2)
-          part(d, 'box', 0x8a7350, 0.44, 0.02, 0.06, pts[i].x, pts[i].y + 0.046, pts[i].z).rotation.y = Math.atan2(
-            pts[i + 1].x - pts[i - 1].x,
-            pts[i + 1].z - pts[i - 1].z,
-          );
-      }
-      if (t.rail && ends.length === 1) {
-        // a line that ends here stops at a buffer
-        const e = ends[0],
-          L = Math.hypot(e.x, e.z),
-          stop = trackStop(e);
-        part(d, 'box', 0x9a3b2e, 0.4, 0.1, 0.05, stop.x, 0.11, stop.z).rotation.y = Math.atan2(e.x, e.z);
-        for (const sx of [-1, 1])
-          part(d, 'box', 0x4a433c, 0.04, 0.14, 0.04, stop.x + (sx * 0.15 * e.z) / L, 0.09, stop.z - (sx * 0.15 * e.x) / L);
-      }
+      permanentWay(d, t, ends);
+      if (railStop(t)) alignStop(views.get(t.b.id));
       if (t.terrain === 'peak')
         for (const arm of railArms(t).filter(a => a.len > 0.5)) {
           // a tunnel mouth where the track leaves the mountain: stone jambs, a lintel, and the dark behind them
@@ -2887,11 +3028,19 @@
         }
     }
     if (t.spring && !t.b && !t.flooded) {
+      const start = d.children.length;
       part(d, 'cyl', 0x8f8a78, 0.2, 0.05, 0.2, 0.3, 0.025, 0.3).castShadow = false;
       part(d, 'cyl', 0x58b4e0, 0.15, 0.06, 0.15, 0.3, 0.03, 0.3).castShadow = false;
       for (let i = 0; i < 3; i++) {
         const a = i * 2.1 + hash(t, 7);
         part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
+      }
+      if (t.rail) {
+        for (const m of d.children.slice(start)) {
+          m.position.x -= 0.3;
+          m.position.z -= 0.3;
+        }
+        offsetFind(d, start, t);
       }
     }
     if (t.levee) {
@@ -2960,6 +3109,7 @@
         t.v.herd.push(g);
       }
     }
+    const deposits = d.children.length;
     if (feat === 'vein') {
       // ore: square-cut crystals the colour of its icon, standing out of dark rock
       const R = t.b ? 0.64 : 0,
@@ -2981,7 +3131,7 @@
     if (feat === 'uranium') {
       // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
       // they stand at the edge of the tile.
-      const R = t.b || t.terrain === 'peak' ? 0.68 : 0,
+      const R = t.b || (t.terrain === 'peak' && !t.rail) ? 0.68 : 0,
         a0 = hash(t, 6) * 6.28,
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
@@ -3068,9 +3218,14 @@
         ).rotation.set(i, a, i * 2);
       }
     }
+    if (t.rail && !t.b && ['vein', 'coal', 'uranium', 'oil'].includes(feat)) offsetFind(d, deposits, t);
     if (t.sapling > 0) trees(plants, t, 0.08, feat); // planted, and not yet a forest
     if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
-    if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
+    if (t.find && !t.b && !t.flooded) {
+      const start = d.children.length;
+      FOUND[t.find](d, 0);
+      if (t.rail) offsetFind(d, start, t);
+    }
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
     plants.finish(t.levee && t.terrain === 'forest');
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
@@ -4024,18 +4179,6 @@
       furnaceWorks(v);
     } else if (ty === 'factory') {
       electronicsWorks(v);
-    } else if (ty === 'storehouse') {
-      // a storehouse: a broad timber barn with wide doors, a loading stage in front of it, and goods waiting on it
-      cottage(g, -0.04, -0.06, 0.66, 0.46, 0.26, 0, 0x9a8468, 0x4b443f, false);
-      for (const x of [-0.11, 0.03]) part(g, 'box', 0x5d4a38, 0.13, 0.2, 0.02, x, 0.14, 0.176); // the doors
-      part(g, 'box', 0xd0a23a, 0.3, 0.02, 0.02, -0.04, 0.25, 0.178);
-      part(g, 'box', 0xa87440, 0.7, 0.05, 0.2, -0.04, 0.03, 0.3); // the stage
-      for (let i = 0; i < 4; i++)
-        part(g, 'box', i % 2 ? 0xc9a56a : 0xb38f58, 0.1, 0.09, 0.1, 0.16 + (i % 2) * 0.11, 0.1 + Math.floor(i / 2) * 0.09, 0.3); // crates
-      for (let i = 0; i < 2; i++) part(g, 'cyl', 0x8a6238, 0.05, 0.11, 0.05, -0.28 + i * 0.11, 0.11, 0.32);
-      for (let i = 0; i < 3; i++) part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, -0.08 + (i % 2) * 0.07, 0.08 + (i === 2 ? 0.05 : 0), 0.32); // sacks
-      part(g, 'box', 0x8a6238, 0.16, 0.06, 0.1, 0.46, 0.09, 0.02); // a hand cart
-      for (const z of [-0.04, 0.08]) part(g, 'cyl', 0x4a433c, 0.035, 0.015, 0.035, 0.46, 0.04, z).rotation.x = Math.PI / 2;
     } else if (ty === 'kiln') {
       // charcoal burning: two mounds of turf over smouldering wood, the bigger one smoking, cordwood stacked ready
       // and the charcoal raked out in a black heap
@@ -4197,16 +4340,9 @@
       part(g, 'box', amber, 0.03, 0.04, 0.03, -0.2, 0.12, 0.42); // a candle
       // Bake the lamps in service order. Shortages trim just the lit part of the
       // single weld, leaving the unlit lanterns and dormers on the building.
-      v.pubEnds = [0];
-      const finishTier = () => {
-        let count = 0;
-        for (const m of g.children)
-          if (m.material === amber) {
-            m.castShadow = false;
-            count += flatGeo(m.geometry).pos.length / 3;
-          }
-        v.pubEnds.push(count);
-      };
+      v.lampTier = S.pubAt;
+      v.lampEnds = [0];
+      const finishTier = () => v.lampEnds.push(lampEnd(g, amber));
       finishTier();
       for (let i = 0; i < 3; i++)
         part(g, 'cyl', i === 2 ? 0x9a6a3a : 0x8a6238, 0.055, 0.11, 0.055, 0.4 + (i === 2 ? 0.045 : i * 0.1), i === 2 ? 0.165 : 0.055, -0.1); // barrels
@@ -4311,29 +4447,6 @@
         for (const y of [0.16, 0.27, 0.38]) part(h, 'box', 0x8a6238, 0.09, 0.01, 0.012, 0.05, y, 0);
         v.spin.add(h);
       }
-    } else if (ty === 'station') {
-      // a station: a platform with a painted edge, the station house with a clock in its gable, a canopy on posts,
-      // a bench, lamps, a name board and a signal
-      part(g, 'box', 0x8a7f72, 1.0, 0.07, 0.5, 0, 0.035, 0.12); // the platform
-      part(g, 'box', 0xe2c95a, 1.0, 0.004, 0.03, 0, 0.072, -0.11).castShadow = false; // its edge
-      cottage(g, -0.2, 0.14, 0.42, 0.3, 0.24, 0, 0xe9dcc0, 0x8c3b2e, true);
-      part(g, 'cyl', glow(0xfff3d6), 0.04, 0.012, 0.04, -0.2, 0.4, 0.3).rotation.x = Math.PI / 2; // the clock
-      for (const x of [0.14, 0.44]) part(g, 'box', 0x4a3524, 0.025, 0.3, 0.025, x, 0.22, -0.04);
-      part(g, 'box', 0x8c3b2e, 0.42, 0.025, 0.34, 0.29, 0.38, 0.1); // the canopy
-      part(g, 'box', 0xe9dcc0, 0.42, 0.03, 0.01, 0.29, 0.355, -0.07);
-      part(g, 'box', 0x6b4a2e, 0.2, 0.015, 0.05, 0.29, 0.13, 0.14); // a bench
-      for (const x of [0.2, 0.38]) part(g, 'box', 0x4a433c, 0.015, 0.06, 0.05, x, 0.1, 0.14);
-      for (const x of [-0.45, 0.47]) {
-        part(g, 'cyl', 0x4a433c, 0.01, 0.26, 0.01, x, 0.2, -0.06);
-        part(g, 'box', glow(0xffe9a8), 0.035, 0.04, 0.035, x, 0.34, -0.06).castShadow = false;
-      }
-      part(g, 'box', 0x2f4f6a, 0.2, 0.05, 0.012, -0.2, 0.16, -0.02); // the name board
-      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.2);
-      part(g, 'box', 0x2f2b28, 1.0, 0.03, 0.035, 0, 0.05, -0.34);
-      for (let i = 0; i < 6; i++) part(g, 'box', 0x8a7350, 0.06, 0.02, 0.2, -0.42 + i * 0.168, 0.03, -0.27);
-      part(g, 'cyl', 0x4a433c, 0.012, 0.36, 0.012, 0.47, 0.18, -0.42); // the signal
-      part(g, 'box', 0x2a2f33, 0.04, 0.09, 0.03, 0.47, 0.37, -0.42);
-      part(g, 'puff', glow(0x7fe08a), 0.014, 0.014, 0.014, 0.47, 0.35, -0.403).castShadow = false;
     } else if (ty === 'substation') {
       // a transmission tower: four legs that lean in to a waist, a mast above it, three cross-arms with the wires
       // hung from their ends, and a small switch house at its foot
@@ -4963,7 +5076,7 @@
     food: ['mill', 'dock', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
     industry: ['smelter', 'arc', 'refinery', 'kiln', 'quarry', 'mine', 'pit', 'drill', 'umine', 'factory', 'sawmill', 'crane', 'well'],
     power: ['burner', 'oilplant', 'reactor', 'fusion', 'dam', 'substation'],
-    science: ['hole', 'lab', 'cryo', 'capture', 'treat', 'pump', 'bore', 'station'],
+    science: ['hole', 'lab', 'cryo', 'capture', 'treat', 'pump', 'bore'],
   }))
     for (const ty of types) FAMILY[ty] = fam;
   const GROW_AT = [
@@ -5027,6 +5140,151 @@
       part(g, 'puff', glow(0xffe07a), 0.013, 0.013, 0.013, x + dx, 0.28, z).castShadow = false;
     }
   }
+  // Lamps of one colour share a weld. Keep the lower-tier lights at its start.
+  function lampEnd(g, light) {
+    let count = 0;
+    for (const mesh of g.children)
+      if (mesh.material === light) {
+        mesh.castShadow = false;
+        count += flatGeo(mesh.geometry).pos.length / 3;
+      }
+    return count;
+  }
+  // Both stops face +Z. The platform ends 0.17 short of the track centre,
+  // leaving the rail mesh and every train on the same path through the tile.
+  function landing(g, freight) {
+    const { pine, signal, chalk, linen, iron } = DIORAMA;
+    part(g, 'chamfer', 0x837663, 0.94, 0.09, 0.25, 0, 0.045, -0.313);
+    part(g, 'box', freight ? pine : linen, 0.96, 0.027, 0.266, 0, 0.0965, -0.303);
+    part(g, 'box', freight ? iron : chalk, 0.96, 0.026, 0.028, 0, 0.098, -0.184);
+    part(g, 'box', signal, 0.95, 0.005, 0.021, 0, 0.11, -0.207);
+    for (const x of [-0.415, -0.14, 0.14, 0.415]) part(g, 'box', freight ? pine : 0xb3a186, 0.046, 0.087, 0.043, x, 0.044, -0.197);
+    part(g, 'box', 0xa69883, 0.048, 0.073, 0.16, 0.5, 0.036, -0.31);
+    part(g, 'box', 0xa69883, 0.048, 0.037, 0.16, 0.547, 0.018, -0.31);
+  }
+  // The halt gains a covered waiting room, then a taller clock tower.
+  function passengerStop(g, level) {
+    const { tar, chalk, clay, copper, patina, cedar, linen, slate, signal } = DIORAMA,
+      light = glow(0xffcf86),
+      x = -0.135,
+      terminal = level === 3,
+      h = terminal ? 0.78 : level === 2 ? 0.48 : 0.38;
+    landing(g, false);
+    part(g, 'chamfer', 0x8e7966, 0.347, 0.135, 0.267, x, 0.067, -0.465);
+    part(g, 'chamfer', chalk, 0.33, h - 0.12, 0.252, x, (h + 0.12) / 2, -0.465);
+    part(g, 'box', cedar, 0.35, 0.025, 0.27, x, h - 0.01, -0.465);
+    for (const side of [-1, 1]) {
+      const dx = x + side * 0.135;
+      part(g, 'box', 0xb36140, 0.032, h - 0.124, 0.266, dx, (h + 0.124) / 2, -0.465);
+      part(g, 'box', slate, 0.081, 0.1, 0.015, x + side * 0.086, 0.228, -0.337);
+      part(g, 'box', light, 0.056, 0.065, 0.018, x + side * 0.086, 0.232, -0.335);
+      part(g, 'box', slate, 0.114, 0.091, 0.015, x + side * 0.07, 0.221, -0.591);
+      part(g, 'box', light, 0.081, 0.059, 0.018, x + side * 0.07, 0.222, -0.594);
+    }
+    const groundFloor = lampEnd(g, light);
+    part(g, 'box', patina, 0.076, 0.181, 0.017, x, 0.2, -0.331);
+    part(g, 'box', slate, 0.222, 0.047, 0.025, x, 0.311, -0.325);
+    part(g, 'box', chalk, 0.123, 0.012, 0.028, x, 0.311, -0.323);
+    if (terminal) {
+      part(g, 'box', clay, 0.352, 0.03, 0.278, x, 0.45, -0.465);
+      part(g, 'chamfer', slate, 0.383, 0.045, 0.295, x, h, -0.465);
+      part(g, 'hip', patina, 0.38, 0.19, 0.29, x, h + 0.02, -0.465);
+      part(g, 'box', copper, 0.025, 0.022, 0.184, x, h + 0.207, -0.465);
+      for (const side of [-1, 1]) {
+        part(g, 'box', slate, 0.019, 0.142, 0.113, x + side * 0.163, 0.627, -0.465);
+        part(g, 'box', light, 0.022, 0.107, 0.084, x + side * 0.166, 0.627, -0.465);
+      }
+    } else {
+      part(g, 'gable', clay, 0.376, 0.169, 0.308, x, h, -0.465);
+      part(g, 'box', copper, 0.041, 0.033, 0.336, x, h + 0.156, -0.465);
+      for (const side of [-1, 1]) beam(g, linen, x, h + 0.154, -0.305, x + side * 0.193, h - 0.014, -0.306, 0.016);
+    }
+    // A rim and hands remain legible when the lamps go out.
+    const cy = terminal ? 0.632 : h + 0.042,
+      r = terminal ? 0.108 : 0.066;
+    for (const side of terminal ? [-1, 1] : [1]) {
+      const z = -0.465 + side * 0.192;
+      part(g, 'cyl', tar, r, 0.052, r, x, cy, z - side * 0.04).rotation.x = Math.PI / 2;
+      part(g, 'cyl', chalk, r * 0.82, 0.012, r * 0.82, x, cy, z - side * 0.011).rotation.x = Math.PI / 2;
+      beam(g, tar, x, cy, z, x, cy + r * 0.63, z, 0.012);
+      beam(g, tar, x, cy, z, x + side * r * 0.39, cy - r * 0.24, z, 0.012);
+    }
+    // Keep the strip at z = -0.245 free for waiting passengers.
+    part(g, 'box', cedar, 0.204, 0.025, 0.061, 0.235, 0.166, -0.371);
+    for (const dx of [0.155, 0.315]) part(g, 'box', tar, 0.02, 0.053, 0.043, dx, 0.135, -0.37);
+    if (level > 1) {
+      for (const dx of [0.093, 0.375]) {
+        part(g, 'box', patina, 0.028, 0.335, 0.028, dx, 0.274, -0.331);
+        beam(g, patina, dx, 0.347, -0.331, dx, 0.417, -0.219, 0.017);
+      }
+      part(g, 'box', chalk, 0.404, 0.032, 0.289, 0.235, 0.433, -0.339);
+      part(g, 'gable', terminal ? patina : clay, 0.298, 0.083, 0.426, 0.235, 0.449, -0.339).rotation.y = Math.PI / 2;
+      part(g, 'box', copper, 0.437, 0.022, 0.032, 0.235, 0.528, -0.339);
+      part(g, 'box', light, 0.228, 0.016, 0.034, 0.235, 0.412, -0.236);
+    }
+    // Post lamp and semaphore beside the platform.
+    part(g, 'box', tar, 0.027, 0.437, 0.027, -0.413, 0.325, -0.282);
+    part(g, 'box', signal, 0.133, 0.037, 0.018, -0.455, 0.421, -0.261).rotation.z = -0.3;
+    part(g, 'box', light, 0.052, 0.064, 0.052, -0.413, 0.502, -0.282);
+    part(g, 'hip', tar, 0.079, 0.04, 0.079, -0.413, 0.534, -0.282);
+    return groundFloor;
+  }
+  // A low timber store, then the hoist of a working warehouse and the lit
+  // dispatch tower of a logistics hub. Keep the suspended load behind the edge.
+  function freightStop(g, level) {
+    const { tar, slate, pine, cedar, copper, signal, zinc, patina, sandstone, iron } = DIORAMA,
+      light = glow(0xffcf86),
+      h = level > 1 ? 0.43 : 0.34;
+    landing(g, true);
+    part(g, 'chamfer', 0x827569, 0.61, 0.123, 0.239, 0, 0.061, -0.467);
+    part(g, 'chamfer', level > 1 ? iron : cedar, 0.58, h - 0.11, 0.226, 0, (h + 0.11) / 2, -0.467);
+    part(g, 'gable', slate, 0.284, 0.133, 0.62, 0, h, -0.467).rotation.y = Math.PI / 2;
+    part(g, 'box', zinc, 0.639, 0.024, 0.037, 0, h + 0.128, -0.467);
+    part(g, 'box', pine, 0.62, 0.026, 0.271, 0, h - 0.008, -0.467);
+    for (const dx of [-0.229, 0, 0.229]) {
+      part(g, 'box', tar, 0.105, 0.081, 0.022, dx, h - 0.09, -0.579);
+      part(g, 'box', light, 0.082, 0.046, 0.025, dx, h - 0.09, -0.581);
+    }
+    for (const side of [-1, 1]) {
+      part(g, 'box', tar, 0.094, 0.073, 0.02, side * 0.209, h - 0.079, -0.351);
+      part(g, 'box', light, 0.072, 0.042, 0.023, side * 0.209, h - 0.079, -0.348);
+      part(g, 'box', pine, 0.106, h - 0.159, 0.023, side * 0.056, (h + 0.061) / 2, -0.349);
+      beam(g, sandstone, side * 0.099, h - 0.061, -0.332, side * 0.012, 0.127, -0.332, 0.013);
+      part(g, 'box', sandstone, 0.022, h - 0.117, 0.034, side * 0.122, (h + 0.1) / 2, -0.344);
+    }
+    const groundFloor = lampEnd(g, light);
+    part(g, 'box', signal, 0.323, 0.021, 0.044, 0, h - 0.039, -0.334);
+    for (let i = 0; i < (level === 1 ? 2 : 3); i++) {
+      const x = -0.341 + (i % 2) * 0.121,
+        y = i === 2 ? 0.27 : 0.164;
+      part(g, 'box', i % 2 ? copper : sandstone, 0.114, 0.106, 0.107, x, y, -0.284);
+      part(g, 'box', pine, 0.021, 0.11, 0.112, x, y, -0.284);
+    }
+    if (level === 1) {
+      for (const x of [0.222, 0.349]) {
+        part(g, 'cyl', pine, 0.056, 0.124, 0.056, x, 0.172, -0.278);
+        part(g, 'cyl', iron, 0.058, 0.03, 0.058, x, 0.179, -0.278);
+      }
+    } else {
+      part(g, 'box', tar, 0.097, 0.09, 0.112, 0.381, 0.154, -0.267);
+      part(g, 'box', signal, 0.046, 0.552, 0.048, 0.381, 0.43, -0.267);
+      part(g, 'box', signal, 0.356, 0.038, 0.044, 0.286, 0.633, -0.267);
+      beam(g, signal, 0.381, 0.449, -0.267, 0.211, 0.629, -0.267, 0.027);
+      part(g, 'box', tar, 0.092, 0.093, 0.075, 0.438, 0.635, -0.267);
+      part(g, 'box', light, 0.043, 0.037, 0.079, 0.438, 0.635, -0.267);
+      part(g, 'box', tar, 0.009, 0.364, 0.009, 0.131, 0.449, -0.267);
+      part(g, 'box', sandstone, 0.103, 0.102, 0.094, 0.131, 0.223, -0.267);
+      part(g, 'box', pine, 0.017, 0.106, 0.098, 0.131, 0.223, -0.267);
+    }
+    if (level === 3) {
+      part(g, 'drum', zinc, 0.104, 0.492, 0.104, -0.139, 0.657, -0.467);
+      part(g, 'cyl', patina, 0.156, 0.053, 0.156, -0.139, 0.769, -0.467);
+      part(g, 'cyl', light, 0.122, 0.092, 0.122, -0.139, 0.837, -0.467);
+      part(g, 'cone', slate, 0.16, 0.122, 0.16, -0.139, 0.937, -0.467);
+      part(g, 'box', signal, 0.024, 0.123, 0.024, -0.139, 1.013, -0.467);
+    }
+    return groundFloor;
+  }
   function setPips(v) {
     const n = v.b.level;
     v.level = n;
@@ -5037,24 +5295,14 @@
     }
     v.extras = new THREE.Group();
     v.g.add(v.extras);
-    if (v.b.type === 'storehouse') {
-      // a warehouse: a long second shed, a loading dock and a crane. A logistics hub: a tower, a dish and a lit ring.
-      if (n >= 2) {
-        part(v.extras, 'box', 0x8f979b, 0.34, 0.3, 0.6, -0.5, 0.15, 0);
-        part(v.extras, 'box', 0x4b443f, 0.38, 0.05, 0.64, -0.5, 0.32, 0);
-        part(v.extras, 'box', 0x6b6257, 0.5, 0.05, 0.22, 0.1, 0.025, 0.42);
-        part(v.extras, 'box', 0x55524c, 0.04, 0.6, 0.04, 0.5, 0.3, 0.36);
-        part(v.extras, 'box', 0x55524c, 0.4, 0.04, 0.04, 0.34, 0.6, 0.36);
-        part(v.extras, 'box', 0xa87440, 0.12, 0.12, 0.12, 0.2, 0.11, 0.42);
-        part(v.extras, 'box', glow(0xffcf86), 0.06, 0.06, 0.02, -0.5, 0.2, 0.31);
-      }
-      if (n >= 3) {
-        part(v.extras, 'cyl', 0xcfd6d8, 0.14, 0.9, 0.14, 0.1, 0.7, -0.3);
-        part(v.extras, 'cyl', glow(0x9fd8ff), 0.2, 0.04, 0.2, 0.1, 0.95, -0.3);
-        part(v.extras, 'cyl', glow(0x9fd8ff), 0.17, 0.03, 0.17, 0.1, 0.7, -0.3);
-        part(v.extras, 'cone', 0xdfe6e4, 0.16, 0.12, 0.16, 0.1, 1.2, -0.3);
-        part(v.extras, 'box', glow(0xffe07a), 0.05, 0.05, 0.05, 0.1, 1.3, -0.3);
-      }
+    const stop = v.b.type === 'station' || v.b.type === 'storehouse';
+    if (stop) {
+      // Failed power leaves a working halt or store. Darken the electrified additions only.
+      const build = v.b.type === 'station' ? passengerStop : freightStop,
+        base = build(v.extras, n),
+        full = lampEnd(v.extras, glow(0xffcf86));
+      v.lampTier = v.b.type === 'station' ? S.stnTier : S.tierOfStore;
+      v.lampEnds = [0, n === 1 ? full : base, full, full];
     } else if (v.b.type === 'habitat') {
       HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
     } else {
@@ -5065,9 +5313,18 @@
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
     bake(v.extras, [], true);
+    // The stop's platform and lamps are replaced together on upgrade.
+    const lamps =
+      stop || v.b.type === 'habitat'
+        ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material)
+        : null;
+    if (stop) {
+      alignStop(v);
+      v.lit = lamps;
+      v.on = undefined;
+    }
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
-    v.windows =
-      v.b.type === 'habitat' ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material) : null;
+    v.windows = v.b.type === 'habitat' ? lamps : null;
     v.home = null;
     shadowDirty = true;
   }
@@ -6105,7 +6362,17 @@
           l.wares.length,
       ),
       sig = ids.join('|'),
-      shape = lines.map(l => l.tiles.map(({ i }) => st.list[i].v.trackKey).join('|')).join('/');
+      shape = lines
+        .map(l =>
+          l.tiles
+            .map(({ i }) => st.list[i].v.trackKey)
+            .concat(
+              l.stations.map(b => b.tile.v.trackKey),
+              l.wares.map(t => t.v.trackKey),
+            )
+            .join('|'),
+        )
+        .join('/');
     const first = railWorld !== world; // a game just loaded or begun: draw what is there, and celebrate nothing
     if (sig === railSig && shape === railShape && !first) return;
     railShape = shape;
@@ -6114,7 +6381,7 @@
     railWorld = world;
     for (const o of railGlow) {
       if (o.m.parent) o.m.parent.remove(o.m);
-      for (const c of o.m.children) c.geometry.dispose();
+      o.m.geometry.dispose();
       o.mat.dispose();
     }
     railGlow = [];
@@ -6128,39 +6395,44 @@
       const len = Math.max(1, ...l.tiles.map(t => t.d));
       for (const { i, d } of l.tiles) {
         const t = st.list[i],
-          grp = new THREE.Group();
-        grp.position.set(t.x, topY(t) + 0.07, t.z);
-        const mat = railMat();
+          buf = { pos: [], uv: [], col: [] };
         for (const pts of trackCurves(t))
-          for (const x of [-0.13, 0.13]) {
-            const m = new THREE.Mesh(
-              pathRibbon(pts, p => [
-                [x - 0.028, p.y],
-                [x + 0.028, p.y],
-              ]),
-              mat,
-            );
-            m.castShadow = false;
-            m.renderOrder = 4;
-            grp.add(m);
-          }
-        world.add(grp);
-        railGlow.push({ m: grp, mat, d, len });
+          for (const x of [-GAUGE, GAUGE])
+            ribbonInto(buf, pts, p => [
+              [x - 0.017, p.y],
+              [x + 0.017, p.y],
+            ]);
+        const geo = new THREE.BufferGeometry(),
+          mat = railMat();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(t.x, topY(t) + 0.068, t.z);
+        m.renderOrder = 4;
+        world.add(m);
+        railGlow.push({ m, mat, d, len });
       }
-      {
-        // a train for every working line: it runs from one end of the track to the other and back
-        const far = new Map(l.tiles.map(o => [o.i, o.d]));
-        let d = len;
-        const end = l.tiles.reduce((a, o) => (o.d > a.d ? o : a), l.tiles[0]);
-        d = end.d;
-        const path = [st.list[end.i]];
-        while (d > 0) {
-          const n = S.nbrs(st, path[path.length - 1]).find(x => x && far.get(x.i) === d - 1);
-          if (!n) break;
-          path.push(n);
-          d--;
+      // Extend the existing distance field to the platforms. Even one track
+      // tile between two working stops now has a complete out-and-back route.
+      const start = l.stations[0]?.tile || l.wares[0],
+        far = new Map(l.tiles.map(o => [o.i, o.d]));
+      let end = null,
+        distance = -1;
+      for (const { i, d } of l.tiles) {
+        if (d <= distance) continue;
+        const stop = S.nbrs(st, st.list[i]).find(n => n && n !== start && (l.stations.includes(n.b) || S.isWare(n)));
+        if (stop) {
+          end = [stop, st.list[i]];
+          distance = d;
         }
-        if (path.length > 1) trains.push(train(path, k * 2.3));
+      }
+      if (end) {
+        while (distance > 0) {
+          const n = S.nbrs(st, end.at(-1)).find(n => n && far.get(n.i) === distance - 1);
+          if (!n) break;
+          end.push(n);
+          distance--;
+        }
+        if (!distance) trains.push(train([...end, start], k * 2.3));
       }
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
@@ -6190,7 +6462,7 @@
   // ---- trains ----
   // A train is an engine and two wagons. It follows the rails: its way is the chain of curves the track makes through
   // each tile of the line, end to end, and each car is set on that chain a little behind the one ahead.
-  const TRAIN = { speed: 1.5, wait: 1.6, gap: 0.36, ride: 0.07 };
+  const TRAIN = { speed: 1.5, wait: 1.6, gap: 0.39, axle: 0.1, buffer: 0.22, ride: 0.07 };
   function train(tiles, off) {
     const pts = []; // the way, in the world: x, y, z and how far along
     tiles.forEach((t, i) => {
@@ -6202,38 +6474,60 @@
         // track on this tile goes, or from its buffer
         a = prev ? to(prev) : ends.find(e => e.n !== next),
         b = next ? to(next) : ends.find(e => e.n !== prev),
-        way = a && b ? trackCurve(a, b) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
+        way = a && b ? trackCurve(a, b, ends.length > 2) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
         top = topY(t);
       way.forEach((p, k) => {
         if (i && !k) return;
         pts.push({ x: t.x + p.x, y: top + p.y + TRAIN.ride, z: t.z + p.z, s: 0 });
       });
     });
-    for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
+      b.s = a.s + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    }
+    const { tar, iron, chalk, clay, patina, cedar, pine, signal, zinc } = DIORAMA;
     const cars = [0, 1, 2].map(i => {
       const g = new THREE.Group();
+      // Two wheelsets straddle the rails. Keep the solebars and load clear of the ballast on a crest.
+      for (const x of [-0.13, 0.13])
+        for (const z of [-TRAIN.axle, TRAIN.axle]) part(g, 'cyl', tar, 0.042, 0.032, 0.042, x, 0.037, z).rotation.z = Math.PI / 2;
+      part(g, 'box', tar, 0.232, 0.049, i ? 0.299 : 0.356, 0, 0.062, 0);
+      if (i < 2) part(g, 'box', iron, 0.041, 0.029, 0.125, 0, 0.074, -0.195);
       if (!i) {
-        // the engine: boiler, cab, funnel and a lamp
-        part(g, 'box', 0x2a2420, 0.2, 0.05, 0.4, 0, 0.03, 0);
-        part(g, 'cyl', 0x3a3531, 0.085, 0.24, 0.085, 0, 0.13, 0.06).rotation.x = Math.PI / 2;
-        part(g, 'box', 0x9a3b2e, 0.2, 0.17, 0.13, 0, 0.14, -0.13);
-        part(g, 'box', 0x2a2420, 0.23, 0.02, 0.16, 0, 0.235, -0.13);
-        part(g, 'cyl', 0x2a2420, 0.03, 0.09, 0.03, 0, 0.25, 0.13);
-        part(g, 'box', glow(0xffe9a8), 0.05, 0.05, 0.02, 0, 0.13, 0.185).castShadow = false;
+        // Vermilion cab, brass boiler bands, flared stack and a lit headlamp.
+        for (const x of [-0.146, 0.146]) part(g, 'box', zinc, 0.007, 0.015, 0.222, x, 0.037, 0);
+        part(g, 'box', clay, 0.237, 0.145, 0.121, 0, 0.155, -0.106);
+        part(g, 'box', glow(0xffe9a8), 0.242, 0.06, 0.071, 0, 0.18, -0.106).castShadow = false;
+        part(g, 'box', tar, 0.273, 0.028, 0.153, 0, 0.24, -0.106);
+        part(g, 'cyl', 0x354955, 0.081, 0.218, 0.081, 0, 0.149, 0.058).rotation.x = Math.PI / 2;
+        for (const z of [-0.012, 0.137]) part(g, 'cyl', signal, 0.084, 0.017, 0.084, 0, 0.149, z).rotation.x = Math.PI / 2;
+        part(g, 'cyl', tar, 0.03, 0.078, 0.03, 0, 0.251, 0.092);
+        part(g, 'cyl', tar, 0.043, 0.022, 0.043, 0, 0.288, 0.092);
+        part(g, 'box', clay, 0.24, 0.036, 0.024, 0, 0.082, 0.179);
+        part(g, 'box', glow(0xffe9a8), 0.054, 0.054, 0.021, 0, 0.15, 0.17).castShadow = false;
+      } else if (i === 1) {
+        // Banded cases on a timber wagon.
+        part(g, 'box', cedar, 0.242, 0.05, 0.29, 0, 0.108, 0);
+        for (const z of [-0.06, 0.06]) {
+          part(g, 'box', chalk, 0.204, 0.097, 0.114, 0, 0.177, z);
+          part(g, 'box', pine, 0.208, 0.102, 0.021, 0, 0.177, z);
+        }
       } else {
-        // a wagon: a bed, low sides and a load
-        part(g, 'box', 0x2a2420, 0.2, 0.04, 0.3, 0, 0.03, 0);
-        part(g, 'box', i === 1 ? 0x8a6238 : 0x5d6a72, 0.2, 0.08, 0.3, 0, 0.09, 0);
-        part(g, 'box', i === 1 ? 0xd9c7a3 : 0x3d3936, 0.15, 0.06, 0.24, 0, 0.15, 0);
+        // An open ore wagon with a steel rim.
+        part(g, 'box', patina, 0.246, 0.087, 0.29, 0, 0.125, 0);
+        part(g, 'box', zinc, 0.255, 0.021, 0.301, 0, 0.177, 0);
+        part(g, 'box', tar, 0.217, 0.025, 0.265, 0, 0.178, 0);
+        for (const z of [-0.054, 0.054]) part(g, 'puff', iron, 0.095, 0.055, 0.081, 0, 0.183, z);
       }
-      bake(g, []); // one piece to draw for each car
+      bake(g, []); // A welded body per car, plus the engine lights.
       world.add(g);
       return g;
     });
     return { cars, pts, len: pts[pts.length - 1].s, off, at: 0 };
   }
-  // set a car down at a distance along the train's way, facing along it
-  function trainAt(tr, s, car) {
+  // Sample the same path under both axles, so pitch and yaw blend across segment boundaries.
+  function wheelAt(tr, s, out) {
     const P = tr.pts;
     let i = Math.min(P.length - 2, tr.at);
     while (i > 0 && P[i].s > s) i--;
@@ -6242,8 +6536,16 @@
     const a = P[i],
       b = P[i + 1],
       f = (s - a.s) / (b.s - a.s || 1);
-    car.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
-    car.rotation.set(-Math.atan2(b.y - a.y, b.s - a.s), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ');
+    out.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+  }
+  const frontAxle = new THREE.Vector3(),
+    rearAxle = new THREE.Vector3();
+  function trainAt(tr, s, car) {
+    wheelAt(tr, s - TRAIN.axle, rearAxle);
+    wheelAt(tr, s + TRAIN.axle, frontAxle);
+    car.position.lerpVectors(rearAxle, frontAxle, 0.5);
+    const { x, y, z } = frontAxle.sub(rearAxle);
+    car.rotation.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0, 'YXZ');
   }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {
@@ -6252,17 +6554,16 @@
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
     }
     for (const tr of trains) {
-      // out and back along the line, with a stop at each end
-      const span = tr.len / TRAIN.speed + TRAIN.wait,
+      // Reverse travel with the whole consist intact. Leave space between the buffers and the end cars.
+      const last = tr.cars.length - 1,
+        room = tr.len - 2 * TRAIN.buffer,
+        gap = Math.min(TRAIN.gap, room / last),
+        run = room - gap * last,
+        span = run / TRAIN.speed + TRAIN.wait,
         ph = (time + tr.off) % (2 * span),
-        back = ph >= span,
-        one = back ? 2 * span - ph : ph,
-        head = Math.max(0, Math.min(tr.len, (one - TRAIN.wait / 2) * TRAIN.speed));
-      tr.cars.forEach((car, i) => {
-        // the engine leads on the way out and is pushed from behind on the way back
-        const s = Math.max(0, Math.min(tr.len, head - i * TRAIN.gap * (back ? -1 : 1) - (back ? TRAIN.gap * (tr.cars.length - 1) : 0)));
-        trainAt(tr, s, car);
-      });
+        one = ph < span ? ph : 2 * span - ph,
+        tail = TRAIN.buffer + Math.max(0, Math.min(run, (one - TRAIN.wait / 2) * TRAIN.speed));
+      tr.cars.forEach((car, i) => trainAt(tr, tail + (last - i) * gap, car));
     }
   }
   // ---------- people: a few figures walk between each working site and the home its crew lives in; idle people stand about among the homes ----------
@@ -6270,7 +6571,7 @@
     folkSig = '',
     folkAt = 0,
     folkWorld = null;
-  const FOLK = { max: 60, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
+  const FOLK = { max: 60, waiting: 8, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
   // A person: a tunic, a head and two legs. Everyone on the island is drawn in two pieces, however many there are:
   // all the tunics as one mesh, each in its own colour, and all the heads and legs as another.
   const PERSON = (() => {
@@ -6313,7 +6614,7 @@
   function folkMeshes() {
     if (folkMesh && folkMesh.tunic.parent === world) return folkMesh;
     const make = (geo, m, tinted) => {
-      const im = new THREE.InstancedMesh(geo, m, FOLK.max + 12);
+      const im = new THREE.InstancedMesh(geo, m, FOLK.max + FOLK.waiting + FOLK.idle);
       im.frustumCulled = false;
       im.castShadow = true;
       if (tinted) im.setColorAt(0, new THREE.Color(0xffffff)); // so it is drawn with a colour for each from the first frame
@@ -6471,19 +6772,18 @@
     wearPaths(lines);
     // people waiting on the platform of every working station
     for (const b of st.bld) {
-      if (b.type !== 'station' || b.down || b.tile.flooded) continue;
-      for (let j = 0; j < 3 && folk.length < FOLK.max + 8; j++) {
-        const a = b.id + j * 0.9;
+      if (b.type !== 'station') continue;
+      for (let j = 0; j < 3 && folk.length < FOLK.max + FOLK.waiting; j++)
         folk.push({
           stand: true,
-          x: b.tile.x + Math.cos(a) * 0.3,
-          y: topY(b.tile) + 0.07,
-          z: b.tile.z + Math.sin(a) * 0.3,
+          station: b,
+          x: (j - 1) * 0.238,
+          y: 0.11,
+          z: -0.245,
           ph: j + b.id,
           tone: b.id + j + 2,
-          turn: a,
+          turn: (1 - j) * 0.28,
         });
-      }
     }
     // people with nothing to do gather in twos and threes about the homes and the pub, facing one another
     const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.tile.flooded);
@@ -6522,11 +6822,13 @@
     _fe = new THREE.Euler();
   function animFolk(time) {
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
+    folkMesh.rest.visible = folkMesh.tunic.visible = !started || gfxAt !== 0;
+    if (!folkMesh.rest.visible) return;
     folk.forEach((f, i) => {
       let size = 0.85;
       if (f.stand) {
         // standing: a shift of the weight now and then, and a nod when in talk
-        _fp.set(f.x, f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
+        _fp.set(f.x, f.station ? f.y : f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
         _fq.setFromEuler(
           _fe.set(
             f.talk ? Math.max(0, Math.sin(time * 2.1 + f.ph * 1.9)) * 0.12 : 0,
@@ -6559,6 +6861,18 @@
         _fq.setFromEuler(_fe.set(0, Math.atan2(dx, dz) + (back ? Math.PI : 0), step * 0.12));
       }
       _fm.compose(_fp, _fq, _fs.setScalar(size));
+      if (f.station) {
+        // A rerouted line can turn the platform without changing the workforce.
+        // Inherit the platform transform and hide riders immediately on teardown.
+        const b = f.station,
+          v = views.get(b.id);
+        if (!v || v.b !== b || v.dying || b.gone || b.down || b.wreck || b.tile.flooded || !b.out) _fm.makeScale(0, 0, 0);
+        else {
+          v.g.updateMatrix();
+          v.extras.updateMatrix();
+          _fm.premultiply(v.extras.matrix).premultiply(v.g.matrix);
+        }
+      }
       folkMesh.tunic.setMatrixAt(i, _fm);
       folkMesh.rest.setMatrixAt(i, _fm);
     });
@@ -11575,7 +11889,6 @@
     animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
-    animFolk(time);
     placePower();
     for (const el of cluLabels) {
       let x = 0,
@@ -11778,6 +12091,7 @@
       const b = v.b,
         g = v.g;
       if (v.dying) {
+        if (v.lampEnds) v.lit[0].visible = false;
         v.dying += dt;
         if (b.tile.flooded) {
           g.position.y -= dt * 0.25;
@@ -11860,7 +12174,8 @@
         g.add(v.star);
         if (v.wrecked) v.star.visible = false;
       }
-      const size = b.type === 'habitat' ? 1 : 1 + 0.15 * (b.level - 1); // a home's size is in its model
+      // Keep the platform the same distance from the running line at every level.
+      const size = b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1);
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
@@ -11882,13 +12197,13 @@
           for (const m of v.windows) m.visible = home;
         }
       }
-      if (v.pubEnds) {
-        const tier = b.out > 0 && !v.wrecked && !b.tile.flooded ? S.pubAt(b) : 0;
+      if (v.lampEnds) {
+        const tier = b.out > 0 && !b.down && !v.wrecked && !b.tile.flooded ? v.lampTier(b) : 0;
         if (v.on !== tier) {
           v.on = tier;
           const lamps = v.lit[0];
           lamps.visible = tier > 0;
-          lamps.geometry.setDrawRange(0, v.pubEnds[tier]);
+          lamps.geometry.setDrawRange(0, v.lampEnds[tier]);
         }
       } else if (v.lit && v.on !== b.out > 0) {
         v.on = b.out > 0;
@@ -11932,6 +12247,7 @@
       }
     });
 
+    animFolk(time);
     syncPips(wy);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
