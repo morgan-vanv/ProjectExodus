@@ -36,7 +36,7 @@
   function save() {
     if (!store) return;
     try {
-      store.setItem(KEY, JSON.stringify(Object.assign({ muted, vibe }, level)));
+      store.setItem(KEY, JSON.stringify(Object.assign({ muted, pick: vibe }, level)));
     } catch (e) {
       /* fine */
     }
@@ -202,22 +202,38 @@
     }
   }
 
-  // ---------- music: generative ambient, played from a vibe ----------
+  // ---------- music: generative ambient that follows the world ----------
   //
-  // Nothing is a recording. A piece is made when it starts: a key, a mode, a run of chords, and a short motif that the
-  // lead plays over each chord, shifted to it and now and then changed. After a few rounds the piece settles on its home
-  // chord, rests a little, and a new one begins. The sea carries on under the rests.
+  // Nothing is a recording. A piece is made when it starts: a key, a mode, a run of chords, a short motif that the lead
+  // plays over each chord, shifted to it and now and then changed, and often an arpeggio running under it. After a few
+  // rounds the piece settles on its home chord, rests a little, and a new one begins. The sea carries on under the rests.
   //
-  // A vibe is data: which voices play, how fast, how dense, how much the tape wobbles. The port can keep the table and
-  // rebuild the voices; the step that makes the music follow the world (#80, step 3) moves these same numbers.
+  // The world chooses the vibe: Garden while the island is well, Drift as the weather turns and the tipping point nears,
+  // Storm past No return (STAGES). Within a vibe, unease (the warming, from none to Collapse) darkens it: the mode slides
+  // from bright to dark, the tape wobbles further, the pads close in and wrong notes creep into the line.
+  //
+  // A vibe is data: which voices play, how fast, how dense, how much it darkens. The port can keep these tables and
+  // rebuild the voices.
   const SCALES = {
-    major: [0, 2, 4, 5, 7, 9, 11],
     lydian: [0, 2, 4, 6, 7, 9, 11],
-    dorian: [0, 2, 3, 5, 7, 9, 10],
+    major: [0, 2, 4, 5, 7, 9, 11],
     mixolydian: [0, 2, 4, 5, 7, 9, 10],
+    dorian: [0, 2, 3, 5, 7, 9, 10],
+    aeolian: [0, 2, 3, 5, 7, 8, 10],
+    phrygian: [0, 1, 3, 5, 7, 8, 10],
   };
+  const DARK = Object.keys(SCALES); // brightest first
+  // which vibe the world plays at each warming; unease is the warming against Collapse
+  const STAGES = [
+      { at: 0, vibe: 'garden' },
+      { at: 20, vibe: 'drift' },
+      { at: 60, vibe: 'storm' },
+    ],
+    UNEASE_FULL = 80;
+  const stageOf = w => STAGES.reduce((v, s) => (w >= s.at ? s.vibe : v), STAGES[0].vibe),
+    uneaseOf = w => Math.max(0, Math.min(1, w / UNEASE_FULL));
   const VIBES = {
-    // Mort Garson's Plantasia: a warm analogue lead that bounces on eighth notes, a round bass, a pad under it all
+    // Mort Garson's Plantasia: a warm analogue lead that bounces on eighth notes, a round bass, a pad, a plucked arpeggio
     garden: {
       name: 'Garden',
       bpm: [78, 92],
@@ -237,10 +253,13 @@
       density: 0.5,
       answer: 0.6,
       wow: 4,
+      gain: 1,
+      darken: 2,
       rounds: [3, 5],
       rest: [3, 7],
+      arp: { chance: 0.6, every: 0.25, voice: 'pluck', span: 6, pattern: 'updown', vel: 0.5 },
     },
-    // C418: a soft piano, a few notes at a time, room around them
+    // C418: a soft piano, a few notes at a time, room around them, a broken chord now and then
     piano: {
       name: 'Piano',
       bpm: [58, 70],
@@ -260,15 +279,18 @@
       density: 0.45,
       answer: 0.55,
       wow: 2,
+      gain: 1.1,
+      darken: 2,
       rounds: [2, 3],
       rest: [5, 10],
+      arp: { chance: 0.4, every: 0.5, voice: 'piano', span: 4, pattern: 'up', vel: 0.22 },
     },
-    // the ambient side of Aphex Twin: wide detuned pads that drift out of tune, a struck bell now and then
+    // the ambient side of Aphex Twin: wide detuned pads that drift out of tune, struck bells, a slow glassy arpeggio
     drift: {
       name: 'Drift',
       bpm: [48, 58],
       keys: [50, 52, 55, 57],
-      modes: ['dorian', 'lydian'],
+      modes: ['dorian', 'lydian', 'mixolydian'],
       progs: [
         [0, 6, 5, 6],
         [0, 3, 0, 4],
@@ -282,17 +304,50 @@
       density: 0.22,
       answer: 0.35,
       wow: 16,
+      gain: 1.6,
+      darken: 2,
       rounds: [2, 3],
       rest: [4, 8],
+      arp: { chance: 0.5, every: 0.5, voice: 'glass', span: 5, pattern: 'up', vel: 0.45 },
+    },
+    // the world past saving: a driving acid arpeggio, a pulsing bass, broken drums, bells over a dark pad
+    storm: {
+      name: 'Storm',
+      bpm: [106, 116],
+      keys: [45, 47, 50, 52],
+      modes: ['aeolian', 'dorian'],
+      progs: [
+        [0, 5, 3, 4],
+        [0, 3, 5, 4],
+        [0, 6, 5, 4],
+        [0, 0, 5, 6],
+      ],
+      chordBeats: 4,
+      step: 0.5,
+      lead: 'bell',
+      pad: 'dark',
+      bass: 'pulse',
+      density: 0.25,
+      answer: 0.4,
+      wow: 8,
+      gain: 0.85,
+      darken: 1,
+      rounds: [4, 6],
+      rest: [2, 4],
+      arp: { chance: 1, every: 0.25, voice: 'acid', span: 8, pattern: 'updown', vel: 0.8 },
+      drums: true,
     },
   };
-  const VIBE_ORDER = Object.keys(VIBES);
+  // 'world' is not a vibe of its own: it lets the warming choose
+  const VIBE_ORDER = ['world', ...Object.keys(VIBES)],
+    VIBE_NAMES = Object.assign({ world: 'The world' }, ...Object.keys(VIBES).map(k => ({ [k]: VIBES[k].name })));
   const pick = a => a[Math.floor(Math.random() * a.length)],
     between = ([a, b]) => a + Math.random() * (b - a),
     hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   // A player plays on any context and into any node: the live game's, or an offline one that renders a clip to listen to.
-  function musicPlayer(ctx, out, vibeOf) {
+  // choose(t) says what to play from time t: { pick: a vibe or 'world', warm }.
+  function musicPlayer(ctx, out, choose) {
     const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -300,6 +355,10 @@
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -20;
     comp.ratio.value = 3;
+    // each vibe's own loudness, so the world's stages hand over without a dip or a jump
+    const vibeGain = ctx.createGain();
+    let lastGain = 1;
+    vibeGain.connect(comp);
     comp.connect(out);
     const dry = ctx.createGain(),
       wet = ctx.createGain(),
@@ -317,8 +376,12 @@
     mix.connect(dry);
     mix.connect(verb);
     verb.connect(wet);
-    dry.connect(comp);
-    wet.connect(comp);
+    dry.connect(vibeGain);
+    wet.connect(vibeGain);
+    // drums stay out of the reverb: they would wash the room out
+    const kit = ctx.createGain();
+    kit.gain.value = 0.9;
+    kit.connect(vibeGain);
     const echo = ctx.createDelay(2),
       fb = ctx.createGain(),
       tone = ctx.createBiquadFilter(),
@@ -332,7 +395,7 @@
     tone.connect(fb);
     fb.connect(echo);
     tone.connect(mix);
-    // tape wobble: one slow wavering pitch that every voice follows, deeper the more the vibe drifts
+    // tape wobble: one slow wavering pitch that every voice follows, deeper the more the vibe drifts and the world frays
     const wow = ctx.createOscillator(),
       wowDepth = ctx.createGain(),
       flutter = ctx.createOscillator(),
@@ -347,9 +410,9 @@
       wowDepth.connect(o.detune);
       flutterDepth.connect(o.detune);
     };
-    function setWow(cents) {
-      wowDepth.gain.setTargetAtTime(cents, ctx.currentTime, 1);
-      flutterDepth.gain.setTargetAtTime(cents * 0.7, ctx.currentTime, 1);
+    function setWow(cents, t) {
+      wowDepth.gain.setTargetAtTime(cents, t, 1);
+      flutterDepth.gain.setTargetAtTime(cents * 0.7, t, 1);
     }
     const panned = (node, p) => {
       if (!ctx.createStereoPanner) return node.connect(mix);
@@ -373,6 +436,20 @@
       g.gain.linearRampToValueAtTime(peak, t + a);
       g.gain.setValueAtTime(peak, t + a + hold);
       g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r);
+      return g;
+    }
+    function burst(t, dur, type, freq, vol, dest) {
+      const s = ctx.createBufferSource(),
+        f = ctx.createBiquadFilter(),
+        g = env(t, 0.001, vol, 0, dur);
+      s.buffer = noise;
+      f.type = type;
+      f.frequency.value = freq;
+      s.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + dur + 0.05);
       return g;
     }
 
@@ -403,17 +480,7 @@
           o.connect(e);
           e.connect(lp);
         }
-        const s = ctx.createBufferSource(),
-          bp = ctx.createBiquadFilter(),
-          hg = env(t, 0.002, 0.05 * vel, 0, 0.03);
-        s.buffer = noise;
-        bp.type = 'bandpass';
-        bp.frequency.value = 2200;
-        s.connect(bp);
-        bp.connect(hg);
-        hg.connect(lp);
-        s.start(t, Math.random() * 0.5);
-        s.stop(t + 0.06);
+        burst(t, 0.03, 'bandpass', 2200, 0.05 * vel, lp);
         return g;
       },
       // the Moog: saw and square through a resonant filter that snaps shut, with a little vibrato once the note holds
@@ -463,26 +530,67 @@
         panned(g, pan);
         return g;
       },
+      // the arpeggio voices: short and quiet, so they run under the lead rather than over it
+      pluck(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          lp = ctx.createBiquadFilter(),
+          g = env(t, 0.004, vel * 0.05, 0, 0.22);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(f * 6, t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.15);
+        osc('square', f, t, t + 0.3).connect(lp);
+        lp.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      glass(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          g = env(t, 0.02, vel * 0.05, 0, 1.4);
+        osc('sine', f, t, t + 1.5).connect(g);
+        const o = osc('sine', f * 2.002, t, t + 1.5),
+          h = ctx.createGain();
+        h.gain.value = 0.35;
+        o.connect(h);
+        h.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      // the acid line: a saw through a screaming filter whose opening sweeps slowly up and down over the piece
+      acid(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          lp = ctx.createBiquadFilter(),
+          g = env(t, 0.003, vel * 0.075, 0.04, 0.12),
+          open = 2 + 5 * (0.5 + 0.5 * Math.sin(t * 0.21));
+        lp.type = 'lowpass';
+        lp.Q.value = 11;
+        lp.frequency.setValueAtTime(Math.min(16000, f * open * 2), t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.13);
+        osc('sawtooth', f, t, t + 0.25).connect(lp);
+        lp.connect(g);
+        panned(g, pan);
+        return g;
+      },
     };
-    // pads: a chord held under the bar, two detuned voices a note, through a dark filter
+    // pads: a chord held under the bar, two detuned voices a note, through a dark filter that closes as the world frays
     const PAD = {
       warm: { type: 'triangle', cut: 1400, a: 0.6, r: 1.6, vol: 0.05, spread: 6 },
       soft: { type: 'sawtooth', cut: 650, a: 2.2, r: 3, vol: 0.022, spread: 7 },
       wide: { type: 'sawtooth', cut: 900, a: 3.5, r: 5, vol: 0.03, spread: 14 },
+      dark: { type: 'sawtooth', cut: 520, a: 0.9, r: 2.2, vol: 0.032, spread: 11 },
     };
-    function pad(kind, notes, t, dur) {
+    function pad(kind, notes, t, dur, u) {
       const P = PAD[kind],
         lp = ctx.createBiquadFilter(),
         g = env(t, P.a, P.vol, Math.max(0, dur - P.a), P.r),
         end = t + dur + P.r + 0.1;
       lp.type = 'lowpass';
-      lp.frequency.value = P.cut;
+      lp.frequency.value = P.cut * (1 - 0.4 * u);
       lp.connect(g);
       g.connect(mix);
       notes.forEach((m, i) => {
         for (const s of [-1, 1]) {
           const o = osc(P.type, hz(m), t, end);
-          o.detune.value = s * P.spread;
+          o.detune.value = s * P.spread * (1 + u);
           const pg = ctx.createGain();
           pg.gain.value = 1 / notes.length;
           o.connect(pg);
@@ -497,9 +605,8 @@
     }
     const BASS = {
       // a round low note on the first and third beat, jumping the octave now and then
-      bounce(root, t, beat, steps) {
+      bounce(root, t, beat) {
         for (const at of [0, 2]) {
-          if (at * beat >= steps * beat) break;
           const m = root - 12 + (at && Math.random() < 0.3 ? 12 : 0),
             s = t + at * beat,
             lp = ctx.createBiquadFilter(),
@@ -517,26 +624,68 @@
         if (Math.random() < 0.7) VOICE.piano(root - 5, t + beat, 0.32, 0, -0.1);
       },
       // a sub that swells under the whole chord
-      sub(root, t, beat, steps) {
-        const d = beat * steps,
+      sub(root, t, beat, beats) {
+        const d = beat * beats,
           g = env(t, d * 0.4, 0.06, d * 0.3, d * 0.5);
         osc('sine', hz(root - 12), t, t + d * 1.3).connect(g);
         g.connect(mix);
+      },
+      // eighth notes on the root, leaning on the first of each beat
+      pulse(root, t, beat, beats) {
+        for (let k = 0; k < beats * 2; k++) {
+          const s = t + k * beat * 0.5,
+            lp = ctx.createBiquadFilter(),
+            g = env(s, 0.005, k % 2 ? 0.07 : 0.12, beat * 0.2, 0.12);
+          lp.type = 'lowpass';
+          lp.frequency.value = 300;
+          osc('sawtooth', hz(root - 12), s, s + beat * 0.5 + 0.15).connect(lp);
+          lp.connect(g);
+          g.connect(kit);
+        }
+      },
+    };
+    const DRUM = {
+      kick(t, v) {
+        const o = ctx.createOscillator(),
+          g = env(t, 0.002, 0.5 * v, 0, 0.32);
+        o.frequency.setValueAtTime(140, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        o.connect(g);
+        g.connect(kit);
+        o.start(t);
+        o.stop(t + 0.4);
+      },
+      hat(t, v) {
+        burst(t, 0.045, 'highpass', 7000, 0.09 * v, kit);
+      },
+      snare(t, v) {
+        burst(t, 0.16, 'bandpass', 1800, 0.22 * v, kit);
+        const g = env(t, 0.002, 0.12 * v, 0, 0.1),
+          o = ctx.createOscillator();
+        o.frequency.value = 190;
+        o.connect(g);
+        g.connect(kit);
+        o.start(t);
+        o.stop(t + 0.15);
       },
     };
 
     // ---- the piece ----
     let piece = null,
       steps = 0,
-      next = ctx.currentTime + 0.2,
-      playing = null;
+      next = ctx.currentTime + 0.2;
     const deg = (P, d) => {
       const sc = SCALES[P.mode],
         o = Math.floor(d / sc.length);
       return P.root + 12 * o + sc[((d % sc.length) + sc.length) % sc.length];
     };
-    function compose() {
-      const V = VIBES[vibeOf()],
+    // the vibe to play now: a pinned one, or the world's
+    const wanted = c => (c.pick === 'world' ? stageOf(c.warm) : c.pick);
+    function compose(t) {
+      const c = choose(t),
+        key = wanted(c),
+        V = VIBES[key],
+        u = uneaseOf(c.warm),
         steps = Math.round(V.chordBeats / V.step),
         motif = [];
       let at = 2;
@@ -547,29 +696,42 @@
           motif.push(strong ? at - (at % 2) : at); // strong beats lean on the chord's own notes
         } else motif.push(null);
       }
-      setWow(V.wow);
-      playing = vibeOf();
+      // unease slides the mode toward the dark end of the scale list
+      const mode = DARK[Math.min(DARK.length - 1, DARK.indexOf(pick(V.modes)) + Math.round(u * V.darken))];
+      setWow(V.wow + 22 * u, t);
+      // down at once, so a loud vibe never starts at a quiet one's level; up slowly, under the first chord
+      vibeGain.gain.setTargetAtTime(V.gain, Math.max(0, t - 0.3), V.gain < lastGain ? 0.08 : 0.8);
+      lastGain = V.gain;
       return {
         V,
+        key,
+        pinned: c.pick !== 'world',
+        u,
         root: pick(V.keys),
-        mode: pick(V.modes),
+        mode,
         prog: pick(V.progs),
         beat: 60 / between(V.bpm),
         steps,
         motif,
+        arp: V.arp && Math.random() < V.arp.chance ? 0 : -1,
         rounds: Math.round(between(V.rounds)),
         round: 0,
         chord: 0,
         step: 0,
       };
     }
-    // one step of the piece: a chord starts on its first step, the lead plays the motif shifted to the chord
+    // a wrong note: a semitone off, more often the worse the world
+    const sour = (P, m, k) => (Math.random() < P.u * k ? m + pick([-1, 1]) : m);
+    // one step of the piece: a chord starts on its first step, the lead plays the motif shifted to the chord, the arpeggio
+    // runs through the chord's notes, and the drums keep time
     function play(P, t) {
       const V = P.V,
         c = P.prog[P.chord],
         len = P.beat * V.chordBeats;
       if (P.step === 0) {
-        pad(V.pad, [deg(P, c), deg(P, c + 2), deg(P, c + 4), deg(P, c + (Math.random() < 0.4 ? 6 : 7))], t, len);
+        const notes = [deg(P, c), deg(P, c + 2), deg(P, c + 4), deg(P, c + (Math.random() < 0.4 ? 6 : 7))];
+        if (Math.random() < P.u * 0.35) notes.push(deg(P, c) + 1); // a cluster that rubs
+        pad(V.pad, notes, t, len, P.u);
         BASS[V.bass](deg(P, c), t, P.beat, V.chordBeats);
       }
       // the second chord of each pair answers the first: fewer notes, so the line breathes
@@ -577,13 +739,45 @@
         quiet = P.chord % 2 === 1 && Math.random() > V.answer;
       if (m !== null && !quiet) {
         const d = c + m + (Math.random() < 0.12 ? pick([-1, 1]) : 0);
-        VOICE[V.lead](deg(P, d) + 12, t, 0.55 + Math.random() * 0.35, P.beat * V.step * 0.9, Math.random() * 0.6 - 0.3).connect(send);
+        VOICE[V.lead](
+          sour(P, deg(P, d) + 12, 0.12),
+          t,
+          0.55 + Math.random() * 0.35,
+          P.beat * V.step * 0.9,
+          Math.random() * 0.6 - 0.3,
+        ).connect(send);
+      }
+      if (P.arp >= 0) {
+        const A = V.arp,
+          tones = [];
+        for (let k = 0; tones.length < A.span; k++) tones.push(c + [0, 2, 4][k % 3] + 7 * Math.floor(k / 3));
+        for (let k = 0; k * A.every < V.step - 1e-6; k++, P.arp++) {
+          const n = tones.length,
+            i = A.pattern === 'updown' ? (P.arp % (2 * n - 2) < n ? P.arp % (2 * n - 2) : 2 * n - 2 - (P.arp % (2 * n - 2))) : P.arp % n;
+          VOICE[A.voice](
+            sour(P, deg(P, tones[i]), 0.08),
+            t + k * A.every * P.beat,
+            A.vel * (k % 2 ? 0.8 : 1),
+            A.every * P.beat,
+            (i / n - 0.5) * 0.8,
+          );
+        }
+      }
+      if (V.drums) {
+        for (let k = 0; k * 0.25 < V.step - 1e-6; k++) {
+          const pos = (P.step * V.step + k * 0.25) % V.chordBeats,
+            s = t + k * 0.25 * P.beat;
+          if (pos === 0 || pos === 2.5 || (pos === 1.75 && Math.random() < 0.3)) DRUM.kick(s, 1);
+          if (pos % 1 === 0.5) DRUM.hat(s, 0.8 + Math.random() * 0.2);
+          else if (pos % 0.5 === 0.25 && Math.random() < 0.35) DRUM.hat(s, 0.4);
+          if ((pos === 1 || pos === 3) && Math.random() < 0.3 + P.u) DRUM.snare(s, 0.9);
+        }
       }
     }
     // the piece ends on its home chord, held, and a rest before the next
     function close(P, t) {
       const len = P.beat * P.V.chordBeats * 1.5;
-      pad(P.V.pad, [deg(P, 0), deg(P, 2), deg(P, 4), deg(P, 7)], t, len);
+      pad(P.V.pad, [deg(P, 0), deg(P, 2), deg(P, 4), deg(P, 7)], t, len, P.u);
       BASS[P.V.bass](deg(P, 0), t, P.beat, P.V.chordBeats);
       VOICE[P.V.lead](deg(P, 7) + 12, t + P.beat, 0.5, P.beat * 2, 0).connect(send);
       return t + len + between(P.V.rest);
@@ -591,13 +785,18 @@
     // schedule everything that starts before `until`
     function schedule(until) {
       while (next < until) {
-        if (!piece) piece = compose();
-        const P = piece;
-        if (playing !== vibeOf()) {
-          // the vibe changed: let what rings ring, and start afresh
-          piece = null;
-          next += 1.5;
-          continue;
+        if (!piece) piece = compose(next);
+        const P = piece,
+          now = wanted(choose(next));
+        if (now !== P.key) {
+          // a pinned vibe changed by hand: let what rings ring, and start afresh
+          if (P.pinned) {
+            piece = null;
+            next += 1.5;
+            continue;
+          }
+          // the world moved on: finish this round, and the next piece will be the world's
+          P.rounds = Math.min(P.rounds, P.round + 1);
         }
         play(P, next);
         steps++;
@@ -625,14 +824,15 @@
   }
 
   // the live game's music: scheduled a little ahead, four times a second, and not at all while it cannot be heard
-  let vibe = saved0.vibe in VIBES ? saved0.vibe : 'garden',
+  let vibe = saved0.pick in VIBE_NAMES ? saved0.pick : 'world',
+    warm = 0,
     music = null;
   function startMusic() {
     // the browser checks have no ears and need their frames: music only when a check asks for it
     if (music || (G.navigator && G.navigator.webdriver && !G.TIDEFALL_MUSIC)) return;
     if (!context()) return;
     if (AC.state === 'suspended') AC.resume();
-    music = musicPlayer(AC, bus.music, () => vibe);
+    music = musicPlayer(AC, bus.music, () => ({ pick: vibe, warm }));
     const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
     tick();
     setInterval(tick, 250);
@@ -659,19 +859,30 @@
     // how many steps of music have been scheduled (for the checks)
     musicSteps: () => (music ? music.steps() : 0),
     VIBES: VIBE_ORDER,
-    vibeName: v => VIBES[v || vibe].name,
+    vibeName: v => VIBE_NAMES[v || vibe],
     vibe: () => vibe,
     setVibe(v) {
-      if (!VIBES[v]) return;
+      if (!VIBE_NAMES[v]) return;
       vibe = v;
       save();
     },
-    // a clip of a vibe, rendered offline: for listening to it away from the game, and for the checks
-    render(v, secs) {
+    // the warming, which chooses the vibe when the player leaves it to the world, and darkens every vibe
+    setWarm(w) {
+      warm = +w || 0;
+    },
+    stageOf,
+    // a clip of a vibe, rendered offline: for listening away from the game, and for the checks. warmAt is the warming,
+    // or a function of the time in seconds, so a clip can walk through the world's stages.
+    render(v, secs, warmAt = 0) {
       const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
         ctx = new O(2, Math.round(44100 * secs), 44100),
-        p = musicPlayer(ctx, ctx.destination, () => v);
-      p.schedule(secs - 4);
+        p = musicPlayer(ctx, ctx.destination, t => ({ pick: v, warm: typeof warmAt === 'function' ? warmAt(t) : warmAt }));
+      // schedule a little ahead as the clip renders, as the live game does, so the cost to render it is the cost to play it
+      const ahead = at => {
+        p.schedule(Math.min(at + 1.6, secs - 4));
+        if (at + 1 < secs) ctx.suspend(at + 1).then(() => (ahead(at + 1), ctx.resume()));
+      };
+      ahead(0);
       return ctx.startRendering();
     },
     // cues the page asked for that were not there (for the checks)
