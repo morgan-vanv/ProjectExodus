@@ -43,7 +43,8 @@
   }
 
   let AC = null,
-    noiseBuf = null;
+    noiseBuf = null,
+    key = { root: 60, mode: 'major' }; // the key the music is in, which the interface plays in too
   const bus = {};
   // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
   const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
@@ -51,6 +52,12 @@
     if (!AC) return;
     for (const b of ['master', ...BUSES]) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
   }
+  const noiseOf = ctx => {
+    const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate),
+      d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  };
   function context() {
     if (AC) return AC;
     try {
@@ -65,117 +72,329 @@
       bus[b].connect(bus.master);
     }
     for (const b of ['master', ...BUSES]) bus[b].gain.value = gainOf(b);
-    const len = AC.sampleRate * 2;
-    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    sea();
+    noiseBuf = noiseOf(AC);
+    beds = makeBeds(AC, bus.amb, noiseBuf);
+    setInterval(worldTick, 250);
     return AC;
   }
-  // the sea: low noise that swells and falls about every nine seconds
-  function sea() {
-    const src = AC.createBufferSource();
-    src.buffer = noiseBuf;
-    src.loop = true;
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 480;
-    const g = AC.createGain();
-    g.gain.value = 0.05;
-    const lfo = AC.createOscillator(),
-      lg = AC.createGain();
-    lfo.frequency.value = 0.11;
-    lg.gain.value = 0.035;
-    lfo.connect(lg);
-    lg.connect(g.gain);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(bus.amb);
-    src.start();
-    lfo.start();
-  }
-  function tone(f, at, dur, type, vol, f2) {
-    const t0 = AC.currentTime + at,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f, t0);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    g.connect(bus.fx);
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
-  }
-  function hiss(at, dur, freq, vol) {
-    const t0 = AC.currentTime + at,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = noiseBuf;
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f);
-    f.connect(g);
-    g.connect(bus.fx);
-    s.start(t0, Math.random());
-    s.stop(t0 + dur + 0.05);
+
+  // The instrument every effect is played on: a few synthesized primitives, on any context and into any node, starting
+  // at t0. The game plays them live; the checks and the listening clips play them offline.
+  function kit(ctx, dest, noise, t0, K = key) {
+    // a degree of the music's current scale, so the interface plays in the key the music is in: d from 0, oct up or down
+    const note = (d, oct = 0) => {
+      const sc = SCALES[K.mode] || SCALES.major,
+        o = Math.floor(d / sc.length);
+      return 440 * Math.pow(2, (K.root + 12 * (oct + o) + sc[((d % sc.length) + sc.length) % sc.length] - 69) / 12);
+    };
+    // a struck bar, the interface's own instrument: a round fundamental, the bright fourth harmonic a marimba bar is
+    // tuned to, and a little click, the high ones dying first
+    function mallet(f, at, vol, dur, pan) {
+      const t = t0 + at,
+        g = ctx.createGain();
+      g.gain.value = vol;
+      route(g, { pan });
+      for (const [k, a, d] of [
+        [1, 1, dur],
+        [3.98, 0.3, dur * 0.35],
+        [9.7, 0.08, dur * 0.12],
+      ]) {
+        const o = ctx.createOscillator(),
+          e = ctx.createGain();
+        o.frequency.value = f * k;
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(a, t + 0.004);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, d));
+        o.connect(e);
+        e.connect(g);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      }
+    }
+    function tone(f, at, dur, type, vol, f2, o2) {
+      const t = t0 + at,
+        o = ctx.createOscillator(),
+        g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      if (o2 && o2.vib) {
+        // a slow wavering, for voices that should sound alive (a whale, a horn)
+        const v = ctx.createOscillator(),
+          vg = ctx.createGain();
+        v.frequency.value = o2.vib;
+        vg.gain.value = o2.depth || 20;
+        v.connect(vg);
+        vg.connect(o.detune);
+        v.start(t);
+        v.stop(t + dur + 0.05);
+      }
+      const a = (o2 && o2.attack) || 0.012;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      route(g, o2);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+    function hiss(at, dur, freq, vol, o2) {
+      const t = t0 + at,
+        s = ctx.createBufferSource(),
+        f = ctx.createBiquadFilter(),
+        g = ctx.createGain();
+      s.buffer = noise;
+      f.type = (o2 && o2.type) || 'bandpass';
+      f.frequency.setValueAtTime(freq, t);
+      if (o2 && o2.to) f.frequency.exponentialRampToValueAtTime(o2.to, t + dur);
+      f.Q.value = (o2 && o2.q) || 0.8;
+      const a = (o2 && o2.attack) || Math.min(0.05, dur / 4);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f);
+      f.connect(g);
+      route(g, o2);
+      s.start(t, Math.random());
+      s.stop(t + dur + 0.05);
+    }
+    function route(g, o2) {
+      if (o2 && o2.pan && ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.value = o2.pan;
+        g.connect(p);
+        p.connect(dest);
+      } else g.connect(dest);
+    }
+    // a burst of tiny clicks: crackling fire, rocks tumbling, coins
+    function clicks(at, dur, n, freq, vol) {
+      for (let i = 0; i < n; i++)
+        hiss(at + Math.random() * dur, 0.012 + Math.random() * 0.03, freq * (0.7 + Math.random() * 0.6), vol, { q: 2 });
+    }
+    // the low roll of thunder or falling earth: a long dark swell with a crack at its head
+    function rumble(at, dur, vol) {
+      hiss(at, 0.12, 2400, vol * 0.6, { type: 'highpass', attack: 0.004 });
+      hiss(at, dur, 180, vol, { type: 'lowpass', attack: 0.06, to: 60 });
+      hiss(at + 0.25, dur * 0.8, 320, vol * 0.5, { type: 'lowpass', to: 90 });
+    }
+    return { tone, hiss, clicks, rumble, mallet, note };
   }
 
+  // Every effect, as a recipe on the kit: the interface's own, then the world's events and turning points.
   const CUES = {
-    place() {
-      tone(150, 0, 0.16, 'sine', 0.5, 90);
-      hiss(0, 0.09, 1100, 0.2);
+    // ---- the interface: struck bars in the music's key, so a click is part of the music and not over it ----
+    tick(F) {
+      F.mallet(F.note(4, 2), 0, 0.05, 0.12);
     },
-    up() {
-      tone(523, 0, 0.2, 'triangle', 0.25);
-      tone(659, 0.08, 0.2, 'triangle', 0.25);
-      tone(784, 0.16, 0.34, 'triangle', 0.25);
+    place(F) {
+      F.tone(140, 0, 0.14, 'sine', 0.35, 80); // the thump of it landing
+      F.hiss(0, 0.06, 900, 0.12);
+      F.mallet(F.note(0, 0), 0.02, 0.2, 0.6);
     },
-    combo() {
-      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
+    up(F) {
+      for (const [i, d] of [0, 2, 4].entries()) F.mallet(F.note(d, 1), i * 0.07, 0.17, 0.7, i * 0.2 - 0.2);
     },
-    research() {
-      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
+    combo(F) {
+      for (const [i, d] of [0, 2, 4, 7].entries()) F.mallet(F.note(d, 1), i * 0.06, 0.16, 0.9, i * 0.15 - 0.2);
+      for (const [i, d] of [9, 11].entries()) F.tone(F.note(d, 1), 0.28 + i * 0.07, 1.2, 'sine', 0.04);
     },
-    decision() {
-      tone(660, 0, 0.7, 'sine', 0.3);
-      tone(1320, 0, 0.5, 'sine', 0.08);
-      tone(495, 0.28, 0.8, 'sine', 0.26);
+    research(F) {
+      for (const [i, d] of [0, 2, 4, 6, 7].entries()) F.mallet(F.note(d, 1), i * 0.09, 0.15, 1.1, i * 0.12 - 0.25);
+      F.tone(F.note(0, -1), 0, 1.8, 'triangle', 0.06, null, { attack: 0.4 });
     },
-    good() {
-      tone(587, 0, 0.22, 'triangle', 0.18);
-      tone(880, 0.09, 0.3, 'triangle', 0.16);
+    decision(F) {
+      F.mallet(F.note(4, 1), 0, 0.22, 1.2);
+      F.mallet(F.note(0, 1), 0.26, 0.22, 1.4);
+      F.tone(F.note(4, 2), 0, 0.8, 'sine', 0.04);
     },
-    warn() {
-      tone(330, 0, 0.32, 'triangle', 0.2);
+    good(F) {
+      F.mallet(F.note(2, 1), 0, 0.14, 0.5);
+      F.mallet(F.note(4, 1), 0.09, 0.14, 0.6);
     },
-    bad() {
-      tone(196, 0, 0.55, 'triangle', 0.26);
-      tone(185, 0.02, 0.55, 'triangle', 0.2);
+    warn(F) {
+      F.mallet(F.note(1, 0), 0, 0.14, 0.6);
     },
-    flood() {
-      hiss(0, 1.1, 240, 0.55);
-      tone(70, 0, 0.9, 'sine', 0.3, 45);
+    bad(F) {
+      // the root and a semitone over it: a bar that rubs
+      F.mallet(F.note(0, 0), 0, 0.15, 0.9);
+      F.mallet(F.note(0, 0) * Math.pow(2, 1 / 12), 0.02, 0.11, 0.9);
     },
-    land() {
-      hiss(0, 0.3, 500, 0.4);
-      tone(110, 0, 0.22, 'sine', 0.4, 70);
+    raze(F) {
+      for (const [i, d] of [4, 2, 0].entries()) F.mallet(F.note(d, 0), i * 0.08, 0.12, 0.5);
+      F.clicks(0, 0.4, 8, 1600, 0.07);
+      F.hiss(0, 0.35, 400, 0.18, { type: 'lowpass' });
     },
-    launch() {
-      hiss(0, 4, 260, 0.7);
-      tone(60, 0, 4, 'sawtooth', 0.12, 240);
+    // the site cannot go there: a dull knock, not a scold
+    nope(F) {
+      F.tone(150, 0, 0.12, 'triangle', 0.12, 120);
+      F.tone(142, 0.01, 0.12, 'triangle', 0.08);
     },
-    tick() {
-      tone(1200, 0, 0.04, 'sine', 0.06);
+    pause(F) {
+      F.tone(F.note(4, 1), 0, 0.28, 'sine', 0.08, F.note(0, 1));
+    },
+    resume(F) {
+      F.tone(F.note(0, 1), 0, 0.22, 'sine', 0.08, F.note(4, 1));
+    },
+    flood(F) {
+      F.hiss(0, 1.1, 240, 0.55);
+      F.tone(70, 0, 0.9, 'sine', 0.3, 45);
+    },
+    land(F) {
+      F.hiss(0, 0.25, 500, 0.3);
+      F.tone(110, 0, 0.2, 'sine', 0.3, 70);
+      F.mallet(F.note(0, -1), 0.03, 0.14, 0.5);
+    },
+    launch(F) {
+      F.hiss(0, 4, 260, 0.7);
+      F.tone(60, 0, 4, 'sawtooth', 0.12, 240);
+      for (const [i, d] of [0, 4, 7, 9, 11, 14].entries()) F.mallet(F.note(d, 1), 1 + i * 0.3, 0.12, 1.4);
+    },
+
+    // ---- the world's events: each its own sound, as it arrives ----
+    rains(F) {
+      F.hiss(0, 2.4, 5000, 0.12, { type: 'highpass', attack: 0.8 });
+      for (const [i, f] of [523, 659, 784, 988].entries()) F.tone(f, 0.15 + i * 0.18, 1.2, 'sine', 0.1, null, { pan: i % 2 ? 0.3 : -0.3 });
+    },
+    drought(F) {
+      F.hiss(0, 2.6, 2600, 0.2, { to: 4200, q: 2, attack: 0.9 });
+      F.tone(330, 0.2, 1.6, 'triangle', 0.08, 311);
+    },
+    redtide(F) {
+      F.hiss(0, 2.4, 300, 0.3, { type: 'lowpass', attack: 0.7, to: 140 });
+      F.tone(110, 0, 2.2, 'sine', 0.18, 104, { vib: 0.7, depth: 25 });
+      F.tone(117, 0.1, 2.2, 'sine', 0.12);
+    },
+    storm(F) {
+      F.rumble(0, 3, 0.6);
+      F.hiss(0.2, 2.6, 4200, 0.1, { type: 'highpass', attack: 0.6 });
+    },
+    cyclone(F) {
+      F.hiss(0, 3.2, 500, 0.5, { q: 4, to: 1400, attack: 1 });
+      F.hiss(0.4, 2.8, 900, 0.3, { q: 6, to: 420, attack: 0.8, pan: 0.4 });
+      F.rumble(0.8, 2.6, 0.4);
+    },
+    eclipse(F) {
+      for (const [i, f] of [1175, 988, 831, 698].entries()) F.tone(f, i * 0.45, 2.4, 'sine', 0.09, f * 0.97, { pan: (i % 2) * 0.6 - 0.3 });
+      F.tone(55, 0, 3.5, 'sine', 0.22, 52, { attack: 1.2 });
+    },
+    calm(F) {
+      F.tone(392, 0, 2.6, 'sine', 0.08, null, { attack: 0.6 });
+      F.tone(588, 0.4, 2.4, 'sine', 0.05, null, { attack: 0.6 });
+    },
+    meteor(F) {
+      F.tone(2400, 0, 1.4, 'sine', 0.1, 300, { pan: -0.5 });
+      F.hiss(0, 1.3, 3000, 0.14, { to: 600, q: 3, pan: -0.3 });
+      F.rumble(1.35, 1.6, 0.45);
+      for (const [i, f] of [1568, 1976, 2349, 2637].entries()) F.tone(f, 1.6 + i * 0.09, 0.9, 'sine', 0.05, null, { pan: 0.4 });
+    },
+    herdcome(F) {
+      for (let i = 0; i < 9; i++) F.tone(70 + Math.random() * 20, i * 0.16 + Math.random() * 0.05, 0.12, 'sine', 0.22, 45);
+      F.tone(587, 1.2, 0.3, 'triangle', 0.12);
+      F.tone(784, 1.32, 0.5, 'triangle', 0.12);
+    },
+    wreck(F) {
+      F.tone(98, 0, 1.6, 'sawtooth', 0.05, 82, { vib: 3, depth: 40 }); // timbers groaning
+      for (const at of [0.6, 2]) {
+        F.tone(587, at, 2.2, 'sine', 0.13); // a bell buoy
+        F.tone(1475, at, 1.1, 'sine', 0.04);
+      }
+    },
+    whales(F) {
+      F.tone(220, 0, 2.2, 'sine', 0.16, 392, { vib: 4.5, depth: 30, attack: 0.5 });
+      F.tone(392, 2.1, 2.4, 'sine', 0.13, 262, { vib: 4, depth: 35, attack: 0.3 });
+      F.hiss(0, 4.5, 400, 0.05, { type: 'lowpass', attack: 1 });
+    },
+    blowout(F) {
+      F.hiss(0, 2.5, 900, 0.45, { attack: 0.01, to: 350, q: 1.2 });
+      F.tone(140, 0, 0.5, 'square', 0.06, 70);
+      F.clicks(0.1, 0.6, 6, 3500, 0.1);
+    },
+    core(F) {
+      for (let i = 0; i < 3; i++) {
+        F.tone(880, i * 0.55, 0.22, 'triangle', 0.12);
+        F.tone(698, i * 0.55 + 0.25, 0.22, 'triangle', 0.12);
+      }
+      F.tone(46, 0, 2, 'sine', 0.2);
+    },
+    blight(F) {
+      F.hiss(0, 1.8, 3000, 0.1, { q: 3, to: 1500 });
+      for (const [i, f] of [415, 392, 349].entries()) F.tone(f, i * 0.35, 0.9, 'triangle', 0.1);
+    },
+    castaways(F) {
+      F.tone(146, 0, 1.8, 'sawtooth', 0.05, null, { vib: 5, depth: 8, attack: 0.25 }); // a horn across the water
+      F.tone(220, 0, 1.8, 'sawtooth', 0.025, null, { attack: 0.25 });
+      F.tone(587, 1.7, 0.3, 'triangle', 0.14);
+      F.tone(880, 1.8, 0.5, 'triangle', 0.12);
+    },
+    scholars(F) {
+      F.tone(196, 0, 1.4, 'sawtooth', 0.05, null, { vib: 5, depth: 8, attack: 0.2 });
+      for (const [i, f] of [659, 784, 988, 1319].entries()) F.tone(f, 1.3 + i * 0.09, 0.7, 'sine', 0.1);
+    },
+    richvein(F) {
+      for (const [i, f] of [2093, 2637, 3136].entries()) F.tone(f, i * 0.22, 0.4, 'sine', 0.08); // picks on stone
+      F.clicks(0, 0.7, 5, 4500, 0.08);
+      F.tone(523, 0.8, 0.5, 'triangle', 0.12);
+      F.tone(784, 0.9, 0.6, 'triangle', 0.12);
+    },
+    fever(F) {
+      F.tone(233, 0, 2.2, 'sine', 0.1, null, { attack: 0.8 });
+      F.tone(247, 0, 2.2, 'sine', 0.1, null, { attack: 0.8 });
+      F.tone(349, 0.3, 1.9, 'triangle', 0.06, 330, { attack: 0.6 });
+    },
+    levee(F) {
+      F.hiss(0, 0.08, 3000, 0.35, { type: 'highpass', attack: 0.003 }); // the crack
+      F.tone(160, 0, 0.18, 'square', 0.06, 80);
+      F.hiss(0.15, 1.8, 350, 0.4, { attack: 0.3, to: 220 });
+    },
+    landslide(F) {
+      F.rumble(0, 2.4, 0.55);
+      F.clicks(0.2, 1.8, 18, 1800, 0.12);
+    },
+    traders(F) {
+      F.tone(131, 0, 0.9, 'sawtooth', 0.05, null, { attack: 0.15 });
+      F.tone(165, 0.95, 1.2, 'sawtooth', 0.05, null, { attack: 0.15 });
+      F.clicks(1.6, 0.5, 7, 5200, 0.07); // coin
+      F.tone(1568, 1.7, 0.4, 'sine', 0.06);
+    },
+    wildfire(F) {
+      F.hiss(0, 2.4, 260, 0.35, { type: 'lowpass', attack: 0.5 });
+      F.clicks(0, 2.4, 22, 2600, 0.1);
+    },
+    spill(F) {
+      for (let i = 0; i < 4; i++) F.tone(180 - i * 22, i * 0.28, 0.35, 'sine', 0.16, 90 - i * 10);
+      F.hiss(0, 1.6, 250, 0.2, { type: 'lowpass', attack: 0.2 });
+    },
+
+    // ---- the world's turning points ----
+    // an early answer (dry spells, high tides): a low gong
+    early(F) {
+      F.tone(98, 0, 2.6, 'sine', 0.24);
+      F.tone(147, 0, 2.2, 'sine', 0.1);
+      F.tone(277, 0.02, 1.4, 'sine', 0.05);
+    },
+    // a threshold passed: a dark chord that swells and will not resolve
+    threshold(F) {
+      for (const [i, f] of [55, 82, 116.5, 155.6].entries()) F.tone(f, i * 0.12, 4.5, 'sawtooth', 0.06, f * 0.985, { attack: 1.4 });
+      F.rumble(0.2, 3.5, 0.35);
+    },
+    meltdown(F) {
+      F.rumble(0, 4, 0.8);
+      F.tone(1760, 0.3, 2.5, 'sine', 0.06, 1661, { vib: 7, depth: 50 });
+      F.tone(41, 0, 4, 'sine', 0.3);
+    },
+    // the colony's end: a slow falling cadence, or a rising one when the ship gets away
+    lost(F) {
+      for (const [i, f] of [392, 349, 311, 262].entries()) F.tone(f, i * 0.6, 2.2, 'triangle', 0.12);
+      F.tone(65, 1.8, 3.5, 'sine', 0.2);
+    },
+    won(F) {
+      for (const [i, f] of [392, 494, 587, 784, 988].entries()) F.tone(f, i * 0.22, 2.4, 'triangle', 0.12);
+      F.tone(98, 0, 3, 'sine', 0.18);
     },
   };
+
+  // how long each long cue rings, for laying cues end to end in a clip (others are taken as 2.5 seconds or less)
+  const CUE_LEN = { whales: 4.6, meteor: 3, launch: 4.6, threshold: 4.8, meltdown: 4, lost: 5.4, won: 3.4, eclipse: 3.8, cyclone: 3.4 };
 
   // A loud cue hushes the soft ones (notices) for a moment, and no cue repeats faster than it can be told apart.
   const at = {},
@@ -196,9 +415,166 @@
     if (!context()) return;
     if (AC.state === 'suspended') AC.resume();
     try {
-      CUES[name]();
+      CUES[name](kit(AC, bus.fx, noiseBuf, AC.currentTime));
     } catch (e) {
       /* sound is a nicety */
+    }
+  }
+
+  // ---------- the world in the sound: the weather in the ambience, and what an event does to the music ----------
+  //
+  // Each event names its arrival cue (the event's id), and while it lasts (or while its decision waits), the beds it
+  // lays under the sea and what it does to the music: muffle closes a filter over it as if heard through rain, duck
+  // lowers it, drone holds a low chord in its place, whales sends a call across it now and then.
+  const WORLD = {
+    rains: { beds: { rain: 0.6 } },
+    drought: { beds: { dry: 0.6 }, music: { muffle: 0.15 } },
+    redtide: { beds: { sea: 1.3 } },
+    storm: { beds: { rain: 1, wind: 0.5 }, music: { muffle: 0.55 } },
+    cyclone: { beds: { rain: 1, wind: 1 }, music: { muffle: 0.8, duck: 0.5 } },
+    eclipse: { music: { duck: 0.25, drone: 1 } },
+    calm: { beds: { sea: 0.3 }, music: { duck: 0.35 } },
+    whales: { music: { whales: 1 } },
+    wildfire: { beds: { fire: 1 } },
+    blowout: { beds: { fire: 0.5 } },
+    core: { music: { muffle: 0.3 } },
+  };
+  // the weather beds: always running, silent until the world asks for one, fading in and out slowly
+  let beds = null;
+  function makeBeds(ctx, out, noise) {
+    const loop = () => {
+      const s = ctx.createBufferSource();
+      s.buffer = noise;
+      s.loop = true;
+      s.start(0, Math.random() * 2);
+      return s;
+    };
+    const filt = (type, f, q) => {
+      const b = ctx.createBiquadFilter();
+      b.type = type;
+      b.frequency.value = f;
+      b.Q.value = q || 0.7;
+      return b;
+    };
+    const lfo = (rate, depth, param) => {
+      const o = ctx.createOscillator(),
+        g = ctx.createGain();
+      o.frequency.value = rate;
+      g.gain.value = depth;
+      o.connect(g);
+      g.connect(param);
+      o.start();
+    };
+    const B = {};
+    // the sea: low noise that swells and falls about every nine seconds (on until the world turns it down)
+    {
+      const lp = filt('lowpass', 480),
+        g = ctx.createGain(),
+        sw = ctx.createGain();
+      sw.gain.value = 0.05;
+      lfo(0.11, 0.035, sw.gain);
+      loop().connect(lp);
+      lp.connect(sw);
+      sw.connect(g);
+      g.connect(out);
+      g.gain.value = 1;
+      B.sea = g;
+    }
+    // rain: a bright hiss, and under it a softer one, so it is not only white noise
+    {
+      const hp = filt('highpass', 900),
+        lp = filt('lowpass', 7000),
+        g = ctx.createGain(),
+        body = filt('bandpass', 1400, 0.4),
+        bg = ctx.createGain();
+      bg.gain.value = 0.6;
+      const n = loop();
+      n.connect(hp);
+      hp.connect(lp);
+      lp.connect(g);
+      n.connect(body);
+      body.connect(bg);
+      bg.connect(g);
+      g.gain.value = 0;
+      g.connect(out);
+      B.rain = g;
+      B.rain.top = 0.05;
+    }
+    // wind: a resonant band that wanders, with gusts
+    {
+      const bp = filt('bandpass', 600, 3),
+        g = ctx.createGain(),
+        gust = ctx.createGain();
+      gust.gain.value = 0.6;
+      lfo(0.07, 350, bp.frequency);
+      lfo(0.13, 0.4, gust.gain);
+      loop().connect(bp);
+      bp.connect(gust);
+      gust.connect(g);
+      g.gain.value = 0;
+      g.connect(out);
+      B.wind = g;
+      B.wind.top = 0.16;
+    }
+    // a dry wind: thin and high
+    {
+      const bp = filt('bandpass', 3200, 2),
+        g = ctx.createGain();
+      lfo(0.05, 900, bp.frequency);
+      loop().connect(bp);
+      bp.connect(g);
+      g.gain.value = 0;
+      g.connect(out);
+      B.dry = g;
+      B.dry.top = 0.05;
+    }
+    // fire: a low roar; its crackle is played as clicks by the world's tick
+    {
+      const lp = filt('lowpass', 260),
+        g = ctx.createGain();
+      loop().connect(lp);
+      lp.connect(g);
+      g.gain.value = 0;
+      g.connect(out);
+      B.fire = g;
+      B.fire.top = 0.12;
+    }
+    B.sea.top = 1;
+    B.out = out;
+    B.noise = noise;
+    return B;
+  }
+  // what the world is doing now, as the page last said
+  let weather = null,
+    waiting = null,
+    lastWhale = 0,
+    musicFx = null;
+  function worldNow() {
+    const fx = { beds: { sea: 1, rain: 0, wind: 0, dry: 0, fire: 0 }, music: { muffle: 0, duck: 0, drone: 0, whales: 0 } };
+    for (const id of [weather, waiting]) {
+      const W = id && WORLD[id];
+      if (!W) continue;
+      if (W.beds) for (const k in W.beds) fx.beds[k] = k === 'sea' ? W.beds[k] : Math.max(fx.beds[k], W.beds[k]);
+      if (W.music) for (const k in W.music) fx.music[k] = Math.max(fx.music[k], W.music[k]);
+    }
+    return fx;
+  }
+  // four times a second: move every bed and the music toward what the world is doing, and play what is played as notes
+  function worldTick() {
+    if (!AC || !beds) return;
+    const fx = worldNow(),
+      t = AC.currentTime;
+    for (const k in fx.beds) beds[k].gain.setTargetAtTime(fx.beds[k] * beds[k].top, t, 2.5);
+    if (fx.beds.fire > 0 && !muted) kit(AC, bus.amb, noiseBuf, t).clicks(0, 0.25, Math.round(3 * fx.beds.fire), 2600, 0.08);
+    if (musicFx) {
+      const m = fx.music;
+      musicFx.lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), t, 1.5);
+      musicFx.duck.gain.setTargetAtTime(1 - m.duck, t, 2);
+      musicFx.drone.gain.setTargetAtTime(m.drone * 0.05, t, 3);
+      if (m.whales && t - lastWhale > 14 && !muted && level.music) {
+        lastWhale = t;
+        CUES.whales(kit(AC, musicFx.out, noiseBuf, t + Math.random() * 3));
+      }
     }
   }
 
@@ -347,7 +723,7 @@
 
   // A player plays on any context and into any node: the live game's, or an offline one that renders a clip to listen to.
   // choose(t) says what to play from time t: { pick: a vibe or 'world', warm }.
-  function musicPlayer(ctx, out, choose) {
+  function musicPlayer(ctx, out, choose, onPiece) {
     const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -785,7 +1161,10 @@
     // schedule everything that starts before `until`
     function schedule(until) {
       while (next < until) {
-        if (!piece) piece = compose(next);
+        if (!piece) {
+          piece = compose(next);
+          if (onPiece) onPiece(piece);
+        }
         const P = piece,
           now = wanted(choose(next));
         if (now !== P.key) {
@@ -832,7 +1211,35 @@
     if (music || (G.navigator && G.navigator.webdriver && !G.TIDEFALL_MUSIC)) return;
     if (!context()) return;
     if (AC.state === 'suspended') AC.resume();
-    music = musicPlayer(AC, bus.music, () => ({ pick: vibe, warm }));
+    // the music goes through what the world does to it: a filter to muffle it, a gain to duck it, and a drone beside it
+    const lp = AC.createBiquadFilter(),
+      duck = AC.createGain(),
+      drone = AC.createGain();
+    lp.type = 'lowpass';
+    lp.frequency.value = 18000;
+    lp.connect(duck);
+    duck.connect(bus.music);
+    drone.gain.value = 0;
+    drone.connect(bus.music);
+    for (const [f, d] of [
+      [55, -6],
+      [55, 6],
+      [82.4, 0],
+      [110, 4],
+    ]) {
+      const o = AC.createOscillator();
+      o.frequency.value = f;
+      o.detune.value = d;
+      o.connect(drone);
+      o.start();
+    }
+    musicFx = { lp, duck, drone, out: lp };
+    music = musicPlayer(
+      AC,
+      lp,
+      () => ({ pick: vibe, warm }),
+      P => (key = { root: P.root, mode: P.mode }),
+    );
     const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
     tick();
     setInterval(tick, 250);
@@ -858,6 +1265,8 @@
     startMusic,
     // how many steps of music have been scheduled (for the checks)
     musicSteps: () => (music ? music.steps() : 0),
+    // the key the interface plays in: the music's, once there is music
+    key: () => Object.assign({}, key),
     VIBES: VIBE_ORDER,
     vibeName: v => VIBE_NAMES[v || vibe],
     vibe: () => vibe,
@@ -866,9 +1275,78 @@
       vibe = v;
       save();
     },
-    // the warming, which chooses the vibe when the player leaves it to the world, and darkens every vibe
-    setWarm(w) {
+    // the world, as the page sees it: the warming (which chooses the vibe when the player leaves it to the world, and
+    // darkens every vibe), the weather now, and the decision waiting
+    setWorld(w, now, decision) {
       warm = +w || 0;
+      weather = now || null;
+      waiting = decision || null;
+    },
+    WORLD: Object.keys(WORLD),
+    // what the world is doing to the sound now (for the checks)
+    worldNow,
+    // a scene, rendered offline: the music, the sea and the weather as an event arrives at `at` seconds and lasts. Mixed
+    // at the game's default levels. For listening to what an event does to the whole sound.
+    renderScene(v, secs, w, id, at = 8, clicks = []) {
+      const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
+        ctx = new O(2, Math.round(44100 * secs), 44100),
+        noise = noiseOf(ctx),
+        out = ctx.createGain(),
+        mus = ctx.createGain(),
+        amb = ctx.createGain(),
+        fx = ctx.createGain(),
+        lp = ctx.createBiquadFilter(),
+        duck = ctx.createGain();
+      out.gain.value = 2.5; // the game's master is quiet for a desk; a clip is for listening
+      out.connect(ctx.destination);
+      for (const [g, b] of [
+        [mus, 'music'],
+        [amb, 'amb'],
+        [fx, 'fx'],
+      ]) {
+        g.gain.value = MASTER * LEVELS[b] * LEVELS[b];
+        g.connect(out);
+      }
+      lp.frequency.value = 18000;
+      lp.connect(duck);
+      duck.connect(mus);
+      const B = makeBeds(ctx, amb, noise),
+        W = WORLD[id] || {},
+        m = Object.assign({ muffle: 0, duck: 0 }, W.music);
+      for (const k in W.beds || {}) B[k].gain.setTargetAtTime(W.beds[k] * B[k].top, at, 2.5);
+      lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), at, 1.5);
+      duck.gain.setTargetAtTime(1 - m.duck, at, 2);
+      if (CUES[id]) CUES[id](kit(ctx, fx, noise, at));
+      // the interface's sounds at their times, in whatever key the music is in by then
+      let K = key;
+      const p = musicPlayer(
+        ctx,
+        lp,
+        () => ({ pick: v, warm: w }),
+        P => (K = { root: P.root, mode: P.mode }),
+      );
+      const ahead = t => {
+        p.schedule(Math.min(t + 1.6, secs - 4));
+        for (const [ct, n] of clicks) if (ct >= t && ct < t + 1) CUES[n](kit(ctx, fx, noise, ct, K));
+        if (t + 1 < secs) ctx.suspend(t + 1).then(() => (ahead(t + 1), ctx.resume()));
+      };
+      ahead(0);
+      return ctx.startRendering();
+    },
+    // a clip of effects in a row, rendered offline: for listening, and for the checks
+    renderCues(names, gap = 1.2, tail = 4, K = key) {
+      const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
+        len = names.reduce((a, n) => a + (CUE_LEN[n] || 2.5) + gap, 0) + tail,
+        ctx = new O(2, Math.round(44100 * len), 44100),
+        noise = noiseOf(ctx),
+        times = [];
+      let t = 0.3;
+      for (const n of names) {
+        times.push(t);
+        CUES[n](kit(ctx, ctx.destination, noise, t, K));
+        t += (CUE_LEN[n] || 2.5) + gap;
+      }
+      return ctx.startRendering().then(b => ({ b, times }));
     },
     stageOf,
     // a clip of a vibe, rendered offline: for listening away from the game, and for the checks. warmAt is the warming,

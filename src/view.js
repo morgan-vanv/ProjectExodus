@@ -5145,6 +5145,7 @@
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
+          snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
         } else note(`${E.name} have passed as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
@@ -5158,7 +5159,7 @@
           if ((n.slick || 0) > SLICK.show && Math.hypot(n.x - e.tile.x, n.z - e.tile.z) < 6)
             pulse(n, 0x2a2030, Math.hypot(n.x - e.tile.x, n.z - e.tile.z) * 0.12);
         beacon(e.tile, 8);
-        snd('bad');
+        snd('spill');
         note(e.text, 'bad');
       } else if (e.type === 'meltdown') {
         for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
@@ -5168,7 +5169,7 @@
           }
         const mv = views.get(e.b.id);
         if (mv) mv.dying = 1;
-        snd('bad');
+        snd('meltdown');
         note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad');
       } else if (e.type === 'hot') {
         note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad');
@@ -5251,6 +5252,7 @@
         note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'weather') {
+        snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
@@ -5278,7 +5280,7 @@
       } else if (e.type === 'decision') {
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
-        snd('decision');
+        snd(e.id);
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
         toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
         if (e.tile) {
@@ -5316,6 +5318,7 @@
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
+        snd('threshold');
         climate(null, 'bad', `${T.name} passed`, T.desc);
         say(
           e.n === 1
@@ -5325,8 +5328,13 @@
               : 'Collapse. The land is failing.',
           10,
         );
-      } else if (e.type === 'log') logLine(e.text);
-      else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
+      } else if (e.type === 'log') {
+        if (e.strike) snd(e.strike);
+        logLine(e.text);
+      } else if (e.type === 'over') {
+        snd(st.over.win ? 'won' : 'lost');
+        setTimeout(showEnd, st.over.win ? 600 : 900);
+      }
     }
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad');
@@ -7329,6 +7337,7 @@
     const before = snapshot(t),
       was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
+    if (!ok) snd('nope');
     if (ok) {
       snd(big ? 'up' : 'place');
       drainEvents();
@@ -8401,6 +8410,7 @@
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'raze') {
         S.demolish(st, b);
+        snd('raze');
         logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
@@ -9584,12 +9594,14 @@
   }
   $('pauseBtn').onclick = () => {
     paused = !paused;
+    snd(paused ? 'pause' : 'resume');
     syncCtl();
   };
   document.querySelectorAll('.spd').forEach(b => {
     b.onclick = () => {
       speed = +b.dataset.s;
       paused = false;
+      snd('tick');
       syncCtl();
     };
   });
@@ -9923,6 +9935,7 @@
       e.preventDefault();
       if (started) {
         paused = !paused;
+        snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
     } else if (e.key === 'Escape') {
@@ -10856,7 +10869,7 @@
       hudT = 0;
       const p0 = performance.now();
       hud();
-      Sound.setWarm(st.warm); // the music follows the warming
+      Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
