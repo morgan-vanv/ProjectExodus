@@ -396,6 +396,26 @@
   // how long each long cue rings, for laying cues end to end in a clip (others are taken as 2.5 seconds or less)
   const CUE_LEN = { whales: 4.6, meteor: 3, launch: 4.6, threshold: 4.8, meltdown: 4, lost: 5.4, won: 3.4, eclipse: 3.8, cyclone: 3.4 };
 
+  // The moments the music steps back for: how far it dips, and for how many seconds, before it comes back.
+  const DUCK = {
+    threshold: [0.25, 6],
+    meltdown: [0.25, 5],
+    lost: [0.15, 7],
+    won: [0.2, 6],
+    launch: [0.3, 5],
+    early: [0.6, 3],
+  };
+  function dipMusic(name) {
+    const D = DUCK[name];
+    if (!D || !musicFx) return;
+    const g = musicFx.dip.gain,
+      t = AC.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.setTargetAtTime(D[0], t, 0.12);
+    g.setTargetAtTime(1, t + D[1], 1.2);
+  }
+
   // A loud cue hushes the soft ones (notices) for a moment, and no cue repeats faster than it can be told apart.
   const at = {},
     asked = new Set();
@@ -414,6 +434,7 @@
     at[name] = now;
     if (!context()) return;
     if (AC.state === 'suspended') AC.resume();
+    dipMusic(name);
     try {
       CUES[name](kit(AC, bus.fx, noiseBuf, AC.currentTime));
     } catch (e) {
@@ -1490,12 +1511,14 @@
     if (AC.state === 'suspended') AC.resume();
     // the music goes through what the world does to it: a filter to muffle it, a gain to duck it, and a drone beside it
     const lp = AC.createBiquadFilter(),
+      dip = AC.createGain(), // the music stepping back for a moment that matters
       duck = AC.createGain(),
       drone = AC.createGain();
     lp.type = 'lowpass';
     lp.frequency.value = 18000;
     lp.connect(duck);
-    duck.connect(bus.music);
+    duck.connect(dip);
+    dip.connect(bus.music);
     drone.gain.value = 0;
     drone.connect(bus.music);
     for (const [f, d] of [
@@ -1510,7 +1533,7 @@
       o.connect(drone);
       o.start();
     }
-    musicFx = { lp, duck, drone, out: lp };
+    musicFx = { lp, duck, dip, drone, out: lp };
     music = musicPlayer(
       AC,
       lp,
@@ -1544,6 +1567,8 @@
     musicSteps: () => (music ? music.steps() : 0),
     // the key the interface plays in: the music's, once there is music
     key: () => Object.assign({}, key),
+    // how far the music is stepping back now, 1 for not at all (for the checks)
+    dip: () => (musicFx ? musicFx.dip.gain.value : 1),
     VIBES: VIBE_ORDER,
     vibeName: v => VIBE_NAMES[v || vibe],
     vibe: () => vibe,
