@@ -1,6 +1,6 @@
 // Browser check: marsh in the shallows, reclaiming it, track between storehouses, a pair of substations and their cable.
 import { hud, until } from './wait.mjs';
-export default async function (p) {
+export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
@@ -64,8 +64,20 @@ export default async function (p) {
   console.log('marsh card:', await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / ').slice(0, 220)));
   await p.screenshot({ path: 'works-1.png' });
   await p.keyboard.press('Escape');
+  // L takes up the first thing in the Land tab, and L again the next; pointing at the tab opens it with both in it
+  const tray = () => p.evaluate(() => ({ ...window.__tidefall.tray, on: document.querySelector('.catb.on')?.dataset.cat }));
   await p.keyboard.press('l');
-  console.log('land tray:', await p.evaluate(() => [...document.querySelectorAll('.tool .n')].map(x => x.textContent).join(', ')));
+  const l1 = await tray();
+  await p.keyboard.press('l');
+  const l2 = await tray();
+  expect(l1.cat === 'Land' && l1.on === 'Land' && l1.tool, 'works: L opens the Land tab with a tool in hand: ' + JSON.stringify(l1));
+  expect(l2.cat === 'Land' && l2.tool && l2.tool !== l1.tool, `works: L again steps to the next land tool (${l1.tool} to ${l2.tool})`);
+  await p.hover('.catb[data-cat="Land"]');
+  await until(p, () => document.querySelectorAll('#tools .tool').length > 1);
+  const shown = await p.evaluate(() => [...document.querySelectorAll('#tools .tool')].map(b => b.dataset.t));
+  expect(shown.includes(l1.tool) && shown.includes(l2.tool), 'works: the Land tab shows both: ' + shown.join(', '));
+  await p.mouse.move(700, 300); // away from the tray, which folds a moment later
+  await until(p, () => !document.querySelector('#tools .tool'));
   await p.keyboard.press('g');
   await p.evaluate(() => window.__tidefall.showTool('substation'));
   await p.hover('.tool[data-t="substation"]');
