@@ -7337,6 +7337,7 @@
     const before = snapshot(t),
       was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
+    if (!ok) snd('nope');
     if (ok) {
       snd(big ? 'up' : 'place');
       drainEvents();
@@ -8409,6 +8410,7 @@
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'raze') {
         S.demolish(st, b);
+        snd('raze');
         logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
@@ -9592,12 +9594,14 @@
   }
   $('pauseBtn').onclick = () => {
     paused = !paused;
+    snd(paused ? 'pause' : 'resume');
     syncCtl();
   };
   document.querySelectorAll('.spd').forEach(b => {
     b.onclick = () => {
       speed = +b.dataset.s;
       paused = false;
+      snd('tick');
       syncCtl();
     };
   });
@@ -9931,6 +9935,7 @@
       e.preventDefault();
       if (started) {
         paused = !paused;
+        snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
     } else if (e.key === 'Escape') {
