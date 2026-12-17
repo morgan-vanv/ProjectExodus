@@ -8465,6 +8465,7 @@
   };
   let techSig = '',
     techHover = null,
+    techPicked = null, // the project a finger has tapped once: a second tap takes it up
     techPos = null,
     techEls = null;
   // Laid out after Civilization. The tree is a few rows tall and as wide as it needs to be: it only ever scrolls sideways.
@@ -8914,7 +8915,8 @@
         techDetail();
       }
     });
-    sc.addEventListener('pointerleave', () => {
+    sc.addEventListener('pointerleave', ev => {
+      if (ev.pointerType === 'touch') return; // a lifted finger leaves too: the project it showed stays shown
       if (techHover) {
         techHover = null;
         techHighlight();
@@ -8924,6 +8926,14 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
+      // A finger's first tap on a project shows it beside the tree, as pointing does; a second tap on it takes it up (#73)
+      if (byFinger && techPicked !== b.dataset.k) {
+        techPicked = techHover = b.dataset.k;
+        techHighlight();
+        techDetail();
+        return;
+      }
+      techPicked = null;
       // a project that could start now is taken up at once; anything else is queued, with what it stands on
       if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
@@ -8934,8 +8944,10 @@
     });
     // drag the canvas, or turn the wheel, to move along it
     let grab = null,
-      dragged = false;
+      dragged = false,
+      byFinger = false; // the press now ending was a finger's
     sc.addEventListener('pointerdown', ev => {
+      byFinger = ev.pointerType === 'touch';
       grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop };
       dragged = false;
     });
@@ -8979,7 +8991,7 @@
         'beforeend',
         S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''),
       );
-    techHover = null;
+    techHover = techPicked = null;
     veil('techVeil', true);
     renderTech();
     techHighlight();
@@ -10381,7 +10393,8 @@
   // Two fingers on the map: pinching them zooms, and dragging them together pulls the ground. One finger turns the island,
   // as the left button does.
   const fingers = new Map();
-  let pinch = null;
+  let pinch = null,
+    armed = null; // the tile a finger has tapped once with a tool in hand: its card is up, and a second tap builds
   const ZOOM = { near: 18, far: 92 };
   const twoFingers = () => {
     const [a, b] = [...fingers.values()];
@@ -10474,11 +10487,25 @@
     }
     const t = pick(ev);
     if (!t) {
+      armed = null; // a tap off the island lets the waiting tile go
+      $('tip').style.display = 'none';
       sel = null;
       renderInsp();
       return;
     }
     if (tool) {
+      // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
+      // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
+      // the finger, not the device, so a touch screen on a laptop or a Steam Deck works the same way.
+      if (d.finger && (armed !== t || $('tip').style.display === 'none')) {
+        armed = t;
+        hover = t;
+        showTip(ev);
+        showLinks(t);
+        if ($('tip').style.display === 'none') armed = null; // nothing to show (no tile under it, say): nothing waits
+        return;
+      }
+      armed = null;
       const up = t.b && t.b.type === S.siteFor(tool, t);
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
@@ -10498,7 +10525,8 @@
     sel = sel === t ? null : t;
     renderInsp();
   });
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', ev => {
+    if (ev.pointerType === 'touch') return; // a lifted finger leaves too, and the card it opened has to stay up for the second tap
     hover = null;
     $('tip').style.display = 'none';
     clearLinks();
