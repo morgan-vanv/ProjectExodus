@@ -80,6 +80,15 @@ export default async function (p, expect) {
   expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'setting a slider leaves the menu open');
 
   expect(await until(p, () => window.Sound.musicSteps() > 0), 'the music starts with the colony');
+  // the living island: what is near the middle of the view is heard, each kind at most at full strength
+  await until(p, () => Object.keys(window.Sound.near()).length > 0);
+  const nearBy = await p.evaluate(() => window.Sound.near());
+  const kinds = Object.keys(nearBy);
+  expect(
+    kinds.length >= 2 && kinds.every(k => nearBy[k][0] > 0 && nearBy[k][0] <= 1 && Math.abs(nearBy[k][1]) <= 1),
+    `the island near the camera is heard (${JSON.stringify(nearBy)})`,
+  );
+
   // the interface plays in the music's key: a struck bar in the scale the music is in, not a beep over it
   const k = await p.evaluate(() => window.Sound.key());
   expect(k.root >= 40 && k.root <= 70 && !!k.mode, `the interface takes the music's key (${JSON.stringify(k)})`);
