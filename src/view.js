@@ -5301,13 +5301,17 @@
   function beacon(t, secs, word, hold) {
     if (!t) return;
     const old = beacons.find(b => b.t === t);
+    // Returning to a fading pin also replaces the current one. Refreshing
+    // an open decision every frame should leave other notices alone.
+    if (!old || !hold) {
+      for (const b of beacons) if (b !== old && !b.hold) b.until = Math.min(b.until, time + 0.25);
+    }
     if (old) {
       old.until = Math.max(old.until, time + secs);
       old.hold = !!hold;
       if (word) old.el.querySelector('b').textContent = old.word = word;
       return;
     }
-    for (const b of beacons) if (!b.hold) b.until = Math.min(b.until, time + 0.25); // the old one bows out
     const el = document.createElement('div');
     el.className = 'beacon in';
     el.innerHTML = '<i></i><b></b>';
@@ -11765,8 +11769,7 @@
           v.badge._h = bh;
           v.badge.className = 'badge ' + (cz.some(c => c.stop) ? 'bad' : 'warn');
         }
-        proj.set(g.position.x, g.position.y + 0.95 * size, g.position.z).project(camera);
-        v.badge.style.transform = `translate(${(((proj.x + 1) / 2) * canvas.clientWidth) / UI}px,${(((1 - proj.y) / 2) * canvas.clientHeight) / UI}px) translate(-50%,-50%)`;
+        place2d(v.badge, g.position.x, g.position.y + 0.95 * size, g.position.z);
       } else if (v.badge) {
         v.badge.remove();
         v.badge = null;
@@ -11930,6 +11933,10 @@
     },
     get frames() {
       return PERF.frames;
+    },
+    // HUD passes so far: a check that changes the rules waits for the next pass to see the HUD say so
+    get huds() {
+      return PERF.huds;
     },
     census() {
       const o = {};

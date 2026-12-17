@@ -1,11 +1,12 @@
 // Browser check: a home says how it is to live in. The card names its size, who lives there and each thing at its door; a poor
 // or bad home wears a mark on the map; the colony is told once, with a way to go there; the preview says it before it is built.
+import { cardSays, clock, shows } from './wait.mjs';
 export default async function (p, expect) {
+  const card = () => p.evaluate(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
+  let home;
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
   const made = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(S.TECH)) st.tech[k] = true;
@@ -32,8 +33,11 @@ export default async function (p, expect) {
     return !!a.b;
   });
   expect(made, 'a cottage is built');
-  await p.waitForTimeout(1500);
-  const card = () => p.evaluate(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
+  home = await p.evaluate(() => window.__home);
+  // let the rules run a moment first: the riches above bring on a burst of 'First steel' notices, and four at once would
+  // push the home's notice out of the stack
+  await clock(p, 0.6);
+  await cardSays(p, home, /A good home/);
   let c = await card();
   expect(
     /Cottage/.test(c) && /Home to \d+ of \d+/.test(c) && /A good home/.test(c),
@@ -47,9 +51,9 @@ export default async function (p, expect) {
     const k = S.nbrs(st, a).find(n => n && S.canPlace(st, 'kiln', n).ok);
     S.place(st, 'kiln', k);
   });
-  await p.waitForTimeout(2500);
-  await p.evaluate(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
-  await p.waitForTimeout(400);
+  await cardSays(p, home, /A poor home/);
+  await shows(p, '#toasts .toast', /A home is poor/);
+  await shows(p, '#badges .badge.warn', /poor home/);
   c = await card();
   expect(
     /A poor home/.test(c) && /half as fast/.test(c) && /industry at the door/.test(c),
@@ -71,9 +75,8 @@ export default async function (p, expect) {
     const { st } = window.__tidefall;
     window.__foul = setInterval(() => (st.list[window.__home].poll = 0.6), 50);
   });
-  await p.waitForTimeout(2500);
-  await p.evaluate(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
-  await p.waitForTimeout(400);
+  await cardSays(p, home, /A bad home/);
+  await shows(p, '#badges .badge.bad', /bad home/);
   c = await card();
   expect(/A bad home/.test(c) && /half full/.test(c), `on foul ground the card says a bad home (${c.slice(0, 220)})`);
   const badge2 = await p.evaluate(() =>
@@ -82,7 +85,7 @@ export default async function (p, expect) {
   expect(/bad:bad home/.test(badge2), `and the mark turns red (${badge2})`);
   // the people panel counts the empty rooms by the kind of home
   await p.hover('#stPop');
-  await p.waitForTimeout(500);
+  await shows(p, '#flowtip', /Empty rooms/i);
   const flow = await p.evaluate(() => document.getElementById('flowtip').innerText.replace(/\s+/g, ' '));
   expect(/Empty rooms/i.test(flow), `the people panel counts the empty rooms (${flow.slice(0, 200)})`);
   await p.mouse.move(600, 500);
@@ -96,9 +99,8 @@ export default async function (p, expect) {
     S.upgrade(st, a);
     window.__tidefall.select(a);
   });
-  await p.waitForTimeout(1200);
-  await p.evaluate(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
-  await p.waitForTimeout(300);
+  // and a good home again, before it is raised: the rules must see it turn bad for the colony to be told
+  await cardSays(p, home, /A good home/);
   c = await card();
   expect(
     /Block/.test(c) && /Raise to a tower/i.test(c) && /draws 1 power/.test(c),
@@ -111,9 +113,8 @@ export default async function (p, expect) {
     st.res.know = 0;
     S.upgrade(st, a);
   });
-  await p.waitForTimeout(2500);
-  await p.evaluate(() => window.__tidefall.select(window.__tidefall.st.list[window.__home]));
-  await p.waitForTimeout(300);
+  await cardSays(p, home, /the tower is dark/);
+  await shows(p, '#toasts .toast', /A tower has no power/);
   c = await card();
   expect(
     /Tower/.test(c) && /A bad home/.test(c) && /the tower is dark/.test(c),

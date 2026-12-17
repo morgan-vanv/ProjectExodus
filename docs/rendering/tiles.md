@@ -127,3 +127,19 @@ Native Chromium, ANGLE OpenGL, RTX 3070. Run `node tools/preview.mjs` and `npm r
 - `npm test` passed with 34 site kinds, 39 event effects and 41 decisions. `LANES=4 npm run check` passed all 44 checks in 142 seconds. `VARIANTS=1 npm run verify:gallery` passed 174 stages and 549 variants. Five returns after warm-up held at 25 geometries and 11 textures with no player storage writes.
 
 **Limits.** These timings measure CPU work on a desktop. Low and touch checks ran on that machine. Physical mobile GPU cost remains unmeasured. The outline of protected ground and the deep seabed steps still follow the hex grid. The earlier pub research wording remains outside this coastal pass.
+
+### T3 recovery and Morgan review · 17 December 2026
+
+Recovery started at `068fd7801feed0ee0cbf9132fc4a1abe06af8710`. The seven studies and review notes above were saved in `5bc3a30`. The QA and review worktrees contained the earlier fork probe and shelf draft already incorporated in the preview. The comparison with Morgan starts at `40b119b` and ends at `a93ac243947bfaab75f734e7f4126dc385822fe0`.
+
+Morgan changed upgrade prices and browser tests. No new building, event, technology, unit, resource or environmental state arrived. Ten landmarks now add a quarter of their initial cost in stone at level two and steel at level three, rounded to the nearest five. These are the dam, oil plant, reactor, fusion reactor, uranium mine, deep drill, electronics works, refinery, treatment works and carbon capture. The miniature black hole remains a single-stage landmark.
+
+The inspector and hover preview both read `S.upgradeCost`. Existing resource icons, level markers, models, animation and idle, wreck, repair and flood paths still apply. On seed 3645 the reactor on tile 71 showed 1,050 stone at the first upgrade and 2,250 steel at the second. Using the upgrade button took it to level three, with four level marks across the reactor and starting home.
+
+[Inspect the reactor upgrade card above the shore](tiles/t3-reactor.webp)
+
+The faster event check exposed two simultaneous labels when a forecast returned to a fading pin. Reusing that pin now retires the intervening one. The regression check sends both forecasts in one frame and verifies that only the Cyclone chevron remains active. The budget check now samples at least two HUD passes as well as twelve frames. In the 90-site fixture with a card open, reusing the overlay projection for status badges brought style recalculations from 30–31 per frame to 2.1. The budget remains 12.
+
+The merged build passed the rules suite and all 45 browser checks in four lanes. The gallery passed 174 stages and 549 variants. The six join views, 18 river edges, 18 terrain picks, 36 coastal views, 180 coastal picks and 456 shore joins passed again on native Chromium. Low, Balanced and High covered both forks and the same homes through surge, recession and flooding.
+
+All seven Balanced camera pairs against `068fd78` matched on draw calls, triangles, geometries and textures. The separate 90-site run at 4× on seed 3645 measured 491–495 draws, 176,572 triangles and 5.85 ms of script per frame over 360 frames, including 3.67 ms of render submission. The desktop and grid limitations above still apply.

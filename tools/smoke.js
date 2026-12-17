@@ -4657,11 +4657,20 @@ for (const id of Object.keys(S.EVENTS)) {
     c3.timber === base * 4 && c3.steel === base / 2 && !c3.stone,
     `upgrades: level 3 costs four times the first, and half the first cost in steel (${JSON.stringify(c3)})`,
   );
-  // every site: the extra is half the first cost, in round numbers; and the project that opens a level is the way to what it is built in
+  // every site: the extra is half the first cost (a quarter for a landmark), in round numbers; and the project that opens a level is the way to what it is built in
   const odd = Object.keys(S.DEFS).filter(
-    k => S.upExtra(k) % 5 || Math.abs(S.upExtra(k) - Object.values(S.DEFS[k].cost).reduce((a, n) => a + n, 0) / 2) > 2.5,
+    k =>
+      S.upExtra(k) % 5 ||
+      Math.abs(S.upExtra(k) - Object.values(S.DEFS[k].cost).reduce((a, n) => a + n, 0) / (S.DEFS[k].landmark ? 4 : 2)) > 2.5,
   );
-  check(!odd.length, `upgrades: the stone or steel is half of what a site first cost, for every site (${odd})`);
+  check(!odd.length, `upgrades: the stone or steel is half of what a site first cost, a quarter for a landmark, for every site (${odd})`);
+  // a landmark's third level (#56): the reactor's steel is its own doubled-and-a-quarter, plus a quarter of its first cost, not half
+  const rc = S.upgradeCost(st, { type: 'reactor', level: 2 }),
+    rb = S.DEFS.reactor.cost;
+  check(
+    rc.steel === rb.steel * 2.25 + (rb.steel + rb.elec + rb.stone) / 4 && rc.steel < rb.steel * 3,
+    `upgrades: a reactor's third level adds a quarter of its first cost in steel (${JSON.stringify(rc)})`,
+  );
   const leadsTo = (id, want, seen = new Set()) =>
     id === want || (!seen.has(id) && (seen.add(id), S.TECH[id].pre.some(p => leadsTo(p, want, seen))));
   check(

@@ -1,9 +1,9 @@
 // Browser check: what a frame is allowed to cost in page work, on a grown colony. Counted, not timed, so it says the same
 // on a slow machine: how often the browser is made to restyle and lay out the page a frame, and how often the build
 // preview and a booster's "serving" line are worked out again when nothing has changed.
+import { frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
   await p.evaluate(() => {
@@ -31,7 +31,8 @@ export default async function (p, expect) {
   const span = async frames => {
     await p.evaluate(() => window.__tidefall.perf(true));
     const a = await get();
-    await p.waitForFunction(n => window.__tidefall.perf().frames >= n, frames, { timeout: 60000, polling: 250 });
+    // On native GL the frame sample can finish before the second HUD pass.
+    await p.waitForFunction(n => window.__tidefall.frames >= n && window.__tidefall.huds >= 2, frames, { timeout: 60000, polling: 250 });
     const b = await get(),
       m = await p.evaluate(() => window.__tidefall.perf());
     return {
@@ -50,7 +51,7 @@ export default async function (p, expect) {
   );
   await p.evaluate(() => window.__tidefall.setTool('farm'));
   await p.mouse.move(700, 450);
-  await p.waitForTimeout(600);
+  await frames(p, 5); // the tool's marks go up before the count starts
   const tool = await span(12);
   expect(
     tool.styles < 12 && tool.layouts < 2.5,

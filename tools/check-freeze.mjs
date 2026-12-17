@@ -1,10 +1,9 @@
 // Browser check: hovering a power source beside a site that needs power must not stop the game. (It froze the build of 10 December.)
-export default async function (p) {
+import { clock, until } from './wait.mjs';
+export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const spot = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -24,16 +23,12 @@ export default async function (p) {
     return T.screen(n);
   });
   await p.click('.spd[data-s="2"]');
-  await p.waitForTimeout(500);
   await p.mouse.move(spot[0] - 3, spot[1] - 3);
   await p.mouse.move(spot[0], spot[1]);
-  await p.waitForTimeout(1200);
+  await until(p, () => document.getElementById('tip').style.display !== 'none' && document.getElementById('tip').innerText.trim());
   console.log('tip:', await p.evaluate(() => document.getElementById('tip').innerText.replace(/\n+/g, ' / ').slice(0, 160)));
-  const t0 = await p.evaluate(() => window.__tidefall.st.t);
-  await p.waitForTimeout(2000);
-  const t1 = await p.evaluate(() => window.__tidefall.st.t);
-  console.log(`clock moved ${(t1 - t0).toFixed(1)}s after the hover: ${t1 > t0 + 1 ? 'running' : 'FROZEN'}`);
+  expect(await clock(p, 2), 'the clock runs on while the tool is held over a tile');
   await p.mouse.click(spot[0], spot[1]);
-  await p.waitForTimeout(800);
+  expect(await until(p, () => window.__tidefall.st.bld.some(b => b.type === 'burner')), 'and a click puts the burner down');
   console.log('placed:', await p.evaluate(() => window.__tidefall.st.bld.map(b => b.type + ':' + b.status).join(' ')));
 }

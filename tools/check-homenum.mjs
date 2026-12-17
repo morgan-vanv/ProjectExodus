@@ -1,11 +1,10 @@
 // Browser check: a home shows one number in the build preview, its rooms (issue #54). What its people would add to the sites
 // they can walk to still counts in the ranking, and the hover card says it.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const made = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -23,8 +22,8 @@ export default async function (p, expect) {
     return window.__home;
   });
   expect(made >= 0, 'a camp stands with a tile beside it where a home would staff it');
-  await p.waitForFunction(() => document.querySelectorAll('#labels .lab').length > 0, null, { timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(500);
+  await until(p, () => document.querySelectorAll('#labels .lab').length > 0);
+  await frames(p, 3);
   const labs = await p.evaluate(() => [...document.querySelectorAll('#labels .lab')].map(l => l.innerText.replace(/\s+/g, ' ').trim()));
   expect(
     labs.length > 0 && !labs.some(l => /▲/.test(l)),

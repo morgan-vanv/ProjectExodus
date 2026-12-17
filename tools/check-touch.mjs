@@ -1,12 +1,11 @@
 // Browser check, on a phone held on its side: the panels fit the screen, two fingers zoom and move the island, one finger
 // turns it, and a tool can be put down without a right button.
 export const phone = true;
+import { hud, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.tap('#beginBtn');
-  await p.waitForTimeout(300);
   await p.tap('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   const fits = await p.evaluate(() =>
     ['warmBtn', 'seaBtn', 'ship', 'stores', 'ctl', 'bar'].filter(id => {
       const r = document.getElementById(id).getBoundingClientRect();
@@ -62,9 +61,8 @@ export default async function (p, expect) {
   // Separate the gestures so the tap reaches the button as a click.
   await p.waitForTimeout(420);
   await p.tap('.catb[data-cat="Town"]');
-  await p.waitForTimeout(200);
   await p.tap('.tool[data-t="habitat"]');
-  await p.waitForTimeout(300);
+  await until(p, () => getComputedStyle(document.getElementById('cancelTool')).display !== 'none');
   expect(
     await p.evaluate(() => getComputedStyle(document.getElementById('cancelTool')).display !== 'none'),
     'with a tool in hand there is a button to put it down',
@@ -76,9 +74,9 @@ export default async function (p, expect) {
     const { st, S } = window.__tidefall;
     for (const k in S.TECH) st.tech[k] = true;
   });
-  await p.waitForTimeout(700);
+  await hud(p);
   await p.tap('.catb[data-cat="Industry"]');
-  await p.waitForTimeout(300);
+  await until(p, () => document.querySelectorAll('.trowb').length >= 3);
   const strip = () =>
     p.evaluate(() => {
       const r = document.getElementById('tools').getBoundingClientRect();
@@ -95,7 +93,12 @@ export default async function (p, expect) {
     'on a phone a tab shows its rows as a strip of names: ' + JSON.stringify(s1),
   );
   await p.tap('.trowb[data-row="1"]');
-  await p.waitForTimeout(300);
+  await until(p, () =>
+    [...document.querySelectorAll('.tool')]
+      .map(b => b.dataset.t)
+      .join()
+      .startsWith('smelter,arc'),
+  );
   const s2 = await strip();
   expect(s2.tools.startsWith('smelter,arc') && s2.fits, 'tapping a name shows that row: ' + s2.tools);
 }

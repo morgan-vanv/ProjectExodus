@@ -1,14 +1,13 @@
 // Browser check: typing "uganda" opens dev mode; building is free; the panel's buttons work.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
   const shown = () => p.evaluate(() => document.getElementById('devPanel').classList.contains('show'));
   expect(!(await shown()), 'dev: the panel starts hidden');
   await p.keyboard.type('uganda');
-  await p.waitForTimeout(200);
+  await until(p, () => document.getElementById('devPanel').classList.contains('show'));
   expect(await shown(), 'dev: typing uganda opens the panel');
   // dragging the grip out makes the panel, and its text, bigger
   const box = () =>
@@ -94,7 +93,7 @@ export default async function (p, expect) {
     return d && { id: d.id, secs: d.secs, form: !!document.getElementById('tWant') };
   });
   expect(ev && ev.id === 'traders' && ev.secs === 225, `dev: firing the trading ship brings it, for 225 seconds (${JSON.stringify(ev)})`);
-  await p.waitForTimeout(500);
+  await frames(p, 3);
   await p.screenshot({ path: 'dev-2.png' });
   await p.evaluate(() => (window.__tidefall.st.dilemma = null));
   // named saves: two of them, a third that overwrites the first, then load the first back
@@ -111,7 +110,7 @@ export default async function (p, expect) {
   const rows = await p.evaluate(() => [...document.querySelectorAll('.devSaveName')].map(x => x.firstChild.textContent));
   expect(rows.join() === 'later,start', `dev: two saves listed, the newest first, one name once (${rows.join()})`);
   await p.click('.devSave:nth-child(2) [data-dev="load"]');
-  await p.waitForTimeout(300);
+  await until(p, t0 => Math.abs(window.__tidefall.st.t - t0) < 2, t0);
   const t2 = await p.evaluate(() => window.__tidefall.st.t);
   expect(Math.abs(t2 - t0) < 2, `dev: loading “start” goes back to it (${t0}, now ${t2})`);
   p.once('dialog', d => d.accept());
@@ -121,7 +120,7 @@ export default async function (p, expect) {
   await p.screenshot({ path: 'dev-saves.png' });
   await p.screenshot({ path: 'dev-1.png' });
   await p.keyboard.type('uganda');
-  await p.waitForTimeout(200);
+  await until(p, () => !document.getElementById('devPanel').classList.contains('show'));
   expect(!(await shown()), 'dev: typing it again closes the panel');
   expect(await p.evaluate(() => !window.__tidefall.st.dev), 'dev: and building costs again');
 }
