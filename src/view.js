@@ -2603,9 +2603,9 @@
   function snd(name, soft) {
     if (started) Sound.play(name, soft);
   }
-  // Music begins with the colony. A browser plays nothing until the player has touched the page, so after a reload it
-  // waits for the first touch or key.
-  const music = () => started && Sound.startMusic();
+  // Music begins on the title screen, a quiet Garden while the island is chosen. A browser plays nothing until the
+  // player has touched the page, so it waits for the first touch or key.
+  const music = () => Sound.startMusic();
   addEventListener('pointerdown', music);
   addEventListener('keydown', music);
   // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the

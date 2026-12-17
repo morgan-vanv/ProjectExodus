@@ -71,6 +71,7 @@ export default async function (p, expect) {
 
   await p.evaluate(() => (window.TIDEFALL_MUSIC = true)); // the checks have no ears, so music waits to be asked for
   await p.click('#beginBtn');
+  expect(await until(p, () => window.Sound.musicSteps() > 0), 'the music starts on the title screen, at the first click');
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
   await p.click('#menuBtn');
@@ -88,6 +89,11 @@ export default async function (p, expect) {
     kinds.length >= 2 && kinds.every(k => nearBy[k][0] > 0 && nearBy[k][0] <= 1 && Math.abs(nearBy[k][1]) <= 1),
     `the island near the camera is heard (${JSON.stringify(nearBy)})`,
   );
+
+  // a threshold passed: the music steps back so the moment is heard, then comes back
+  await p.evaluate(() => window.Sound.play('threshold'));
+  expect(await until(p, () => window.Sound.dip() < 0.5), 'the music dips under a threshold');
+  expect(await until(p, () => window.Sound.dip() > 0.9, null, 15000), 'and comes back after it');
 
   // the interface plays in the music's key: a struck bar in the scale the music is in, not a beep over it
   const k = await p.evaluate(() => window.Sound.key());
