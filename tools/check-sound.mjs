@@ -15,6 +15,34 @@ export default async function (p, expect) {
     `every cue the page asks for exists (${wanted.length} asked; missing: ${missing.join(', ')})`,
   );
 
+  // every event in the rules has its own sound, and every sound, rendered offline, is heard and does not clip
+  const evs = await p.evaluate(() => Object.keys(window.__tidefall.S.EVENTS));
+  const noCue = evs.filter(id => !cues.includes(id));
+  expect(evs.length > 10 && !noCue.length, `every event has its own sound (${evs.length} events; without one: ${noCue.join(', ')})`);
+  const heardAll = await p.evaluate(async () => {
+    const names = window.Sound.CUES,
+      { b, times } = await window.Sound.renderCues(names, 0.6),
+      L = b.getChannelData(0),
+      sr = b.sampleRate;
+    return names.map((n, i) => {
+      const end = i + 1 < times.length ? times[i + 1] : b.duration;
+      let peak = 0;
+      for (let k = Math.floor(times[i] * sr); k < Math.floor(end * sr); k++) peak = Math.max(peak, Math.abs(L[k]));
+      return [n, +peak.toFixed(3)];
+    });
+  });
+  const quiet = heardAll.filter(([, pk]) => pk < 0.02 || pk > 0.95);
+  expect(!quiet.length, `every sound is heard and none clips (${JSON.stringify(quiet)})`);
+
+  // what an event does to the sound: a storm brings rain and wind and muffles the music; whales waiting send calls
+  const storm = await p.evaluate(() => (window.Sound.setWorld(0, 'storm', 'whales'), window.Sound.worldNow()));
+  expect(
+    storm.beds.rain > 0 && storm.beds.wind > 0 && storm.music.muffle > 0 && storm.music.whales > 0,
+    `a storm, with whales waiting, is heard in the ambience and the music (${JSON.stringify(storm)})`,
+  );
+  const clear = await p.evaluate(() => (window.Sound.setWorld(0, null, null), window.Sound.worldNow()));
+  expect(clear.beds.rain === 0 && clear.music.muffle === 0, 'and clear weather lets it go');
+
   const sliders = await p.evaluate(() => [...document.querySelectorAll('#sndLevels input')].map(r => r.dataset.bus));
   const buses = await p.evaluate(() => window.Sound.BUSES);
   expect(sliders.join() === buses.join(), `a slider for each bus (${sliders.join()} for ${buses.join()})`);

@@ -6665,7 +6665,7 @@
     } else if (E.strike) {
       // it simply happens, there
       E.strike(st, t);
-      st.events.push({ type: 'log', text: `${E.name}.` });
+      st.events.push({ type: 'log', text: `${E.name}.`, strike: id }); // strike: for the page to sound it
       ev.next = EV_GAP.weather[0] + st.rnd() * EV_GAP.weather[1];
     } else {
       // weather: seen coming, and with Climate science seen from further off, with where it will fall

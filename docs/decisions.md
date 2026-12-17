@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **17 Dec** Every event has its own sound, and the weather is heard in the ambience and the music (#80, step 4). A strike event (a falling star, a herd) now names itself on its log line so the page can sound it.
 - **17 Dec** Pictures from the checks and from `npm run shot` go in `shots/`, not the repo root. Kept capture scenes live in `tools/scenes.mjs`; a one-off `tools/zz-*.mjs` is for a picture nobody will want again.
 - **17 Dec** The interface's notes live beside the rules' state, not in it (#71): notices already shown and whether the score was recorded are the view's `notes`, saved with the game; dev mode's switches and clearing the event queue are named rules. Old saves keep the notices they had shown. A port keeps the same split: the rules' state is only what the rules read.
 - **17 Dec** Fuzz fingerprints for a fixed answer set are committed, and `npm test` checks them (#70). Every refactor gets a same-game check for about 14 seconds, and a rule change shows up as a changed file in its pull request. The live deploy gates on the rules test alone, so two rule changes merged in turn cannot stop the live game deploying.
