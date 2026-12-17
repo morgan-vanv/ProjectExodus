@@ -19,19 +19,26 @@ export default async function (p, expect) {
   const buses = await p.evaluate(() => window.Sound.BUSES);
   expect(sliders.join() === buses.join(), `a slider for each bus (${sliders.join()} for ${buses.join()})`);
 
-  // every vibe makes sound, and none clips
-  for (const v of await p.evaluate(() => window.Sound.VIBES)) {
-    const r = await p.evaluate(async v => {
-      const L = (await window.Sound.render(v, 14)).getChannelData(0);
-      let peak = 0,
-        sum = 0;
-      for (const x of L) {
-        peak = Math.max(peak, Math.abs(x));
-        sum += x * x;
-      }
-      return { peak, rms: Math.sqrt(sum / L.length) };
-    }, v);
-    expect(r.rms > 0.01 && r.peak < 0.9, `the ${v} vibe makes sound and does not clip (${JSON.stringify(r)})`);
+  // the world picks the vibe by the warming: Garden, then Drift as the weather turns, then Storm past No return
+  const stages = await p.evaluate(() => [0, 19, 20, 45, 60, 90].map(w => window.Sound.stageOf(w)).join());
+  expect(stages === 'garden,garden,drift,drift,storm,storm', `the world's stages follow the warming (${stages})`);
+
+  // every vibe makes sound, and none clips, from a well world to a ruined one
+  for (const [v, w] of [...(await p.evaluate(() => window.Sound.VIBES)).map(v => [v, 0]), ['storm', 80], ['drift', 59]]) {
+    const r = await p.evaluate(
+      async ([v, w]) => {
+        const L = (await window.Sound.render(v, 14, w)).getChannelData(0);
+        let peak = 0,
+          sum = 0;
+        for (const x of L) {
+          peak = Math.max(peak, Math.abs(x));
+          sum += x * x;
+        }
+        return { peak, rms: Math.sqrt(sum / L.length) };
+      },
+      [v, w],
+    );
+    expect(r.rms > 0.01 && r.peak < 0.9, `the ${v} vibe at warming ${w} makes sound and does not clip (${JSON.stringify(r)})`);
   }
 
   await p.evaluate(() => (window.TIDEFALL_MUSIC = true)); // the checks have no ears, so music waits to be asked for

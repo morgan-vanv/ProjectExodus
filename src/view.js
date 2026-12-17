@@ -2580,7 +2580,7 @@
       b =>
         `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
     ).join('') +
-    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays: a sketch to compare moods while we look for the game's sound"></button></div>`;
+    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
   // the vibe: one music sketch or another, for playtests to compare (#80)
   const syncVibe = () => ($('vibeBtn').textContent = Sound.vibeName());
   $('vibeBtn').onclick = () => {
@@ -10813,6 +10813,7 @@
       hudT = 0;
       const p0 = performance.now();
       hud();
+      Sound.setWarm(st.warm); // the music follows the warming
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
