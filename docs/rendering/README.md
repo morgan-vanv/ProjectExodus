@@ -54,7 +54,7 @@ Two test assumptions surfaced in review. The event fixture now inspects a ruin b
 
 ## Reproduction
 
-Run from the repository root. Set CHROME to the installed Chromium executable. Leave NATIVE_GL unset for software rendering. Confirm the adapter printed by portrait before reporting hardware results.
+Run from the repository root. Set CHROME to the installed Chromium executable. Leave NATIVE_GL unset for software rendering. Confirm the adapter printed by portrait before reporting hardware results. Pictures land in `shots/`.
 
 ```sh
 npm ci
