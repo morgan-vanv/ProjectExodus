@@ -330,53 +330,14 @@
     return swellTex;
   }
 
-  // A narrow distance field along the coast. Draw all edges in one path per
-  // contour, so the foam wraps around corners without bright double blends.
-  const coastCanvas = document.createElement('canvas');
-  coastCanvas.width = coastCanvas.height = 512;
-  const coast = new THREE.CanvasTexture(coastCanvas),
-    coastSpan = 2 * (Math.sqrt(3) * NN + 2),
-    surfClock = { value: 0 },
-    surfDetail = { value: 1 };
-  coast.flipY = false;
-  let coastDirty = true;
-  function paintCoast() {
-    const g = coastCanvas.getContext('2d'),
-      n = coastCanvas.width;
-    g.setTransform(n / coastSpan, 0, 0, n / coastSpan, n / 2, n / 2);
-    g.fillStyle = 'black';
-    g.fillRect(-coastSpan / 2, -coastSpan / 2, coastSpan, coastSpan);
-    g.lineCap = 'round';
-    g.beginPath();
-    for (const t of st.list) {
-      if (t.v.atSea) continue;
-      for (const other of S.nbrs(st, t)) {
-        if (!other || !other.v.atSea) continue;
-        const { x, z, ux, uz } = edgeOf(t, other);
-        g.moveTo(t.x + x - uz / 2, t.z + z + ux / 2);
-        g.lineTo(t.x + x + uz / 2, t.z + z - ux / 2);
-      }
-    }
-    for (let i = 1; i <= 12; i++) {
-      g.lineWidth = (13 - i) * 0.12;
-      g.strokeStyle = 'rgb(' + i * 21 + ',0,0)';
-      g.stroke();
-    }
-    coast.needsUpdate = true;
-    coastDirty = false;
-  }
-  function paintSea(t) {
-    surfClock.value = t;
-    surfDetail.value = gfxAt;
-    breeze.value = gfxAt === 0 || st.fx.calm ? 0 : st.fx.storm || st.fx.cyclone ? 2.4 : 1;
-    if (coastDirty) paintCoast();
-  }
+  /*COAST*/
   // Extend Phong only on the upward ocean face. Keep the existing lighting,
   // fog, warming and transparent overlay order, including pollution above surf.
   function oceanSurface(shader) {
     shader.uniforms.uCoast = { value: coast };
     shader.uniforms.uTime = surfClock;
     shader.uniforms.uDetail = surfDetail;
+    shader.uniforms.uStorm = surfStorm;
     shader.vertexShader =
       'varying vec2 vSea;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSea = (modelMatrix * vec4(position, 1.0)).xz;');
@@ -399,31 +360,38 @@
       uniform sampler2D uCoast;
       uniform float uTime;
       uniform int uDetail;
+      uniform float uStorm;
     ` +
       shader.fragmentShader.replace(
         '#include <envmap_fragment>',
         `
       #include <envmap_fragment>
-      float shore = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).r;
+      vec3 coast = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).rgb;
+      float shore = max(coast.r, coast.g);
       // In Phong, the two diffuse terms already include the material colour.
       // Recover incident light so the white water cools and dims in a storm.
       vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
         / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
-      float wash = shore;
+      // A travelling front folds into short pale fans. Break it into
+      // separate arcs where the crests are out of phase, even on Low.
+      float pulse = sin(dot(vSea, vec2(3.1, -2.8)) + 1.85 * uTime);
+      float swell = sin(dot(vSea, vec2(6.2, 4.7)) + pulse - 1.25 * uTime);
+      float wash = coast.r + 0.052 * pulse + 0.043 * swell;
       if (uDetail > 0) {
         float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
         float glitter = smoothstep(0.89, 0.995, lace);
         float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
-        wash += shore * (0.085 * wave + 0.5 * (lace - 0.86));
+        wash += 0.55 * (lace - 0.86);
         glitter *= smoothstep(0.15, 0.9, wave);
         float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
       }
-      float foam = smoothstep(0.81, 0.97, wash)
-        + 0.38 * (1.0 - smoothstep(0.015, 0.075, abs(wash - 0.63)));
-      outgoingLight += lightTint * vec3(0.13, 0.23, 0.19) * shore;
-      outgoingLight = mix(outgoingLight, lightTint * vec3(0.85, 0.98, 0.94), foam * 0.78);
-      diffuseColor.a += foam * 0.22;
+      float edge = smoothstep(0.84, 0.99, wash) * (0.68 + 0.26 * swell);
+      float fan = 1.0 - smoothstep(0.012, 0.068, abs(wash - 0.62 + 0.08 * uStorm));
+      float foam = clamp(0.35 * coast.g + edge + fan * smoothstep(-0.3, 0.65, pulse + uStorm) * 0.67, 0.0, 1.0);
+      outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore + vec3(0.15, 0.14, 0.053) * coast.b);
+      outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
+      diffuseColor.a += foam * 0.27;
     `,
       );
   }
@@ -2929,6 +2897,7 @@
   }
   // Ground that has been raised, cut or dug needs its column redrawn.
   function reshape(t) {
+    coastDirty = true;
     const top = topY(t),
       v = t.v;
     ground.place(v.gi, t.x, t.z, top, footOf(t), v.turn);

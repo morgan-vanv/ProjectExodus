@@ -39,6 +39,7 @@ function studio() {
     peak: 1,
     lake: 1,
     sea: 2,
+    coast: 3,
     marsh: 4,
     river: 2,
     spring: 1,
@@ -76,6 +77,7 @@ function studio() {
     forest: Array.from({ length: 9 }, (_, i) => Math.round(i * 12.5) + '% growth'),
     marsh: ['New', 'Young', 'Established', 'Flowering'],
     sea: ['Shallow', 'Deep'],
+    coast: ['Sand spit', 'Headland', 'River mouth'],
     oil: ['On land', 'Undersea'],
     river: ['Level', 'Cascade'],
     herd: ['Full', 'Thinned'],
@@ -139,6 +141,20 @@ function studio() {
       state === 'platform';
     if (!sea) land(t, MAPCOL[name] ? name : 'meadow');
     if (name === 'sea') t.depth = level;
+    if (name === 'coast') {
+      // Keep a dry neighbour behind the beach when the centre goes under.
+      land(left, 'forest');
+      left.stand = 0.7;
+      t.elev = level === 2 ? 3 : 1;
+      left.elev = t.elev + 1;
+      if (level === 3) {
+        t.river = left.river = true;
+        left.down = t.i;
+        t.from = left.i;
+        t.down = right.i;
+      }
+      if (state === 'storm') st.surge = S.SURGE;
+    }
     if (name === 'forest') t.stand = (level - 1) / 8;
     if (name === 'meadow') t.wither = state === 'withered' ? 0.8 : state === 'yellowing' ? 0.45 : 0;
     if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
@@ -201,6 +217,7 @@ function studio() {
       st.sea = t.elev + 0.7;
     }
     buildWorld();
+    if (name === 'coast') seaVis = st.sea + st.surge;
     // Continue the shallow seabed beyond the seven actual tiles. Otherwise
     // the unconnected horizon wall is visible through the transparent sea.
     part(world, 'hex', Ground.top('sea2'), 28, 0.02, 28, 0, Math.min(-0.032, topY(t) - 0.032), 0).castShadow = false;
