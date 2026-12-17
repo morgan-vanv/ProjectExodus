@@ -225,3 +225,65 @@ FULL=1 ISLAND_SEED=3645 npm run perf
 Build a station on 207, lay track on 191, 174 and 156, then wall 174. At the old joint the two railheads differed by 0.42 and a ray at cab height hit stone. The lower bed now climbs to the upper lip. A steel guide frame carries a raised gate between the stone cheeks. The rail, working light and rolling stock use the same height samples. When 191 goes under water at sea level 3.35, the wall becomes solid and the surviving line ends at a buffer. The rule for flood protection and the terrain pick surface are unchanged.
 
 Run `CHROME=/usr/bin/chromium NATIVE_GL=1 node tools/verify-crossing.mjs` after regenerating the preview. The test checks the sill, train clearance, railhead joins and closure using the actual mesh triangles. It failed against the starting preview. The first fixed build passed with less than 0.001 difference between samples 0.004 apart. The gallery now includes the gate on rail and train and clears rolling stock from its flooded fixture. Rules, twelve fingerprints, five browser checks and 16 gallery stages with 49 variants passed.
+
+### Connected railway · 17 December 2026
+
+The gate shipped in `ced8392`. Recovery resumed there with two unfinished drafts, the stop models and the route checks. Both were saved separately and completed in fresh worktrees. Morgan advanced from `222606e` to `b88571cd8e1b770919b491518c39a76f076706bb`, merged in `8f3f40e`. The final renderer tested here is `b49697a23011b82d1f17cbf62b789acca320200c`.
+
+**Morgan coverage.** First-touch previews and second-touch actions apply to the existing placement cards, link overlays and research tree. The checks tapped a farm and Cryogenics. The island mixer follows camera position, weather and music, including title music, decisions, strikes and ending cues. Existing event models and effects still handle each arrival. The playtest guide and deployment changes add no game content. The preview retains its build workflow, isolated saves and silent gallery. No building, upgrade, resource, technology, event, unit or environment IDs changed. The graphics commits leave Morgan's simulation and save format intact.
+
+![Starting build on the left, final on the right. Regrown junction on Lone Island 3645 above, low view of the Spine 505 below](tiles/t5-railway.webp)
+
+[Inspect the raised gate and the closed wall after flooding](tiles/t5-crossing.webp) · [Compare High on 3645 and Low on 505 at distances 56 and 21](tiles/t5-distance.webp)
+
+- `d27c69d` joins the steel heads, dark rail sides, sloped ballast and sleepers over each hex edge. Curves meet their straights on a tangent. Timber spacing follows the incline. Track lighting uses the same geometry as the route, with one light mesh per working track tile. The static details go into the existing regional batches.
+- Passenger stops grow from a halt into a covered station and then a clock tower terminus. Stores gain a hoist and a lit dispatch tower. Platforms face the track, including on bends. Waiting passengers inherit the platform transform. A spur to a basic store shows the approach. Only Morgan's working network authorizes a train.
+- Each car follows two axle positions along the three-dimensional route. The engine and wagons keep their order through the return trip. The original collapsed spacing to zero and jumped 0.72 units at reversal. On the two final routes the smallest centre spacing was 0.355, with no step over 0.076 units in 50 ms. [Follow the same train in three low-angle frames on each map](tiles/t5-motion.webp).
+
+![Passenger and freight stops, levels one, two and three](tiles/t5-platforms.webp)
+
+[Inspect level three with power cut, idle and wrecked](tiles/t5-outages.webp). The gallery checks the falling triangle counts for the lamp tiers, the unchanged draw count during power fallback, and the return to working geometry after a wreck. Use `dist/gallery.html?model=station&level=3&state=bend&quality=balanced&yaw=25&pitch=24&zoom=3.35&still&clean`. Both stops also offer a terminus and a junction. Rail and train have bend, gate and junction studies.
+
+### Independent review
+
+- The wagon on the Spine crossed the shipwreck on tile 193. Finds and mineral displays now move to the clear side before the tile is batched. The diagnostic samples the engine centre and both sides against actual mesh triangles, including the stop buildings.
+- A station built on an existing run could send the train out to the next tile and immediately back over the same platform. In `61399f7` the renderer finds a direct route inside the working component. After flooding the coast, the test extends both ends and requires the trip between 204 and 206 to pass only through 205.
+- `b49697a` adds masonry supports, fits shared sites beside the train and keeps the clock round on crowded platforms. Four or more arms share a plate showing the selected route. Idle points favour the straightest connection. The test checks the six approaches around 53 and sweeps the rail corridor past a home on 229. The home stays on its original tile and the level marks remain anchored to the tile.
+
+![Through station, cottage on a shared bend, six-way terminal and upgraded freight spur](tiles/t5-review.webp)
+
+[Young and mature trees, station removal and replacement, reload and permanent flood](tiles/t5-regrowth.webp). The test funds real placements, plants a junction and advances the last fraction of stand age with a rules tick. It compares local buffers on reload and after clearing the forest, demolishing the store and reconnecting the spur. Submerged track disappears and dry ends regain buffers. Three restarts held at 140 geometries on 3645 and 141 on 505 in Balanced.
+
+### Measurements and verification
+
+Native Chromium, ANGLE OpenGL on RTX 3070, 1440 × 900, Balanced. Each comparison uses `b141850` as the starting build. The first four rows are working routes. The other rows are the fixed-clock comparison scenes. All used ten textures.
+
+| Camera | Draws before → T5 | Triangles before → T5 |
+| --- | ---: | ---: |
+| Lone Island 3645, distance 56 | 158 → 144 | 116,366 → 117,234 |
+| Lone Island 3645, distance 21 | 139 → 125 | 113,680 → 114,548 |
+| Spine 505, distance 56 | 162 → 148 | 109,496 → 110,932 |
+| Spine 505, distance 21 | 119 → 105 | 98,386 → 99,822 |
+| Island normal | 124 → 124 | 114,020 → 114,020 |
+| Eleven-site detail | 106 → 106 | 100,610 → 100,610 |
+| 90-site normal | 477 → 465 | 171,380 → 172,298 |
+| 90-site close | 329 → 325 | 137,166 → 139,436 |
+
+The separate full-resolution run at 4× on seed 3645 measured 479–483 calls and 174,470 triangles at 90 sites. Script time averaged 6.18 ms per frame over 360 frames, including 3.83 ms of render submission. With the farm tool open, script time averaged 6.37 ms.
+
+- Rules passed with 34 site kinds, 39 event effects, 41 decision options and 12 unchanged game fingerprints. All 48 browser checks passed in four lanes in 108 seconds.
+- Rail checks covered 99 views, 108 ground picks and 6,255 motion samples across Low, Balanced and High. All samples had support and clearance. Both routes passed the pause and resume checks. The separate gate probe found an open cab path, less than 0.001 difference at the joined railheads, and solid masonry after flooding.
+- Six terrain views passed with 18 directed river edges and 18 terrain picks. The vegetation rerun passed 54 views with picks on the same two maps and checked roots and swaying crowns at the bend, junction and walled forest. The full gallery passed 174 stages and 572 variants. Five returns after warm-up held at 25 geometries and 11 textures without writing player storage.
+
+```sh
+export CHROME=/usr/bin/chromium NATIVE_GL=1
+node tools/preview.mjs && npm run gallery
+npm test && LANES=4 npm run check
+VARIANTS=1 npm run verify:gallery
+node tools/verify-crossing.mjs && node tools/verify-rail.mjs
+node tools/verify-joins.mjs && node tools/verify-vegetation.mjs
+BASE=b141850 TIERS=balanced ISLAND_SEED=3645 npm run compare
+FULL=1 ISLAND_SEED=3645 npm run perf
+```
+
+**Limits.** Tile heights still set the grades, so several levels in one hex make a steep climb. Six-way stops and buildings sharing a rail tile use compact models. The train illustrates one journey per working component. The two tested routes do not cover every possible shared building or mountain tunnel. Timings measure desktop CPU work. Physical mobile GPU cost remains unmeasured.

@@ -17,8 +17,8 @@ The growth column describes the baseline `setPips` path. Each numbered level has
 | `plantation` | Habitats | 1–3, food | Timber rows with a cut row, log stack and shed. Requires watered meadow. |
 | `grove` | Habitats | 1–3, food | Engineered trees, irrigation and powered instruments. Can stand on barren ground. |
 | `pub` | Integration | 1–3, — | Pub → tavern → festival hall. Timber frontage, projecting sign, outdoor seating and windows. |
-| `storehouse` | Integration | 1–3, bespoke | Storehouse → warehouse with loading dock and crane → logistics hub with rings. Check connected track and effective tier on power loss. |
-| `station` | Integration | 1–3, science | Halt → station → terminus. Canopy, platform, signal, clock and rail approaches. |
+| `storehouse` | Integration | 1–3, bespoke | Timber store → warehouse with a hoist → logistics hub with a dispatch tower. Connected loading apron and lamp fallback on power loss. |
+| `station` | Integration | 1–3, bespoke | Halt → covered station → clock tower terminus. Passengers and lit windows follow the platform beside the track. |
 | `dock` | Integration | 1–3, food | Boathouse, pier on piles, drying rack and tied boat. Faces a water neighbour, preferring a shoal. |
 | `boat` | Integration | 1–3, — | Fishing hull, cabin, net, mast and sail. Follows sea height, bobs and rolls over a shoal. |
 | `camp` | Integration | 1–3, food | Forestry cabin, trunks, block and seedlings. Check beside dense forest. |
@@ -90,7 +90,7 @@ The growth column describes the baseline `setPips` path. Each numbered level has
 | Terrain | Oil pools and drops on land, upwelling and rings offshore | `oil`, research reveal, flood, building, hover, discovery timer and rig or platform tool. Separate from pollution slicks. |
 | Terrain | Ruin, stranded wreck and supply cache | `FOUND`, discovery, claim by building on or beside a find, flooding. The stranded wreck is distinct from site rubble. |
 | Integration | Idle and walking settlers, coloured tunics, hats and worn paths | `PERSON`, `syncFolk`, population, home, staff, routes, gradients and rail. |
-| Integration | Locomotive and two loaded wagons | `syncRail`, `trainAt`, working route, end waits, return and broken links. |
+| Integration | Locomotive and two loaded wagons | `syncRail`, `trainPath`, `trainAt`, both axles on grades, spacing at reversals, working routes and broken links. |
 | Integration | Sagging cables and moving charge | `syncCables`, cross-arm heights, range, both substations operating and reconnection. |
 | Integration | Trading ship, sails, course and dock marks | `shipModel`, approach, moored trade, passing without a dock and departure. |
 | Integration | Smoke, steam, soot, dark storm clouds, fire, oil slicks and sheen | `animPlumes`, `animFire`, `animSlick`, rotated and scaled outlets, production, pollution, burn, water and pause. |
