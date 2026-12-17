@@ -1,71 +1,69 @@
-// Browser check: a colony with one of everything survives a save and a reload, and every tool can be hovered over every tile without an error.
-export default async function (p) {
+// Browser check: a colony with one of everything survives a save and a reload: the same sites, the same works, the
+// research that was waiting, and a clock that waits, paused, until Space. (Hovering every tool over that colony is check-hover.)
+import { clock, frames } from './wait.mjs';
+
+// One of everything the rules let be built on this island, every land work done once, and a research waiting. Shared
+// with check-hover, which needs the same full colony.
+export async function buildAll(p) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
-  await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
-  console.log(
-    await p.evaluate(() => {
-      const T = window.__tidefall,
-        { st, S } = T;
-      const fill = () => {
-        for (const k of Object.keys(st.res)) st.res[k] = 5000;
-      };
-      for (const id of Object.keys(S.TECH)) if (id !== 'grid') st.tech[id] = true;
-      st.pop = 150;
-      let n = 0;
-      for (const ty of S.BUILD_ORDER) {
-        fill();
-        const t = st.list.find(t => S.canPlace(st, ty, t).ok);
-        if (t && S.place(st, ty, t)) n++;
-      }
-      for (const id of Object.keys(S.LANDWORK)) {
-        fill();
-        const t = st.list.find(t => S.canWork(st, id, t).ok);
-        if (t && S.work(st, id, t)) n++;
-      }
+  return p.evaluate(() => {
+    const T = window.__tidefall,
+      { st, S } = T;
+    T.settle();
+    const fill = () => {
+      for (const k of Object.keys(st.res)) st.res[k] = 5000;
+    };
+    for (const id of Object.keys(S.TECH)) if (id !== 'grid') st.tech[id] = true;
+    st.pop = 150;
+    let n = 0;
+    for (const ty of S.BUILD_ORDER) {
       fill();
-      S.queueResearch(st, 'grid');
-      T.save();
-      return n + ' things built, saved';
-    }),
-  );
-  await p.waitForTimeout(1500);
-  await p.reload();
-  await p.waitForTimeout(1250);
-  console.log(
-    'after reload:',
-    await p.evaluate(() => {
-      const { st } = window.__tidefall;
-      return `${st.bld.length} sites, t=${st.t.toFixed(1)}, landed=${st.landed}`;
-    }),
-  );
-  const begin = await p.$('#beginBtn');
-  if (begin && (await begin.isVisible())) await begin.click();
-  await p.waitForTimeout(600);
-  await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(1500);
-  const t0 = await p.evaluate(() => window.__tidefall.st.t);
-  const tools = await p.evaluate(() => {
-    const S = window.__tidefall.S;
-    return S.BUILD_ORDER.concat(Object.keys(S.LANDWORK));
-  });
-  const size = p.viewportSize();
-  let hovers = 0;
-  for (const tool of tools) {
-    await p.evaluate(t => window.__tidefall.setTool(t), tool);
-    for (let k = 0; k < 2; k++) {
-      // two spots a tool, and not the same two for each: between them the tools cover the island
-      const j = (hovers * 2 + k) % 5;
-      await p.mouse.move(size.width * (0.32 + 0.08 * j), size.height * (0.32 + 0.07 * ((j * 3) % 5)));
-      hovers++;
+      const t = st.list.find(t => S.canPlace(st, ty, t).ok);
+      if (t && S.place(st, ty, t)) n++;
     }
-  }
-  await p.evaluate(() => window.__tidefall.setTool(null));
-  await p.waitForTimeout(1200);
+    for (const id of Object.keys(S.LANDWORK)) {
+      fill();
+      const t = st.list.find(t => S.canWork(st, id, t).ok);
+      if (t && S.work(st, id, t)) n++;
+    }
+    fill();
+    S.queueResearch(st, 'grid');
+    return n;
+  });
+}
+
+// What a reload must keep, read the same way before and after.
+const kept = () => {
+  const { st } = window.__tidefall;
+  return {
+    sites: st.bld.length,
+    kinds: [...new Set(st.bld.map(b => b.type))].sort().join(' '),
+    rails: st.list.filter(t => t.rail).length,
+    landed: !!st.landed,
+    research: [st.research && st.research.id].concat(st.queue).join(' '),
+  };
+};
+
+export default async function (p, expect) {
+  const n = await buildAll(p);
+  expect(n > 40, `one of everything is built (${n})`);
+  // paused, so that the colony read here is the one saved, and the one saved again as the page goes
+  await p.click('#pauseBtn');
+  await frames(p, 2);
+  const before = await p.evaluate(kept);
+  const t0 = await p.evaluate(() => (window.__tidefall.save(), window.__tidefall.st.t));
+  await p.reload();
+  await p.waitForFunction(() => window.__tidefall && window.__tidefall.frames > 2);
+  const after = await p.evaluate(kept);
+  for (const k of Object.keys(before))
+    expect(before[k] === after[k], `a reload keeps the ${k} (${String(before[k]).slice(0, 80)} then ${String(after[k]).slice(0, 80)})`);
   const t1 = await p.evaluate(() => window.__tidefall.st.t);
-  console.log(
-    `hovered ${tools.length} tools over ${hovers} spots; the clock moved ${(t1 - t0).toFixed(1)}s, so the game is ${t1 > t0 + 1 ? 'still running' : 'FROZEN'}`,
-  );
+  expect(Math.abs(t1 - t0) < 1, `and the clock where it was (${t0.toFixed(1)} then ${t1.toFixed(1)})`);
+  // it comes back paused, and Space resumes
+  await frames(p, 10);
+  const t2 = await p.evaluate(() => window.__tidefall.st.t);
+  expect(t2 === t1, `it comes back paused (${t1.toFixed(2)} then ${t2.toFixed(2)})`);
+  await p.keyboard.press('Space');
+  expect(await clock(p, 2), 'and Space sets it going again');
 }

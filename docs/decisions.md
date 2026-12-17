@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **17 Dec** Browser checks run one headless Chrome per lane, not one for all (#60). Software drawing goes through one graphics process per browser, so a single browser made four lanes take turns: on four cores the suite went from 262 s to 198 s on that alone. Checks wait for the thing they expect (`tools/wait.mjs`), not a length of time: 198 s to 175 s. CI runs the quick tier on a push to a cooking branch and every check on a pull request.
 - **16 Dec** Homes show one number in the build preview, their rooms (#54). What their people add still counts in the ranking and moves to the hover card: two numbers on a tile were hard to read, and dropping work from the ranking would lose the pull toward homes near work.
 - **16 Dec** Cooking branches are for trying things, with no review; `main` is what Morgan and Charles both agree on, reached by a pull request one opens and the other reviews. This repo is the demo, so process stays light everywhere else. Admin merges only to set the repo up (#64).
 - **16 Dec** Small pull requests from here on, each tied to an issue. PR #50 grew to cover two weeks of work and could not be reviewed.

@@ -1,12 +1,11 @@
 // Browser check: fresh water is one water with one bank. A pond can be dug into any stretch of river and the river runs
 // through it; a pond joins the rivers and level ponds beside it; and wherever two tiles of fresh water meet, both draw
 // the same width of water across the edge they share, so their banks meet.
+import { frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const dug = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T,
@@ -37,7 +36,7 @@ export default async function (p, expect) {
   });
   expect(dug.refused === 0, `a pond can be dug into any open stretch of river (${dug.refused} refused)`);
   expect(dug.inRiver && dug.through, 'a pond dug into a river has the river run in and on out of it: ' + JSON.stringify(dug));
-  await p.waitForTimeout(600);
+  await frames(p, 3); // the water is drawn afresh
   const seen = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S, water } = T,

@@ -1,10 +1,9 @@
 // Browser check: substations within a cable's reach join into one network, and the cables are drawn.
+import { frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const out = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -38,7 +37,7 @@ export default async function (p, expect) {
       links: made.length ? S.stationLinks(st, made[1]).length : 0,
     };
   });
-  await p.waitForTimeout(1200);
+  await frames(p, 3); // for the picture
   console.log(JSON.stringify(out));
   expect(out.n === 3 && out.grid === 3 && out.links === 2, 'three substations in a line make one grid: ' + JSON.stringify(out));
   await p.screenshot({ path: 'network-1.png' });

@@ -11494,6 +11494,10 @@
     get frames() {
       return PERF.frames;
     },
+    // HUD passes so far: a check that changes the rules waits for the next pass to see the HUD say so
+    get huds() {
+      return PERF.huds;
+    },
     census() {
       const o = {};
       const viewRoots = new Map();
