@@ -2509,12 +2509,20 @@
   // (home, storehouse, pub, station) asks for its own project as well.
   const UP_BUILT = ['stone', 'steel'],
     UP_TECH = ['masonry', 'construction'];
-  const upExtra = type => Math.max(5, Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / 2 / 5) * 5);
+  // The stone or steel a level adds is half of what the site first cost, or a quarter for a landmark: its levels already
+  // grow more gently, and half of a landmark's whole price, all in one good, outweighed the level itself (#56).
+  const UP_SHARE = 2,
+    LANDMARK_SHARE = 4;
+  const upExtra = type =>
+    Math.max(
+      5,
+      Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / (DEFS[type].landmark ? LANDMARK_SHARE : UP_SHARE) / 5) * 5,
+    );
   function upgradeCost(st, b) {
     const base = DEFS[b.type].cost,
       c = scale(base, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level),
       built = UP_BUILT[b.level - 1];
-    // a second level is built in stone and a third in steel: half of what the site first cost, in that
+    // a second level is built in stone and a third in steel: half of what the site first cost (a quarter for a landmark), in that
     if (built) c[built] = (c[built] || 0) + upExtra(b.type);
     return c;
   }
