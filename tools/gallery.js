@@ -97,6 +97,7 @@ function studio() {
     if (name === 'pasture') states.push('thinned');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered');
+    if (name === 'rail' || name === 'train') states.push('gate');
     if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
     options(
@@ -185,6 +186,11 @@ function studio() {
       land(left);
       land(right);
       left.rail = right.rail = t.rail = true;
+      if (state === 'gate') {
+        for (const n of S.nbrs(st, t)) land(n);
+        right.elev--;
+        t.levee = 1;
+      }
     }
     if (['river', 'wheel', 'dam'].includes(name)) {
       land(left);
@@ -241,7 +247,7 @@ function studio() {
       decorate(t);
     }
     stormK = state === 'storm' ? 1 : 0;
-    trains = name === 'train' ? [train([left, t, right], 1.8)] : [];
+    trains = name === 'train' && !t.flooded ? [train([left, t, right], 1.8)] : [];
     ship = null;
     if (name === 'trader') {
       const boat = shipModel();

@@ -1307,11 +1307,14 @@
       }
     return buf;
   }
-  // Where track leaves a tile: the middle of each edge that has track, a station or a storehouse beyond it.
+  const railStop = t => t.b && (t.b.type === 'station' || t.b.type === 'storehouse');
+  const joinedTrack = (t, n) => n && !t.flooded && !n.flooded && ((t.rail && (n.rail || railStop(n))) || (n.rail && railStop(t)));
+  // The higher lip owns the crossing. The low side carries the whole climb on an embankment,
+  // leaving both the rock face and the upper tile intact. All heights below are local to t.
   const trackEnds = t =>
     S.nbrs(st, t)
-      .filter(n => n && !n.flooded && (n.rail || (n.b && (n.b.type === 'station' || n.b.type === 'storehouse'))))
-      .map(n => ({ x: (n.x - t.x) / 2, z: (n.z - t.z) / 2, n }));
+      .filter(n => joinedTrack(t, n))
+      .map(n => ({ x: (n.x - t.x) / 2, z: (n.z - t.z) / 2, rise: Math.max(0, topY(n) - topY(t)), n }));
   // where a line that ends on a tile stops: a little past the middle
   const trackStop = e => {
     const L = Math.hypot(e.x, e.z);
@@ -1319,7 +1322,17 @@
   };
   const TILE_MID = { x: 0, z: 0 };
   // The curve track takes through a tile from one end to another (or to its buffer, with no second end).
-  const trackCurve = (a, b) => pathCurve(a, TILE_MID, TILE_MID, b || trackStop(a));
+  function trackCurve(a, b = trackStop(a)) {
+    const pts = pathCurve(a, TILE_MID, TILE_MID, b);
+    // Ease off at the sill. A short level landing also keeps the engine below a gate lintel.
+    const ramp = (e, p) => {
+      if (!e.rise) return 0;
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      return e.rise * Math.min(1, Math.max(0, (0.83 - d) / 0.68));
+    };
+    for (const p of pts) p.y = Math.max(ramp(a, p), ramp(b, p));
+    return pts;
+  }
   // Every stretch of track on a tile. Two ends make one curve; more make a curve between every pair, so a train can
   // take any way through a junction; one makes a stub; none makes a short straight.
   function trackCurves(t) {
@@ -1337,6 +1350,7 @@
     return {
       across: [
         [-0.27, 0],
+        [-0.255, 0],
         [-0.2, 0.035],
         [-0.15, 0.035],
         [-0.15, 0.065],
@@ -1347,9 +1361,10 @@
         [0.15, 0.065],
         [0.15, 0.035],
         [0.2, 0.035],
+        [0.255, 0],
         [0.27, 0],
       ],
-      tint: [B, B, R, R, R, B, R, R, R, B, B],
+      tint: [0x695e52, B, B, R, R, R, B, R, R, R, B, B, 0x695e52],
     };
   })();
   // ---- Fresh water: one water, one bank ----
@@ -2830,22 +2845,28 @@
         part(d, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
       part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
     }
-    if (t.rail && !t.flooded) {
+    if ((t.rail || railStop(t)) && !t.flooded) {
+      const ends = trackEnds(t);
+      t.v.trackKey = [t.i, topY(t), ...ends.flatMap(e => [e.n.i, e.rise])].join(',');
+      // A stop on an otherwise untracked tile needs a short apron through a shared gate.
+      const routes = t.rail
+        ? trackCurves(t)
+        : ends.filter(e => t.levee || e.n.levee).map(e => trackCurve(e, { x: e.x * 0.45, z: e.z * 0.45 }));
+      const profile = p => TRACK.across.map(([w, h]) => [w, h + (Math.abs(w) === 0.27 ? -0.05 : p.y)]);
       // Track is a path: it curves from edge to edge through the tile, on a bed of ballast, with a sleeper every so
       // often (see trackCurves).
-      for (const pts of trackCurves(t)) {
-        const bed = new THREE.Mesh(pathRibbon(pts, TRACK.across, TRACK.tint), PAINT);
+      for (const pts of routes) {
+        const bed = new THREE.Mesh(pathRibbon(pts, profile, TRACK.tint), PAINT);
         bed.castShadow = bed.receiveShadow = true;
         bed.userData.baked = true;
         d.add(bed);
         for (let i = 1; i < pts.length - 1; i += 2)
-          part(d, 'box', 0x8a7350, 0.44, 0.02, 0.06, pts[i].x, 0.046, pts[i].z).rotation.y = Math.atan2(
+          part(d, 'box', 0x8a7350, 0.44, 0.02, 0.06, pts[i].x, pts[i].y + 0.046, pts[i].z).rotation.y = Math.atan2(
             pts[i + 1].x - pts[i - 1].x,
             pts[i + 1].z - pts[i - 1].z,
           );
       }
-      const ends = trackEnds(t);
-      if (ends.length === 1) {
+      if (t.rail && ends.length === 1) {
         // a line that ends here stops at a buffer
         const e = ends[0],
           L = Math.hypot(e.x, e.z),
@@ -2889,6 +2910,26 @@
           // a block set out along the edge: x runs along it, z is how far out from the middle of the tile
           block = (c, sx, sy, sz, x, y, z) => (part(d, 'box', c, sx, sy, sz, x * ca + z * sa, y, -x * sa + z * ca).rotation.y = a),
           tone = k => [0xb3ada0, 0x9d978b, 0xa8a296, 0x8f897e][Math.floor(hash(t, k) * 4)];
+        if (joinedTrack(t, n)) {
+          // A lift gate in paired guides. Flood removes the approach and reinstates a solid
+          // wall on the wet face below. This opening is visual only, never a change to WALL.
+          const sill = Math.max(0, topY(n) - topY(t)),
+            steel = 0x354958,
+            brass = 0xe2a741;
+          for (const side of [-1, 1]) {
+            for (let row = 0; row < 3; row++)
+              block(tone(row + 5 * side), 0.194, hgt / 3 - 0.009, 0.175, side * 0.38, sill + ((row + 0.5) * hgt) / 3, 0.8);
+            block(steel, 0.046, 0.56, 0.205, side * 0.27, sill + 0.28, 0.8);
+            block(brass, 0.05, 0.053, 0.21, side * 0.27, sill + 0.36, 0.8);
+            block(0x8a8479, 0.09, sill + hgt + 0.07, 0.19, side * 0.49, (sill + hgt + 0.07) / 2, 0.8);
+            block(0xc2bcae, 0.24, 0.04, 0.21, side * 0.39, sill + hgt + 0.02, 0.8);
+          }
+          if (sill) block(0x887c6c, 0.94, sill, 0.15, 0, sill / 2, 0.8);
+          block(steel, 0.56, 0.103, 0.15, 0, sill + 0.48, 0.8);
+          block(brass, 0.48, 0.026, 0.164, 0, sill + 0.442, 0.8);
+          block(0x627783, 0.64, 0.032, 0.2, 0, sill + 0.548, 0.8);
+          continue;
+        }
         for (let row = 0; row < 3; row++) {
           const cnt = 3 + (row % 2),
             w = 0.96 / cnt;
@@ -5613,6 +5654,7 @@
         markWorked(e.b.tile, 'site');
         decorate(e.b.tile);
         rangeAround(e.b.tile);
+        if (e.b.type === 'station' || e.b.type === 'storehouse') for (const n of S.nbrs(st, e.b.tile)) if (n?.v && n.rail) decorate(n);
       } else if (e.type === 'death')
         note(
           e.cause === 'starved'
@@ -6002,6 +6044,7 @@
   }
   // ---------- track that is working: lit rails with a light running along them, and a small celebration when a line first opens ----------
   let railSig = null,
+    railShape = null,
     railGlow = [],
     railWorld = null;
   let trains = [];
@@ -6020,18 +6063,25 @@
           l.stations.length +
           l.wares.length,
       ),
-      sig = ids.join('|');
+      sig = ids.join('|'),
+      shape = lines.map(l => l.tiles.map(({ i }) => st.list[i].v.trackKey).join('|')).join('/');
     const first = railWorld !== world; // a game just loaded or begun: draw what is there, and celebrate nothing
-    if (sig === railSig && !first) return;
+    if (sig === railSig && shape === railShape && !first) return;
+    railShape = shape;
     const before = new Set(first || railSig === null ? ids : railSig.split('|'));
     railSig = sig;
     railWorld = world;
     for (const o of railGlow) {
       if (o.m.parent) o.m.parent.remove(o.m);
       for (const c of o.m.children) c.geometry.dispose();
+      o.mat.dispose();
     }
     railGlow = [];
-    for (const tr of trains) for (const c of tr.cars) if (c.parent) c.parent.remove(c);
+    for (const tr of trains)
+      for (const c of tr.cars) {
+        if (c.parent) c.parent.remove(c);
+        disposeBaked(c);
+      }
     trains = [];
     lines.forEach((l, k) => {
       const len = Math.max(1, ...l.tiles.map(t => t.d));
@@ -6043,9 +6093,9 @@
         for (const pts of trackCurves(t))
           for (const x of [-0.13, 0.13]) {
             const m = new THREE.Mesh(
-              pathRibbon(pts, [
-                [x - 0.028, 0],
-                [x + 0.028, 0],
+              pathRibbon(pts, p => [
+                [x - 0.028, p.y],
+                [x + 0.028, p.y],
               ]),
               mat,
             );
@@ -6112,14 +6162,10 @@
         a = prev ? to(prev) : ends.find(e => e.n !== next),
         b = next ? to(next) : ends.find(e => e.n !== prev),
         way = a && b ? trackCurve(a, b) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
-        top = topY(t),
-        yIn = prev ? (topY(prev) + top) / 2 : top,
-        yOut = next ? (topY(next) + top) / 2 : top;
+        top = topY(t);
       way.forEach((p, k) => {
-        if (i && !k) return; // the first point of a tile is the last of the tile before
-        const u = k / (way.length - 1),
-          y = u < 0.5 ? yIn + (top - yIn) * u * 2 : top + (yOut - top) * (u - 0.5) * 2; // a ramp where the ground steps
-        pts.push({ x: t.x + p.x, y: y + TRAIN.ride, z: t.z + p.z, s: 0 });
+        if (i && !k) return;
+        pts.push({ x: t.x + p.x, y: top + p.y + TRAIN.ride, z: t.z + p.z, s: 0 });
       });
     });
     for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
@@ -6156,7 +6202,7 @@
       b = P[i + 1],
       f = (s - a.s) / (b.s - a.s || 1);
     car.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
-    car.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    car.rotation.set(-Math.atan2(b.y - a.y, b.s - a.s), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ');
   }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {

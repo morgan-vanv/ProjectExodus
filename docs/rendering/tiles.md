@@ -1,6 +1,6 @@
 # Living Diorama · island tiles
 
-[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t4--woodland-and-meadow)
+[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t5--railway)
 
 ## T1 · 56f9140, published and verified on Pages, 16 December 2026
 
@@ -213,3 +213,15 @@ FULL=1 ISLAND_SEED=3645 npm run perf
 ```
 
 **Limits.** These measurements cover a desktop and emulated touch. Physical mobile GPU cost remains unmeasured. Where a rail crosses a lower edge that also carries a wall, the existing wall can still obscure the track. The clearance work addresses foliage only.
+
+## T5 · Railway
+
+17 December 2026. The clean starting preview was `b141850be1c75d5786ff08fd64eeed1c4a65bb21`. Morgan advanced from `1bd0d5f` to `222606ec9c744789319da6bf8f6e7f70e7e5e7d6` and merged as `fa4ed1a`. This adds screenshot scenes and redirects check pictures into shots/. No gameplay, environmental states, content IDs, overlays or building lifecycles changed upstream.
+
+| Lone Island 3645, unbroken masonry across the railway | First pass, raised gate with a supported approach |
+| --- | --- |
+| ![Original wall and missing rail](tiles/t5-before.webp) | ![Through the gate at 174](tiles/t5-gate.webp) |
+
+Build a station on 207, lay track on 191, 174 and 156, then wall 174. At the old joint the two railheads differed by 0.42 and a ray at cab height hit stone. The lower bed now climbs to the upper lip. A steel guide frame carries a raised gate between the stone cheeks. The rail, working light and rolling stock use the same height samples. When 191 goes under water at sea level 3.35, the wall becomes solid and the surviving line ends at a buffer. The rule for flood protection and the terrain pick surface are unchanged.
+
+Run `CHROME=/usr/bin/chromium NATIVE_GL=1 node tools/verify-crossing.mjs` after regenerating the preview. The test checks the sill, train clearance, railhead joins and closure using the actual mesh triangles. It failed against the starting preview. The first fixed build passed with less than 0.001 difference between samples 0.004 apart. The gallery now includes the gate on rail and train and clears rolling stock from its flooded fixture. Rules, twelve fingerprints, five browser checks and 16 gallery stages with 49 variants passed.
