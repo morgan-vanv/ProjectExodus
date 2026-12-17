@@ -2567,6 +2567,39 @@
   }
 
   // ---------- sound: the cues and the levels live in src/audio.js; the page only says when ----------
+  // The living island: how much of each kind of sound-making thing is near the middle of the view, and on which side.
+  // Nearer the middle counts for more; zoomed in, the circle is small and everything in it loud; zoomed out, the circle
+  // takes in most of the island and all of it is quieter, as if heard from the air.
+  function nearSounds() {
+    const SRC = Sound.SOURCES,
+      R = cam.dist * 0.25,
+      close = 1 - (0.75 * (cam.dist - ZOOM.near)) / (ZOOM.far - ZOOM.near),
+      rx = Math.cos(cam.theta),
+      rz = -Math.sin(cam.theta),
+      sum = {},
+      side = {};
+    const add = (k, w, dx) => {
+      sum[k] = (sum[k] || 0) + w;
+      side[k] = (side[k] || 0) + w * dx;
+    };
+    for (const t of st.list) {
+      const ox = t.x - cam.target.x,
+        oz = t.z - cam.target.z,
+        d = Math.hypot(ox, oz);
+      if (d > R || t.flooded) continue;
+      const w = (1 - d / R) * (1 - d / R),
+        dx = (ox * rx + oz * rz) / R;
+      if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
+      else if (SRC.ground[t.terrain] && !(t.poll > 0.5)) add(SRC.ground[t.terrain], w, dx);
+      if (t.terrain === 'sea') continue;
+      if (t.river) add('river', w, dx);
+      if (t.feat === 'herd' && t.stock > 0) add('herd', w, dx);
+      if (S.nbrs(st, t).some(n => !n || n.terrain === 'sea' || n.flooded)) add('surf', w, dx);
+    }
+    const out = {};
+    for (const k in sum) out[k] = [Math.min(1, sum[k] / Sound.NEAR[k].full) * close, Math.max(-1, Math.min(1, side[k] / sum[k]))];
+    return out;
+  }
   function snd(name, soft) {
     if (started) Sound.play(name, soft);
   }
@@ -10870,6 +10903,7 @@
       const p0 = performance.now();
       hud();
       Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
+      if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
