@@ -1,6 +1,6 @@
 # Living Diorama · island tiles
 
-[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t2--integrated-and-tested-16-december-2026)
+[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t3--tidal-shelves-and-storms)
 
 ## T1 · 56f9140, published and verified on Pages, 16 December 2026
 
@@ -81,3 +81,49 @@ All 14 matched frames used ten textures. There is no new fullscreen pass. In sep
 Recovered the river surface clipping, turn alignment and join checks at f860b0e. Merged Morgan through 40b119b. Home placement now displays room count while retaining the full ranking and hover details. Existing cottages, blocks and towers still use their respective stage models. No additional site types arrived in this sync. Kept the revised event, economy and HUD behavior, with one correction to the forecast overlay. Warnings now track changes to levees, pumps, marsh growth and elevation even at a fixed sea level and site count. The marker batch still skips identical uploads.
 
 The merged rules suite and 44 browser checks passed. After correcting the forecast, the separate native events check passed including the new levee case. The native join study verified 18 directed river edges and 18 terrain picks. Next inspect fork junctions and tidal margins across multiple seeds and at low camera angles.
+
+## T3 · Tidal shelves and storms
+
+16 December 2026. Started at `7a0897692c862b52a5e80e5a2a202ab7c31f0c55`. Morgan's fetched head, `40b119ba1f9142b91e6c535808c4555e02bc3a3d`, was already integrated. The incoming diff was empty at both review and release. No building, upgrade, technology, event, unit or resource IDs changed. The hosted game at `068fd78` matched the local build after the Pages title and save-prefix substitutions.
+
+| Seed 3645, Balanced, distance 14 | Same camera and clock |
+| --- | --- |
+| ![Straight cut faces at the old tide line](tiles/t3-before.webp) | ![Recessed coves, layered stone, wet sand and shallow bars](tiles/t3-shore.webp) |
+
+[Whole island at play distance](tiles/t3-normal.webp) · [Low on Lone Island and High on the Spine at the new forks](tiles/t3-forks.webp)
+
+- `3352814` samples the shore between shared corners. The surf breaks into moving fans, spreading further in storms. The water shader reads the contact wash, breakers and shallow sandbars from one existing map. The gallery adds a sand spit, a headland and a river mouth.
+- `a1ed2b5` keeps forecast rings above the moving water, including low river beds. The last falls shorten to meet the sea, disappear when overtopped and return on recession. The earlier fixed landing shone through the storm water. The new native diagnostic incorporates the independent QA fixture from `a30edb4`.
+- `068fd78` builds the sloping beach, wet stone and submerged skirt in one batch. The sand meets the bevel. The rock faces and foam use the same cove profile. Flooding and earthworks replace the affected coastline. The original terrace, building base, ray test and overlay coordinates remain in use. Scenery beyond the lip grants no extra building space.
+
+### What changed under review
+
+The independent review found green triangles beneath the beach, narrow stone posts in the shallows and eleven inverted sections beside protected marshes on the flooded Crescent. The upper sand edge now meets the lip at a fixed height, adjacent slopes share the same end section, stone bases flare into the seabed and the wet edge stays below the dry surface. All 456 joins matched after the fix, with no inverted slopes. Archipelago had 120 joins at both levels. Crescent had 110 before flooding and 106 afterward.
+
+![Archipelago shore and Crescent marsh, before and after rising to sea level 1.25 on seed 9817](tiles/t3-islets.webp)
+
+The game sequence below shows the same coastal home under forecast, at peak surge, after recession and after permanent inundation. The site stays grounded through the temporary surge. Its model and beach disappear after the rules remove the flooded site. The marker that used to sit at height 0.322 under water at 0.474 now clears the surface.
+
+![Seed 3645, forecast, surge, recovery and permanent flood in reading order](tiles/t3-tide.webp)
+
+The gallery rows show the spit, headland and river outlet. Each runs from fair weather through a peak storm to a flooded centre. Open `dist/gallery.html?model=coast&level=1&quality=balanced&yaw=37&pitch=22&zoom=5.7&still&clean` after building the gallery. Use distance 7.2 for the headland.
+
+![Coast gallery studies in clear weather, storm and flood](tiles/t3-gallery.webp)
+
+### Validation and cost
+
+Native Chromium, ANGLE OpenGL, RTX 3070. Run `node tools/preview.mjs` and `npm run gallery`, then set `CHROME=/usr/bin/chromium NATIVE_GL=1` for the browser tools.
+
+| Seed 3645, Balanced, fixed clock | Draws at 7a08976 → T3 | Triangles at 7a08976 → T3 |
+| --- | ---: | ---: |
+| Island normal | 123 → 124 | 117,690 → 124,242 |
+| Island close | 91 → 92 | 106,298 → 112,850 |
+| Eleven-site detail | 105 → 106 | 97,208 → 103,760 |
+| 90-site normal | 476 → 477 | 167,848 → 174,400 |
+| 90-site close | 328 → 329 | 132,902 → 139,454 |
+
+- `BASE=7a08976 TIERS=balanced ISLAND_SEED=3645 npm run compare` used ten textures in all 14 frames. `FULL=1 ISLAND_SEED=3645 npm run perf` measured 491–495 draws and 176,572 triangles at 90 sites and 4× speed. Script time averaged 7.52 ms over 361 frames, including 4.85 ms of render submission.
+- `node tools/verify-coast.mjs` captured 36 frames on Lone Island 3645 and Spine 505 at Low, Balanced and High. It checked three-way channel widths, 180 ground ray picks, home height, forecast coverage, outlet motion and removal after flooding. It also tested the four shore contours on seed 9817. `node tools/verify-joins.mjs` passed six views, 18 directed river crossings and 18 picks across terrain edits.
+- `npm test` passed with 34 site kinds, 39 event effects and 41 decisions. `LANES=4 npm run check` passed all 44 checks in 142 seconds. `VARIANTS=1 npm run verify:gallery` passed 174 stages and 549 variants. Five returns after warm-up held at 25 geometries and 11 textures with no player storage writes.
+
+**Limits.** These timings measure CPU work on a desktop. Low and touch checks ran on that machine. Physical mobile GPU cost remains unmeasured. The outline of protected ground and the deep seabed steps still follow the hex grid. The earlier pub research wording remains outside this coastal pass.
