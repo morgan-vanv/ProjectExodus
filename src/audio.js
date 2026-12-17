@@ -862,10 +862,12 @@
       rest: [3, 7],
       arp: { chance: 0.6, every: 0.25, voice: 'pluck', span: 6, pattern: 'updown', vel: 0.5 },
     },
-    // C418: a soft piano, a few notes at a time, room around them, a broken chord now and then
+    // C418: a soft piano played like a person plays it. Its line is a phrase over two chords, a question and then an answer
+    // that comes home; the left hand rolls through each chord; the pedal is down, so notes run into each other; a third
+    // under the tune now and then; never quite on the beat; louder in the middle of a phrase than at its ends.
     piano: {
       name: 'Piano',
-      bpm: [58, 70],
+      bpm: [60, 72],
       keys: [55, 57, 60, 62, 64],
       modes: ['major', 'lydian', 'dorian'],
       progs: [
@@ -873,20 +875,27 @@
         [0, 3, 0, 4],
         [5, 3, 0, 4],
         [0, 2, 5, 3],
+        [0, 4, 5, 3, 0, 4, 3, 4],
+        [5, 2, 3, 0, 5, 2, 3, 4],
       ],
       chordBeats: 8,
       step: 1,
       lead: 'piano',
       pad: 'soft',
-      bass: 'hand',
-      density: 0.45,
-      answer: 0.55,
+      bass: 'flow',
+      density: 0.5,
+      answer: 1,
+      phrase: true,
+      sustain: 1.5,
+      wet: 0.8,
+      dyads: 0.3,
+      rubato: 0.03,
       wow: 2,
       gain: 1.1,
       darken: 2,
       rounds: [2, 3],
       rest: [5, 10],
-      arp: { chance: 0.4, every: 0.5, voice: 'piano', span: 4, pattern: 'up', vel: 0.22 },
+      arp: { chance: 0.15, every: 0.5, voice: 'piano', span: 4, pattern: 'up', vel: 0.2 },
     },
     // the ambient side of Aphex Twin: wide detuned pads that drift out of tune, struck bells, a slow glassy arpeggio
     drift: {
@@ -960,7 +969,8 @@
     comp.ratio.value = 3;
     // each vibe's own loudness, so the world's stages hand over without a dip or a jump
     const vibeGain = ctx.createGain();
-    let lastGain = 1;
+    let lastGain = 1,
+      pedal = 1; // how long a piano note rings: longer with the pedal down
     vibeGain.connect(comp);
     comp.connect(out);
     const dry = ctx.createGain(),
@@ -1060,7 +1070,7 @@
       // a struck string: a few partials, the high ones dying first, and the felt of the hammer
       piano(m, t, vel, _dur, pan) {
         const f = hz(m),
-          d = Math.max(1.4, Math.min(5.5, 3.4 * Math.pow(262 / f, 0.4))),
+          d = Math.max(1.4, Math.min(5.5, 3.4 * Math.pow(262 / f, 0.4))) * pedal,
           lp = ctx.createBiquadFilter(),
           g = ctx.createGain();
         lp.type = 'lowpass';
@@ -1221,10 +1231,22 @@
           g.connect(mix);
         }
       },
-      // the piano's left hand: the root low, then the fifth a beat later
-      hand(root, t, beat) {
-        VOICE.piano(root - 12, t, 0.5, 0, -0.2);
-        if (Math.random() < 0.7) VOICE.piano(root - 5, t + beat, 0.32, 0, -0.1);
+      // the left hand rolling through the chord: the root low, the fifth, the octave, the tenth, and back
+      flow(root, t, beat, beats, P, c) {
+        const pat = [
+          [0, deg(P, c) - 12, 0.42],
+          [1, deg(P, c + 4) - 12, 0.3],
+          [2, deg(P, c), 0.32],
+          [3, deg(P, c + 2), 0.26],
+          [4.5, deg(P, c), 0.28],
+          [5.5, deg(P, c + 4) - 12, 0.26],
+          [6.5, deg(P, c) - 12, 0.3],
+        ];
+        for (const [at, m, v] of pat) {
+          if (at >= beats) break;
+          if (at > 0 && Math.random() < 0.15) continue; // a gap, so it is not a machine
+          VOICE.piano(m, t + at * beat + (Math.random() - 0.5) * 0.04, v, 0, -0.25);
+        }
       },
       // a sub that swells under the whole chord
       sub(root, t, beat, beats) {
@@ -1290,21 +1312,15 @@
         V = VIBES[key],
         u = uneaseOf(c.warm),
         steps = Math.round(V.chordBeats / V.step),
-        motif = [];
-      let at = 2;
-      for (let s = 0; s < steps; s++) {
-        const strong = s % Math.round(1 / V.step) === 0;
-        if (s === 0 || Math.random() < V.density * (strong ? 1.3 : 0.8)) {
-          at = Math.max(-1, Math.min(7, at + pick(strong ? [-2, 0, 2] : [-1, 1, -2, 2, 0])));
-          motif.push(strong ? at - (at % 2) : at); // strong beats lean on the chord's own notes
-        } else motif.push(null);
-      }
+        motif = makeMotif(V, steps);
       // unease slides the mode toward the dark end of the scale list
       const mode = DARK[Math.min(DARK.length - 1, DARK.indexOf(pick(V.modes)) + Math.round(u * V.darken))];
       setWow(V.wow + 22 * u, t);
       // down at once, so a loud vibe never starts at a quiet one's level; up slowly, under the first chord
       vibeGain.gain.setTargetAtTime(V.gain, Math.max(0, t - 0.3), V.gain < lastGain ? 0.08 : 0.8);
       lastGain = V.gain;
+      pedal = V.sustain || 1;
+      wet.gain.setTargetAtTime(V.wet || 0.55, t, 1);
       return {
         V,
         key,
@@ -1323,6 +1339,37 @@
         step: 0,
       };
     }
+    // The lead's motif: a walk over the chord's notes, strong beats on them. A phrased vibe gets one over two chords: the
+    // question, then the answer, which keeps the question's rhythm, changes its notes, and ends at home.
+    function makeMotif(V, steps) {
+      const walk = (n, from) => {
+        const out = [];
+        let at = from;
+        for (let s = 0; s < n; s++) {
+          const strong = s % Math.round(1 / V.step) === 0;
+          if (s === 0 || Math.random() < V.density * (strong ? 1.3 : 0.8)) {
+            at = Math.max(-1, Math.min(7, at + pick(strong ? [-2, 0, 2] : [-1, 1, -2, 2, 0])));
+            out.push(strong ? at - (at % 2) : at); // strong beats lean on the chord's own notes
+          } else out.push(null);
+        }
+        return out;
+      };
+      const q = walk(steps, 2);
+      if (!V.phrase) return q;
+      // the question ends away from home
+      const lastQ = q.map((m, i) => (m === null ? -1 : i)).reduce((a, b) => Math.max(a, b));
+      q[lastQ] = pick([1, 3, 4]);
+      const a = q.map(m => (m === null ? null : Math.max(-1, Math.min(7, m + pick([-2, -1, 0, 0, 1, 2])))));
+      const lastA = a.map((m, i) => (m === null ? -1 : i)).reduce((x, y) => Math.max(x, y));
+      a[lastA] = 0;
+      return q.concat(a);
+    }
+    // a round is played again with a few of its notes changed, so a phrase comes back but never quite the same
+    const vary = P => {
+      P.motif = P.motif.map((m, i) =>
+        m === null || i === P.motif.length - 1 || Math.random() > 0.25 ? m : Math.max(-1, Math.min(7, m + pick([-2, -1, 1, 2]))),
+      );
+    };
     // a wrong note: a semitone off, more often the worse the world
     const sour = (P, m, k) => (Math.random() < P.u * k ? m + pick([-1, 1]) : m);
     // one step of the piece: a chord starts on its first step, the lead plays the motif shifted to the chord, the arpeggio
@@ -1335,20 +1382,22 @@
         const notes = [deg(P, c), deg(P, c + 2), deg(P, c + 4), deg(P, c + (Math.random() < 0.4 ? 6 : 7))];
         if (Math.random() < P.u * 0.35) notes.push(deg(P, c) + 1); // a cluster that rubs
         pad(V.pad, notes, t, len, P.u);
-        BASS[V.bass](deg(P, c), t, P.beat, V.chordBeats);
+        BASS[V.bass](deg(P, c), t, P.beat, V.chordBeats, P, c);
       }
-      // the second chord of each pair answers the first: fewer notes, so the line breathes
-      const m = P.motif[P.step],
+      // the second chord of each pair answers the first: fewer notes, so the line breathes. A phrased vibe's motif already
+      // spans both chords, its second half the answer.
+      const at = V.phrase ? (P.chord % 2) * P.steps + P.step : P.step,
+        m = P.motif[at],
         quiet = P.chord % 2 === 1 && Math.random() > V.answer;
       if (m !== null && !quiet) {
-        const d = c + m + (Math.random() < 0.12 ? pick([-1, 1]) : 0);
-        VOICE[V.lead](
-          sour(P, deg(P, d) + 12, 0.12),
-          t,
-          0.55 + Math.random() * 0.35,
-          P.beat * V.step * 0.9,
-          Math.random() * 0.6 - 0.3,
-        ).connect(send);
+        const d = c + m + (Math.random() < 0.12 ? pick([-1, 1]) : 0),
+          // a phrase swells to its middle and falls away at its ends
+          swell = V.phrase ? 0.75 + 0.35 * Math.sin((Math.PI * at) / P.motif.length) : 1,
+          vel = (0.55 + Math.random() * 0.35) * swell,
+          s = t + (V.rubato ? (Math.random() - 0.5) * 2 * V.rubato : 0);
+        VOICE[V.lead](sour(P, deg(P, d) + 12, 0.12), s, vel, P.beat * V.step * 0.9, Math.random() * 0.6 - 0.3).connect(send);
+        // a third under the tune on the strong beats, now and then
+        if (V.dyads && P.step % 2 === 0 && Math.random() < V.dyads) VOICE[V.lead](deg(P, d - 2) + 12, s + 0.015, vel * 0.55, 0, 0);
       }
       if (P.arp >= 0) {
         const A = V.arp,
@@ -1381,7 +1430,7 @@
     function close(P, t) {
       const len = P.beat * P.V.chordBeats * 1.5;
       pad(P.V.pad, [deg(P, 0), deg(P, 2), deg(P, 4), deg(P, 7)], t, len, P.u);
-      BASS[P.V.bass](deg(P, 0), t, P.beat, P.V.chordBeats);
+      BASS[P.V.bass](deg(P, 0), t, P.beat, P.V.chordBeats, P, 0);
       VOICE[P.V.lead](deg(P, 7) + 12, t + P.beat, 0.5, P.beat * 2, 0).connect(send);
       return t + len + between(P.V.rest);
     }
@@ -1411,6 +1460,7 @@
           P.step = 0;
           if (++P.chord >= P.prog.length) {
             P.chord = 0;
+            if (P.V.phrase) vary(P);
             if (++P.round >= P.rounds) {
               next = close(P, next);
               piece = null;

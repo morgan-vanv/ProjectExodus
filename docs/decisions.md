@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **17 Dec** Piano reworked (#80): phrases over two chords that ask and answer, a rolling left hand, the pedal down, rubato and dynamics. Morgan found the first one flat and repetitive.
 - **17 Dec** The Discord server gets two feeds (#78): #changelog posts one line per commit when a push to `main` has deployed, from an Actions job in `deploy.yml` (a repo webhook can't be narrowed to one branch); #github-feed, for the team only, gets every push, pull request, issue and review through a repo webhook. Both webhook addresses are pasted in by Morgan; no session handles them. Without the secret the job posts nothing.
 - **17 Dec** The living island (#80): what is near the middle of the view is heard, louder zoomed in, and the living sounds (birds, crickets, frogs) thin out as the world warms. Morgan's pick of the follow-ups.
 - **17 Dec** The interface's sounds are struck bars in whatever key the music is in, so they belong to it (#80, step 5). New sounds for removing a site, a blocked spot, and pause and resume.
