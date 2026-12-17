@@ -1,0 +1,47 @@
+// Browser check: every cue the page asks for exists (a missing one is silent, as the rebuild was from 15 to 17 December
+// 2026); the menu has a slider for each sound bus; a slider sets its bus, is kept over a reload, and sound off silences all.
+import { readFileSync } from 'fs';
+import { until } from './wait.mjs';
+
+export default async function (p, expect) {
+  const view = readFileSync(new URL('../src/view.js', import.meta.url), 'utf8');
+  const wanted = [...new Set([...view.matchAll(/snd\('(\w+)'/g)].map(m => m[1]))];
+  const cues = await p.evaluate(() => window.Sound.CUES);
+  const missing = wanted.filter(c => !cues.includes(c));
+  expect(
+    wanted.length > 5 && !missing.length,
+    `every cue the page asks for exists (${wanted.length} asked; missing: ${missing.join(', ')})`,
+  );
+
+  const sliders = await p.evaluate(() => [...document.querySelectorAll('#sndLevels input')].map(r => r.dataset.bus));
+  const buses = await p.evaluate(() => window.Sound.BUSES);
+  expect(sliders.join() === buses.join(), `a slider for each bus (${sliders.join()} for ${buses.join()})`);
+
+  await p.click('#beginBtn');
+  await p.click('#mapGo');
+  await p.evaluate(() => window.__tidefall.settle());
+  await p.click('#menuBtn');
+  const fx = '#sndLevels input[data-bus="fx"]';
+  await p.locator(fx).fill('30');
+  expect((await p.evaluate(() => window.Sound.level('fx'))) === 0.3, 'the effects slider sets the effects level');
+  expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'setting a slider leaves the menu open');
+
+  // the level is heard on a curve: 30% along is 9% as loud
+  await p.evaluate(() => window.Sound.play('place'));
+  const heard = await until(p, () => Math.abs((window.Sound.gains().fx ?? -1) - 0.09) < 0.005);
+  expect(heard, `the effects bus plays at the slider's level (${JSON.stringify(await p.evaluate(() => window.Sound.gains()))})`);
+
+  await p.click('#muteBtn');
+  const off = await until(p, () => window.Sound.gains().master < 0.001);
+  expect(off && (await p.evaluate(() => window.Sound.muted())), 'sound off silences everything');
+  expect((await p.textContent('#muteBtn')) === 'Sound off', 'and the button says so');
+
+  await p.reload();
+  await p.waitForFunction(() => window.Sound && document.querySelector('#sndLevels input'));
+  const kept = await p.evaluate(() => ({
+    fx: document.querySelector('#sndLevels input[data-bus="fx"]').value,
+    muted: window.Sound.muted(),
+  }));
+  expect(kept.fx === '30' && kept.muted, `a reload keeps the levels and sound off (${JSON.stringify(kept)})`);
+  expect(!(await p.evaluate(() => window.Sound.asked().length)), 'no cue was asked for that does not exist');
+}
