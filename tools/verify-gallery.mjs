@@ -71,8 +71,26 @@ try {
   // replacing the hall or splitting its lighting into separate submissions.
   const hall = [];
   for (const state of ['working', 'no fuel', 'no power', 'idle']) hall.push(await render('pub', 3, state, 'balanced'));
-  assert(hall.every((sample, i) => !i || sample.triangles < hall[i - 1].triangles), 'pub lamps follow each working tier');
-  assert(hall.slice(1, 3).every(sample => sample.calls === hall[0].calls), 'pub lamps stay welded');
+  assert(
+    hall.every((sample, i) => !i || sample.triangles < hall[i - 1].triangles),
+    'pub lamps follow each working tier',
+  );
+  assert(
+    hall.slice(1, 3).every(sample => sample.calls === hall[0].calls),
+    'pub lamps stay welded',
+  );
+  // An unpowered upgrade keeps the base lamps. A wreck hides the whole stop.
+  for (const site of ['station', 'storehouse']) {
+    const states = [];
+    for (const state of ['working', 'no power', 'idle', 'wrecked', 'working']) states.push(await render(site, 3, state, 'balanced'));
+    const [lit, fallback, idle, wreck, repair] = states;
+    assert.equal(lit.calls, fallback.calls, site + ' lamps share one submission');
+    assert(
+      lit.triangles > fallback.triangles && fallback.triangles > idle.triangles && idle.triangles > wreck.triangles,
+      site + ' outage and wreck',
+    );
+    assert.equal(repair.triangles, lit.triangles, site + ' rebuilt lamps');
+  }
   const repeated = [];
   for (let i = 0; i < 5; i++) {
     await render('habitat', 3, 'working', 'balanced');

@@ -310,6 +310,40 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
   aim(approach, 7, 1.06, 2.3);
   frame(1);
   snap('restored');
+  if (seed === 3645) {
+    // A legal home on a working bend used to engulf the last wagon.
+    build(229, 'habitat');
+    frame(12);
+    const home = tile(229),
+      model = T.viewOf(home).g;
+    const box = new THREE.Box3().setFromObject(model);
+    check(Math.hypot(model.position.x - home.x, model.position.z - home.z) > 0.4, 'no space for the cottage');
+    check(Math.abs(box.min.y - T.topY(home)) < 0.05, 'floating cottage');
+    // Sample the actual roof and walls. Empty corners of a rotated model's
+    // world-aligned bounding box can reach across a bend.
+    const way = T.rolling()[0].pts;
+    let clear = true;
+    for (let j = 1; j < way.length; j++) {
+      const a = way[j - 1],
+        b = way[j],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        length = Math.hypot(dx, dz);
+      for (let k = 0; k < length; k += 0.025)
+        for (const offset of [-0.15, -0.075, 0, 0.075, 0.15]) {
+          const y = a.y + ((b.y - a.y) * k) / length;
+          ray.set(new THREE.Vector3(a.x + (dx * k - dz * offset) / length, y + 0.34, a.z + (dz * k + dx * offset) / length), down);
+          if (ray.intersectObject(model, true).some(hit => hit.distance < 0.35)) clear = false;
+        }
+    }
+    check(clear, 'track inside the cottage');
+    aim(229, 4.8, 0.99, 1.3);
+    frame(2);
+    pick(229);
+    snap('cottage');
+    S.demolish(T.st, home.b);
+    frame(6);
+  }
   T.st.sea = 1.32;
   S.tick(T.st, 0.25);
   aim(flood[0], 9, 0.85);
@@ -328,10 +362,32 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
     for (const id of [206, 207]) check(S.work(T.st, 'rail', tile(id)), 'cannot extend track to ' + id);
     build(204);
     frame(10);
-    check(T.live.trains === 1 && ['204,205,206', '206,205,204'].includes(window.route?.join()), 'unexpected route through stop ' + window.route);
+    check(
+      T.live.trains === 1 && ['204,205,206', '206,205,204'].includes(window.route?.join()),
+      'unexpected route through stop ' + window.route,
+    );
     aim(204, 6.3, 1.02, T.viewOf(tile(204)).g.rotation.y + 0.3);
     frame(1);
     snap('through');
+    const hub = tile(53);
+    if (hub.terrain === 'forest') S.consume(T.st, hub);
+    build(53);
+    for (let i = 0; i < 2; i++) {
+      stock();
+      check(S.upgrade(T.st, hub), 'dense terminal upgrade');
+    }
+    for (const n of S.nbrs(T.st, hub)) {
+      if (n.terrain === 'forest') S.consume(T.st, n);
+      stock();
+      check(S.work(T.st, 'rail', n), 'missing spoke ' + n.i);
+    }
+    frame(12);
+    const v = T.viewOf(hub);
+    check(v.extras.scale.x === v.extras.scale.y, 'stretched terminal clock');
+    aim(53, 4.8, 0.96, v.g.rotation.y + 0.3);
+    frame(2);
+    pick(53);
+    snap('dense');
   }
   return { shots, issues, picks, memory, cost, motion };
 }

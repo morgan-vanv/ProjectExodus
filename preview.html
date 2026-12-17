@@ -12542,7 +12542,7 @@ function stockFinish(piece, x, y, z) {
   ];
   function groveRoot(t, i, turn, clear) {
     if (t.rail) {
-      // The track ends at face centres, except for an isolated line along Z.
+      // Track ends at face centres, including the axis of an isolated line.
       // The four oblique corners leave room for the ballast on every route.
       const x = t.levee ? 0.56 : 0.61;
       return [i === 0 || i === 3 ? x : -x, (i % 2 ? -x : x) / Math.sqrt(3)];
@@ -12939,7 +12939,7 @@ function stockFinish(piece, x, y, z) {
       n = pts.length,
       loop = n > 3 && Math.hypot(pts[0].x - pts[n - 1].x, pts[0].z - pts[n - 1].z) < 1e-6,
       side = pts.map((p, i) => {
-        if (p.side) return p.side;
+        if (p.railNormal) return p.railNormal;
         const q = pts[loop && i === n - 1 ? 1 : Math.min(n - 1, i + 1)],
           o = pts[loop && i === 0 ? n - 2 : Math.max(0, i - 1)],
           dx = q.x - o.x,
@@ -13005,13 +13005,25 @@ function stockFinish(piece, x, y, z) {
     }
     return { turn, gap };
   }
-  function alignStop(v) {
-    if (!v?.extras) return;
-    const { turn, gap } = trackSide(trackEnds(v.b.tile));
-    v.g.rotation.y = turn;
-    const [w, l, z] = gap < 1.5 ? [0.23, 0.48, -0.417] : gap < 2.5 ? [0.57, 0.79, -0.205] : [1, 1, gap > 4 ? 0.096 : 0];
-    v.extras.scale.set(w, 1, l);
-    v.extras.position.z = z;
+  function alignTrackside(v) {
+    if (!v) return;
+    const t = v.b.tile,
+      { turn, gap } = trackSide(trackEnds(t));
+    if (railStop(t)) {
+      if (!v.extras) return;
+      v.g.rotation.y = turn;
+      // A compact halt still needs a round clock on a crowded island platform.
+      const [w, l, z] = gap < 1.5 ? [0.32, 0.4, -0.438] : gap < 2.5 ? [0.61, 0.79, -0.205] : [1, 1, gap > 4 ? 0.096 : 0];
+      v.extras.scale.set(w, w, l);
+      v.extras.position.z = z;
+    } else if (t.rail) {
+      // A building may legally share the running line. Keep the entire model
+      // together on the verge, leaving its tile, pips and pick surface in place.
+      const r = t.levee ? 0.49 : 0.555;
+      v.verge = (t.levee ? 0.75 : 1) * (gap < 1.5 ? 0.145 : gap < 2.5 ? 0.285 : gap > 4 ? 0.45 : 0.36);
+      v.g.position.x = t.x - r * Math.sin(turn);
+      v.g.position.z = t.z - r * Math.cos(turn);
+    }
   }
   // Tangent circular fillets avoid the pinch in a cubic pulled twice to the centre.
   // The terminal normals are exact, including where a branch meets the switch plate.
@@ -13020,8 +13032,8 @@ function stockFinish(piece, x, y, z) {
       q = alongArm(b, tangent),
       dot = (a.x * b.x + a.z * b.z) / (HEX_IN * HEX_IN),
       side = (e, sign) => ({ x: (-sign * e.z) / HEX_IN, z: (sign * e.x) / HEX_IN });
-    p.side = side(a, -1);
-    q.side = side(b, 1);
+    p.railNormal = side(a, -1);
+    q.railNormal = side(b, 1);
     if (dot < -0.99) return [p, { x: 0, z: 0 }, q];
     const cx = (p.x + q.x) / (1 + dot),
       cz = (p.z + q.z) / (1 + dot),
@@ -13060,13 +13072,18 @@ function stockFinish(piece, x, y, z) {
     return pts;
   }
   function trackCurve(a, b, yard = false) {
-    const r = yard ? SWITCH : 0.46;
+    const r = yard ? SWITCH : 0.49;
     if (!b) return grade([...approach(a, 0.04), alongArm(a, 0.04), trackStop(a)], a);
     const arc = switchArc(a, b, r);
     if (!yard) return grade([...approach(a, r), ...arc, ...approach(b, r).reverse()], a, b);
     const arm = e => grade([...approach(e, r), alongArm(e, r)], e);
     return [...arm(a), ...arc.slice(1, -1).map(p => ({ ...p, y: 0 })), ...arm(b).reverse()];
   }
+  // A busy yard sets the points for the current train. When idle the
+  // straightest route stays open, avoiding a web of every possible link.
+  let routedSwitches = new Map();
+  const turnScore = (a, b) => a.x * b.x + a.z * b.z;
+  const opposite = (ends, e) => ends.filter(o => o !== e).sort((u, v) => turnScore(u, e) - turnScore(v, e))[0];
   // Lay each approach just once. Inside the plate only the diverging steel
   // continues. Adjacent exits are already joined on their common hex edge.
   function trackCurves(t, ends = trackEnds(t)) {
@@ -13081,6 +13098,15 @@ function stockFinish(piece, x, y, z) {
         : [];
     if (ends.length < 3) return [trackCurve(...ends)];
     const out = ends.map(e => grade([...approach(e, SWITCH), alongArm(e, SWITCH)], e));
+    if (ends.length > 3) {
+      const selected = routedSwitches.get(t);
+      let pair = ends.filter(e => selected?.includes(e.n));
+      if (pair.length !== 2) {
+        const across = ends.find(e => ends.some(n => turnScore(e, n) < -0.7)) || ends[0];
+        pair = [across, opposite(ends, across)];
+      }
+      return out.concat([grade(switchArc(...pair, SWITCH))]);
+    }
     for (let i = 0; i < ends.length; i++)
       for (let j = i + 1; j < ends.length; j++) {
         const a = ends[i],
@@ -13137,6 +13163,22 @@ function stockFinish(piece, x, y, z) {
       part(d, 'cyl', 0x575253, 0.442, 0.05, 0.442, 0, 0.008, 0);
       part(d, 'cyl', 0x997052, 0.407, 0.014, 0.407, 0, 0.039, 0);
       part(d, 'cyl', 0x4e4845, 0.353, 0.01, 0.353, 0, 0.05, 0);
+    }
+    // Coursed stone ribs carry the projecting shoulders of a raised bed.
+    // Keep the sill flat through the last 0.15 units under a wall or portal.
+    for (const e of ends) {
+      if (!e.rise) continue;
+      const a = Math.atan2(e.x, e.z);
+      for (const side of [-1, 1]) {
+        const x = side * 0.255;
+        for (const r of [0.58, 0.76]) {
+          const height = e.rise * (r === 0.76 ? 1 : yard ? 0.49 : 0.65),
+            X = x * Math.cos(a) + r * Math.sin(a),
+            Z = r * Math.cos(a) - x * Math.sin(a);
+          part(d, 'box', 0x877763, 0.067, height + 0.04, 0.077, X, (height - 0.04) / 2, Z).rotation.y = a;
+          part(d, 'box', 0xb2a389, 0.078, 0.026, 0.092, X, height - 0.013, Z).rotation.y = a;
+        }
+      }
     }
     const web = 0x39312c,
       head = 0xbcb4a1;
@@ -14675,7 +14717,7 @@ function stockFinish(piece, x, y, z) {
       const ends = trackEnds(t);
       t.v.trackKey = [t.i, topY(t), ...ends.flatMap(e => [e.n.i, e.rise])].join(',');
       permanentWay(d, t, ends);
-      if (railStop(t)) alignStop(views.get(t.b.id));
+      if (t.b) alignTrackside(views.get(t.b.id));
       if (t.terrain === 'peak')
         for (const arm of railArms(t).filter(a => a.len > 0.5)) {
           // a tunnel mouth where the track leaves the mountain: stone jambs, a lintel, and the dark behind them
@@ -17378,6 +17420,7 @@ function furnaceWorks(v) {
       if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
+    if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
     const lamps =
@@ -17385,7 +17428,6 @@ function furnaceWorks(v) {
         ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material)
         : null;
     if (stop) {
-      alignStop(v);
       v.lit = lamps;
       v.on = undefined;
     }
@@ -17406,8 +17448,8 @@ function furnaceWorks(v) {
       end = 0;
     for (const v of views.values()) {
       if (v.dying) continue;
-      const { x, y, z } = v.g.position,
-        height = v.afloat ? wy : y;
+      const { x, z } = v.b.tile,
+        height = v.afloat ? wy : v.g.position.y;
       if (v.pipStart !== count || v.pipY !== height) {
         v.pipStart = count;
         v.pipY = height;
@@ -18428,17 +18470,14 @@ function furnaceWorks(v) {
           l.wares.length,
       ),
       sig = ids.join('|'),
-      shape = lines
-        .map(l =>
-          l.tiles
-            .map(({ i }) => st.list[i].v.trackKey)
-            .concat(
-              l.stations.map(b => b.tile.v.trackKey),
-              l.wares.map(t => t.v.trackKey),
-            )
-            .join('|'),
-        )
-        .join('/');
+      shape =
+        lines.map(l => l.tiles.map(({ i }) => st.list[i].v.trackKey).join('|')).join('/') +
+        (lines.length
+          ? st.bld
+              .filter(b => railStop(b.tile))
+              .map(b => [b.tile.v.trackKey, S.isWare(b.tile), b.down])
+              .join('/')
+          : '');
     const first = railWorld !== world; // a game just loaded or begun: draw what is there, and celebrate nothing
     if (sig === railSig && shape === railShape && !first) return;
     railShape = shape;
@@ -18457,6 +18496,14 @@ function furnaceWorks(v) {
         disposeBaked(c);
       }
     trains = [];
+    const oldSwitches = routedSwitches;
+    routedSwitches = new Map();
+    lines.forEach((l, k) => {
+      const path = trainPath(l);
+      if (path.length > 1) trains.push(train(path, k * 2.3));
+    });
+    if (!first) for (const t of oldSwitches.keys()) if (!routedSwitches.has(t)) decorate(t);
+    for (const t of routedSwitches.keys()) decorate(t);
     lines.forEach((l, k) => {
       const len = Math.max(1, ...l.tiles.map(t => t.d));
       for (const { i, d } of l.tiles) {
@@ -18477,8 +18524,6 @@ function furnaceWorks(v) {
         world.add(m);
         railGlow.push({ m, mat, d, len });
       }
-      const path = trainPath(l);
-      if (path.length > 1) trains.push(train(path, k * 2.3));
       if (!before.has(ids[k])) {
         // newly joined: a light runs the length of the track, the ends ring, and the line says what it now does
         const far = len * 0.07;
@@ -18539,11 +18584,11 @@ function furnaceWorks(v) {
         next = tiles[i + 1],
         // through the tile from the tile before to the tile after; at an end of the line, from wherever else the
         // track on this tile goes, or from its buffer
-        beyond = e => ends.filter(o => o !== e).sort((u, v) => (u.x - v.x) * e.x + (u.z - v.z) * e.z)[0],
-        a = prev ? to(prev) : beyond(to(next)),
-        b = next ? to(next) : beyond(to(prev)),
+        a = prev ? to(prev) : opposite(ends, to(next)),
+        b = next ? to(next) : opposite(ends, to(prev)),
         way = a && b ? trackCurve(a, b, ends.length > 2) : a ? trackCurve(a) : b ? trackCurve(b).reverse() : [],
         top = topY(t);
+      if (ends.length > 3) routedSwitches.set(t, [a.n, b.n]);
       way.forEach((p, k) => {
         if (i && !k) return;
         pts.push({ x: t.x + p.x, y: top + p.y + TRAIN.ride, z: t.z + p.z, s: 0 });
@@ -24243,7 +24288,7 @@ function furnaceWorks(v) {
         if (v.wrecked) v.star.visible = false;
       }
       // Keep the platform the same distance from the running line at every level.
-      const size = b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1);
+      const size = v.verge || (b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
