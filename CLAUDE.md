@@ -29,13 +29,14 @@ This repo is the demo: it is here to prototype fast, make playtesting easy and f
 
 ```
 npm run build        # dist/index.html and dist/Tidefall.html
-npm test             # the rules, under Node: about 25 s; ends "41 decision options run, N failures"
+npm test             # the rules, then the fingerprints, under Node: about 40 s; ends "fingerprints: 12 games play the same"
 npm run check:quick  # rules + eight core browser checks: about 1 min on 4 cores. Use this while working
 npm run check        # every browser check: about 3 min on 4 cores, longer on 2. Once before a push
 node tools/shot.mjs check-x.mjs   # one check, printing what it sees
 npm run format       # Prettier, 140 columns. Before committing
 npm run perf         # frame cost of a 90-site colony
 node tools/fuzz.js 2 4            # seeded random play; same fingerprints = same game
+npm run fingerprints # rewrite tools/fingerprints.txt after a rule change made on purpose
 ```
 
 Under Node: `require('./src/sim.js'); const S = Sim; const st = S.create(seed, map); S.settle(st)`.
@@ -50,6 +51,7 @@ In the page: `window.__tidefall` has `st`, `S`, `settle()`, `look()`, `select(t)
 - The checks have no graphics card. Script, style and layout cost can be compared there; shader cost cannot. Dev mode's readout (type "uganda") is the measure on a real machine.
 - When merging, look for duplicate keys in the big tables (`TECH`, `DEFS`): the later one wins silently. It cost us four hours of wrong card text once.
 - Throwaway capture scripts are `tools/zz-*.mjs`. Delete them before committing.
+- Any change to how the game plays changes `tools/fingerprints.txt`, and `npm test` fails until `npm run fingerprints` is run and the file committed. Two branches that both change rules conflict there, or merge clean and leave it stale: after a merge, run `npm run fingerprints` again.
 - A 403 from `accounts.google.com` in check output is noise.
 
 ## Code standards
