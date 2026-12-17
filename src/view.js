@@ -822,8 +822,21 @@
         tri(root, tip, leaf(-0.21), tint, 3);
       }
     }
-    function finish() {
+    function finish(walled) {
       if (!positions.length) return;
+      // Prune the outer tips against the six wall planes. The inner posts
+      // sit at 0.705, leaving room for storm sway up to the capstones.
+      if (walled) {
+        const limit = 0.63;
+        for (let i = 0; i < positions.length; i += 3) {
+          const x = Math.abs(positions[i]),
+            z = Math.abs(positions[i + 2]),
+            reach = Math.max(x, (x + Math.sqrt(3) * z) / 2);
+          if (reach <= limit) continue;
+          positions[i] *= limit / reach;
+          positions[i + 2] *= limit / reach;
+        }
+      }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -890,6 +903,8 @@
       pines = PINES(t.elev) + (hash(t, 87) - 0.5) * 0.64,
       leaf = Math.floor(hash(t, 88) * LEAVES.length),
       clear = t.find || feat,
+      // A line of slim aspens leaves room for trains even at junctions.
+      scale = t.rail ? (t.levee ? 0.415 : 0.5) : clear ? 0.68 : 1,
       count = Math.round((t.rail ? 2 : 4) * (1 + g)),
       pale = stage > 1 ? [0x744736, 0xb76534, 0xd89841] : stage ? [0x736533, 0xa89538, 0xcbae4a] : null;
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
@@ -899,13 +914,13 @@
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
       if (t.spring && Math.hypot(x - 0.3, z - 0.3) < 0.48) continue;
       if (i >= count) {
-        if (g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
+        if (!t.rail && g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
         continue;
       }
-      const size = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * (t.rail ? 0.53 : clear ? 0.68 : 1),
-        pine = hash(t, i + 70) < pines,
+      const size = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale,
+        pine = !t.rail && hash(t, i + 70) < pines,
         choice = hash(t, i + 90),
-        aspen = !pine && choice > 0.76,
+        aspen = t.rail || (!pine && choice > 0.76),
         dx = Math.cos(a) * size,
         dz = Math.sin(a) * size,
         bark = aspen ? 0xc5af82 : 0x774631;
@@ -3013,7 +3028,7 @@
     if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
     if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
-    plants.finish();
+    plants.finish(t.levee && t.terrain === 'forest');
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }

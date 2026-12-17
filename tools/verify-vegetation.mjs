@@ -7,7 +7,7 @@ import { launch } from './shot.mjs';
 const out = process.env.OUT || 'dist/vegetation',
   html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace(
     'window.__tidefall = {',
-    'window.__tidefall = { topY, rayPick: pick, drainEvents, decorate, loadGame, hold: () => speed = 0,',
+    'window.__tidefall = { topY, rayPick: pick, drainEvents, decorate, trackCurves, loadGame, hold: () => speed = 0,',
   ),
   cases = [
     { seed: 3645, map: 'island', wood: 36, find: 132, home: 95, fire: 111, dying: 87, yaw: -1.68 },
@@ -109,6 +109,8 @@ try {
             const plants = flora(target);
             if (stage === 'healthy') healthy = plants;
             if (stage === 'polluted' && same(healthy, plants)) failures.push('pollution invisible');
+            if (stage === 'cleared' && (!plants || t.v.worked?.id !== 'felled')) failures.push('missing crosscuts');
+            if (stage === 'planted' && t.v.worked?.id === 'felled') failures.push('retained crosscuts');
             if (stage === 'regrown' && !same(healthy, plants)) failures.push('regrowth moved trees');
             if (['healthy', 'planted', 'find'].includes(stage) && !plants) failures.push(stage + ' missing trees');
             if (['built', 'flooded'].includes(stage) && plants) failures.push(stage + ' retained trees');
@@ -150,9 +152,72 @@ try {
         errors.push(...failures.map(f => [fixture.seed, tier, f].join(' ')));
       }
       console.log(fixture.seed, tier, stages.length, 'views and ground picks');
+      if (fixture.seed === 3645 && tier === 'balanced') await crossings(page);
       await page.close();
     }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
+}
+
+// Replant actual track, then wall it. An earlier layout left junctions bald
+// or let broad branches pass through the locomotive and the stonework.
+async function crossings(page) {
+  const shots = await page.evaluate(() => {
+    const T = window.__tidefall;
+    T.newGame(3645, 'island');
+    T.hold();
+    T.settle();
+    const { S, st, cam } = T,
+      shots = {};
+    for (const k in S.TECH) st.tech[k] = true;
+    for (const k in st.res) st.res[k] = 5000;
+    function check(t, name, theta) {
+      T.drainEvents();
+      cam.target.set(t.x, T.topY(t) + 0.3, t.z);
+      Object.assign(cam, { theta, phi: 0.9, dist: 4.4 });
+      window.step(12);
+      const plants = t.v.decor.children.find(m => m.geometry?.attributes.aFlex)?.geometry.attributes;
+      if (!plants) throw Error(name + ' lost its trees');
+      const p = plants.position,
+        routes = t.rail ? T.trackCurves(t) : [];
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          y = p.getY(i),
+          z = p.getZ(i);
+        // Allow the shader's maximum storm displacement in either direction.
+        const sway = (0.134 * plants.aFlex.array[i]) / 255;
+        if (t.levee && y <= 0.574 && Math.max(Math.abs(x), (Math.abs(x) + Math.sqrt(3) * Math.abs(z)) / 2) + sway >= 0.705)
+          throw Error(name + ' clips wall');
+        if (y > 0.37) continue;
+        for (const route of routes)
+          for (let j = 1; j < route.length; j++) {
+            const a = route[j - 1],
+              dx = route[j].x - a.x,
+              dz = route[j].z - a.z,
+              u = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+            if (Math.hypot(x - a.x - dx * u, z - a.z - dz * u) < (y === 0 ? 0.27 : 0.115 + sway)) throw Error(name + ' obstructs rail');
+          }
+      }
+      shots[name] = document.getElementById('view').toDataURL('image/webp', 0.94);
+    }
+    for (const [id, store, ...line] of [
+      [112, 130, 94, 113],
+      [121, 139, 103],
+    ]) {
+      const t = st.list[id];
+      if (!S.place(st, 'storehouse', st.list[store]) || ![id, ...line].every(i => S.work(st, 'rail', st.list[i])) || !S.plant(st, t))
+        throw Error('Could not plant track ' + id);
+      t.stand = 1;
+      check(t, 'rail-' + id, 0.55);
+      if (!S.work(st, 'levee', t)) throw Error('Could not wall track ' + id);
+      check(t, 'wall-' + id, -1.8);
+    }
+    const t = st.list[219];
+    if (!S.work(st, 'levee', t)) throw Error('Could not wall forest');
+    check(t, 'wall-219', 1.5);
+    return shots;
+  });
+  for (const [name, uri] of Object.entries(shots)) writeFileSync(out + '/3645-' + name + '.webp', Buffer.from(uri.split(',')[1], 'base64'));
+  console.log('Curve, junction and walled forest clearances passed');
 }

@@ -95,7 +95,7 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
-    if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'yellowing', 'stripped', 'cleared');
+    if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered');
     if (name === 'pub') states.push('no power', 'no fuel');
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
@@ -162,6 +162,7 @@ function studio() {
       if (state === 'spring') t.spring = true;
       if (state === 'cache') t.find = 'cache';
       if (state === 'oil') t.feat = 'oil';
+      if (state === 'walled') t.levee = true;
       if (state === 'yellowing') t.poll = 0.6;
       if (state === 'stripped') t.poll = 0.95;
       if (state === 'cleared') {
@@ -180,7 +181,7 @@ function studio() {
     if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
     if (name === 'kelp' || name === 'levee') t[name] = 1;
     if (FOUND[name]) t.find = name;
-    if (['rail', 'train', 'tunnel', 'station'].includes(name)) {
+    if (['rail', 'train', 'tunnel', 'station'].includes(name) || (name === 'forest' && state === 'rail')) {
       land(left);
       land(right);
       left.rail = right.rail = t.rail = true;
