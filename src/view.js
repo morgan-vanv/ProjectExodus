@@ -504,6 +504,9 @@
   let world,
     water,
     st,
+    // The interface's own notes on this game, kept beside the rules' state and saved with it: notices already shown (miles),
+    // and whether its score went into the best runs (scored). The rules never read them.
+    notes = { miles: {}, scored: false },
     ground = null, // every tile's body and painted top: see ground.js
     views = new Map(),
     seaVis = 0.5,
@@ -641,6 +644,7 @@
     paused = false;
     syncCtl();
     snd('tick');
+    Sound.startMusic();
   };
   $('mapBack').onclick = () => {
     veil('mapVeil', false);
@@ -683,7 +687,7 @@
     if (!store || !st || !started) return;
     try {
       if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st));
+      else store.setItem(SAVE_KEY, S.serialize(st, notes));
     } catch (e) {
       /* saving is a convenience only */
     }
@@ -2562,159 +2566,78 @@
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
   }
 
-  // ---------- sound: a few soft synthesized cues, and the sea ----------
-  let AC = null,
-    master = null,
-    noiseBuf = null,
-    muted = !!store && store.getItem('tidefall-mute') === '1',
-    sndAt = {},
-    hush = 0;
-  function audio() {
-    if (AC) return AC;
-    try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
-      return null;
+  // ---------- sound: the cues and the levels live in src/audio.js; the page only says when ----------
+  // The living island: how much of each kind of sound-making thing is near the middle of the view, and on which side.
+  // Nearer the middle counts for more; zoomed in, the circle is small and everything in it loud; zoomed out, the circle
+  // takes in most of the island and all of it is quieter, as if heard from the air.
+  function nearSounds() {
+    const SRC = Sound.SOURCES,
+      R = cam.dist * 0.25,
+      close = 1 - (0.75 * (cam.dist - ZOOM.near)) / (ZOOM.far - ZOOM.near),
+      rx = Math.cos(cam.theta),
+      rz = -Math.sin(cam.theta),
+      sum = {},
+      side = {};
+    const add = (k, w, dx) => {
+      sum[k] = (sum[k] || 0) + w;
+      side[k] = (side[k] || 0) + w * dx;
+    };
+    for (const t of st.list) {
+      const ox = t.x - cam.target.x,
+        oz = t.z - cam.target.z,
+        d = Math.hypot(ox, oz);
+      if (d > R || t.flooded) continue;
+      const w = (1 - d / R) * (1 - d / R),
+        dx = (ox * rx + oz * rz) / R;
+      if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
+      else if (SRC.ground[t.terrain] && !(t.poll > 0.5)) add(SRC.ground[t.terrain], w, dx);
+      if (t.terrain === 'sea') continue;
+      if (t.river) add('river', w, dx);
+      if (t.feat === 'herd' && t.stock > 0) add('herd', w, dx);
+      if (S.nbrs(st, t).some(n => !n || n.terrain === 'sea' || n.flooded)) add('surf', w, dx);
     }
-    master = AC.createGain();
-    master.gain.value = muted ? 0 : 0.5;
-    master.connect(AC.destination);
-    const len = AC.sampleRate * 2;
-    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = AC.createBufferSource();
-    src.buffer = noiseBuf;
-    src.loop = true;
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 480;
-    const g = AC.createGain();
-    g.gain.value = 0.05;
-    const lfo = AC.createOscillator(),
-      lg = AC.createGain();
-    lfo.frequency.value = 0.11;
-    lg.gain.value = 0.035;
-    lfo.connect(lg);
-    lg.connect(g.gain);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(master);
-    src.start();
-    lfo.start();
-    return AC;
+    const out = {};
+    for (const k in sum) out[k] = [Math.min(1, sum[k] / Sound.NEAR[k].full) * close, Math.max(-1, Math.min(1, side[k] / sum[k]))];
+    return out;
   }
-  function tone(f, at, dur, type, vol, f2) {
-    const t0 = AC.currentTime + at,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f, t0);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    g.connect(master);
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
-  }
-  function hiss(at, dur, freq, vol) {
-    const t0 = AC.currentTime + at,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = noiseBuf;
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f);
-    f.connect(g);
-    g.connect(master);
-    s.start(t0, Math.random());
-    s.stop(t0 + dur + 0.05);
-  }
-  const CUES = {
-    place() {
-      tone(150, 0, 0.16, 'sine', 0.5, 90);
-      hiss(0, 0.09, 1100, 0.2);
-    },
-    up() {
-      tone(523, 0, 0.2, 'triangle', 0.25);
-      tone(659, 0.08, 0.2, 'triangle', 0.25);
-      tone(784, 0.16, 0.34, 'triangle', 0.25);
-    },
-    combo() {
-      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
-    },
-    research() {
-      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
-    },
-    decision() {
-      tone(660, 0, 0.7, 'sine', 0.3);
-      tone(1320, 0, 0.5, 'sine', 0.08);
-      tone(495, 0.28, 0.8, 'sine', 0.26);
-    },
-    good() {
-      tone(587, 0, 0.22, 'triangle', 0.18);
-      tone(880, 0.09, 0.3, 'triangle', 0.16);
-    },
-    warn() {
-      tone(330, 0, 0.32, 'triangle', 0.2);
-    },
-    bad() {
-      tone(196, 0, 0.55, 'triangle', 0.26);
-      tone(185, 0.02, 0.55, 'triangle', 0.2);
-    },
-    flood() {
-      hiss(0, 1.1, 240, 0.55);
-      tone(70, 0, 0.9, 'sine', 0.3, 45);
-    },
-    land() {
-      hiss(0, 0.3, 500, 0.4);
-      tone(110, 0, 0.22, 'sine', 0.4, 70);
-    },
-    launch() {
-      hiss(0, 4, 260, 0.7);
-      tone(60, 0, 4, 'sawtooth', 0.12, 240);
-    },
-    tick() {
-      tone(1200, 0, 0.04, 'sine', 0.06);
-    },
-  };
   function snd(name, soft) {
-    if (!name || muted || !started) return;
-    const now = performance.now();
-    if (soft && now < hush) return;
-    if (!soft) hush = now + 450;
-    if (now - (sndAt[name] || 0) < 150) return;
-    sndAt[name] = now;
-    if (!audio()) return;
-    if (AC.state === 'suspended') AC.resume();
-    try {
-      CUES[name]();
-    } catch (e) {
-      /* sound is a nicety */
-    }
+    if (started) Sound.play(name, soft);
+  }
+  // Music begins on the title screen, a quiet Garden while the island is chosen. A browser plays nothing until the
+  // player has touched the page, so it waits for the first touch or key.
+  const music = () => Sound.startMusic();
+  addEventListener('pointerdown', music);
+  addEventListener('keydown', music);
+  // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
+  // level can be heard while it is set.
+  const SND_NAMES = { fx: 'Effects and UI', music: 'Music', amb: 'Ambience' };
+  $('sndLevels').innerHTML =
+    Sound.BUSES.map(
+      b =>
+        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+    ).join('') +
+    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
+  // the vibe: one music sketch or another, for playtests to compare (#80)
+  const syncVibe = () => ($('vibeBtn').textContent = Sound.vibeName());
+  $('vibeBtn').onclick = () => {
+    const V = Sound.VIBES;
+    Sound.setVibe(V[(V.indexOf(Sound.vibe()) + 1) % V.length]);
+    syncVibe();
+  };
+  syncVibe();
+  for (const r of $('sndLevels').querySelectorAll('input')) {
+    r.value = Math.round(Sound.level(r.dataset.bus) * 100);
+    r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
+    r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
   }
   function syncMute() {
-    const b = $('muteBtn');
-    b.textContent = muted ? 'Sound off' : 'Sound on';
-    if (master) master.gain.value = muted ? 0 : 0.5;
+    $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
+    $('sndLevels').classList.toggle('off', Sound.muted());
   }
   $('muteBtn').onclick = () => {
-    muted = !muted;
-    if (store)
-      try {
-        store.setItem('tidefall-mute', muted ? '1' : '0');
-      } catch (e) {
-        /* fine */
-      }
+    Sound.setMuted(!Sound.muted());
     syncMute();
-    if (!muted) snd('tick');
+    snd('tick');
   };
   syncMute();
 
@@ -4741,6 +4664,7 @@
         /* fine */
       }
     st = S.create(seed, mapId);
+    notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
     $('log').innerHTML = '';
@@ -4764,6 +4688,7 @@
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
     buildWorld();
@@ -4821,6 +4746,14 @@
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
+  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
+  function trimToasts(box) {
+    while (box.children.length > 4) {
+      const old = [...box.children].slice(1).reverse();
+      (old.find(e => !e.classList.contains('go')) || old[0]).remove();
+    }
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
@@ -4828,7 +4761,7 @@
     el.textContent = text;
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
   }
@@ -4916,7 +4849,7 @@
     el.className = 'toast won';
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 8200);
     setTimeout(() => el.remove(), 8800);
   }
@@ -4932,8 +4865,8 @@
   // key: warn once (kept in the save); kind: bad, warn or sea
   function climate(key, kind, title, text, icon) {
     if (key) {
-      if (st.miles[key]) return;
-      st.miles[key] = 1;
+      if (notes.miles[key]) return;
+      notes.miles[key] = 1;
     }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
@@ -5082,7 +5015,7 @@
     S.THRESHOLDS.forEach((T, n) => {
       const k = 'cw-near' + n;
       if (W >= T.at) return;
-      if (st.miles[k] && W < T.at - 10) delete st.miles[k];
+      if (notes.miles[k] && W < T.at - 10) delete notes.miles[k];
       const eta = rate > 0.15 ? ((T.at - W) / rate) * 60 : Infinity;
       if (eta < 120) hot = true;
       if (eta < 120 || T.at - W < 4)
@@ -5094,7 +5027,7 @@
         );
     });
     // warming fast, and what is doing it
-    if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
+    if (notes.miles['cw-fast'] && rate < 2) delete notes.miles['cw-fast'];
     if (rate > 4 && W < S.TIP2) {
       const c = heatCauses(w);
       climate(
@@ -5107,8 +5040,8 @@
     // buildings the sea will reach soon
     const soon = [];
     reach.forEach((eta, t) => {
-      if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) {
-        st.miles['cw-sea' + t.b.id] = 1;
+      if (t.b && eta < 75 && !notes.miles['cw-sea' + t.b.id]) {
+        notes.miles['cw-sea' + t.b.id] = 1;
         soon.push([t.b, eta]);
       }
     });
@@ -5245,6 +5178,7 @@
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
+          snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
         } else note(`${E.name} have passed as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
@@ -5258,7 +5192,7 @@
           if ((n.slick || 0) > SLICK.show && Math.hypot(n.x - e.tile.x, n.z - e.tile.z) < 6)
             pulse(n, 0x2a2030, Math.hypot(n.x - e.tile.x, n.z - e.tile.z) * 0.12);
         beacon(e.tile, 8);
-        snd('bad');
+        snd('spill');
         note(e.text, 'bad');
       } else if (e.type === 'meltdown') {
         for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
@@ -5268,7 +5202,7 @@
           }
         const mv = views.get(e.b.id);
         if (mv) mv.dying = 1;
-        snd('bad');
+        snd('meltdown');
         note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad');
       } else if (e.type === 'hot') {
         note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad');
@@ -5351,6 +5285,7 @@
         note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'weather') {
+        snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
@@ -5378,7 +5313,7 @@
       } else if (e.type === 'decision') {
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
-        snd('decision');
+        snd(e.id);
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
         toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
         if (e.tile) {
@@ -5416,6 +5351,7 @@
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
+        snd('threshold');
         climate(null, 'bad', `${T.name} passed`, T.desc);
         say(
           e.n === 1
@@ -5425,8 +5361,13 @@
               : 'Collapse. The land is failing.',
           10,
         );
-      } else if (e.type === 'log') logLine(e.text);
-      else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
+      } else if (e.type === 'log') {
+        if (e.strike) snd(e.strike);
+        logLine(e.text);
+      } else if (e.type === 'over') {
+        snd(st.over.win ? 'won' : 'lost');
+        setTimeout(showEnd, st.over.win ? 600 : 900);
+      }
     }
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad');
@@ -5443,7 +5384,7 @@
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
-    st.events.length = 0;
+    S.eventsSeen(st);
   }
 
   // ---------- HUD ----------
@@ -6588,8 +6529,8 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length && started && !st.miles.fullTip) {
-      st.miles.fullTip = 1; // once a game
+    if (fullR.length && started && !notes.miles.fullTip) {
+      notes.miles.fullTip = 1; // once a game
       note(
         `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
         'warn',
@@ -7187,8 +7128,8 @@
       });
     }
     // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
-    // in what its people add to the sites they can reach, each as a share of the best on offer; a storehouse by all it
-    // adds to the sites it joins. (The home's two numbers are a candidate for one: see docs/design.md.)
+    // in what its people add to the sites they can reach, each as a share of the best on offer, though its tile shows
+    // only its rooms; a storehouse by all it adds to the sites it joins.
     const fresh = out.filter(d => !d.same && !d.unplugged),
       top = k => Math.max(0.0001, ...fresh.map(k));
     const topRooms = top(d => d.g.own.n),
@@ -7241,8 +7182,10 @@
         if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
-        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen
-        if (d.lifts > 0.04) marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen.
+        // A home shows one number, its rooms: what its people add is in the ranking and on the hover card, not on the tile.
+        if (d.lifts > 0.04 && S.siteFor(tool, t) !== 'habitat')
+          marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
         if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
       const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
@@ -7427,6 +7370,7 @@
     const before = snapshot(t),
       was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
+    if (!ok) snd('nope');
     if (ok) {
       snd(big ? 'up' : 'place');
       drainEvents();
@@ -7454,12 +7398,14 @@
   ];
   function milestones() {
     if (!started) return;
+    const got = [];
     for (const [k, test, text] of MILES)
-      if (!st.miles[k] && test(st)) {
-        st.miles[k] = 1;
-        toast(text, 'mile');
+      if (!notes.miles[k] && test(st)) {
+        notes.miles[k] = 1;
+        got.push(text);
         logLine(text);
       }
+    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
@@ -8491,12 +8437,13 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
-      if (act === 'rebuild' && S.rebuild(st, sel)) snd('build');
+      if (act === 'rebuild' && S.rebuild(st, sel)) snd('place');
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'raze') {
         S.demolish(st, b);
+        snd('raze');
         logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
@@ -8561,6 +8508,7 @@
   };
   let techSig = '',
     techHover = null,
+    techPicked = null, // the project a finger has tapped once: a second tap takes it up
     techPos = null,
     techEls = null;
   // Laid out after Civilization. The tree is a few rows tall and as wide as it needs to be: it only ever scrolls sideways.
@@ -9010,7 +8958,8 @@
         techDetail();
       }
     });
-    sc.addEventListener('pointerleave', () => {
+    sc.addEventListener('pointerleave', ev => {
+      if (ev.pointerType === 'touch') return; // a lifted finger leaves too: the project it showed stays shown
       if (techHover) {
         techHover = null;
         techHighlight();
@@ -9020,6 +8969,14 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
+      // A finger's first tap on a project shows it beside the tree, as pointing does; a second tap on it takes it up (#73)
+      if (byFinger && techPicked !== b.dataset.k) {
+        techPicked = techHover = b.dataset.k;
+        techHighlight();
+        techDetail();
+        return;
+      }
+      techPicked = null;
       // a project that could start now is taken up at once; anything else is queued, with what it stands on
       if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
@@ -9030,8 +8987,10 @@
     });
     // drag the canvas, or turn the wheel, to move along it
     let grab = null,
-      dragged = false;
+      dragged = false,
+      byFinger = false; // the press now ending was a finger's
     sc.addEventListener('pointerdown', ev => {
+      byFinger = ev.pointerType === 'touch';
       grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop };
       dragged = false;
     });
@@ -9075,7 +9034,7 @@
         'beforeend',
         S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''),
       );
-    techHover = null;
+    techHover = techPicked = null;
     veil('techVeil', true);
     renderTech();
     techHighlight();
@@ -9651,7 +9610,9 @@
     menuShow($('menu').hidden);
   };
   $('menu').addEventListener('click', ev => {
-    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false);
+    // the settings that cycle, and the sound sliders, leave the menu open so they can be set in one visit
+    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn' && !ev.target.closest('#sndLevels'))
+      menuShow(false);
   });
   addEventListener('pointerdown', ev => {
     if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false);
@@ -9666,12 +9627,14 @@
   }
   $('pauseBtn').onclick = () => {
     paused = !paused;
+    snd(paused ? 'pause' : 'resume');
     syncCtl();
   };
   document.querySelectorAll('.spd').forEach(b => {
     b.onclick = () => {
       speed = +b.dataset.s;
       paused = false;
+      snd('tick');
       syncCtl();
     };
   });
@@ -9724,15 +9687,16 @@
   }
   function devSave(name) {
     name = (name || '').trim() || `Save ${devIndex().length + 1}`;
-    const r = devPut(name, S.serialize(st), st.t, S.MAPS[st.map].name);
+    const r = devPut(name, S.serialize(st, notes), st.t, S.MAPS[st.map].name);
     devNote(
       r ? `${r === 'over' ? 'Overwrote' : 'Saved'} “${name}” at ${fmtT(st.t)}.` : 'Could not save: storage is full. Delete a save or two.',
     );
     $('devName').value = '';
     devList();
   }
-  function devAdopt(s, name) {
+  function devAdopt(s, name, data) {
     st = s;
+    notes = S.savedNotes(data);
     seed = st.seed;
     sel = null;
     buildWorld();
@@ -9748,7 +9712,7 @@
       s = null;
     }
     if (!row || !s) return devNote('That save will not load: it may be from an older version of the game.');
-    devAdopt(s, row.name);
+    devAdopt(s, row.name, store.getItem(devKey(id)));
   }
   function devDelete(id) {
     const row = devIndex().find(x => x.id === id);
@@ -9796,7 +9760,7 @@
       const name = (o && o.name) || f.name.replace(/\.json$/, '');
       devPut(name, data, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
       devList();
-      devAdopt(s, name);
+      devAdopt(s, name, data);
       hud(true);
       renderInsp();
     } catch (err) {
@@ -9942,14 +9906,14 @@
     } else if (a === 'skip') {
       // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      st.dev = { ...(st.dev || {}), safe: true };
+      S.devSafe(st, true);
       try {
         for (; n < 1200 && !st.dilemma && !st.over; n++) {
           S.tick(st, 0.25);
           if (n % 40 === 39) drainEvents();
         }
       } finally {
-        delete st.dev.safe;
+        S.devSafe(st, false);
       }
       drainEvents();
       devNote(
@@ -9969,12 +9933,11 @@
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
-    st.dev = {
+    S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
       big: $('devPanel').querySelector('[data-dev="big"]').checked,
-    };
-    st.devRun = true;
+    });
     if (st.dev.full) S.devFill(st);
   }
   $('devPanel').addEventListener('change', e => {
@@ -10005,6 +9968,7 @@
       e.preventDefault();
       if (started) {
         paused = !paused;
+        snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
     } else if (e.key === 'Escape') {
@@ -10101,7 +10065,7 @@
   $('launchBtn').onclick = () => {
     const pad = st.pad;
     if (!S.launch(st, manifest)) return;
-    st.events.length = 0;
+    S.eventsSeen(st);
     veil('boardVeil', false);
     setTool(null);
     sel = null;
@@ -10142,8 +10106,8 @@
     } catch (e) {
       best = [];
     }
-    if (!st.scored && !st.devRun) {
-      st.scored = true;
+    if (!notes.scored && !st.devRun) {
+      notes.scored = true;
       best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
       best.sort((a, b) => b.s - a.s);
       best = best.slice(0, 5);
@@ -10341,6 +10305,9 @@
     const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
       takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
     line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    // the figure a home is ranked on besides its rooms, which its tile does not show
+    if (type === 'habitat' && g.goods > 0.04)
+      out.push(`<div class="cx good"><b>Its people</b> add ${amount(g.goods).slice(1)} goods a minute to the sites they can walk to</div>`);
     line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
     if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
       out.push(
@@ -10472,7 +10439,8 @@
   // Two fingers on the map: pinching them zooms, and dragging them together pulls the ground. One finger turns the island,
   // as the left button does.
   const fingers = new Map();
-  let pinch = null;
+  let pinch = null,
+    armed = null; // the tile a finger has tapped once with a tool in hand: its card is up, and a second tap builds
   const ZOOM = { near: 18, far: 92 };
   const twoFingers = () => {
     const [a, b] = [...fingers.values()];
@@ -10565,11 +10533,25 @@
     }
     const t = pick(ev);
     if (!t) {
+      armed = null; // a tap off the island lets the waiting tile go
+      $('tip').style.display = 'none';
       sel = null;
       renderInsp();
       return;
     }
     if (tool) {
+      // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
+      // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
+      // the finger, not the device, so a touch screen on a laptop or a Steam Deck works the same way.
+      if (d.finger && (armed !== t || $('tip').style.display === 'none')) {
+        armed = t;
+        hover = t;
+        showTip(ev);
+        showLinks(t);
+        if ($('tip').style.display === 'none') armed = null; // nothing to show (no tile under it, say): nothing waits
+        return;
+      }
+      armed = null;
       const up = t.b && t.b.type === S.siteFor(tool, t);
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
@@ -10589,7 +10571,8 @@
     sel = sel === t ? null : t;
     renderInsp();
   });
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', ev => {
+    if (ev.pointerType === 'touch') return; // a lifted finger leaves too, and the card it opened has to stay up for the second tap
     hover = null;
     $('tip').style.display = 'none';
     clearLinks();
@@ -10919,6 +10902,8 @@
       hudT = 0;
       const p0 = performance.now();
       hud();
+      Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
+      if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
@@ -11475,6 +11460,9 @@
     get st() {
       return st;
     },
+    get notes() {
+      return notes;
+    },
     S,
     shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks
     // fresh water, for the checks: whether water passes between two tiles, and whether a tile's own water covers a point
@@ -11488,6 +11476,10 @@
     },
     get frames() {
       return PERF.frames;
+    },
+    // HUD passes so far: a check that changes the rules waits for the next pass to see the HUD say so
+    get huds() {
+      return PERF.huds;
     },
     census() {
       const o = {};

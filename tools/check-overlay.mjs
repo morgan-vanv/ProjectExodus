@@ -1,10 +1,9 @@
 // Browser check: the placement overlay shows, on every tile, what a site would make there and why.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -30,7 +29,8 @@ export default async function (p, expect) {
     fill();
     T.setTool('smelter');
   });
-  await p.waitForTimeout(1200);
+  await until(p, () => document.querySelectorAll('#labels .lab').length > 0);
+  await frames(p, 3);
   const labs = await p.evaluate(() =>
     [...document.querySelectorAll('#labels .lab')].map(l => ({
       cls: l.className.replace('lab ', '').trim(),
@@ -57,7 +57,7 @@ export default async function (p, expect) {
   );
   await p.screenshot({ path: 'overlay-1.png' });
   await p.evaluate(() => window.__tidefall.setTool('farm'));
-  await p.waitForTimeout(900);
+  await frames(p, 5);
   await p.screenshot({ path: 'overlay-2.png' });
   console.log(
     'farm sample:',

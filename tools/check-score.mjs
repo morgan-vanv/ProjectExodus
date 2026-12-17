@@ -1,10 +1,9 @@
 // Browser check: the hidden live score window opens on the backquote key, and the end screen draws the table and the graph.
+import { until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     let r = 7;
@@ -24,9 +23,14 @@ export default async function (p, expect) {
       }
     }
   });
-  await p.waitForTimeout(500);
   await p.keyboard.press('Backquote');
-  await p.waitForTimeout(1500);
+  await until(
+    p,
+    () =>
+      document.querySelector('#scoreDebug').classList.contains('show') &&
+      document.querySelectorAll('#scoreDebug tr').length > 6 &&
+      document.querySelector('#scoreDebug svg'),
+  );
   const live = await p.evaluate(() => {
     const el = document.querySelector('#scoreDebug');
     return {
@@ -40,14 +44,14 @@ export default async function (p, expect) {
   expect(live.shown && live.rows > 6 && live.graph && live.notes > 20, 'the hidden live score window shows a table and a graph');
   await p.screenshot({ path: 'score-1.png' });
   await p.keyboard.press('Backquote');
-  await p.waitForTimeout(300);
+  await until(p, () => !document.querySelector('#scoreDebug').classList.contains('show'));
   expect(await p.evaluate(() => !document.querySelector('#scoreDebug').classList.contains('show')), 'the same key closes it');
   await p.evaluate(() => {
     const T = window.__tidefall;
     T.st.over = { win: false };
     T.showEnd();
   });
-  await p.waitForTimeout(900);
+  await until(p, () => document.querySelector('#endScore svg.graph polyline'));
   const end = await p.evaluate(() => ({
     graph: !!document.querySelector('#endScore svg.graph polyline'),
     rows: document.querySelectorAll('#endScore .score tr').length,

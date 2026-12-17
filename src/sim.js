@@ -2509,12 +2509,20 @@
   // (home, storehouse, pub, station) asks for its own project as well.
   const UP_BUILT = ['stone', 'steel'],
     UP_TECH = ['masonry', 'construction'];
-  const upExtra = type => Math.max(5, Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / 2 / 5) * 5);
+  // The stone or steel a level adds is half of what the site first cost, or a quarter for a landmark: its levels already
+  // grow more gently, and half of a landmark's whole price, all in one good, outweighed the level itself (#56).
+  const UP_SHARE = 2,
+    LANDMARK_SHARE = 4;
+  const upExtra = type =>
+    Math.max(
+      5,
+      Math.round(Object.values(DEFS[type].cost).reduce((a, n) => a + n, 0) / (DEFS[type].landmark ? LANDMARK_SHARE : UP_SHARE) / 5) * 5,
+    );
   function upgradeCost(st, b) {
     const base = DEFS[b.type].cost,
       c = scale(base, (DEFS[b.type].landmark ? LANDMARK_GROWTH : UP_GROWTH) ** b.level),
       built = UP_BUILT[b.level - 1];
-    // a second level is built in stone and a third in steel: half of what the site first cost, in that
+    // a second level is built in stone and a third in steel: half of what the site first cost (a quarter for a landmark), in that
     if (built) c[built] = (c[built] || 0) + upExtra(b.type);
     return c;
   }
@@ -2682,7 +2690,6 @@
       grief: 0,
       combos: {},
       clusters: [],
-      miles: {},
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
       ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
       fx: {},
@@ -4408,11 +4415,22 @@
     if (why) return { ok: false, why };
     return { ok: true };
   }
+  // Dev mode's switches. on: true for the panel's defaults, or the switches themselves ({ free, full, big }). Any of it marks
+  // the run as one that never counts as a best score.
   function devMode(st, on) {
     if (on) {
-      st.dev = { free: true };
+      st.dev = on === true ? { free: true } : { free: !!on.free, full: !!on.full, big: !!on.big };
       st.devRun = true;
     } else delete st.dev;
+  }
+  // While dev mode skips time, hunger and cold take nobody.
+  function devSafe(st, on) {
+    if (on) st.dev = { ...(st.dev || {}), safe: true };
+    else if (st.dev) delete st.dev.safe;
+  }
+  // The interface has shown what happened since it last looked: the queue starts again.
+  function eventsSeen(st) {
+    st.events.length = 0;
   }
   function devUnlock(st) {
     for (const id of Object.keys(TECH)) st.tech[id] = true;
@@ -6647,7 +6665,7 @@
     } else if (E.strike) {
       // it simply happens, there
       E.strike(st, t);
-      st.events.push({ type: 'log', text: `${E.name}.` });
+      st.events.push({ type: 'log', text: `${E.name}.`, strike: id }); // strike: for the page to sound it
       ev.next = EV_GAP.weather[0] + st.rnd() * EV_GAP.weather[1];
     } else {
       // weather: seen coming, and with Climate science seen from further off, with where it will fall
@@ -7327,7 +7345,9 @@
   }
 
   // ---------- saving ----------
-  function serialize(st) {
+  // notes: what the interface keeps with a save (notices already shown, whether the score was recorded). The rules never read
+  // them; they ride along so that one save holds a whole game.
+  function serialize(st, notes) {
     const o = {};
     for (const k of Object.keys(st))
       if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo', 'trial', 'comMemo'].includes(k)) o[k] = st[k];
@@ -7373,7 +7393,18 @@
       c.ti = b.tile.i;
       return c;
     });
+    if (notes) o.notes = notes;
     return JSON.stringify(o);
+  }
+  // The interface's notes from a save. Games saved before they moved out of the rules' state kept them as miles and scored.
+  function savedNotes(text) {
+    try {
+      const o = JSON.parse(text) || {};
+      const n = o.notes || { miles: o.miles, scored: o.scored };
+      return { miles: { ...(n.miles || {}) }, scored: !!n.scored };
+    } catch (e) {
+      return { miles: {}, scored: false };
+    }
   }
   const MERGED = { tides: 'boats', rewild: 'climate' };
   function deserialize(text) {
@@ -7381,6 +7412,7 @@
       const o = JSON.parse(text);
       if (!o || o.version !== 13 || !Array.isArray(o.list) || !Array.isArray(o.bld)) return null;
       const st = o;
+      for (const k of ['notes', 'miles', 'scored']) delete st[k]; // the interface's: see savedNotes
       st.tiles = new Map();
       st.events = [];
       st.pad = null;
@@ -7592,6 +7624,8 @@
     placeCost,
     upgradeCost,
     devMode,
+    devSafe,
+    eventsSeen,
     devUnlock,
     devFill,
     devFinish,
@@ -7739,6 +7773,7 @@
     roles,
     launch,
     serialize,
+    savedNotes,
     deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

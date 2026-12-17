@@ -1,11 +1,10 @@
 // Browser check: the build preview ranks by one thing, what the colony would make, and says so. A sawmill on the forest a
 // camp is working is not one of the places that make the most; its tile shows what it would take, and the tip says why.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const made = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -32,7 +31,8 @@ export default async function (p, expect) {
     return [window.__wood, window.__open];
   });
   expect(made[0] >= 0 && made[1] >= 0, 'a camp stands between a forest and open ground');
-  await p.waitForTimeout(1500);
+  await until(p, () => document.querySelector('#labels .lab.best') && document.querySelector('#labels .lab.neg'));
+  await frames(p, 3);
   const g = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     const a = S.siteGain(st, 'sawmill', st.list[window.__wood], 1),

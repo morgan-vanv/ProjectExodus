@@ -19,8 +19,8 @@ Needs Node 22. The browser checks also need Google Chrome installed.
 npm install
 npm run build     # writes dist/index.html and dist/Tidefall.html; open either in a browser
 npm test          # the rules test, under Node (about 25 seconds)
-npm run check:quick  # the rules test and the eight core browser checks: for while you work (about two and a half minutes)
-npm run check     # every browser check, in headless Chrome (about eight minutes): once before a push
+npm run check:quick  # the rules test and the eight core browser checks: for while you work (about a minute on four cores)
+npm run check     # every browser check, in headless Chrome (about three minutes on four cores): once before a push
 npm run verify    # build, then both of the above: run it before opening a pull request
 npm run format    # Prettier (140 columns); run it before committing
 ```
@@ -32,6 +32,7 @@ npm run check -- tree card        # only the browser checks with these words in 
 node tools/shot.mjs check-tree.mjs  # one check alone, printing what it sees
 npm run fuzz                      # seeded random play on every map: the same fingerprints before and after a refactor mean the same game
 npm run perf                      # frame cost of a 90-site colony
+npm run shot -- island colony     # full-resolution pictures into shots/; with no names, every scene in tools/scenes.mjs
 ```
 
 ## How changes reach the game
@@ -49,6 +50,7 @@ src/view.js     draws the island with three.js and runs the interface. It shows 
 src/page.html   markup and styles. build.js splices the scripts into it.
 tools/smoke.js  the rules test
 tools/check-*.mjs   browser checks, one subject each; shot.mjs runs one, checks.mjs runs them all
+tools/scenes.mjs  pictures to look at (npm run shot); every picture, the checks' too, lands in shots/
 tools/fuzz.js   random play from a seed
 tools/perf.mjs  a measurement, not a check
 docs/design.md  the design as it stands, rewritten when rules change

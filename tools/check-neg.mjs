@@ -1,10 +1,8 @@
 // Browser check: a stock that is going down glows red in the top bar, and stops when it holds again.
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
   const neg = () => p.evaluate(() => document.getElementById('st_timber').classList.contains('neg'));
   // timber falling fast: what the top bar reads is the colony's rate
   await p.evaluate(() => {

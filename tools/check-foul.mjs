@@ -1,10 +1,9 @@
 // Browser check: sea oil appears on the right research, and fouled ground, fouled water and oil slicks each draw.
+import { until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const before = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     st.tech.drilling = true;
@@ -21,11 +20,11 @@ export default async function (p, expect) {
     S.queueResearch(st, 'offshore');
     if (st.research) st.research.left = 0.5; // the headless browser runs the clock slowly; the check is about what is drawn, not how long the lab takes
   });
-  for (let i = 0; i < 40; i++) {
-    await p.waitForTimeout(1000);
-    if (await p.evaluate(() => !!window.__tidefall.st.tech.offshore)) break;
-  }
-  await p.waitForTimeout(600);
+  await until(p, () => !!window.__tidefall.st.tech.offshore, null, 40000);
+  await until(p, () => {
+    const { st, S } = window.__tidefall;
+    return st.list.filter(t => S.seaOil(t)).every(t => t.v && t.v.seep);
+  });
   const after = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     return st.list.filter(t => S.seaOil(t)).map(t => !!(t.v && t.v.seep));
@@ -50,7 +49,17 @@ export default async function (p, expect) {
     window.__foul = [land.i, sea.i, sea2.i];
     return true;
   });
-  await p.waitForTimeout(2500);
+  await until(p, () => {
+    const T = window.__tidefall,
+      [a, b, c] = window.__foul.map(i => T.st.list[i]);
+    return (
+      a.v.foul.visible &&
+      b.v.foul.visible &&
+      c.slick > 0.06 &&
+      T.oil > 0 &&
+      T.S.nbrs(T.st, a).filter(n => n && n.v.foul.visible).length >= 2
+    );
+  });
   const drawn = await p.evaluate(() => {
     const { st } = window.__tidefall,
       [a, b, c] = window.__foul.map(i => st.list[i]);

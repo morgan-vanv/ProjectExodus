@@ -38,8 +38,9 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
+      # the rules alone: the fingerprints (tools/fingerprints.txt) are checked on every pull request, and a stale file must not stop the live game deploying
       - name: Rules test
-        run: npm test
+        run: node tools/smoke.js
 
       - name: Build
         run: npm run build
@@ -55,8 +56,9 @@ jobs:
             sha=$(git -C "/tmp/$name" rev-parse --short HEAD)
             if (cd "/tmp/$name" && { if [ -f package-lock.json ]; then npm ci --silent; else npm install --silent; fi; } && npm run build --silent) > "/tmp/$name.log" 2>&1 && [ -f "/tmp/$name/dist/index.html" ]; then
               cp -r "/tmp/$name/dist/." "$out/"; echo "$branch at $sha built into /$name/"
-              # the four builds share one site, so a test build keeps its saves under its own name and says what it is in the tab
-              sed -i "s/'tidefall-/'tidefall-$name-/g; s|<title>|<title>[$branch $sha] |" "$out"/*.html
+              # the four builds share one site, so a test build keeps its saves under its own name and says what it is in the tab.
+              # Only the first <title> (the tab's) is stamped: the SVG icons' tooltips are <title>s too, and players see those (#82).
+              sed -i "s/'tidefall-/'tidefall-$name-/g; 0,/<title>/s|<title>|<title>[$branch $sha] |" "$out"/*.html
               (cd "/tmp/$name" && npm test > /dev/null 2>&1) && echo "$branch: rules test passes" || echo "::warning::$branch at $sha: the rules test fails (the preview is deployed anyway)"
             else
               note "The build of $sha failed. See the workflow log."; echo "::warning::$branch at $sha did not build"; tail -20 "/tmp/$name.log" || true
@@ -76,3 +78,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # One line per change in #changelog on the Discord server, once the live game has deployed.
+  # Only a push to main posts: the reruns that preview.yml asks for redeploy the same main, and say nothing new.
+  # The webhook's address is the repository secret DISCORD_CHANGELOG_WEBHOOK; without it this job does nothing.
+  changelog:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          SITE: https://morgan-vanv.github.io/ProjectExodus/
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "No DISCORD_CHANGELOG_WEBHOOK secret: nothing posted."; exit 0; fi
+          # commit messages are read from the event file, never pasted into the script, and mentions in them are switched off
+          jq --arg site "$SITE" '
+            [.commits[] | select(.message | test("^Merge (branch|pull request)") | not)
+              | "- \(.message | split("\n")[0]) ([`\(.id[0:7])`](\(.url)))"] as $lines
+            | {
+                username: "Changelog",
+                allowed_mentions: { parse: [] },
+                content: ((["**New build live:** \($site)"] + $lines[-15:]) | join("\n") | .[0:1900])
+              }' "$GITHUB_EVENT_PATH" > payload.json
+          cat payload.json
+          curl -fsS -H 'Content-Type: application/json' --data @payload.json "$WEBHOOK"
