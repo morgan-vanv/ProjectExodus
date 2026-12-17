@@ -473,6 +473,9 @@
   let world,
     water,
     st,
+    // The interface's own notes on this game, kept beside the rules' state and saved with it: notices already shown (miles),
+    // and whether its score went into the best runs (scored). The rules never read them.
+    notes = { miles: {}, scored: false },
     ground = null, // every tile's body and painted top: see ground.js
     views = new Map(),
     seaVis = 0.5,
@@ -653,7 +656,7 @@
     if (!store || !st || !started) return;
     try {
       if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st));
+      else store.setItem(SAVE_KEY, S.serialize(st, notes));
     } catch (e) {
       /* saving is a convenience only */
     }
@@ -5181,6 +5184,7 @@
         /* fine */
       }
     st = S.create(seed, mapId);
+    notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
     $('log').innerHTML = '';
@@ -5204,6 +5208,7 @@
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
     buildWorld();
@@ -5384,8 +5389,8 @@
   // key: warn once (kept in the save); kind: bad, warn or sea
   function climate(key, kind, title, text, icon) {
     if (key) {
-      if (st.miles[key]) return;
-      st.miles[key] = 1;
+      if (notes.miles[key]) return;
+      notes.miles[key] = 1;
     }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
@@ -5534,7 +5539,7 @@
     S.THRESHOLDS.forEach((T, n) => {
       const k = 'cw-near' + n;
       if (W >= T.at) return;
-      if (st.miles[k] && W < T.at - 10) delete st.miles[k];
+      if (notes.miles[k] && W < T.at - 10) delete notes.miles[k];
       const eta = rate > 0.15 ? ((T.at - W) / rate) * 60 : Infinity;
       if (eta < 120) hot = true;
       if (eta < 120 || T.at - W < 4)
@@ -5546,7 +5551,7 @@
         );
     });
     // warming fast, and what is doing it
-    if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
+    if (notes.miles['cw-fast'] && rate < 2) delete notes.miles['cw-fast'];
     if (rate > 4 && W < S.TIP2) {
       const c = heatCauses(w);
       climate(
@@ -5559,8 +5564,8 @@
     // buildings the sea will reach soon
     const soon = [];
     reach.forEach((eta, t) => {
-      if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) {
-        st.miles['cw-sea' + t.b.id] = 1;
+      if (t.b && eta < 75 && !notes.miles['cw-sea' + t.b.id]) {
+        notes.miles['cw-sea' + t.b.id] = 1;
         soon.push([t.b, eta]);
       }
     });
@@ -5896,7 +5901,7 @@
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
-    st.events.length = 0;
+    S.eventsSeen(st);
   }
 
   // ---------- HUD ----------
@@ -7037,8 +7042,8 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length && started && !st.miles.fullTip) {
-      st.miles.fullTip = 1; // once a game
+    if (fullR.length && started && !notes.miles.fullTip) {
+      notes.miles.fullTip = 1; // once a game
       note(
         `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
         'warn',
@@ -7907,8 +7912,8 @@
     if (!started) return;
     const got = [];
     for (const [k, test, text] of MILES)
-      if (!st.miles[k] && test(st)) {
-        st.miles[k] = 1;
+      if (!notes.miles[k] && test(st)) {
+        notes.miles[k] = 1;
         got.push(text);
         logLine(text);
       }
@@ -10179,15 +10184,16 @@
   }
   function devSave(name) {
     name = (name || '').trim() || `Save ${devIndex().length + 1}`;
-    const r = devPut(name, S.serialize(st), st.t, S.MAPS[st.map].name);
+    const r = devPut(name, S.serialize(st, notes), st.t, S.MAPS[st.map].name);
     devNote(
       r ? `${r === 'over' ? 'Overwrote' : 'Saved'} “${name}” at ${fmtT(st.t)}.` : 'Could not save: storage is full. Delete a save or two.',
     );
     $('devName').value = '';
     devList();
   }
-  function devAdopt(s, name) {
+  function devAdopt(s, name, data) {
     st = s;
+    notes = S.savedNotes(data);
     seed = st.seed;
     sel = null;
     buildWorld();
@@ -10203,7 +10209,7 @@
       s = null;
     }
     if (!row || !s) return devNote('That save will not load: it may be from an older version of the game.');
-    devAdopt(s, row.name);
+    devAdopt(s, row.name, store.getItem(devKey(id)));
   }
   function devDelete(id) {
     const row = devIndex().find(x => x.id === id);
@@ -10251,7 +10257,7 @@
       const name = (o && o.name) || f.name.replace(/\.json$/, '');
       devPut(name, data, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
       devList();
-      devAdopt(s, name);
+      devAdopt(s, name, data);
       hud(true);
       renderInsp();
     } catch (err) {
@@ -10397,14 +10403,14 @@
     } else if (a === 'skip') {
       // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      st.dev = { ...(st.dev || {}), safe: true };
+      S.devSafe(st, true);
       try {
         for (; n < 1200 && !st.dilemma && !st.over; n++) {
           S.tick(st, 0.25);
           if (n % 40 === 39) drainEvents();
         }
       } finally {
-        delete st.dev.safe;
+        S.devSafe(st, false);
       }
       drainEvents();
       devNote(
@@ -10424,12 +10430,11 @@
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
-    st.dev = {
+    S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
       big: $('devPanel').querySelector('[data-dev="big"]').checked,
-    };
-    st.devRun = true;
+    });
     if (st.dev.full) S.devFill(st);
   }
   $('devPanel').addEventListener('change', e => {
@@ -10556,7 +10561,7 @@
   $('launchBtn').onclick = () => {
     const pad = st.pad;
     if (!S.launch(st, manifest)) return;
-    st.events.length = 0;
+    S.eventsSeen(st);
     veil('boardVeil', false);
     setTool(null);
     sel = null;
@@ -10597,8 +10602,8 @@
     } catch (e) {
       best = [];
     }
-    if (!st.scored && !st.devRun) {
-      st.scored = true;
+    if (!notes.scored && !st.devRun) {
+      notes.scored = true;
       best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
       best.sort((a, b) => b.s - a.s);
       best = best.slice(0, 5);
@@ -11949,6 +11954,9 @@
     inView: t => inView(t),
     get st() {
       return st;
+    },
+    get notes() {
+      return notes;
     },
     S,
     shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks

@@ -5426,6 +5426,36 @@ for (const id of Object.keys(S.EVENTS)) {
   const back = S.deserialize(S.serialize(st));
   check(back.bld.find(x => x.type === 'habitat' && x.tile.i === far.i).level === 3, 'homes: a fourth level from an old save is a tower');
 }
+// The interface's notes ride in a save beside the rules' state, never in it; an old save's miles and scored still come back
+{
+  const st = S.create(5);
+  S.settle(st);
+  check(!('miles' in st) && !('scored' in st), 'notes: a new game holds no interface notes');
+  const text = S.serialize(st, { miles: { steel: 1 }, scored: true });
+  const back = S.deserialize(text),
+    n = S.savedNotes(text);
+  check(back && !('notes' in back) && n.miles.steel === 1 && n.scored === true, 'notes: a save carries them, apart from the game');
+  const old = JSON.parse(S.serialize(st));
+  old.miles = { pop10: 1 };
+  old.scored = true;
+  const oldText = JSON.stringify(old),
+    o = S.savedNotes(oldText),
+    ob = S.deserialize(oldText);
+  check(o.miles.pop10 === 1 && o.scored && !('miles' in ob) && !('scored' in ob), 'notes: an old save keeps the notices it had shown');
+  check(S.savedNotes(S.serialize(st)).scored === false, 'notes: a save without them starts with none');
+  // dev mode's switches are set by a rule, and any of them marks the run
+  S.devMode(st, { free: false, full: false, big: true });
+  check(st.dev.big && !st.dev.free && st.devRun, 'dev: the switches are kept, and the run is marked');
+  S.devSafe(st, true);
+  check(st.dev.safe && st.dev.big, 'dev: skipping time keeps the switches');
+  S.devSafe(st, false);
+  check(!st.dev.safe && st.dev.big, 'dev: and puts them back after');
+  S.devMode(st, false);
+  check(!st.dev && st.devRun, 'dev: off, the run stays marked');
+  st.events.push({ type: 'log', text: 'x' });
+  S.eventsSeen(st);
+  check(st.events.length === 0, 'events: once seen, the queue starts again');
+}
 // A plantation grows into a grove in place; a foresters camp does not grow
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

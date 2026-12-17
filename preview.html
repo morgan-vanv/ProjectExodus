@@ -3511,7 +3511,6 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
       grief: 0,
       combos: {},
       clusters: [],
-      miles: {},
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
       ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
       fx: {},
@@ -5237,11 +5236,22 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     if (why) return { ok: false, why };
     return { ok: true };
   }
+  // Dev mode's switches. on: true for the panel's defaults, or the switches themselves ({ free, full, big }). Any of it marks
+  // the run as one that never counts as a best score.
   function devMode(st, on) {
     if (on) {
-      st.dev = { free: true };
+      st.dev = on === true ? { free: true } : { free: !!on.free, full: !!on.full, big: !!on.big };
       st.devRun = true;
     } else delete st.dev;
+  }
+  // While dev mode skips time, hunger and cold take nobody.
+  function devSafe(st, on) {
+    if (on) st.dev = { ...(st.dev || {}), safe: true };
+    else if (st.dev) delete st.dev.safe;
+  }
+  // The interface has shown what happened since it last looked: the queue starts again.
+  function eventsSeen(st) {
+    st.events.length = 0;
   }
   function devUnlock(st) {
     for (const id of Object.keys(TECH)) st.tech[id] = true;
@@ -8156,7 +8166,9 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   }
 
   // ---------- saving ----------
-  function serialize(st) {
+  // notes: what the interface keeps with a save (notices already shown, whether the score was recorded). The rules never read
+  // them; they ride along so that one save holds a whole game.
+  function serialize(st, notes) {
     const o = {};
     for (const k of Object.keys(st))
       if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo', 'trial', 'comMemo'].includes(k)) o[k] = st[k];
@@ -8202,7 +8214,18 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
       c.ti = b.tile.i;
       return c;
     });
+    if (notes) o.notes = notes;
     return JSON.stringify(o);
+  }
+  // The interface's notes from a save. Games saved before they moved out of the rules' state kept them as miles and scored.
+  function savedNotes(text) {
+    try {
+      const o = JSON.parse(text) || {};
+      const n = o.notes || { miles: o.miles, scored: o.scored };
+      return { miles: { ...(n.miles || {}) }, scored: !!n.scored };
+    } catch (e) {
+      return { miles: {}, scored: false };
+    }
   }
   const MERGED = { tides: 'boats', rewild: 'climate' };
   function deserialize(text) {
@@ -8210,6 +8233,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
       const o = JSON.parse(text);
       if (!o || o.version !== 13 || !Array.isArray(o.list) || !Array.isArray(o.bld)) return null;
       const st = o;
+      for (const k of ['notes', 'miles', 'scored']) delete st[k]; // the interface's: see savedNotes
       st.tiles = new Map();
       st.events = [];
       st.pad = null;
@@ -8421,6 +8445,8 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     placeCost,
     upgradeCost,
     devMode,
+    devSafe,
+    eventsSeen,
     devUnlock,
     devFill,
     devFinish,
@@ -8568,6 +8594,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     roles,
     launch,
     serialize,
+    savedNotes,
     deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -11318,6 +11345,9 @@ function stockFinish(piece, x, y, z) {
   let world,
     water,
     st,
+    // The interface's own notes on this game, kept beside the rules' state and saved with it: notices already shown (miles),
+    // and whether its score went into the best runs (scored). The rules never read them.
+    notes = { miles: {}, scored: false },
     ground = null, // every tile's body and painted top: see ground.js
     views = new Map(),
     seaVis = 0.5,
@@ -11498,7 +11528,7 @@ function stockFinish(piece, x, y, z) {
     if (!store || !st || !started) return;
     try {
       if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st));
+      else store.setItem(SAVE_KEY, S.serialize(st, notes));
     } catch (e) {
       /* saving is a convenience only */
     }
@@ -16432,6 +16462,7 @@ function furnaceWorks(v) {
         /* fine */
       }
     st = S.create(seed, mapId);
+    notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
     $('log').innerHTML = '';
@@ -16455,6 +16486,7 @@ function furnaceWorks(v) {
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
     buildWorld();
@@ -16635,8 +16667,8 @@ function furnaceWorks(v) {
   // key: warn once (kept in the save); kind: bad, warn or sea
   function climate(key, kind, title, text, icon) {
     if (key) {
-      if (st.miles[key]) return;
-      st.miles[key] = 1;
+      if (notes.miles[key]) return;
+      notes.miles[key] = 1;
     }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
@@ -16785,7 +16817,7 @@ function furnaceWorks(v) {
     S.THRESHOLDS.forEach((T, n) => {
       const k = 'cw-near' + n;
       if (W >= T.at) return;
-      if (st.miles[k] && W < T.at - 10) delete st.miles[k];
+      if (notes.miles[k] && W < T.at - 10) delete notes.miles[k];
       const eta = rate > 0.15 ? ((T.at - W) / rate) * 60 : Infinity;
       if (eta < 120) hot = true;
       if (eta < 120 || T.at - W < 4)
@@ -16797,7 +16829,7 @@ function furnaceWorks(v) {
         );
     });
     // warming fast, and what is doing it
-    if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
+    if (notes.miles['cw-fast'] && rate < 2) delete notes.miles['cw-fast'];
     if (rate > 4 && W < S.TIP2) {
       const c = heatCauses(w);
       climate(
@@ -16810,8 +16842,8 @@ function furnaceWorks(v) {
     // buildings the sea will reach soon
     const soon = [];
     reach.forEach((eta, t) => {
-      if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) {
-        st.miles['cw-sea' + t.b.id] = 1;
+      if (t.b && eta < 75 && !notes.miles['cw-sea' + t.b.id]) {
+        notes.miles['cw-sea' + t.b.id] = 1;
         soon.push([t.b, eta]);
       }
     });
@@ -17147,7 +17179,7 @@ function furnaceWorks(v) {
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
-    st.events.length = 0;
+    S.eventsSeen(st);
   }
 
   // ---------- HUD ----------
@@ -18288,8 +18320,8 @@ function furnaceWorks(v) {
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length && started && !st.miles.fullTip) {
-      st.miles.fullTip = 1; // once a game
+    if (fullR.length && started && !notes.miles.fullTip) {
+      notes.miles.fullTip = 1; // once a game
       note(
         `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
         'warn',
@@ -19158,8 +19190,8 @@ function furnaceWorks(v) {
     if (!started) return;
     const got = [];
     for (const [k, test, text] of MILES)
-      if (!st.miles[k] && test(st)) {
-        st.miles[k] = 1;
+      if (!notes.miles[k] && test(st)) {
+        notes.miles[k] = 1;
         got.push(text);
         logLine(text);
       }
@@ -21430,15 +21462,16 @@ function furnaceWorks(v) {
   }
   function devSave(name) {
     name = (name || '').trim() || `Save ${devIndex().length + 1}`;
-    const r = devPut(name, S.serialize(st), st.t, S.MAPS[st.map].name);
+    const r = devPut(name, S.serialize(st, notes), st.t, S.MAPS[st.map].name);
     devNote(
       r ? `${r === 'over' ? 'Overwrote' : 'Saved'} “${name}” at ${fmtT(st.t)}.` : 'Could not save: storage is full. Delete a save or two.',
     );
     $('devName').value = '';
     devList();
   }
-  function devAdopt(s, name) {
+  function devAdopt(s, name, data) {
     st = s;
+    notes = S.savedNotes(data);
     seed = st.seed;
     sel = null;
     buildWorld();
@@ -21454,7 +21487,7 @@ function furnaceWorks(v) {
       s = null;
     }
     if (!row || !s) return devNote('That save will not load: it may be from an older version of the game.');
-    devAdopt(s, row.name);
+    devAdopt(s, row.name, store.getItem(devKey(id)));
   }
   function devDelete(id) {
     const row = devIndex().find(x => x.id === id);
@@ -21502,7 +21535,7 @@ function furnaceWorks(v) {
       const name = (o && o.name) || f.name.replace(/\.json$/, '');
       devPut(name, data, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
       devList();
-      devAdopt(s, name);
+      devAdopt(s, name, data);
       hud(true);
       renderInsp();
     } catch (err) {
@@ -21648,14 +21681,14 @@ function furnaceWorks(v) {
     } else if (a === 'skip') {
       // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      st.dev = { ...(st.dev || {}), safe: true };
+      S.devSafe(st, true);
       try {
         for (; n < 1200 && !st.dilemma && !st.over; n++) {
           S.tick(st, 0.25);
           if (n % 40 === 39) drainEvents();
         }
       } finally {
-        delete st.dev.safe;
+        S.devSafe(st, false);
       }
       drainEvents();
       devNote(
@@ -21675,12 +21708,11 @@ function furnaceWorks(v) {
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
-    st.dev = {
+    S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
       big: $('devPanel').querySelector('[data-dev="big"]').checked,
-    };
-    st.devRun = true;
+    });
     if (st.dev.full) S.devFill(st);
   }
   $('devPanel').addEventListener('change', e => {
@@ -21807,7 +21839,7 @@ function furnaceWorks(v) {
   $('launchBtn').onclick = () => {
     const pad = st.pad;
     if (!S.launch(st, manifest)) return;
-    st.events.length = 0;
+    S.eventsSeen(st);
     veil('boardVeil', false);
     setTool(null);
     sel = null;
@@ -21848,8 +21880,8 @@ function furnaceWorks(v) {
     } catch (e) {
       best = [];
     }
-    if (!st.scored && !st.devRun) {
-      st.scored = true;
+    if (!notes.scored && !st.devRun) {
+      notes.scored = true;
       best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
       best.sort((a, b) => b.s - a.s);
       best = best.slice(0, 5);
@@ -23199,6 +23231,9 @@ function furnaceWorks(v) {
     inView: t => inView(t),
     get st() {
       return st;
+    },
+    get notes() {
+      return notes;
     },
     S,
     shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks

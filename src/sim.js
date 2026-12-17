@@ -2690,7 +2690,6 @@
       grief: 0,
       combos: {},
       clusters: [],
-      miles: {},
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
       ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
       fx: {},
@@ -4416,11 +4415,22 @@
     if (why) return { ok: false, why };
     return { ok: true };
   }
+  // Dev mode's switches. on: true for the panel's defaults, or the switches themselves ({ free, full, big }). Any of it marks
+  // the run as one that never counts as a best score.
   function devMode(st, on) {
     if (on) {
-      st.dev = { free: true };
+      st.dev = on === true ? { free: true } : { free: !!on.free, full: !!on.full, big: !!on.big };
       st.devRun = true;
     } else delete st.dev;
+  }
+  // While dev mode skips time, hunger and cold take nobody.
+  function devSafe(st, on) {
+    if (on) st.dev = { ...(st.dev || {}), safe: true };
+    else if (st.dev) delete st.dev.safe;
+  }
+  // The interface has shown what happened since it last looked: the queue starts again.
+  function eventsSeen(st) {
+    st.events.length = 0;
   }
   function devUnlock(st) {
     for (const id of Object.keys(TECH)) st.tech[id] = true;
@@ -7335,7 +7345,9 @@
   }
 
   // ---------- saving ----------
-  function serialize(st) {
+  // notes: what the interface keeps with a save (notices already shown, whether the score was recorded). The rules never read
+  // them; they ride along so that one save holds a whole game.
+  function serialize(st, notes) {
     const o = {};
     for (const k of Object.keys(st))
       if (!['tiles', 'list', 'bld', 'pad', 'rnd', 'events', 'warmInfo', 'netMemo', 'trial', 'comMemo'].includes(k)) o[k] = st[k];
@@ -7381,7 +7393,18 @@
       c.ti = b.tile.i;
       return c;
     });
+    if (notes) o.notes = notes;
     return JSON.stringify(o);
+  }
+  // The interface's notes from a save. Games saved before they moved out of the rules' state kept them as miles and scored.
+  function savedNotes(text) {
+    try {
+      const o = JSON.parse(text) || {};
+      const n = o.notes || { miles: o.miles, scored: o.scored };
+      return { miles: { ...(n.miles || {}) }, scored: !!n.scored };
+    } catch (e) {
+      return { miles: {}, scored: false };
+    }
   }
   const MERGED = { tides: 'boats', rewild: 'climate' };
   function deserialize(text) {
@@ -7389,6 +7412,7 @@
       const o = JSON.parse(text);
       if (!o || o.version !== 13 || !Array.isArray(o.list) || !Array.isArray(o.bld)) return null;
       const st = o;
+      for (const k of ['notes', 'miles', 'scored']) delete st[k]; // the interface's: see savedNotes
       st.tiles = new Map();
       st.events = [];
       st.pad = null;
@@ -7600,6 +7624,8 @@
     placeCost,
     upgradeCost,
     devMode,
+    devSafe,
+    eventsSeen,
     devUnlock,
     devFill,
     devFinish,
@@ -7747,6 +7773,7 @@
     roles,
     launch,
     serialize,
+    savedNotes,
     deserialize,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
