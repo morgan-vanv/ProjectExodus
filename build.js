@@ -11,7 +11,9 @@ const view = src('view.js')
 const page = src('page.html')
   .replace('/*SIM*/', () => src('sim.js'))
   .replace('/*GROUND*/', () => src('ground.js'));
-const html = page.replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
+const html = page
+  .replace('/*AUDIO*/', () => src('audio.js'))
+  .replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
 fs.mkdirSync(dist, { recursive: true });
@@ -29,6 +31,8 @@ if (process.argv.includes('--gallery')) {
   if (!view.includes('/*STUDIO*/')) throw new Error('Missing gallery insertion point');
   const code = view.replace('/*STUDIO*/', () => 'return (' + stage + ')();');
   const studio = page
+    // Give the sound mixer its own global object without player storage or audio devices.
+    .replace('/*AUDIO*/', () => '{ const globalThis = {};\n' + src('audio.js') + '\nwindow.Sound = globalThis.Sound; }')
     .replace('/*VIEW*/', () => '{ const localStorage = { getItem: () => null, setItem() {}, removeItem() {} };\n' + code + '\n}')
     .replace(CDN, () => '<script>' + three + '</script>');
   fs.writeFileSync(path.join(dist, 'gallery.html'), studio);

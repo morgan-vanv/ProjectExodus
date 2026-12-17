@@ -5,13 +5,14 @@
   "description": "Tidefall: a hex colony game about what you build and what it costs the island. A playable prototype.",
   "scripts": {
     "build": "node build.js",
-    "test": "node tools/smoke.js",
+    "test": "node tools/smoke.js && node tools/fuzz.js --check",
     "check": "node tools/checks.mjs",
     "check:quick": "node tools/smoke.js && node tools/checks.mjs --quick",
     "fuzz": "node tools/fuzz.js",
     "perf": "node tools/shot.mjs perf.mjs",
     "verify": "npm run build && npm test && npm run check",
-    "format": "prettier --write src/sim.js src/ground.js src/view.js tools build.js",
+    "format": "prettier --write src/sim.js src/ground.js src/audio.js src/view.js tools build.js",
+    "fingerprints": "node tools/fuzz.js --update",
     "gallery": "node build.js --gallery",
     "compare": "node tools/compare.mjs",
     "verify:gallery": "node tools/verify-gallery.mjs"

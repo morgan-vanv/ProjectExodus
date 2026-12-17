@@ -118,6 +118,11 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #menu[hidden]{display:none!important}
 #menu button{text-align:left;padding:7px 14px;font-size:16px;color:var(--ink)}#menu button:hover{background:rgba(232,163,61,.14)}
 #menu button:last-child{border-top:1px solid rgba(241,228,200,.12);margin-top:4px;padding-top:9px}
+#sndLevels{display:flex;flex-direction:column;gap:2px;padding:0 14px 6px;border-bottom:1px solid rgba(241,228,200,.12);margin-bottom:4px}
+#sndLevels.off{opacity:.45}
+.sndRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink)}
+.sndRow input{width:110px;accent-color:#e8a33d}
+#sndLevels .sndRow button{border:0;margin:0;padding:2px 0;width:110px;text-align:left;font-size:14px;color:var(--amber,#e8a33d)}
 .key{font-family:var(--caps);letter-spacing:.1em;text-transform:uppercase;font-size:13px;padding:6px 10px;border:1px solid rgba(241,228,200,.16);color:var(--ink-dim);background:var(--panel)}
 .key:hover{color:var(--ink);border-color:var(--line)}
 .key.on{color:var(--amber-hi);border-color:var(--amber)}
@@ -711,6 +716,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     </div>
     <div id="menu" class="panel" hidden>
       <button id="muteBtn">Sound on</button>
+      <div id="sndLevels"></div>
       <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution, rippled reflections, faster shadow updates and soft edges.">Graphics: balanced</button>
       <button id="sizeBtn" title="Make every panel larger or smaller">Interface size: normal</button>
       <button id="helpBtn">How to play</button>
@@ -9569,6 +9575,900 @@ const Ground = (() => {
   return { create, top, KINDS, LID };
 })();
 </script>
+<script>// Sound: every cue the game plays, and the levels the player sets. Kept apart from view.js so the sound can grow
+// (music, a mood that follows the world, a cue for each event: issue #80) without the page's drawing code around it.
+//
+// Sound is mixed on buses, the way Godot mixes it, so the port can keep the same shape: effects and interface, music,
+// and ambience (the sea, later the weather) each have their own level, under one master that is only on or off.
+//
+// A cue is a recipe of a few synthesized notes and hisses. Nothing is loaded from a file: the single-file build has
+// to stay small, and the demo is for trying sounds, not shipping them.
+(function (G) {
+  const KEY = 'tidefall-slop-audio',
+    OLD_MUTE = 'tidefall-slop-mute',
+    BUSES = ['fx', 'music', 'amb'],
+    LEVELS = { fx: 0.8, music: 0.6, amb: 0.6 },
+    // the master is not a slider: the cues were made against a master of 0.5 at a level of 0.8
+    MASTER = 0.32;
+  let store = null;
+  try {
+    store = G.localStorage || null;
+  } catch (e) {
+    /* no storage */
+  }
+  const level = Object.assign({}, LEVELS);
+  let muted = false,
+    saved0 = {};
+  try {
+    const saved = store && JSON.parse(store.getItem(KEY) || 'null');
+    if (saved) saved0 = saved;
+    if (saved) {
+      if (typeof saved.sea === 'number' && typeof saved.amb !== 'number') saved.amb = saved.sea; // the bus was called the sea
+      for (const b of BUSES) if (typeof saved[b] === 'number') level[b] = Math.max(0, Math.min(1, saved[b]));
+      muted = !!saved.muted;
+    } else muted = !!store && store.getItem(OLD_MUTE) === '1';
+  } catch (e) {
+    /* a bad save means the defaults */
+  }
+  function save() {
+    if (!store) return;
+    try {
+      store.setItem(KEY, JSON.stringify(Object.assign({ muted, pick: vibe }, level)));
+    } catch (e) {
+      /* fine */
+    }
+  }
+
+  let AC = null,
+    noiseBuf = null;
+  const bus = {};
+  // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
+  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
+  function syncGains() {
+    if (!AC) return;
+    for (const b of ['master', ...BUSES]) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
+  }
+  function context() {
+    if (AC) return AC;
+    try {
+      AC = new (G.AudioContext || G.webkitAudioContext)();
+    } catch (e) {
+      return null;
+    }
+    bus.master = AC.createGain();
+    bus.master.connect(AC.destination);
+    for (const b of BUSES) {
+      bus[b] = AC.createGain();
+      bus[b].connect(bus.master);
+    }
+    for (const b of ['master', ...BUSES]) bus[b].gain.value = gainOf(b);
+    const len = AC.sampleRate * 2;
+    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    sea();
+    return AC;
+  }
+  // the sea: low noise that swells and falls about every nine seconds
+  function sea() {
+    const src = AC.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const lp = AC.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 480;
+    const g = AC.createGain();
+    g.gain.value = 0.05;
+    const lfo = AC.createOscillator(),
+      lg = AC.createGain();
+    lfo.frequency.value = 0.11;
+    lg.gain.value = 0.035;
+    lfo.connect(lg);
+    lg.connect(g.gain);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(bus.amb);
+    src.start();
+    lfo.start();
+  }
+  function tone(f, at, dur, type, vol, f2) {
+    const t0 = AC.currentTime + at,
+      o = AC.createOscillator(),
+      g = AC.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(bus.fx);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+  function hiss(at, dur, freq, vol) {
+    const t0 = AC.currentTime + at,
+      s = AC.createBufferSource(),
+      f = AC.createBiquadFilter(),
+      g = AC.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 0.8;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(bus.fx);
+    s.start(t0, Math.random());
+    s.stop(t0 + dur + 0.05);
+  }
+
+  const CUES = {
+    place() {
+      tone(150, 0, 0.16, 'sine', 0.5, 90);
+      hiss(0, 0.09, 1100, 0.2);
+    },
+    up() {
+      tone(523, 0, 0.2, 'triangle', 0.25);
+      tone(659, 0.08, 0.2, 'triangle', 0.25);
+      tone(784, 0.16, 0.34, 'triangle', 0.25);
+    },
+    combo() {
+      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
+    },
+    research() {
+      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
+    },
+    decision() {
+      tone(660, 0, 0.7, 'sine', 0.3);
+      tone(1320, 0, 0.5, 'sine', 0.08);
+      tone(495, 0.28, 0.8, 'sine', 0.26);
+    },
+    good() {
+      tone(587, 0, 0.22, 'triangle', 0.18);
+      tone(880, 0.09, 0.3, 'triangle', 0.16);
+    },
+    warn() {
+      tone(330, 0, 0.32, 'triangle', 0.2);
+    },
+    bad() {
+      tone(196, 0, 0.55, 'triangle', 0.26);
+      tone(185, 0.02, 0.55, 'triangle', 0.2);
+    },
+    flood() {
+      hiss(0, 1.1, 240, 0.55);
+      tone(70, 0, 0.9, 'sine', 0.3, 45);
+    },
+    land() {
+      hiss(0, 0.3, 500, 0.4);
+      tone(110, 0, 0.22, 'sine', 0.4, 70);
+    },
+    launch() {
+      hiss(0, 4, 260, 0.7);
+      tone(60, 0, 4, 'sawtooth', 0.12, 240);
+    },
+    tick() {
+      tone(1200, 0, 0.04, 'sine', 0.06);
+    },
+  };
+
+  // A loud cue hushes the soft ones (notices) for a moment, and no cue repeats faster than it can be told apart.
+  const at = {},
+    asked = new Set();
+  let hush = 0;
+  function play(name, soft) {
+    if (!name) return;
+    if (!CUES[name]) {
+      asked.add(name); // a cue the page asked for that does not exist: check-sound fails on it
+      return;
+    }
+    if (muted) return;
+    const now = G.performance ? G.performance.now() : Date.now();
+    if (soft && now < hush) return;
+    if (!soft) hush = now + 450;
+    if (now - (at[name] || 0) < 150) return;
+    at[name] = now;
+    if (!context()) return;
+    if (AC.state === 'suspended') AC.resume();
+    try {
+      CUES[name]();
+    } catch (e) {
+      /* sound is a nicety */
+    }
+  }
+
+  // ---------- music: generative ambient that follows the world ----------
+  //
+  // Nothing is a recording. A piece is made when it starts: a key, a mode, a run of chords, a short motif that the lead
+  // plays over each chord, shifted to it and now and then changed, and often an arpeggio running under it. After a few
+  // rounds the piece settles on its home chord, rests a little, and a new one begins. The sea carries on under the rests.
+  //
+  // The world chooses the vibe: Garden while the island is well, Drift as the weather turns and the tipping point nears,
+  // Storm past No return (STAGES). Within a vibe, unease (the warming, from none to Collapse) darkens it: the mode slides
+  // from bright to dark, the tape wobbles further, the pads close in and wrong notes creep into the line.
+  //
+  // A vibe is data: which voices play, how fast, how dense, how much it darkens. The port can keep these tables and
+  // rebuild the voices.
+  const SCALES = {
+    lydian: [0, 2, 4, 6, 7, 9, 11],
+    major: [0, 2, 4, 5, 7, 9, 11],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
+    dorian: [0, 2, 3, 5, 7, 9, 10],
+    aeolian: [0, 2, 3, 5, 7, 8, 10],
+    phrygian: [0, 1, 3, 5, 7, 8, 10],
+  };
+  const DARK = Object.keys(SCALES); // brightest first
+  // which vibe the world plays at each warming; unease is the warming against Collapse
+  const STAGES = [
+      { at: 0, vibe: 'garden' },
+      { at: 20, vibe: 'drift' },
+      { at: 60, vibe: 'storm' },
+    ],
+    UNEASE_FULL = 80;
+  const stageOf = w => STAGES.reduce((v, s) => (w >= s.at ? s.vibe : v), STAGES[0].vibe),
+    uneaseOf = w => Math.max(0, Math.min(1, w / UNEASE_FULL));
+  const VIBES = {
+    // Mort Garson's Plantasia: a warm analogue lead that bounces on eighth notes, a round bass, a pad, a plucked arpeggio
+    garden: {
+      name: 'Garden',
+      bpm: [78, 92],
+      keys: [55, 57, 60, 62],
+      modes: ['major', 'lydian', 'mixolydian'],
+      progs: [
+        [0, 3, 4, 0],
+        [0, 5, 3, 4],
+        [0, 3, 1, 4],
+        [0, 2, 3, 4],
+      ],
+      chordBeats: 4,
+      step: 0.5,
+      lead: 'moog',
+      pad: 'warm',
+      bass: 'bounce',
+      density: 0.5,
+      answer: 0.6,
+      wow: 4,
+      gain: 1,
+      darken: 2,
+      rounds: [3, 5],
+      rest: [3, 7],
+      arp: { chance: 0.6, every: 0.25, voice: 'pluck', span: 6, pattern: 'updown', vel: 0.5 },
+    },
+    // C418: a soft piano, a few notes at a time, room around them, a broken chord now and then
+    piano: {
+      name: 'Piano',
+      bpm: [58, 70],
+      keys: [55, 57, 60, 62, 64],
+      modes: ['major', 'lydian', 'dorian'],
+      progs: [
+        [0, 5, 3, 4],
+        [0, 3, 0, 4],
+        [5, 3, 0, 4],
+        [0, 2, 5, 3],
+      ],
+      chordBeats: 8,
+      step: 1,
+      lead: 'piano',
+      pad: 'soft',
+      bass: 'hand',
+      density: 0.45,
+      answer: 0.55,
+      wow: 2,
+      gain: 1.1,
+      darken: 2,
+      rounds: [2, 3],
+      rest: [5, 10],
+      arp: { chance: 0.4, every: 0.5, voice: 'piano', span: 4, pattern: 'up', vel: 0.22 },
+    },
+    // the ambient side of Aphex Twin: wide detuned pads that drift out of tune, struck bells, a slow glassy arpeggio
+    drift: {
+      name: 'Drift',
+      bpm: [48, 58],
+      keys: [50, 52, 55, 57],
+      modes: ['dorian', 'lydian', 'mixolydian'],
+      progs: [
+        [0, 6, 5, 6],
+        [0, 3, 0, 4],
+        [0, 5, 0, 3],
+      ],
+      chordBeats: 8,
+      step: 1,
+      lead: 'bell',
+      pad: 'wide',
+      bass: 'sub',
+      density: 0.22,
+      answer: 0.35,
+      wow: 16,
+      gain: 1.6,
+      darken: 2,
+      rounds: [2, 3],
+      rest: [4, 8],
+      arp: { chance: 0.5, every: 0.5, voice: 'glass', span: 5, pattern: 'up', vel: 0.45 },
+    },
+    // the world past saving: a driving acid arpeggio, a pulsing bass, broken drums, bells over a dark pad
+    storm: {
+      name: 'Storm',
+      bpm: [106, 116],
+      keys: [45, 47, 50, 52],
+      modes: ['aeolian', 'dorian'],
+      progs: [
+        [0, 5, 3, 4],
+        [0, 3, 5, 4],
+        [0, 6, 5, 4],
+        [0, 0, 5, 6],
+      ],
+      chordBeats: 4,
+      step: 0.5,
+      lead: 'bell',
+      pad: 'dark',
+      bass: 'pulse',
+      density: 0.25,
+      answer: 0.4,
+      wow: 8,
+      gain: 0.85,
+      darken: 1,
+      rounds: [4, 6],
+      rest: [2, 4],
+      arp: { chance: 1, every: 0.25, voice: 'acid', span: 8, pattern: 'updown', vel: 0.8 },
+      drums: true,
+    },
+  };
+  // 'world' is not a vibe of its own: it lets the warming choose
+  const VIBE_ORDER = ['world', ...Object.keys(VIBES)],
+    VIBE_NAMES = Object.assign({ world: 'The world' }, ...Object.keys(VIBES).map(k => ({ [k]: VIBES[k].name })));
+  const pick = a => a[Math.floor(Math.random() * a.length)],
+    between = ([a, b]) => a + Math.random() * (b - a),
+    hz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  // A player plays on any context and into any node: the live game's, or an offline one that renders a clip to listen to.
+  // choose(t) says what to play from time t: { pick: a vibe or 'world', warm }.
+  function musicPlayer(ctx, out, choose) {
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    // the room: a reverb from decaying noise, a soft compressor so no chord can clip, and a delay for the lead
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.ratio.value = 3;
+    // each vibe's own loudness, so the world's stages hand over without a dip or a jump
+    const vibeGain = ctx.createGain();
+    let lastGain = 1;
+    vibeGain.connect(comp);
+    comp.connect(out);
+    const dry = ctx.createGain(),
+      wet = ctx.createGain(),
+      verb = ctx.createConvolver();
+    dry.gain.value = 0.75;
+    wet.gain.value = 0.55;
+    const len = Math.floor(ctx.sampleRate * 3),
+      ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    verb.buffer = ir;
+    const mix = ctx.createGain();
+    mix.connect(dry);
+    mix.connect(verb);
+    verb.connect(wet);
+    dry.connect(vibeGain);
+    wet.connect(vibeGain);
+    // drums stay out of the reverb: they would wash the room out
+    const kit = ctx.createGain();
+    kit.gain.value = 0.9;
+    kit.connect(vibeGain);
+    const echo = ctx.createDelay(2),
+      fb = ctx.createGain(),
+      tone = ctx.createBiquadFilter(),
+      send = ctx.createGain();
+    tone.type = 'lowpass';
+    tone.frequency.value = 1800;
+    fb.gain.value = 0.32;
+    send.gain.value = 0.3;
+    send.connect(echo);
+    echo.connect(tone);
+    tone.connect(fb);
+    fb.connect(echo);
+    tone.connect(mix);
+    // tape wobble: one slow wavering pitch that every voice follows, deeper the more the vibe drifts and the world frays
+    const wow = ctx.createOscillator(),
+      wowDepth = ctx.createGain(),
+      flutter = ctx.createOscillator(),
+      flutterDepth = ctx.createGain();
+    wow.frequency.value = 0.21;
+    flutter.frequency.value = 0.067;
+    wow.connect(wowDepth);
+    flutter.connect(flutterDepth);
+    wow.start();
+    flutter.start();
+    const wobble = o => {
+      wowDepth.connect(o.detune);
+      flutterDepth.connect(o.detune);
+    };
+    function setWow(cents, t) {
+      wowDepth.gain.setTargetAtTime(cents, t, 1);
+      flutterDepth.gain.setTargetAtTime(cents * 0.7, t, 1);
+    }
+    const panned = (node, p) => {
+      if (!ctx.createStereoPanner) return node.connect(mix);
+      const s = ctx.createStereoPanner();
+      s.pan.value = p;
+      node.connect(s);
+      s.connect(mix);
+    };
+    function osc(type, f, t, end) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      wobble(o);
+      o.start(t);
+      o.stop(end);
+      return o;
+    }
+    function env(t, a, peak, hold, r) {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + a);
+      g.gain.setValueAtTime(peak, t + a + hold);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r);
+      return g;
+    }
+    function burst(t, dur, type, freq, vol, dest) {
+      const s = ctx.createBufferSource(),
+        f = ctx.createBiquadFilter(),
+        g = env(t, 0.001, vol, 0, dur);
+      s.buffer = noise;
+      f.type = type;
+      f.frequency.value = freq;
+      s.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + dur + 0.05);
+      return g;
+    }
+
+    const VOICE = {
+      // a struck string: a few partials, the high ones dying first, and the felt of the hammer
+      piano(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          d = Math.max(1.4, Math.min(5.5, 3.4 * Math.pow(262 / f, 0.4))),
+          lp = ctx.createBiquadFilter(),
+          g = ctx.createGain();
+        lp.type = 'lowpass';
+        lp.frequency.value = 900 + 2600 * vel;
+        g.gain.value = vel * 0.5;
+        lp.connect(g);
+        panned(g, pan);
+        for (const [k, a] of [
+          [1, 0.55],
+          [2, 0.24],
+          [3, 0.1],
+          [4, 0.05],
+          [5, 0.025],
+        ]) {
+          const o = osc('sine', f * k * (1 + 0.0004 * k * k), t, t + d + 0.1),
+            e = ctx.createGain();
+          e.gain.setValueAtTime(0, t);
+          e.gain.linearRampToValueAtTime(a, t + 0.005);
+          e.gain.exponentialRampToValueAtTime(0.0001, t + d / Math.sqrt(k));
+          o.connect(e);
+          e.connect(lp);
+        }
+        burst(t, 0.03, 'bandpass', 2200, 0.05 * vel, lp);
+        return g;
+      },
+      // the Moog: saw and square through a resonant filter that snaps shut, with a little vibrato once the note holds
+      moog(m, t, vel, dur, pan) {
+        const f = hz(m),
+          end = t + dur + 0.2,
+          lp = ctx.createBiquadFilter(),
+          g = env(t, 0.01, vel * 0.11, Math.max(0, dur - 0.05), 0.18);
+        lp.type = 'lowpass';
+        lp.Q.value = 7;
+        lp.frequency.setValueAtTime(f * 7, t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.22);
+        const a = osc('sawtooth', f, t, end),
+          b = osc('square', f * 1.003, t, end);
+        const vib = ctx.createOscillator(),
+          vd = ctx.createGain();
+        vib.frequency.value = 5.2;
+        vd.gain.setValueAtTime(0, t);
+        vd.gain.linearRampToValueAtTime(9, t + 0.35);
+        vib.connect(vd);
+        vd.connect(a.detune);
+        vd.connect(b.detune);
+        vib.start(t);
+        vib.stop(end);
+        const bg = ctx.createGain();
+        bg.gain.value = 0.5;
+        a.connect(lp);
+        b.connect(bg);
+        bg.connect(lp);
+        lp.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      // a bell: one sine bending another at an unrelated ratio, the bend dying fast so it rings clean
+      bell(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          d = 4.5,
+          car = osc('sine', f, t, t + d),
+          mod = osc('sine', f * 3.51, t, t + d),
+          md = ctx.createGain(),
+          g = env(t, 0.004, vel * 0.13, 0, d);
+        md.gain.setValueAtTime(f * 2.2, t);
+        md.gain.exponentialRampToValueAtTime(f * 0.05, t + 1.4);
+        mod.connect(md);
+        md.connect(car.frequency);
+        car.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      // the arpeggio voices: short and quiet, so they run under the lead rather than over it
+      pluck(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          lp = ctx.createBiquadFilter(),
+          g = env(t, 0.004, vel * 0.05, 0, 0.22);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(f * 6, t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.15);
+        osc('square', f, t, t + 0.3).connect(lp);
+        lp.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      glass(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          g = env(t, 0.02, vel * 0.05, 0, 1.4);
+        osc('sine', f, t, t + 1.5).connect(g);
+        const o = osc('sine', f * 2.002, t, t + 1.5),
+          h = ctx.createGain();
+        h.gain.value = 0.35;
+        o.connect(h);
+        h.connect(g);
+        panned(g, pan);
+        return g;
+      },
+      // the acid line: a saw through a screaming filter whose opening sweeps slowly up and down over the piece
+      acid(m, t, vel, _dur, pan) {
+        const f = hz(m),
+          lp = ctx.createBiquadFilter(),
+          g = env(t, 0.003, vel * 0.075, 0.04, 0.12),
+          open = 2 + 5 * (0.5 + 0.5 * Math.sin(t * 0.21));
+        lp.type = 'lowpass';
+        lp.Q.value = 11;
+        lp.frequency.setValueAtTime(Math.min(16000, f * open * 2), t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.13);
+        osc('sawtooth', f, t, t + 0.25).connect(lp);
+        lp.connect(g);
+        panned(g, pan);
+        return g;
+      },
+    };
+    // pads: a chord held under the bar, two detuned voices a note, through a dark filter that closes as the world frays
+    const PAD = {
+      warm: { type: 'triangle', cut: 1400, a: 0.6, r: 1.6, vol: 0.05, spread: 6 },
+      soft: { type: 'sawtooth', cut: 650, a: 2.2, r: 3, vol: 0.022, spread: 7 },
+      wide: { type: 'sawtooth', cut: 900, a: 3.5, r: 5, vol: 0.03, spread: 14 },
+      dark: { type: 'sawtooth', cut: 520, a: 0.9, r: 2.2, vol: 0.032, spread: 11 },
+    };
+    function pad(kind, notes, t, dur, u) {
+      const P = PAD[kind],
+        lp = ctx.createBiquadFilter(),
+        g = env(t, P.a, P.vol, Math.max(0, dur - P.a), P.r),
+        end = t + dur + P.r + 0.1;
+      lp.type = 'lowpass';
+      lp.frequency.value = P.cut * (1 - 0.4 * u);
+      lp.connect(g);
+      g.connect(mix);
+      notes.forEach((m, i) => {
+        for (const s of [-1, 1]) {
+          const o = osc(P.type, hz(m), t, end);
+          o.detune.value = s * P.spread * (1 + u);
+          const pg = ctx.createGain();
+          pg.gain.value = 1 / notes.length;
+          o.connect(pg);
+          if (ctx.createStereoPanner) {
+            const sp = ctx.createStereoPanner();
+            sp.pan.value = s * 0.35 * ((i % 2) * 2 - 1);
+            pg.connect(sp);
+            sp.connect(lp);
+          } else pg.connect(lp);
+        }
+      });
+    }
+    const BASS = {
+      // a round low note on the first and third beat, jumping the octave now and then
+      bounce(root, t, beat) {
+        for (const at of [0, 2]) {
+          const m = root - 12 + (at && Math.random() < 0.3 ? 12 : 0),
+            s = t + at * beat,
+            lp = ctx.createBiquadFilter(),
+            g = env(s, 0.01, 0.16, beat * 0.5, 0.35);
+          lp.type = 'lowpass';
+          lp.frequency.value = 420;
+          osc('triangle', hz(m), s, s + beat + 0.5).connect(lp);
+          lp.connect(g);
+          g.connect(mix);
+        }
+      },
+      // the piano's left hand: the root low, then the fifth a beat later
+      hand(root, t, beat) {
+        VOICE.piano(root - 12, t, 0.5, 0, -0.2);
+        if (Math.random() < 0.7) VOICE.piano(root - 5, t + beat, 0.32, 0, -0.1);
+      },
+      // a sub that swells under the whole chord
+      sub(root, t, beat, beats) {
+        const d = beat * beats,
+          g = env(t, d * 0.4, 0.06, d * 0.3, d * 0.5);
+        osc('sine', hz(root - 12), t, t + d * 1.3).connect(g);
+        g.connect(mix);
+      },
+      // eighth notes on the root, leaning on the first of each beat
+      pulse(root, t, beat, beats) {
+        for (let k = 0; k < beats * 2; k++) {
+          const s = t + k * beat * 0.5,
+            lp = ctx.createBiquadFilter(),
+            g = env(s, 0.005, k % 2 ? 0.07 : 0.12, beat * 0.2, 0.12);
+          lp.type = 'lowpass';
+          lp.frequency.value = 300;
+          osc('sawtooth', hz(root - 12), s, s + beat * 0.5 + 0.15).connect(lp);
+          lp.connect(g);
+          g.connect(kit);
+        }
+      },
+    };
+    const DRUM = {
+      kick(t, v) {
+        const o = ctx.createOscillator(),
+          g = env(t, 0.002, 0.5 * v, 0, 0.32);
+        o.frequency.setValueAtTime(140, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        o.connect(g);
+        g.connect(kit);
+        o.start(t);
+        o.stop(t + 0.4);
+      },
+      hat(t, v) {
+        burst(t, 0.045, 'highpass', 7000, 0.09 * v, kit);
+      },
+      snare(t, v) {
+        burst(t, 0.16, 'bandpass', 1800, 0.22 * v, kit);
+        const g = env(t, 0.002, 0.12 * v, 0, 0.1),
+          o = ctx.createOscillator();
+        o.frequency.value = 190;
+        o.connect(g);
+        g.connect(kit);
+        o.start(t);
+        o.stop(t + 0.15);
+      },
+    };
+
+    // ---- the piece ----
+    let piece = null,
+      steps = 0,
+      next = ctx.currentTime + 0.2;
+    const deg = (P, d) => {
+      const sc = SCALES[P.mode],
+        o = Math.floor(d / sc.length);
+      return P.root + 12 * o + sc[((d % sc.length) + sc.length) % sc.length];
+    };
+    // the vibe to play now: a pinned one, or the world's
+    const wanted = c => (c.pick === 'world' ? stageOf(c.warm) : c.pick);
+    function compose(t) {
+      const c = choose(t),
+        key = wanted(c),
+        V = VIBES[key],
+        u = uneaseOf(c.warm),
+        steps = Math.round(V.chordBeats / V.step),
+        motif = [];
+      let at = 2;
+      for (let s = 0; s < steps; s++) {
+        const strong = s % Math.round(1 / V.step) === 0;
+        if (s === 0 || Math.random() < V.density * (strong ? 1.3 : 0.8)) {
+          at = Math.max(-1, Math.min(7, at + pick(strong ? [-2, 0, 2] : [-1, 1, -2, 2, 0])));
+          motif.push(strong ? at - (at % 2) : at); // strong beats lean on the chord's own notes
+        } else motif.push(null);
+      }
+      // unease slides the mode toward the dark end of the scale list
+      const mode = DARK[Math.min(DARK.length - 1, DARK.indexOf(pick(V.modes)) + Math.round(u * V.darken))];
+      setWow(V.wow + 22 * u, t);
+      // down at once, so a loud vibe never starts at a quiet one's level; up slowly, under the first chord
+      vibeGain.gain.setTargetAtTime(V.gain, Math.max(0, t - 0.3), V.gain < lastGain ? 0.08 : 0.8);
+      lastGain = V.gain;
+      return {
+        V,
+        key,
+        pinned: c.pick !== 'world',
+        u,
+        root: pick(V.keys),
+        mode,
+        prog: pick(V.progs),
+        beat: 60 / between(V.bpm),
+        steps,
+        motif,
+        arp: V.arp && Math.random() < V.arp.chance ? 0 : -1,
+        rounds: Math.round(between(V.rounds)),
+        round: 0,
+        chord: 0,
+        step: 0,
+      };
+    }
+    // a wrong note: a semitone off, more often the worse the world
+    const sour = (P, m, k) => (Math.random() < P.u * k ? m + pick([-1, 1]) : m);
+    // one step of the piece: a chord starts on its first step, the lead plays the motif shifted to the chord, the arpeggio
+    // runs through the chord's notes, and the drums keep time
+    function play(P, t) {
+      const V = P.V,
+        c = P.prog[P.chord],
+        len = P.beat * V.chordBeats;
+      if (P.step === 0) {
+        const notes = [deg(P, c), deg(P, c + 2), deg(P, c + 4), deg(P, c + (Math.random() < 0.4 ? 6 : 7))];
+        if (Math.random() < P.u * 0.35) notes.push(deg(P, c) + 1); // a cluster that rubs
+        pad(V.pad, notes, t, len, P.u);
+        BASS[V.bass](deg(P, c), t, P.beat, V.chordBeats);
+      }
+      // the second chord of each pair answers the first: fewer notes, so the line breathes
+      const m = P.motif[P.step],
+        quiet = P.chord % 2 === 1 && Math.random() > V.answer;
+      if (m !== null && !quiet) {
+        const d = c + m + (Math.random() < 0.12 ? pick([-1, 1]) : 0);
+        VOICE[V.lead](
+          sour(P, deg(P, d) + 12, 0.12),
+          t,
+          0.55 + Math.random() * 0.35,
+          P.beat * V.step * 0.9,
+          Math.random() * 0.6 - 0.3,
+        ).connect(send);
+      }
+      if (P.arp >= 0) {
+        const A = V.arp,
+          tones = [];
+        for (let k = 0; tones.length < A.span; k++) tones.push(c + [0, 2, 4][k % 3] + 7 * Math.floor(k / 3));
+        for (let k = 0; k * A.every < V.step - 1e-6; k++, P.arp++) {
+          const n = tones.length,
+            i = A.pattern === 'updown' ? (P.arp % (2 * n - 2) < n ? P.arp % (2 * n - 2) : 2 * n - 2 - (P.arp % (2 * n - 2))) : P.arp % n;
+          VOICE[A.voice](
+            sour(P, deg(P, tones[i]), 0.08),
+            t + k * A.every * P.beat,
+            A.vel * (k % 2 ? 0.8 : 1),
+            A.every * P.beat,
+            (i / n - 0.5) * 0.8,
+          );
+        }
+      }
+      if (V.drums) {
+        for (let k = 0; k * 0.25 < V.step - 1e-6; k++) {
+          const pos = (P.step * V.step + k * 0.25) % V.chordBeats,
+            s = t + k * 0.25 * P.beat;
+          if (pos === 0 || pos === 2.5 || (pos === 1.75 && Math.random() < 0.3)) DRUM.kick(s, 1);
+          if (pos % 1 === 0.5) DRUM.hat(s, 0.8 + Math.random() * 0.2);
+          else if (pos % 0.5 === 0.25 && Math.random() < 0.35) DRUM.hat(s, 0.4);
+          if ((pos === 1 || pos === 3) && Math.random() < 0.3 + P.u) DRUM.snare(s, 0.9);
+        }
+      }
+    }
+    // the piece ends on its home chord, held, and a rest before the next
+    function close(P, t) {
+      const len = P.beat * P.V.chordBeats * 1.5;
+      pad(P.V.pad, [deg(P, 0), deg(P, 2), deg(P, 4), deg(P, 7)], t, len, P.u);
+      BASS[P.V.bass](deg(P, 0), t, P.beat, P.V.chordBeats);
+      VOICE[P.V.lead](deg(P, 7) + 12, t + P.beat, 0.5, P.beat * 2, 0).connect(send);
+      return t + len + between(P.V.rest);
+    }
+    // schedule everything that starts before `until`
+    function schedule(until) {
+      while (next < until) {
+        if (!piece) piece = compose(next);
+        const P = piece,
+          now = wanted(choose(next));
+        if (now !== P.key) {
+          // a pinned vibe changed by hand: let what rings ring, and start afresh
+          if (P.pinned) {
+            piece = null;
+            next += 1.5;
+            continue;
+          }
+          // the world moved on: finish this round, and the next piece will be the world's
+          P.rounds = Math.min(P.rounds, P.round + 1);
+        }
+        play(P, next);
+        steps++;
+        next += P.beat * P.V.step;
+        if (++P.step >= P.steps) {
+          P.step = 0;
+          if (++P.chord >= P.prog.length) {
+            P.chord = 0;
+            if (++P.round >= P.rounds) {
+              next = close(P, next);
+              piece = null;
+            }
+          }
+        }
+      }
+    }
+    return {
+      schedule,
+      steps: () => steps,
+      // skip ahead without playing (while the music is silent), so it does not rush to catch up
+      skip(t) {
+        if (next < t) next = t;
+      },
+    };
+  }
+
+  // the live game's music: scheduled a little ahead, four times a second, and not at all while it cannot be heard
+  let vibe = saved0.pick in VIBE_NAMES ? saved0.pick : 'world',
+    warm = 0,
+    music = null;
+  function startMusic() {
+    // the browser checks have no ears and need their frames: music only when a check asks for it
+    if (music || (G.navigator && G.navigator.webdriver && !G.TIDEFALL_MUSIC)) return;
+    if (!context()) return;
+    if (AC.state === 'suspended') AC.resume();
+    music = musicPlayer(AC, bus.music, () => ({ pick: vibe, warm }));
+    const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
+    tick();
+    setInterval(tick, 250);
+  }
+
+  G.Sound = {
+    BUSES,
+    CUES: Object.keys(CUES),
+    play,
+    level: b => level[b],
+    setLevel(b, v) {
+      if (!BUSES.includes(b)) return;
+      level[b] = Math.max(0, Math.min(1, +v || 0));
+      syncGains();
+      save();
+    },
+    muted: () => muted,
+    setMuted(on) {
+      muted = !!on;
+      syncGains();
+      save();
+    },
+    startMusic,
+    // how many steps of music have been scheduled (for the checks)
+    musicSteps: () => (music ? music.steps() : 0),
+    VIBES: VIBE_ORDER,
+    vibeName: v => VIBE_NAMES[v || vibe],
+    vibe: () => vibe,
+    setVibe(v) {
+      if (!VIBE_NAMES[v]) return;
+      vibe = v;
+      save();
+    },
+    // the warming, which chooses the vibe when the player leaves it to the world, and darkens every vibe
+    setWarm(w) {
+      warm = +w || 0;
+    },
+    stageOf,
+    // a clip of a vibe, rendered offline: for listening away from the game, and for the checks. warmAt is the warming,
+    // or a function of the time in seconds, so a clip can walk through the world's stages.
+    render(v, secs, warmAt = 0) {
+      const O = G.OfflineAudioContext || G.webkitOfflineAudioContext,
+        ctx = new O(2, Math.round(44100 * secs), 44100),
+        p = musicPlayer(ctx, ctx.destination, t => ({ pick: v, warm: typeof warmAt === 'function' ? warmAt(t) : warmAt }));
+      // schedule a little ahead as the clip renders, as the live game does, so the cost to render it is the cost to play it
+      const ahead = at => {
+        p.schedule(Math.min(at + 1.6, secs - 4));
+        if (at + 1 < secs) ctx.suspend(at + 1).then(() => (ahead(at + 1), ctx.resume()));
+      };
+      ahead(0);
+      return ctx.startRendering();
+    },
+    // cues the page asked for that were not there (for the checks)
+    asked: () => [...asked],
+    // the bus gains as they are now (for the checks; empty before the first sound)
+    gains: () => (AC ? Object.fromEntries(['master', ...BUSES].map(b => [b, bus[b].gain.value])) : {}),
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
 <script>(function () {
   const S = Sim,
     $ = id => document.getElementById(id);
@@ -10555,6 +11455,7 @@ function stockFinish(piece, x, y, z) {
     paused = false;
     syncCtl();
     snd('tick');
+    Sound.startMusic();
   };
   $('mapBack').onclick = () => {
     veil('mapVeil', false);
@@ -12976,159 +13877,45 @@ function stockFinish(piece, x, y, z) {
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
   }
 
-  // ---------- sound: a few soft synthesized cues, and the sea ----------
-  let AC = null,
-    master = null,
-    noiseBuf = null,
-    muted = !!store && store.getItem('tidefall-slop-mute') === '1',
-    sndAt = {},
-    hush = 0;
-  function audio() {
-    if (AC) return AC;
-    try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
-      return null;
-    }
-    master = AC.createGain();
-    master.gain.value = muted ? 0 : 0.5;
-    master.connect(AC.destination);
-    const len = AC.sampleRate * 2;
-    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = AC.createBufferSource();
-    src.buffer = noiseBuf;
-    src.loop = true;
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 480;
-    const g = AC.createGain();
-    g.gain.value = 0.05;
-    const lfo = AC.createOscillator(),
-      lg = AC.createGain();
-    lfo.frequency.value = 0.11;
-    lg.gain.value = 0.035;
-    lfo.connect(lg);
-    lg.connect(g.gain);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(master);
-    src.start();
-    lfo.start();
-    return AC;
-  }
-  function tone(f, at, dur, type, vol, f2) {
-    const t0 = AC.currentTime + at,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f, t0);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    g.connect(master);
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
-  }
-  function hiss(at, dur, freq, vol) {
-    const t0 = AC.currentTime + at,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = noiseBuf;
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f);
-    f.connect(g);
-    g.connect(master);
-    s.start(t0, Math.random());
-    s.stop(t0 + dur + 0.05);
-  }
-  const CUES = {
-    place() {
-      tone(150, 0, 0.16, 'sine', 0.5, 90);
-      hiss(0, 0.09, 1100, 0.2);
-    },
-    up() {
-      tone(523, 0, 0.2, 'triangle', 0.25);
-      tone(659, 0.08, 0.2, 'triangle', 0.25);
-      tone(784, 0.16, 0.34, 'triangle', 0.25);
-    },
-    combo() {
-      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
-    },
-    research() {
-      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
-    },
-    decision() {
-      tone(660, 0, 0.7, 'sine', 0.3);
-      tone(1320, 0, 0.5, 'sine', 0.08);
-      tone(495, 0.28, 0.8, 'sine', 0.26);
-    },
-    good() {
-      tone(587, 0, 0.22, 'triangle', 0.18);
-      tone(880, 0.09, 0.3, 'triangle', 0.16);
-    },
-    warn() {
-      tone(330, 0, 0.32, 'triangle', 0.2);
-    },
-    bad() {
-      tone(196, 0, 0.55, 'triangle', 0.26);
-      tone(185, 0.02, 0.55, 'triangle', 0.2);
-    },
-    flood() {
-      hiss(0, 1.1, 240, 0.55);
-      tone(70, 0, 0.9, 'sine', 0.3, 45);
-    },
-    land() {
-      hiss(0, 0.3, 500, 0.4);
-      tone(110, 0, 0.22, 'sine', 0.4, 70);
-    },
-    launch() {
-      hiss(0, 4, 260, 0.7);
-      tone(60, 0, 4, 'sawtooth', 0.12, 240);
-    },
-    tick() {
-      tone(1200, 0, 0.04, 'sine', 0.06);
-    },
-  };
+  // ---------- sound: the cues and the levels live in src/audio.js; the page only says when ----------
   function snd(name, soft) {
-    if (!name || muted || !started) return;
-    const now = performance.now();
-    if (soft && now < hush) return;
-    if (!soft) hush = now + 450;
-    if (now - (sndAt[name] || 0) < 150) return;
-    sndAt[name] = now;
-    if (!audio()) return;
-    if (AC.state === 'suspended') AC.resume();
-    try {
-      CUES[name]();
-    } catch (e) {
-      /* sound is a nicety */
-    }
+    if (started) Sound.play(name, soft);
+  }
+  // Music begins with the colony. A browser plays nothing until the player has touched the page, so after a reload it
+  // waits for the first touch or key.
+  const music = () => started && Sound.startMusic();
+  addEventListener('pointerdown', music);
+  addEventListener('keydown', music);
+  // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
+  // level can be heard while it is set.
+  const SND_NAMES = { fx: 'Effects and UI', music: 'Music', amb: 'Ambience' };
+  $('sndLevels').innerHTML =
+    Sound.BUSES.map(
+      b =>
+        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+    ).join('') +
+    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
+  // the vibe: one music sketch or another, for playtests to compare (#80)
+  const syncVibe = () => ($('vibeBtn').textContent = Sound.vibeName());
+  $('vibeBtn').onclick = () => {
+    const V = Sound.VIBES;
+    Sound.setVibe(V[(V.indexOf(Sound.vibe()) + 1) % V.length]);
+    syncVibe();
+  };
+  syncVibe();
+  for (const r of $('sndLevels').querySelectorAll('input')) {
+    r.value = Math.round(Sound.level(r.dataset.bus) * 100);
+    r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
+    r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
   }
   function syncMute() {
-    const b = $('muteBtn');
-    b.textContent = muted ? 'Sound off' : 'Sound on';
-    if (master) master.gain.value = muted ? 0 : 0.5;
+    $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
+    $('sndLevels').classList.toggle('off', Sound.muted());
   }
   $('muteBtn').onclick = () => {
-    muted = !muted;
-    if (store)
-      try {
-        store.setItem('tidefall-slop-mute', muted ? '1' : '0');
-      } catch (e) {
-        /* fine */
-      }
+    Sound.setMuted(!Sound.muted());
     syncMute();
-    if (!muted) snd('tick');
+    snd('tick');
   };
   syncMute();
 
@@ -15710,6 +16497,14 @@ function furnaceWorks(v) {
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
+  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
+  function trimToasts(box) {
+    while (box.children.length > 4) {
+      const old = [...box.children].slice(1).reverse();
+      (old.find(e => !e.classList.contains('go')) || old[0]).remove();
+    }
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
@@ -15717,7 +16512,7 @@ function furnaceWorks(v) {
     el.textContent = text;
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
   }
@@ -15809,7 +16604,7 @@ function furnaceWorks(v) {
     el.className = 'toast won';
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
-    while (box.children.length > 4) box.lastChild.remove();
+    trimToasts(box);
     setTimeout(() => el.classList.add('out'), 8200);
     setTimeout(() => el.remove(), 8800);
   }
@@ -18346,12 +19141,14 @@ function furnaceWorks(v) {
   ];
   function milestones() {
     if (!started) return;
+    const got = [];
     for (const [k, test, text] of MILES)
       if (!st.miles[k] && test(st)) {
         st.miles[k] = 1;
-        toast(text, 'mile');
+        got.push(text);
         logLine(text);
       }
+    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
@@ -19383,7 +20180,7 @@ function furnaceWorks(v) {
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
-      if (act === 'rebuild' && S.rebuild(st, sel)) snd('build');
+      if (act === 'rebuild' && S.rebuild(st, sel)) snd('place');
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
@@ -20543,7 +21340,9 @@ function furnaceWorks(v) {
     menuShow($('menu').hidden);
   };
   $('menu').addEventListener('click', ev => {
-    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false);
+    // the settings that cycle, and the sound sliders, leave the menu open so they can be set in one visit
+    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn' && !ev.target.closest('#sndLevels'))
+      menuShow(false);
   });
   addEventListener('pointerdown', ev => {
     if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false);
@@ -21814,6 +22613,7 @@ function furnaceWorks(v) {
       hudT = 0;
       const p0 = performance.now();
       hud();
+      Sound.setWarm(st.warm); // the music follows the warming
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
