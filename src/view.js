@@ -1006,7 +1006,8 @@
       drop = below ? Math.min(2, t.elev - below.elev) * H : 0,
       // A line of slim aspens leaves room for trains even at junctions.
       scale = t.rail ? (t.levee ? 0.415 : 0.5) : clear ? 0.68 : 1,
-      count = Math.round((t.rail ? 2 : 4) * (1 + g)),
+      density = (t.rail ? 2 : 4) * (1 + g),
+      count = Math.round(density),
       pale = stage > 1 ? [0x744736, 0xb76534, 0xd89841] : stage ? [0x736533, 0xa89538, 0xcbae4a] : null;
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
       const [x, z] = groveRoot(t, i, turn, clear),
@@ -1018,7 +1019,10 @@
         if (!t.v.tended && !t.rail && g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
         continue;
       }
-      const height = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale,
+      // The last tree in a thickening stand enters as a sapling. Keep
+      // the same root, species and final silhouette as the mature grove.
+      const growth = Math.min(1, density - i),
+        height = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale * growth,
         sight = 1.16 + 0.78 * (0.5 * x + 0.866 * z) - drop,
         size = drop > 0 && Math.abs(0.866 * x - 0.5 * z) < 0.58 ? Math.min(height, Math.max(0.3, sight)) : height,
         pine = !t.rail && hash(t, i + 70) < pines,
@@ -6750,7 +6754,8 @@
       if (m.userData.baked) m.geometry.dispose();
     });
   }
-  let horizon = [];
+  let horizon = [],
+    restoredSites;
   function buildWorld() {
     refreshDiscoveries(null);
     clearSchools();
@@ -6791,6 +6796,9 @@
       if (v.badge) v.badge.remove();
     });
     views = new Map();
+    // A returned colony is already built, including damage. A replay
+    // restored at a checkpoint must not re-enact every placement at once.
+    restoredSites = new Set(st.bld.map(b => b.id));
     pipMesh = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: 0xe8a33d }), st.list.length * S.MAXLVL);
     pipMesh.name = 'site levels';
     pipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -10203,8 +10211,6 @@
         k++;
         pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05, pct > 0);
         floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05);
-        const v = views.get(n.b.id);
-        if (v && pct > 0) v.born = 0.72;
       }
     }
   }
@@ -10222,8 +10228,6 @@
         if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good');
         pulse(t, 0xfff0c2, 0.36, true);
         pulse(t, 0xffcf86, 0.54, true);
-        const v = views.get(t.b.id);
-        if (v) v.born = 0.55;
       }
     }
     return ok;
@@ -14622,7 +14626,7 @@
         base = kindCol(v.kind),
         tone = 1 + (hash(t, 3) - 0.5) * 0.09, // no two tiles quite the same
         T = v.tint.setRGB(tone, tone, tone);
-      if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
+      if (t.flooded && v.wet < 1) v.wet = eventMotion.matches ? 1 : Math.min(1, v.wet + live * 0.8);
       if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.88)); // drowned land goes dark; the sea floor keeps its own colour
       if (v.kind === 'ash') tintToward(T, base, kindCol('meadow'), 0.14 * v.ashStage);
       else if (v.tended) tintToward(T, base, kindCol('meadow'), 0.56);
@@ -14791,8 +14795,8 @@
         if (old.badge) old.badge.remove();
       }
       const v = model(b);
-      if (remodel) v.born = 0.6;
-      if (replant) v.born = old.born;
+      if (restoredSites.delete(b.id) || refit) v.born = 1;
+      else if (old) v.born = replant ? old.born : 0.75;
       if (v.dock) {
         b.tile.v.dockDirty = false;
         v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
@@ -14805,16 +14809,22 @@
         g = v.g;
       if (v.dying) {
         if (v.lampEnds) v.lit[0].visible = false;
-        v.dying += dt;
-        if (b.tile.flooded) {
-          g.position.y -= dt * 0.25;
-          g.rotation.z += dt * 0.12;
+        // A flood runs on world time. A demolition is a direct response
+        // to a click and still clears the plot while play is paused.
+        const sinking = b.tile.flooded;
+        v.dying += sinking ? live : dt;
+        if (sinking) {
+          const u = Math.min(1, v.dying / 2.2);
+          g.position.y -= live * (0.15 + 0.45 * u);
+          g.rotation.z += live * 0.12;
+          // Ease tall roofs beneath the surface before retiring the mesh.
+          if (u > 0.6) g.scale.y = g.scale.x * (1 - ((u - 0.6) / 0.4) ** 2);
         } else g.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
         if (v.badge) {
           v.badge.remove();
           v.badge = null;
         }
-        if (v.dying > 2.2) {
+        if (eventMotion.matches || v.dying > 2.2) {
           disposeBaked(g);
           world.remove(g);
           views.delete(id);
@@ -14826,8 +14836,9 @@
         v.dying = 0.001;
         return;
       }
+      const standing = v.level > 0;
       if (v.level !== b.level) {
-        if (v.level) v.born = 0.6;
+        if (standing && !v.dock && !v.reef) v.born = 0.75;
         setPips(v);
       }
       if (!!b.wreck !== !!v.wrecked) {
@@ -14850,13 +14861,17 @@
           g.add(v.rubble);
         }
         for (const c of g.children) c.visible = c === v.rubble ? v.wrecked : !v.wrecked;
+        // Present the wreck immediately. Loosened beams on a standing
+        // building settle into the pile. Never replay a collapse on load.
+        if (v.wrecked && standing && !v.afloat && !v.dock && !b.tile.rail) v.rubble.scale.y = 1.8;
         if (!v.wrecked) {
           v.home = null; // the lights are worked out afresh
           v.on = undefined;
-          if (!v.dock) v.born = 0.6;
+          if (!v.dock) v.born = 0.38;
         }
         shadowDirty = true;
       }
+      if (v.wrecked && v.rubble.scale.y > 1) v.rubble.scale.y = eventMotion.matches ? 1 : Math.max(1, v.rubble.scale.y - live * 4);
       // Keep the platform the same distance from the running line at every level.
       const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'umine' || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
@@ -14864,12 +14879,14 @@
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
         hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
+      // Establish the footprint first and lift the roof to its final
+      // height. Never shrink an upgraded site or its neighbours sideways.
       if (v.born < 1) {
-        v.born = Math.min(1, v.born + dt * 3.5);
-        const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
-        g.scale.setScalar(v.born * s * size);
-        if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
-      } else if (g.scale.x !== size) g.scale.setScalar(size);
+        v.born = eventMotion.matches || v.wrecked ? 1 : Math.min(1, v.born + dt * 3);
+        const lift = v.born * v.born * (3 - 2 * v.born);
+        g.scale.set(size, size * (0.09 + 0.91 * lift), size);
+        if (v.born === 1 && !live) shadowDirty = true;
+      } else if (g.scale.x !== size || g.scale.y !== size) g.scale.setScalar(size);
       if (v.afloat) {
         const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
