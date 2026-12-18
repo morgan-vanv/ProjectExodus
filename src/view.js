@@ -1346,7 +1346,7 @@
     return { turn, gap };
   }
   function alignTrackside(v) {
-    if (!v || v.dock) return;
+    if (!v || (v.dock && !v.dock.dry)) return;
     const t = v.b.tile,
       { turn, gap } = trackSide(trackEnds(t));
     if (railStop(t)) {
@@ -4725,27 +4725,7 @@
     } else if (ty === 'lab') {
       observatory(v);
     } else if (ty === 'boat') {
-      // a fishing boat: a hull that comes to a point at the bow, a wheelhouse, a mast with a boom and a sail, a net
-      // drying at the stern and a lamp at the masthead
-      v.afloat = true;
-      hull(g, 0, 0.036, 0, 0.295, 0.134, 0.71, Math.PI / 2, DIORAMA.patina);
-      part(g, 'chamfer', DIORAMA.chalk, 0.17, 0.128, 0.17, -0.177, 0.187, 0);
-      part(g, 'chamfer', DIORAMA.clay, 0.206, 0.026, 0.203, -0.177, 0.259, 0);
-      part(g, 'box', glow(0xbfe6f5), 0.02, 0.056, 0.118, -0.091, 0.209, 0).castShadow = false;
-      for (const sign of [-1, 1]) {
-        part(g, 'box', DIORAMA.slate, 0.11, 0.056, 0.012, -0.177, 0.208, sign * 0.085);
-        beam(g, DIORAMA.tar, -0.064, 0.128, sign * 0.125, 0.04, 0.73, 0, 0.008);
-        for (const x of [-0.17, -0.05, 0.073]) part(g, 'puff', DIORAMA.signal, 0.022, 0.038, 0.022, x, 0.105, sign * 0.143);
-      }
-      part(g, 'cyl', 0x55402a, 0.016, 0.72, 0.016, 0.04, 0.47, 0); // mast
-      beam(g, DIORAMA.pine, 0.04, 0.2, 0, 0.34, 0.22, 0.138, 0.014);
-      part(g, 'jib', DIORAMA.chalk, 0.3, 0.55, 0.3, 0.04, 0.21, 0);
-      part(g, 'box', 0xc9553a, 0.09, 0.045, 0.01, 0.09, 0.8, 0); // pennant
-      part(g, 'box', glow(0xffe9a8), 0.03, 0.03, 0.03, 0.04, 0.85, 0).castShadow = false;
-      beam(g, 0x55402a, -0.3, 0.12, -0.1, -0.3, 0.3, -0.1, 0.012); // the net, hung between two posts
-      beam(g, 0x55402a, -0.3, 0.12, 0.1, -0.3, 0.3, 0.1, 0.012);
-      part(g, 'box', 0x8fa7a0, 0.008, 0.13, 0.2, -0.3, 0.22, 0);
-      for (let i = 0; i < 3; i++) part(g, 'puff', 0xd9a441, 0.018, 0.018, 0.018, -0.3, 0.29, -0.07 + i * 0.07); // floats
+      fishingBoat(v);
     } else if (ty === 'rig') {
       // an oil rig: a deck on four legs, a derrick, quarters with lit windows, a landing circle, a rail round the
       // deck, and a boom with a flame at its end
@@ -5064,6 +5044,7 @@
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
       bake(g, keep, true);
+      if (v.reef) v.reef = harborTarget(g, reefJib);
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -12552,7 +12533,7 @@
       const old = views.get(b.id);
       // The inn's dormers and lanterns are welded into its main model at upgrade time.
       const pubUpgrade = old && old.kind === 'pub' && old.level && old.level !== b.level;
-      const refit = old?.dock && (old.level !== b.level || b.tile.v.dockDirty);
+      const refit = (old?.dock && b.tile.v.dockDirty) || ((old?.dock || old?.reef) && old.level !== b.level);
       if (old && old.kind === b.type && !pubUpgrade && !refit) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
@@ -12610,7 +12591,8 @@
           } else if (v.dock) {
             jetty(v.rubble, v.dock, true);
             if (!v.dock.rail) buildingRubble(v.rubble);
-          } else buildingRubble(v.rubble);
+          } else if (b.type === 'boat') wreckedBoat(v.rubble);
+          else buildingRubble(v.rubble);
           bake(v.rubble, []);
           g.add(v.rubble);
         }
@@ -12635,7 +12617,7 @@
         if (v.wrecked) v.star.visible = false;
       }
       // Keep the platform the same distance from the running line at every level.
-      const size = v.verge || (v.dock || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
+      const size = v.verge || (v.dock || v.reef || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
@@ -12667,6 +12649,7 @@
         }
       } else if (v.lit && v.on !== b.out > 0) {
         v.on = b.out > 0;
+        if (v.reef) v.reef[0] = v.on ? 0 : 1;
         for (const m of v.lit) m.visible = v.on;
       }
       if (v.azimuth && !v.wrecked) v.azimuth.rotation.y += live * Math.min(1, Math.max(0, b.out)) * 0.19;

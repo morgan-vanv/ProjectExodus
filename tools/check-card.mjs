@@ -73,7 +73,8 @@ export default async function (p, expect) {
   await frames(p, 2);
   await p.screenshot({ path: 'card-3.png' });
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
-  await until(p, () => !document.getElementById('done').hidden);
+  // The ruin can already have opened this card for a different discovery.
+  await until(p, () => document.querySelector('#done:not([hidden]) .un[data-t="pub"]'));
   expect(
     await p.evaluate(() => !document.getElementById('done').hidden && /Pub/.test(document.getElementById('done').innerText)),
     'finishing research shows a card saying what it gave',

@@ -230,6 +230,7 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   }
   for (const type of ['boat', 'dock']) S.setPriority(T.st, type, 0);
   frame(4);
+  check(view(boat).reef[0] === 1, 'idle crew left the sail up');
   check(
     pair.every(id => !tile(id).b.out && !view(id).on),
     'idle harbor still active',
@@ -237,6 +238,7 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   snap('idle');
   for (const type of ['boat', 'dock']) S.setPriority(T.st, type, 3);
   frame(4);
+  check(view(boat).reef[0] === 0, 'crew did not set sail');
   check(
     pair.every(id => tile(id).b.out > 0),
     'harbor did not restart',
@@ -288,14 +290,80 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   aim(7, 0.9);
   frame(16);
   check(T.st.surge > 0.49 && tile(boat).b.down && !view(boat).on, 'boat still fishing in storm');
+  check(view(boat).reef[0] === 1, 'storm sail still up');
   const high = view(boat).g.position.y;
   snap('storm');
   T.st.ev.active.t = tile(boat).b.storm = 0.01;
   S.tick(T.st, 0.25);
   frame(16);
   check(T.st.surge === 0 && pair.every(id => tile(id).b.out > 0), 'failed to resume fishing');
+  check(view(boat).reef[0] === 0, 'sail still down after storm');
   check(high - view(boat).g.position.y > 0.13, 'boat did not follow surge');
   snap('receded');
+  // A marsh can cut off a dock without the rules removing it. Then crowd a
+  // single shoal on three sides, including a level-three bow facing the ladder.
+  if (seed === 505) {
+    const focus = (id, theta, dist, phi) => {
+      const t = tile(id);
+      cam.target.set(t.x, Math.max(T.topY(t), T.st.sea * T.H) + 0.12, t.z);
+      Object.assign(cam, { theta, dist, phi });
+      frame(8);
+    };
+    build(101, 'dock');
+    build(119, 'station');
+    stock();
+    check(S.work(T.st, 'rail', tile(101)), 'missing dry spur');
+    focus(101, -2, 5.7, 0.48);
+    snap('inlet');
+    stock();
+    check(S.work(T.st, 'marsh', tile(85)), 'cannot plant last inlet');
+    frame(8);
+    const mass = () => {
+      let n = 0;
+      view(101).g.traverseVisible(m => {
+        if (m.isMesh) n += m.geometry.attributes.position.count;
+      });
+      return n;
+    };
+    check(mass() > 100, 'dry dock disappeared');
+    snap('marsh');
+    pick(101);
+    S.wreckTile(T.st, tile(101));
+    frame(4);
+    check(mass() > 100, 'dry wreck disappeared');
+    build(26, 'boat');
+    for (const id of [39, 38, 25]) build(id, 'dock');
+    for (const id of [26, 39, 38, 25])
+      for (let i = 0; i < 2; i++) {
+        stock();
+        check(S.upgrade(T.st, tile(id)), 'cannot upgrade in cove');
+      }
+    focus(26, 2, 5.8, 0.54);
+    snap('cove');
+    pick(26, 39, 38, 25);
+    const p = new THREE.Vector3();
+    // Compare actual vertex extents along each approach, including heel.
+    for (const id of [39, 38, 25]) {
+      const t = tile(id),
+        n = tile(26),
+        dx = n.x - t.x,
+        dz = n.z - t.z;
+      const extent = (site, sign) => {
+        let high = -Infinity;
+        view(site).g.traverseVisible(m => {
+          if (!m.isMesh) return;
+          const pos = m.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+            high = Math.max(high, (sign * ((p.x - t.x) * dx + (p.z - t.z) * dz)) / Math.sqrt(3));
+          }
+        });
+        return high;
+      };
+      const gap = -extent(26, -1) - extent(id, 1);
+      check(gap > 0.015, 'hull clearance ' + id + ' = ' + gap);
+    }
+  }
   const former = tile(dock).b;
   T.st.sea = tile(dock).elev + S.WALL + 0.1;
   S.tick(T.st, 0.25);

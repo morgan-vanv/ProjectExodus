@@ -3,7 +3,8 @@
 function dockPlan(t) {
   const ring = S.nbrs(st, t);
   const sea = ring.find(n => n?.flooded && n.feat === 'shoal') || ring.find(n => n?.flooded);
-  const turn = sea ? Math.atan2(t.z - sea.z, sea.x - t.x) : 0;
+  const border = ring.indexOf(null);
+  const turn = sea ? Math.atan2(t.z - sea.z, sea.x - t.x) : border >= 0 ? (border * Math.PI) / 3 : 0;
   const top = topY(t);
   // A reclaimed bay can strand an old dock. Leave a slip on dry ground.
   const dry = !sea && !ring.includes(null);
@@ -14,10 +15,10 @@ function dockPlan(t) {
       mz = t.z + z;
     const shelf = shoreWidth(0.5, placeHash(mx, mz, 91), placeHash(mx, mz, 92) * 6.28, t.river && t.down === sea.i);
     // Keep an aisle between the ladder and a boat on the same shoal.
-    end = Math.min(1.305, Math.max(1.24, HEX_IN + shelf + 0.16));
+    end = Math.min(1.27, Math.max(1.24, HEX_IN + shelf + 0.16));
   }
   const wall = !!(sea && t.levee),
-    rail = !!t.rail;
+    rail = !dry && !!t.rail;
   return { turn, rail, wall, dry, end, top, deck: wall ? S.WALL * H + 0.137 : 0.095 };
 }
 
@@ -110,4 +111,83 @@ function fishingDock(v) {
   beam(g, iron, x + 0.334, h + 0.05, z, x + 0.334, deck + 0.22, z, 0.01);
   part(g, 'drum', signal, 0.071, 0.117, 0.071, x + 0.334, deck + 0.164, z);
   part(g, 'cyl', pine, 0.074, 0.016, 0.074, x + 0.334, deck + 0.22, z);
+}
+
+// The fishing fleet anchors on its own shoal. Outfit the same hull at each
+// upgrade so neither the bow nor the stern grows into an adjoining pier.
+function fishingBoat(v) {
+  const { g, b } = v,
+    { chalk, clay, patina, pine, tar, zinc, signal, iron, slate } = DIORAMA;
+  const trawler = b.level >= 2,
+    motor = b.level === 3;
+  v.afloat = true;
+  hull(g, 0, 0.036, 0, 0.295, 0.134, 0.71, Math.PI / 2, patina);
+  part(g, 'chamfer', chalk, 0.17, 0.128, 0.17, -0.177, 0.187, 0);
+  part(g, 'chamfer', clay, 0.206, 0.026, 0.203, -0.177, 0.259, 0);
+  part(g, 'box', glow(0xffcf86), 0.02, 0.056, 0.118, -0.091, 0.209, 0).castShadow = false;
+  for (const s of [-1, 1]) {
+    part(g, 'box', slate, 0.11, 0.056, 0.012, -0.177, 0.208, s * 0.085);
+    beam(g, tar, -0.064, 0.128, s * 0.125, 0.04, 0.73, 0, 0.008);
+    for (const x of [-0.17, -0.05, 0.073]) part(g, 'puff', signal, 0.022, 0.038, 0.022, x, 0.105, s * 0.143);
+    if (trawler) {
+      // Outriggers, blocks and the two lines of the seine.
+      beam(g, iron, -0.116, 0.13, s * 0.118, 0.048, 0.424, s * 0.254, 0.018);
+      beam(g, chalk, 0.04, 0.683, 0, 0.048, 0.424, s * 0.254, 0.008);
+      beam(g, tar, 0.048, 0.424, s * 0.254, -0.283, 0.13, s * 0.104, 0.008);
+      part(g, 'cyl', signal, 0.023, 0.02, 0.023, 0.048, 0.424, s * 0.254).rotation.x = Math.PI / 2;
+    }
+  }
+  part(g, 'cyl', pine, 0.016, 0.72, 0.016, 0.04, 0.47, 0);
+  beam(g, pine, 0.04, 0.2, 0, 0.34, 0.22, 0.138, 0.014);
+  part(g, 'box', clay, 0.09, 0.045, 0.01, 0.09, 0.8, 0);
+  part(g, 'box', glow(0xffcf86), 0.03, 0.03, 0.03, 0.04, 0.85, 0).castShadow = false;
+  if (motor) {
+    part(g, 'cyl', tar, 0.039, 0.18, 0.039, -0.225, 0.344, 0);
+    part(g, 'cyl', clay, 0.043, 0.071, 0.043, -0.225, 0.37, 0);
+    part(g, 'box', zinc, 0.023, 0.135, 0.023, -0.142, 0.333, 0);
+    part(g, 'box', chalk, 0.05, 0.023, 0.178, -0.142, 0.411, 0);
+  }
+  for (const s of [-1, 1]) beam(g, pine, -0.3, 0.12, s * 0.1, -0.3, 0.3, s * 0.1, 0.012);
+  part(g, 'box', 0x60888a, 0.008, 0.13, 0.2, -0.3, 0.22, 0);
+  for (let i = 0; i < 3; i++) part(g, 'puff', signal, 0.018, 0.018, 0.018, -0.3, 0.29, -0.07 + i * 0.07);
+  // The jib is last in the opaque weld. Gather the canvas along the boom
+  // when the crew stands down, including during a storm.
+  part(g, 'jib', chalk, 0.3, 0.55, 0.3, 0.04, 0.21, 0);
+  v.reef = true;
+}
+
+function wreckedBoat(g) {
+  const { pine, tar, clay, linen, patina, signal } = DIORAMA;
+  hull(g, 0, -0.042, 0, 0.295, 0.134, 0.71, Math.PI / 2, patina);
+  part(g, 'box', linen, 0.155, 0.119, 0.17, -0.17, 0.056, 0);
+  part(g, 'box', clay, 0.192, 0.023, 0.192, -0.14, 0.116, 0.02).rotation.x = 0.23;
+  beam(g, pine, 0.04, 0, 0, 0.055, 0.223, 0.04, 0.027);
+  beam(g, pine, -0.25, 0.047, -0.142, 0.28, 0.166, 0.03, 0.022);
+  beam(g, tar, 0.055, 0.211, 0.04, 0.28, 0.166, 0.03, 0.01);
+  part(g, 'jib', linen, 0.195, 0.109, 0.095, 0.053, 0.128, 0.044).rotation.x = -0.6;
+  part(g, 'box', clay, 0.079, 0.034, 0.011, 0.24, 0.144, 0.033).rotation.z = 0.21;
+  for (const x of [-0.16, -0.065, 0.03]) part(g, 'puff', signal, 0.024, 0.04, 0.024, x, 0.031, -0.144);
+  g.rotation.x = 0.52;
+}
+
+// Share a single painted material. The target is created once, before the
+// first draw, and destroyed with its parent weld.
+const harborPaint = BUILDING_PAINT.clone();
+harborPaint.onBeforeCompile = BUILDING_PAINT.onBeforeCompile;
+harborPaint.morphTargets = true;
+function harborTarget(g, pose) {
+  const m = g.children.find(m => m.material === BUILDING_PAINT);
+  const p = m.geometry.attributes.position.clone();
+  pose(p);
+  m.geometry.morphAttributes.position = [p];
+  m.material = harborPaint;
+  m.updateMorphTargets();
+  return m.morphTargetInfluences;
+}
+function reefJib(p) {
+  for (let i = p.count - GEO.jib.attributes.position.count; i < p.count; i++) {
+    const x = p.getX(i);
+    p.setY(i, 0.21 + 0.066 * (x - 0.04) + (p.getY(i) - 0.21) * 0.06);
+    p.setZ(i, (x - 0.04) * 0.46 + p.getZ(i) * 0.05);
+  }
 }
