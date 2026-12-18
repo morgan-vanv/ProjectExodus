@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** From charles-cooking (PR 102), taken on their own (Morgan): notes that stay 30 seconds with a ×, the research complete card (made opaque, since the warming and sea panels showed through it) and the dev button for the research note. The nine-tab tray with group chips was not taken; seven tabs stay. Its ship panel at the bottom right waits on the tray rework.
 - **18 Dec** Playtest kit (#103): a build stamp in the menu, save to and load from a file for everyone, and *Send feedback*, which copies a report for the Discord #playtest-feedback forum and saves the run to attach. No server and no tracking: nothing leaves the browser unless the player sends it. Old saves are not kept working in the prototype (Morgan); a file from other rules says it will not load.
 - **17 Dec** Music starts on the title screen, and dips under the big moments (thresholds, meltdown, launch, the end) so they land (#80, Morgan's go-ahead).
 - **17 Dec** Piano reworked (#80): phrases over two chords that ask and answer, a rolling left hand, the pedal down, rubato and dynamics. Morgan found the first one flat and repetitive.

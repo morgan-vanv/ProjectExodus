@@ -30,11 +30,11 @@ export default async function (p, expect) {
   const r0 = await at();
   await p.mouse.move(r0.x + 120, r0.y + 20);
   await p.mouse.down();
-  await p.mouse.move(r0.x - 400, r0.y - 30, { steps: 8 }); // a short way up: the panel is tall and starts near the top
+  await p.mouse.move(r0.x - 400, r0.y + 60, { steps: 8 }); // down a little: the panel is tall and starts at the top, so up is clamped
   await p.mouse.up();
   const r1 = await at();
   expect(
-    Math.abs(r1.x - (r0.x - 520)) < 3 && Math.abs(r1.y - (r0.y - 50)) < 3,
+    Math.abs(r1.x - (r0.x - 520)) < 3 && r1.y > r0.y + 5, // down only as far as its foot stays on screen
     `dev: dragging the title moves the panel (${r0.x},${r0.y} to ${r1.x},${r1.y})`,
   );
   await p.mouse.move(r1.x + 120, r1.y + 20);

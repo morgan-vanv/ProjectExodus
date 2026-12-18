@@ -4886,6 +4886,39 @@
     trimToasts(box);
     linger(el);
   }
+  // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
+  // one puts it in hand. It goes by itself after a while, or with its ×.
+  let doneAt = 0;
+  function showDone(id) {
+    const el = $('done'),
+      t = TECH[id],
+      un = Object.keys(DEFS)
+        .filter(k => DEFS[k].tech === id)
+        .concat(Object.keys(LW).filter(k => LW[k].tech === id));
+    const first = text => (/^(?:.*?[.!?](?=\s|$))/.exec(text || '') || [text || ''])[0];
+    el.innerHTML =
+      `<button class="x" aria-label="Close">×</button><span class="caps">Research complete</span><h3>${esc(t.name)}</h3>` +
+      (un.length
+        ? un
+            .slice(0, 3)
+            .map(
+              k =>
+                `<button class="un" data-t="${k}" title="Pick it up"><svg viewBox="0 0 24 24"><path d="${ICON[k] || ''}"/></svg><b>${esc((LW[k] || DEFS[k]).name)}</b><small>${esc(first(gistOf(k, (LW[k] || DEFS[k]).blurb)))}</small></button>`,
+            )
+            .join('')
+        : `<p>${esc(first(t.blurb))}</p>`);
+    el.hidden = false;
+    const r = $('techBtn').getBoundingClientRect();
+    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
+    el.style.top = `${Math.round(r.bottom + 10)}px`;
+    clearTimeout(doneAt);
+    doneAt = setTimeout(() => (el.hidden = true), 12000);
+  }
+  $('done').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]');
+    if (b) setTool(b.dataset.t);
+    $('done').hidden = true;
+  });
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
@@ -5360,7 +5393,7 @@
         const un = e.unlocks;
         snd('research');
         logLine(`Research complete: ${TECH[e.id].name}.`);
-        reward('Research complete', TECH[e.id].name, un.length ? `Unlocked: ${un.join(', ')}` : TECH[e.id].blurb);
+        showDone(e.id);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -8529,7 +8562,8 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('done').hidden)
+      return coachShow(false); // the research card has the spot under the button for now
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
