@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** Playtests (Morgan): testers play the tray on the build first; tray B is an experiment, tried at the end only if there is time. Testing is one on one for now; group sessions later.
 - **18 Dec** Tray, after comparing both trays and mockups (Morgan): seven tabs, open all the time to start (folding can be tried later), opened by a click or a letter and never by pointing, since pointing switched tabs on the way up to a building in 3 of 5 scripted moves. The whole tab shows at once, with no group chips, because chips hid part of a tab. Here and search come from Charles's tray. A ground-up alternative, building from the tile with a slim bar of recent tools and a Build sheet, goes on its own preview branch for playtests.
 - **18 Dec** From charles-cooking (PR 102), taken on their own (Morgan): notes that stay 30 seconds with a ×, the research complete card (made opaque, since the warming and sea panels showed through it) and the dev button for the research note. The nine-tab tray with group chips was not taken; seven tabs stay. Its ship panel at the bottom right waits on the tray rework.
 - **18 Dec** Glossary (#51): one word table for the world's words and the game's own; underlined on event cards, the site card and the research pane; a click opens a Words tab in How to play. Not on the build row, which is being reworked. Morgan's go-ahead, on trial: it comes out if it doesn't earn its place.

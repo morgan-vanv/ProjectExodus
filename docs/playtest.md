@@ -44,7 +44,7 @@ Ask in this order and write the answers in their words. Don't lead. When an answ
 7. **Did you ever run out of room for something? What did you do about it?** Storage caps (#53).
 8. **When did you notice the world warming? Did it change how you played?** Whether the warming reads and bites.
 9. **What was the ship for, and how far did you get toward it?** Whether the way out is clear.
-10. **The row of buildings at the bottom: was there something you looked for there and couldn't find, or found somewhere you didn't expect?** The build tray, which neither of us is happy with yet. Ask them to show you. Two trays are being compared: **A** (tabs, always open) at `/ProjectExodus/morgan/` and **B** (build from the tile: a slim bar, a Build sheet, and Build here on a tile's card) at `/ProjectExodus/tray-b/`. Give each tester one of them, alternating, and write down which they had. If there's time, let them try the other for five minutes at the end and ask which they'd keep.
+10. **The row of buildings at the bottom: was there something you looked for there and couldn't find, or found somewhere you didn't expect?** The build tray, which neither of us is happy with yet. Ask them to show you. Every tester plays the tray on the build they were given first (tray A: tabs, always open). Tray B (build from the tile: a slim bar, a Build sheet, and Build here on a tile's card, at `/ProjectExodus/tray-b/`) is an experiment to learn from, not a contender: if there's time, let them try it for five minutes at the end and ask which they'd keep, and why.
 11. **What did you notice about the sound and the music? Was there a moment it stood out, or got in the way?** The audio, which is new.
 12. **Was there something you wanted to do that the game wouldn't let you?** Missing tools and wrong limits.
 13. **Would you play again? What would you try differently next time?** Whether it has a second run in it, and what pulls them back.
@@ -61,7 +61,7 @@ Ask for a number on each, and why for any 1 or 5. Scores show a trend across ses
 
 ## After the session: turn the notes into issues
 
-Raw notes stay out of the repository (they name players). Keep them in the Playtests folder in the shared Drive, one document per session, headed with the date, who ran it, the player's first name or a nickname, the build (from the menu), what they played on, how long they played and how the run ended. Run files players send go in its Saves folder.
+Raw notes stay out of the repository (they name players). Keep them in the Playtests folder in the shared Drive, one document per session copied from the notes template there, headed with the date, who ran it, the player's first name or a nickname, the build (from the menu), what they played on, how long they played and how the run ended. Run files players send go in its Saves folder.
 
 Then, within a day or two:
 
@@ -69,7 +69,7 @@ Then, within a day or two:
 2. **Look for an issue that already covers it.** If there is one, add a comment with the new evidence and the session's date. A count of players who hit the same thing is how an issue earns its place.
 3. **Otherwise open one.** One finding to an issue, titled by what should change. Quote the player, give the game time, and link the notes. Label it `bug`, `balance` or `enhancement`, plus `playtest` if only more playing can settle it.
 4. **How much evidence:** a bug, a stall or a word nobody understood is enough from one player. A matter of taste ("too slow", "I don't like the music") waits for a second player who says the same, unless it is the answer to question 14.
-5. Note the four scores in the session's document; a falling score is worth an issue of its own.
+5. Note the four scores in the session's document and add a row to the Playtest scores sheet in the same folder; a falling score is worth an issue of its own.
 
 ## Playing on their own
 
