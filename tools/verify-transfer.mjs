@@ -58,8 +58,34 @@ async function boot(file, save, output) {
 
 const snapshot = () => {
   const { seed, map, t, res, bld, tech, list, dilemma } = window.__tidefall.st;
-  const terrain = list.map(tile => [tile.i, tile.depth, tile.wither, tile.burn, tile.ctl, tile.escaped, tile.ash, tile.stand]);
-  return { seed, map, t, res, terrain, dilemma, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
+  const terrain = list.map(tile => [
+    tile.i,
+    tile.depth,
+    tile.wither,
+    tile.burn,
+    tile.ctl,
+    tile.escaped,
+    tile.ash,
+    tile.stand,
+    tile.star,
+    tile.feat,
+    tile.ore,
+    tile.find,
+    !!tile.cache,
+    window.__tidefall.S.reefIn(window.__tidefall.st, tile),
+  ]);
+  return {
+    star: window.__tidefall.st.star,
+    marks: window.__tidefall.st.marks,
+    seed,
+    map,
+    t,
+    res,
+    terrain,
+    dilemma,
+    masonry: tech.masonry,
+    sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck, !!b.found, b.fame || 0]),
+  };
 };
 
 async function saveAndClose(page) {
@@ -93,18 +119,54 @@ try {
     st.list.find(t => t.terrain === 'meadow' && !t.b).wither = 0.4;
     const tile = st.bld[0].tile;
     if (!S.upgrade(st, tile)) throw Error('Home upgrade failed');
+    S.earnRenown(st, 'Transfer');
+    if (!S.giveRenown(st, tile)) throw Error('Missing home renown');
     S.wreckTile(st, tile);
     if (!S.place(st, 'camp', st.list[49]) || !S.burnOff(st, st.list[36])) throw Error('Stock controlled burn failed');
+    const ruin = st.list.find(t => t.find === 'ruin' && S.canPlace(st, 'habitat', t).ok);
+    if (!ruin || !S.place(st, 'habitat', ruin) || !ruin.b.found) throw Error('Missing old foundations');
+    if (!S.startEvent(st, 'wreck')) throw Error('No timed wreck');
+    const drop = sea => st.list.some(t => !!t.flooded === sea && !t.b && !t.burn && !t.find && !t.wither && S.dropStar(st, t));
+    if (!drop(true) || !drop(false)) throw Error('Need both kinds of impact');
     if (!S.startEvent(st, 'wildfire')) throw Error('Stock wildfire failed');
     st.list.find(t => !t.b && !t.river && !t.wither && t.terrain === 'meadow').ash = S.ASH.secs / 2;
   });
   const before = await saveAndClose(stock);
-  assert.deepEqual(before.state.sites[0].slice(3), [2, true]);
-  assert(before.state.terrain.some(([, depth]) => depth > 1), 'Stock fixture needs deep water');
-  assert(before.state.terrain.some(([, , wither]) => wither === 0.4), 'Stock fixture needs partial withering');
+  assert.deepEqual(before.state.sites[0].slice(3), [2, true, false, 1]);
+  assert(
+    before.state.sites.some(site => site[5]),
+    'No old foundation',
+  );
+  for (const kind of ['crater', 'sunk'])
+    assert(
+      before.state.terrain.some(t => t[8] === kind && t[9] === 'uranium'),
+      kind,
+    );
+  assert(
+    before.state.terrain.some(t => t[11] === 'wreck' && t[13] > 0),
+    'No reef countdown',
+  );
+  assert(
+    before.state.terrain.some(t => t[12]),
+    'No buried cache',
+  );
+  assert(
+    before.state.terrain.some(([, depth]) => depth > 1),
+    'Stock fixture needs deep water',
+  );
+  assert(
+    before.state.terrain.some(([, , wither]) => wither === 0.4),
+    'Stock fixture needs partial withering',
+  );
   assert.equal(before.state.dilemma.id, 'wildfire');
-  assert(before.state.terrain.some(([, , , burn, ctl]) => burn > 0 && ctl), 'Stock fixture needs a controlled burn');
-  assert(before.state.terrain.some(([, , , , , , ash]) => ash > 0), 'Stock fixture needs ash');
+  assert(
+    before.state.terrain.some(([, , , burn, ctl]) => burn > 0 && ctl),
+    'Stock fixture needs a controlled burn',
+  );
+  assert(
+    before.state.terrain.some(([, , , , , , ash]) => ash > 0),
+    'Stock fixture needs ash',
+  );
   const journal = JSON.parse(before.raw).notes.journal;
   assert(journal?.length, 'Expected a stock journal entry before transfer');
   for (const name of ['index.html', 'Tidefall.html']) {
@@ -118,7 +180,7 @@ try {
     );
     await resume(page, before.state.t);
     const after = await saveAndClose(page);
-    assert.deepEqual(after.state.sites[0].slice(3), [2, false]);
+    assert.deepEqual(after.state.sites[0].slice(3, 5), [2, false]);
     assert.deepEqual(JSON.parse(after.raw).notes.journal.slice(0, journal.length), journal, name + ' dropped a journal entry');
     const back = await boot(MORGAN, after.raw);
     assert.deepEqual(await back.evaluate(snapshot), after.state);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './shot.mjs';
 
+// SWEEP=1 continues the ordinary opening in the same world with developer stores and research.
 const { PREVIEW = 'preview.html', OUT = 'dist/opening', TIERS = 'balanced' } = process.env;
 const html = readFileSync(PREVIEW, 'utf8').replace(
   'window.__tidefall = {',
@@ -48,6 +49,11 @@ try {
       await page.mouse.move(0, 0);
       const { shots, ...report } = await page.evaluate(play, { home, seed });
       for (const [name, data] of Object.entries(shots)) save(name, data);
+      if (process.env.SWEEP) {
+        await page.exposeFunction('stageShot', save);
+        report.sweep = await page.evaluate(throughLaunch);
+        console.log(seed, 'through launch', report.sweep);
+      }
       assert.deepEqual(errors, []);
       writeFileSync(prefix + '.json', JSON.stringify(report, null, 2) + '\n');
       console.log(
@@ -277,4 +283,101 @@ function play({ home, seed }) {
   check(!(T.marks.course && !T.ship), 'course without merchant');
   check(upgrade && quarry && center.b.level === 2 && !st.over && !route.length, 'unfinished colony');
   return { sha: window.BUILD.sha, shots, moments, decisions, upgrade, quarry, picks };
+}
+
+// A visual playthrough, not a balance test. No scene or save substitution.
+// After 30 minutes use the game's test switches so both maps can show all phases.
+async function throughLaunch() {
+  const T = window.__tidefall,
+    { S, st, cam } = T;
+  const report = [];
+  const must = (value, message) => {
+    if (!value) throw Error(st.seed + ' at ' + st.t + ': ' + message);
+  };
+  const advance = seconds => {
+    for (let i = 0; i < seconds * 4; i++) {
+      if (st.dilemma) {
+        const option = S.EVENTS[st.dilemma.id].options.findIndex((_, i) => !S.whyNotDilemma(st, i));
+        if (option >= 0) S.resolveDilemma(st, option);
+      }
+      S.tick(st, 0.25);
+      if (st.events.length) T.drainEvents();
+      if (i % 40 === 0) window.step(2);
+      must(!st.over, 'colony lost');
+    }
+    window.step(10);
+  };
+  const capture = async (name, t) => {
+    report.push([name, t.i, st.t, st.bld.length, st.pop, Math.floor(st.warm), st.fx.storm || false]);
+    for (const dist of [18, 25, 40, 56, 72, 92]) {
+      window.aim(t, dist);
+      await window.stageShot(name + '-' + dist, window.shot());
+    }
+    cam.theta += 2.15;
+    cam.phi = 1.14;
+    window.step(3);
+    await window.stageShot(name + '-side', window.shot());
+  };
+  const center = st.list[st.home];
+  const place = (type, near, high = false) => {
+    const distance = t => Math.hypot(t.x - near.x, t.z - near.z) - (high ? t.elev * 4 : 0);
+    const t = st.list.filter(t => S.canPlace(st, type, t).ok).sort((a, b) => distance(a) - distance(b))[0];
+    must(t && S.place(st, type, t), type + ' placement');
+    T.drainEvents();
+    window.step(4);
+    return t;
+  };
+  await capture('village', center);
+  S.devMode(st, { full: true, big: true });
+  S.devUnlock(st);
+  S.devFill(st);
+  const harbor = st.bld.find(b => b.type === 'dock')?.tile || place('dock', center);
+  const boat = place('boat', harbor);
+  place('tidal', boat);
+  S.upgrade(st, harbor);
+  advance(15);
+  await capture('harbor', harbor);
+  const pad = place('pad', center, true);
+  S.setPriority(st, 'pad', 1);
+  for (let i = 0; i < 5; i++) {
+    const home = place('habitat', pad, true);
+    S.upgrade(st, home);
+    S.upgrade(st, home);
+    place('turbine', pad, true);
+  }
+  for (const name of ['pasture', 'farm', 'mill', 'lab', 'storehouse', 'station', 'smelter', 'factory', 'cryo']) {
+    if (st.list.some(t => S.canPlace(st, name, t).ok)) place(name, center);
+  }
+  advance(90);
+  await capture('town', center);
+  must(!S.devEvent(st, 'storm'), 'storm');
+  advance(4);
+  must(st.fx.storm, 'missing storm');
+  await capture('storm', harbor);
+  advance(70);
+  // Exercise late warming on the same colony. The rules handle sea rise, losses and repairs.
+  st.warm = 67;
+  advance(45);
+  await capture('warming', center);
+  must(st.pad, 'pad lost');
+  if (pad.b.wreck) must(S.rebuild(st, pad), 'rebuild');
+  for (const id of S.COMP_ORDER) must(S.commission(st, id), 'commission ' + id);
+  for (let n = 0; n < 120 && !S.shipReady(st); n++) {
+    advance(5);
+    if (pad.b?.wreck) S.rebuild(st, pad);
+    if (n === 1) await capture('assembly', pad);
+  }
+  must(S.shipReady(st), 'readiness ' + S.readiness(st) + ' ' + st.pad?.status);
+  await capture('ready', pad);
+  window.aim(pad);
+  document.getElementById('boardBtn').click();
+  document.getElementById('launchBtn').click();
+  must(st.over?.win, 'launch');
+  for (const n of [1, 7, 12, 30]) {
+    window.step(n);
+    await window.stageShot('ascent-' + n, window.shot());
+  }
+  window.step(50);
+  must(document.getElementById('endVeil').classList.contains('show'), 'ending');
+  return report;
 }
