@@ -1,5 +1,6 @@
 // Browser check: every cue the page asks for exists (a missing one is silent, as the rebuild was from 15 to 17 December
-// 2026); the menu has a slider for each sound bus; a slider sets its bus, is kept over a reload, and sound off silences all.
+// 2026); the menu has a slider for each sound bus; a slider sets its bus, is kept over a reload, and sound off silences all;
+// each bus has its own mute, which silences it alone, keeps its slider, and is kept over a reload.
 // The music: each vibe, rendered offline, makes sound and never clips; the vibe button cycles them and is kept; the music
 // starts with the colony.
 import { readFileSync } from 'fs';
@@ -112,6 +113,20 @@ export default async function (p, expect) {
   const heard = await until(p, () => Math.abs((window.Sound.gains().fx ?? -1) - 0.09) < 0.005);
   expect(heard, `the effects bus plays at the slider's level (${JSON.stringify(await p.evaluate(() => window.Sound.gains()))})`);
 
+  // a bus's own mute: silences that bus only, leaves its slider where it was
+  await p.click('#sndLevels [data-mute="music"]');
+  const musicOff = await until(p, () => window.Sound.gains().music < 0.001 && window.Sound.gains().fx > 0.08);
+  expect(
+    musicOff && (await p.evaluate(() => window.Sound.busOff('music') && !window.Sound.busOff('fx'))),
+    `the music's mute silences the music and nothing else (${JSON.stringify(await p.evaluate(() => window.Sound.gains()))})`,
+  );
+  expect(
+    (await p.getAttribute('#sndLevels [data-mute="music"]', 'aria-pressed')) === 'true' &&
+      (await p.evaluate(() => window.Sound.level('music'))) > 0,
+    'its button shows it, and the slider keeps its level',
+  );
+  expect(!(await p.evaluate(() => document.getElementById('menu').hidden)), 'and the menu stays open');
+
   await p.click('#muteBtn');
   const off = await until(p, () => window.Sound.gains().master < 0.001);
   expect(off && (await p.evaluate(() => window.Sound.muted())), 'sound off silences everything');
@@ -122,11 +137,13 @@ export default async function (p, expect) {
   const kept = await p.evaluate(() => ({
     fx: document.querySelector('#sndLevels input[data-bus="fx"]').value,
     muted: window.Sound.muted(),
+    musicOff: window.Sound.busOff('music') && document.querySelector('[data-mute="music"]').getAttribute('aria-pressed') === 'true',
+    fxOff: window.Sound.busOff('fx'),
     vibe: window.Sound.vibe(),
   }));
   expect(
-    kept.fx === '30' && kept.muted && kept.vibe === vibe1,
-    `a reload keeps the levels, sound off and the vibe (${JSON.stringify(kept)})`,
+    kept.fx === '30' && kept.muted && kept.musicOff && !kept.fxOff && kept.vibe === vibe1,
+    `a reload keeps the levels, each bus's mute, sound off and the vibe (${JSON.stringify(kept)})`,
   );
   expect(!(await p.evaluate(() => window.Sound.asked().length)), 'no cue was asked for that does not exist');
 }

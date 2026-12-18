@@ -70,38 +70,32 @@ export default async function (p, expect) {
   );
   await p.tap('#cancelTool');
   expect(await p.evaluate(() => !document.querySelector('.tool.on')), 'and it puts the tool down');
-  // the tray on a phone: a tab's rows are a strip of names, one row shown at a time
+  // the tray on a phone: a crowded tab shows its groups as chips, and tapping one shows that group
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k in S.TECH) st.tech[k] = true;
   });
   await hud(p);
-  await p.tap('.catb[data-cat="Industry"]');
-  await until(p, () => document.querySelectorAll('.trowb').length >= 3);
+  await p.tap('.catb[data-cat="Materials"]');
+  await p.waitForTimeout(300);
   const strip = () =>
     p.evaluate(() => {
       const r = document.getElementById('tools').getBoundingClientRect();
       return {
-        names: [...document.querySelectorAll('.trowb')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(),
-        tools: [...document.querySelectorAll('.tool')].map(b => b.dataset.t).join(),
-        fold: !!document.querySelector('.tfold'),
-        fits: r.top >= 0 && r.left >= 0 && r.right <= innerWidth,
+        chips: [...document.querySelectorAll('.subb')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(),
+        tools: [...document.querySelectorAll('.trow .tool')].map(b => b.dataset.t).join(),
+        fits: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
       };
     });
   const s1 = await strip();
   expect(
-    s1.names === 'Fuel*,Works,Ship' && !s1.fold && s1.fits,
-    'on a phone a tab shows its rows as a strip of names: ' + JSON.stringify(s1),
+    /Wood/.test(s1.chips) && /Stone and ore/.test(s1.chips) && s1.fits,
+    'on a phone a crowded tab shows its groups: ' + JSON.stringify(s1),
   );
-  await p.tap('.trowb[data-row="1"]');
-  await until(p, () =>
-    [...document.querySelectorAll('.tool')]
-      .map(b => b.dataset.t)
-      .join()
-      .startsWith('smelter,arc'),
-  );
+  await p.tap('.subb[data-sub="Stone and ore"]');
+  await p.waitForTimeout(300);
   const s2 = await strip();
-  expect(s2.tools.startsWith('smelter,arc') && s2.fits, 'tapping a name shows that row: ' + s2.tools);
+  expect(s2.tools === 'quarry,mine,crane,umine,bore,drill' && s2.fits, 'tapping a group shows it: ' + JSON.stringify(s2));
   // First tap previews, second tap builds. A farm, on the open tile nearest the middle of the screen that is clear of the panels.
   await p.tap('#cancelTool').catch(() => {});
   await p.evaluate(() => window.__tidefall.setTool('farm'));

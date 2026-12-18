@@ -43,7 +43,7 @@ export default async function (p, expect) {
   await p.click(`#done .un[data-t="${card.items[0]}"]`);
   await p.waitForTimeout(300);
   const held = await p.evaluate(() => ({
-    on: window.__tidefall.tray.tool, // what is in hand, whether or not the tray shows it
+    on: (document.querySelector('.tool.on') || {}).dataset?.t,
     hidden: document.getElementById('done').hidden,
   }));
   expect(held.on === card.items[0] && held.hidden, `a click on one puts it in hand (${JSON.stringify(held)})`);
