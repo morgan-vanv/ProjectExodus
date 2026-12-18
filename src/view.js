@@ -4647,7 +4647,7 @@
     $('labels').innerHTML = '';
     cluSig = 'x';
     cluLabels = [];
-    $('toasts').innerHTML = '';
+    for (const el of [...$('toasts').querySelectorAll('.toast')]) el.remove(); // the research card stays in the column, hidden
     climQ = [];
     climCur = null;
     reach = new Map();
@@ -4749,8 +4749,9 @@
   // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
   // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
   function trimToasts(box) {
-    while (box.children.length > 4) {
-      const old = [...box.children].slice(1).reverse();
+    const notes = () => [...box.children].filter(e => e.classList.contains('toast'));
+    while (notes().length > 4) {
+      const old = notes().slice(1).reverse();
       (old.find(e => !e.classList.contains('go')) || old[0]).remove();
     }
   }
@@ -4908,9 +4909,7 @@
             .join('')
         : `<p>${esc(first(t.blurb))}</p>`);
     el.hidden = false;
-    const r = $('techBtn').getBoundingClientRect();
-    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
-    el.style.top = `${Math.round(r.bottom + 10)}px`;
+    $('toasts').prepend(el); // news goes in the news column, where it covers none of the panels on the left
     clearTimeout(doneAt);
     doneAt = setTimeout(() => (el.hidden = true), 12000);
   }
@@ -5235,6 +5234,7 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
+        for (const b of beacons) if (b.t === e.tile) b.until = Math.min(b.until, time + 0.25); // answered: its pin goes with the card
         directHome();
         if (e.id === 'traders') shipLeave();
       } else if (e.type === 'cleared') {
@@ -6483,7 +6483,9 @@
         short = pop - st.ship.seats;
       const html =
         `<b class="snext">Next</b> ${step}` +
-        `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`;
+        (st.pad // the seats mean nothing until there is a pad to build the ship on
+          ? `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`
+          : '');
       if ($('shipGoal').dataset.sig !== html) {
         $('shipGoal').dataset.sig = html;
         put('shipGoal').innerHTML = html;
@@ -6667,7 +6669,6 @@
             : st.landed
               ? 'Nobody lives here yet. Build a habitat (T) and four colonists move in.'
               : 'Build a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
-      else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
       else if (st.hunger > 0.3) {
         h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
         bad = true;
@@ -8707,13 +8708,12 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('done').hidden)
-      return coachShow(false); // the research card has the spot under the button for now
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false); // the research card has the spot under the button for now
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
-    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left)))}px`;
-    card.style.top = `${Math.round(r.bottom + 14)}px`;
+    card.style.left = `${Math.round(Math.min(innerWidth - card.offsetWidth - 8, r.right + 14))}px`; // beside the button, so the panels under it stay in sight
+    card.style.top = `${Math.round(r.top)}px`;
   }
   $('coachGo').onclick = () => {
     coachDone();
