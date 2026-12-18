@@ -153,22 +153,73 @@ function voyage({ seed, map, dock, tier }) {
     check(!merchant() && !s.g.parent && !s.wake?.parent, 'merchant not removed');
     check(!T.marks.course && !T.marks.dock, 'stale markers');
   }
+  // Build on an actual upcoming waypoint, including unmarked water where
+  // Morgan's angular course skips over a headland. Preserve the course rings.
+  const detours = [],
+    tileAt = p => T.st.list.find(t => t.x === p.x && t.z === p.z);
+  function divert(s, label, freeze) {
+    const curve = s.curve,
+      course = s.course.map(t => t.i).join(),
+      p = s.g.position.clone(),
+      version = wakeVersion(s);
+    T.st.res.steel = 500;
+    let tile, slot;
+    for (slot = Math.ceil(s.distance + 3); slot < s.end - 2; slot++) {
+      tile = tileAt(curve.points[slot]);
+      if (tile && S.canWork(T.st, 'platform', tile).ok) break;
+    }
+    if (slot >= s.end - 2) throw Error('No clear platform site ' + label);
+    const pause = document.getElementById('pauseBtn');
+    if (freeze) pause.click();
+    if (!S.work(T.st, 'platform', tile)) throw Error('Could not obstruct ' + label);
+    if (freeze) {
+      draw();
+      window.frame(4);
+      check(p.equals(s.g.position) && wakeVersion(s) === version, 'construction advanced the paused voyage');
+      pause.click();
+    }
+    follow(m => m.distance >= slot - 0.1);
+    check(
+      merchant() === s && s.curve !== curve && s.course.map(t => t.i).join() === course && T.marks.course === s.course.length,
+      'detour lost the voyage or changed the marked course',
+    );
+    const a = s.g.position;
+    capture(label, { x: (a.x + tile.x) / 2, y: a.y, z: (a.z + tile.z) / 2 }, Math.atan2(a.x - tile.x, a.z - tile.z) + 1.5, 8);
+    pick(tile);
+    detours.push(tile.i);
+    return tile;
+  }
   S.devEvent(T.st, 'traders');
   draw();
   const passing = merchant();
   check(!T.st.dilemma && passing.at === -1, 'no-dock ship stopped');
   follow(s => s.pos >= 2);
   capture('passing');
-  const position = passing.g.position.clone(),
-    version = wakeVersion(passing);
-  document.getElementById('pauseBtn').click();
-  window.frame(4);
-  check(position.equals(passing.g.position) && wakeVersion(passing) === version, 'ship or wake advanced on pause');
-  document.getElementById('pauseBtn').click();
-  finish(passing);
-
   for (const id in S.TECH) T.st.tech[id] = true;
   for (const id in T.st.res) T.st.res[id] = 5000;
+  const platform = divert(passing, 'passing-detour', true);
+  // Once the stern is clear, closing a tile behind the brig must not
+  // reset its heading or pull the vessel back through a new detour.
+  const onward = passing.curve;
+  let astern;
+  follow(s => {
+    const i = Math.floor(s.distance);
+    if (s.distance - i < 0.8) return false;
+    const t = tileAt(s.curve.points[i]);
+    if (!t || !S.canWork(T.st, 'platform', t).ok || obstructed(s.g, t)) return false;
+    astern = t;
+    return true;
+  });
+  const clearPose = passing.g.position.clone();
+  document.getElementById('pauseBtn').click();
+  if (!astern || !S.work(T.st, 'platform', astern)) throw Error('No clear platform site behind the ship');
+  draw();
+  check(clearPose.equals(passing.g.position), 'a platform behind the paused ship displaced it');
+  document.getElementById('pauseBtn').click();
+  finish(passing);
+  check(passing.curve === onward, 'construction behind the stern changed the course');
+  for (const t of [platform, astern]) if (!S.scrapPlatform(T.st, t)) throw Error('Cannot reopen channel');
+
   if (!S.place(T.st, 'dock', T.st.list[dock])) throw Error('Cannot place dock');
   const pad = T.st.list.find(t => S.canPlace(T.st, 'pad', t).ok);
   if (!pad || !S.place(T.st, 'pad', pad)) throw Error('Cannot place pad');
@@ -225,14 +276,19 @@ function voyage({ seed, map, dock, tier }) {
   window.frame(10);
   capture('departure');
   check(loaded.wake?.visible && wakeVersion(loaded) > stationary && reef(loaded) < 0.01, 'wake or sails failed on departure');
+  divert(loaded, 'departure-detour', false);
   finish(loaded);
   check(T.padView().rocket.visible, 'evacuation ship vanished');
   // Reopen the same call with a fishing boat now occupying its original waypoint.
   if (!T.loadGame()) throw Error('Merchant save did not load');
-  const occupied = T.st.list[call.at];
-  T.st.res.steel = 200;
-  if (!occupied.feat) S.work(T.st, 'reef', occupied);
-  if (!S.place(T.st, 'boat', occupied)) throw Error('Cannot put a boat on the berth ' + occupied.feat);
+  const moorBoat = () => {
+    const t = T.st.list[call.at];
+    T.st.res.steel = 200;
+    if (!t.feat) S.work(T.st, 'reef', t);
+    if (!S.place(T.st, 'boat', t)) throw Error('Cannot put a boat on the berth ' + t.feat);
+    return t;
+  };
+  const occupied = moorBoat();
   draw();
   window.frame(16);
   const alternate = merchant(),
@@ -243,9 +299,41 @@ function voyage({ seed, map, dock, tier }) {
   );
   capture('occupied', { x: (a.x + p.x) / 2, y: a.y, z: (a.z + p.z) / 2 }, Math.atan2(a.x - p.x, a.z - p.z) + 1.5, 6);
   pick(occupied);
+  const expected = a.clone();
   S.resolveDilemma(T.st, 0);
   draw();
   finish(alternate);
+
+  // This time the fishing boat arrives after the trader has actually moored.
+  if (!T.loadGame()) throw Error('Merchant save did not load');
+  draw();
+  const moored = merchant(),
+    wake = wakeVersion(moored);
+  check(Math.hypot(moored.g.position.x - p.x, moored.g.position.z - p.z) < 0.001, 'lost the original berth');
+  document.getElementById('pauseBtn').click();
+  const taken = moorBoat();
+  draw();
+  window.frame(5);
+  const moved = moored.g.position;
+  check(
+    merchant() === moored &&
+      moored.state === 'lying' &&
+      Math.hypot(moved.x - expected.x, moved.z - expected.z) < 0.001 &&
+      !obstructed(moored.g, taken) &&
+      !moored.wake.visible &&
+      wakeVersion(moored) === wake &&
+      reef(moored) === 1 &&
+      T.st.dilemma.at === call.at &&
+      T.marks.dock === 1 &&
+      T.marks.course === call.course.length,
+    'newly occupied mooring lost clearance, markers or the paused state',
+  );
+  capture('displaced', { x: (moved.x + p.x) / 2, y: moved.y, z: (moved.z + p.z) / 2 }, Math.atan2(moved.x - p.x, moved.z - p.z) + 1.5, 6);
+  pick(taken);
+  document.getElementById('pauseBtn').click();
+  S.resolveDilemma(T.st, 0);
+  draw();
+  finish(moored);
   check(maxStep < 0.25 && blocked === 0, 'course jumped or crossed land');
-  return { shots, issues, samples, picks, blocked, maxStep, berth: berth.i, cost };
+  return { shots, issues, samples, picks, blocked, maxStep, detours, berth: berth.i, cost };
 }

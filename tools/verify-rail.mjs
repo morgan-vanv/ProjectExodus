@@ -6,7 +6,7 @@ import { launch } from './shot.mjs';
 
 const out = process.env.OUT || 'dist/rail',
   html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8')
-    .replace('function train(tiles, off) {', 'function train(tiles, off) { window.route = tiles.map(t => t.i);')
+    .replace('function train(tiles, off, line) {', 'function train(tiles, off, line) { window.route = tiles.map(t => t.i);')
     .replace(
       'window.__tidefall = {',
       'window.__tidefall = { topY, rayPick: pick, drainEvents, loadGame, animRail, TRAIN, ' +

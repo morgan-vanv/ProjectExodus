@@ -118,9 +118,38 @@ function fishingDock(v) {
   beam(g, cedar, x - 0.075, h - 0.042, z, x + 0.348, h + 0.064, z, 0.047);
   beam(g, pine, x, deck + 0.13, z, x + 0.205, h + 0.025, z, 0.032);
   part(g, 'drum', iron, 0.044, 0.059, 0.044, x + 0.31, h + 0.05, z).rotation.x = Math.PI / 2;
-  beam(g, iron, x + 0.334, h + 0.05, z, x + 0.334, deck + 0.22, z, 0.01);
-  part(g, 'drum', signal, 0.071, 0.117, 0.071, x + 0.334, deck + 0.164, z);
-  part(g, 'cyl', pine, 0.074, 0.016, 0.074, x + 0.334, deck + 0.22, z);
+  // The crane is also the upgrade silhouette when a crossing displaces the shed.
+  if (v.b.level >= 2) {
+    part(g, 'drum', signal, 0.063, 0.107, 0.063, x, deck + 0.188, z).rotation.x = Math.PI / 2;
+    part(g, 'box', iron, 0.107, 0.052, 0.093, x, h - 0.028, z);
+  }
+  if (v.b.level >= 3) {
+    beam(g, iron, x, h, z, x, h + 0.16, z, 0.031);
+    beam(g, iron, x, h + 0.16, z, x + 0.315, h + 0.062, z, 0.012);
+    part(g, 'box', signal, 0.14, 0.07, 0.017, x - 0.07, h + 0.16, z);
+  }
+  cargoLift(v, x + 0.334, z, h + 0.05, deck + 0.22, true);
+}
+
+// Weld the cable and load last. Shorten only the cable as the winch winds in.
+function cargoLift(v, x, z, high, low, fish) {
+  const g = v.g, start = g.children.length;
+  const { iron, signal, pine, linen } = DIORAMA;
+  beam(g, iron, x, high, z, x, low, z, 0.01);
+  if (fish) {
+    part(g, 'drum', signal, 0.071, 0.117, 0.071, x, low - 0.056, z);
+    part(g, 'cyl', pine, 0.074, 0.016, 0.074, x, low, z);
+    part(g, 'drum', linen, 0.074, 0.025, 0.074, x, low - 0.061, z);
+  } else {
+    part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, x, low - 0.06, z);
+    for (const dx of [-0.04, 0.04]) part(g, 'box', signal, 0.019, 0.125, 0.145, x + dx, low - 0.06, z);
+  }
+  const count = g.children.slice(start).reduce((sum, m) => sum + flatGeo(m.geometry).pos.length / 3, 0);
+  v.lift = { count, high, travel: high - low - 0.096, phase: 0 };
+}
+function windCable(p, lift) {
+  for (let i = p.count - lift.count; i < p.count; i++)
+    if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
 }
 
 // The fishing fleet anchors on its own shoal. Outfit the same hull at each

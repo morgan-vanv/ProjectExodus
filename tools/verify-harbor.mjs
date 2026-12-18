@@ -180,6 +180,17 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   aim();
   frame(8);
   snap('dock');
+  const lift = () => view(dock).lift.weight[0];
+  const start = lift();
+  frame(7);
+  check(Math.abs(lift() - start) > 0.1, 'working dock has a static winch');
+  snap('hoist');
+  const pause = document.getElementById('pauseBtn');
+  pause.click();
+  const highLoad = lift();
+  frame(3);
+  check(lift() === highLoad, 'winch moved while paused');
+  pause.click();
   pick(dock);
   pier('dock');
   build(boat, 'boat');
@@ -229,7 +240,9 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
     clear('level' + level);
   }
   for (const type of ['boat', 'dock']) S.setPriority(T.st, type, 0);
+  const idleHeight = lift();
   frame(4);
+  check(lift() === idleHeight, 'uncrewed winch still moving');
   check(view(boat).reef[0] === 1, 'idle crew left the sail up');
   check(
     pair.every(id => !tile(id).b.out && !view(id).on),
@@ -300,6 +313,15 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   check(view(boat).reef[0] === 0, 'sail still down after storm');
   check(high - view(boat).g.position.y > 0.13, 'boat did not follow surge');
   snap('receded');
+  // A boat survives the loss of a shoal. It can still have a full crew.
+  const ground = tile(boat);
+  ground.stock = 0.00001;
+  ground.poll = 1;
+  for (let i = 0; i < 3; i++) S.tick(T.st, 0.25);
+  frame(6);
+  check(!ground.feat && ground.b.out > 0 && S.effect(T.st, 'boat', ground, ground.b.level).val === 0, 'shoal did not collapse');
+  check(view(boat).reef[0] === 1 && !view(boat).on, 'depleted shoal still being fished');
+  snap('depleted');
   // A marsh can cut off a dock without the rules removing it. Then crowd a
   // single shoal on three sides, including a level-three bow facing the ladder.
   if (seed === 505) {

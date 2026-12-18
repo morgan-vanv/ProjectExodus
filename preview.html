@@ -846,7 +846,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-9f6686842067","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-b304e2fe37f9","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -13731,9 +13731,11 @@ function stockFinish(piece, x, y, z) {
   // A herd. Each animal walks to a new spot on its tile every so often, then puts its head down and grazes until it
   // is time to move again. They keep their own time, so the herd is never all walking or all still. A thinned herd
   // shows fewer animals.
-  const HERD = { most: 6, least: 2, walk: 3.5, reach: 0.58 };
+  const HERD = { most: 6, least: 2, walk: 3.5 };
+  const fleece = PAINT.clone();
+  fleece.morphTargets = true;
   function animal(g, cow, k) {
-    const leg = (x, z) => part(g, 'cyl', cow ? 0x4a3323 : 0x3d3936, 0.016 * k, 0.11 * k, 0.016 * k, x * k, 0.055 * k, z * k);
+    const leg = (x, z) => part(g, 'box', cow ? 0x4a3323 : 0x3d3936, 0.029 * k, 0.11 * k, 0.029 * k, x * k, 0.055 * k, z * k);
     if (cow) {
       part(g, 'box', 0x7a5236, 0.13 * k, 0.12 * k, 0.26 * k, 0, 0.17 * k, 0);
       part(g, 'box', 0xf2ede2, 0.135 * k, 0.07 * k, 0.1 * k, 0, 0.19 * k, -0.03 * k); // a white patch over its back
@@ -13748,7 +13750,7 @@ function stockFinish(piece, x, y, z) {
     }
     // the head and neck hang from a point at the shoulder, so the animal can put its head down
     const neck = new THREE.Group();
-    neck.position.set(0, (cow ? 0.2 : 0.2) * k, (cow ? 0.13 : 0.11) * k);
+    neck.position.set(0, 0.2 * k, (cow ? 0.13 : 0.11) * k);
     g.add(neck);
     const dark = cow ? 0x7a5236 : 0x3d3936;
     part(neck, 'box', dark, (cow ? 0.07 : 0.055) * k, (cow ? 0.07 : 0.06) * k, (cow ? 0.11 : 0.09) * k, 0, 0.01 * k, 0.06 * k);
@@ -13769,34 +13771,57 @@ function stockFinish(piece, x, y, z) {
     // an animal is two pieces to draw, not fifteen: its body, and its head and neck
     bake(neck, []);
     bake(g, []);
-  }
-  const _g0 = { x: 0, z: 0 },
-    _g1 = { x: 0, z: 0 };
-  function spot(t, i, k, out) {
-    // the k-th place animal i stands: anywhere on the tile but its very edge
-    const a = hash(t, 500 + i * 37 + (k % 97)) * 6.28,
-      r = HERD.reach * Math.sqrt(hash(t, 700 + i * 41 + (k % 89)));
-    out.x = Math.cos(a) * r;
-    out.z = Math.sin(a) * r;
-    return out;
+    // Swing diagonal pairs of feet in opposition without four extra draw calls.
+    const body = g.children.find(m => m.isMesh),
+      stride = body.geometry.attributes.position.clone();
+    for (let i = 0; i < stride.count; i++) {
+      if (stride.getY(i) > 0.001) continue;
+      const z = stride.getZ(i);
+      stride.setZ(i, z + Math.sign(stride.getX(i) * z) * 0.038 * k);
+    }
+    body.geometry.morphAttributes.position = [stride];
+    body.material = fleece;
+    body.updateMorphTargets();
+    g.userData.stride = body.morphTargetInfluences;
   }
   function graze(t, herd, time) {
-    const n = HERD.least + Math.round((HERD.most - HERD.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock)));
+    const n = HERD.least + Math.round((HERD.most - HERD.least) * Math.max(0, Math.min(1, t.stock ?? 1))),
+      fenced = t.b?.type === 'pasture',
+      pen = fenced && views.get(t.b.id),
+      verge = t.v.herdVerge,
+      scale = pen?.verge || verge?.scale || 1,
+      dx = pen ? pen.g.position.x - t.x : verge?.x || 0,
+      dz = pen ? pen.g.position.z - t.z : verge?.z || 0;
     herd.forEach((g, i) => {
       g.visible = i < n;
       if (!g.visible) return;
-      const every = 9 + hash(t, 40 + i) * 9, // how long between moves
+      const every = 9 + hash(t, 40 + i) * 9,
         s = time / every + hash(t, 60 + i),
-        k = Math.floor(s),
-        u = Math.min(1, ((s - k) * every) / HERD.walk), // 0 to 1 over the walk, then 1 while it grazes
-        e = u * u * (3 - 2 * u);
-      spot(t, i, k, _g0);
-      spot(t, i, k + 1, _g1);
-      g.position.set(_g0.x + (_g1.x - _g0.x) * e, u < 1 ? Math.abs(Math.sin(time * 9 + i)) * 0.012 : 0, _g0.z + (_g1.z - _g0.z) * e);
-      g.rotation.y = Math.atan2(_g1.x - _g0.x, _g1.z - _g0.z);
-      // head up to walk, down to graze, with a little tug at the grass
-      const down = u < 1 ? 0 : Math.min(1, ((s - k) * every - HERD.walk) / 0.8);
-      g.userData.neck.rotation.x = down * (0.75 + Math.sin(time * 5 + i * 2) * 0.08);
+        age = (s % 1) * every,
+        u = Math.min(1, age / HERD.walk),
+        phase = Math.PI * (Math.floor(s) + u * u * (3 - 2 * u)),
+        stride = Math.sin(u * Math.PI),
+        step = Math.sin(time * 9 + i) * stride;
+      if (fenced) {
+        // Two ranks in front of the byre, clear of the trough, hay and open gate.
+        const x = ((i % 3) - 1) * 0.358 + Math.cos(phase) * 0.035,
+          z = (i < 3 ? -0.083 : 0.256) + Math.sin(phase) * 0.017;
+        g.position.set(dx + x * scale, 0, dz + z * scale);
+        g.rotation.y = (i % 2 ? 1 : -1) * Math.PI * 0.5 + Math.cos(phase) * 0.32;
+      } else {
+        // Travel within separate sectors. Turn before setting off in the opposite direction.
+        const a = i * Math.PI / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
+          r = (0.425 + 0.04 * Math.sin(phase)) * scale,
+          turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
+        g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
+        g.rotation.y = a - Math.PI / 2 + Math.PI * (Math.floor(s) + turn * turn * (3 - 2 * turn));
+      }
+      const size = scale * (fenced ? 0.58 : 0.88),
+        down = Math.min(1, Math.max(0, (age - HERD.walk) / 0.8), (every - age) / 0.7);
+      g.scale.setScalar(size);
+      g.position.y = Math.abs(step) * 0.009 * size;
+      g.userData.stride[0] = step;
+      g.userData.neck.rotation.x = down * (0.91 + Math.sin(time * 5 + i * 2) * 0.08);
     });
   }
   // A school of fish. The school swims a wandering path about its tile, never the same loop twice running, and each
@@ -14571,6 +14596,11 @@ function stockFinish(piece, x, y, z) {
   }
   function decorate(t) {
     dirtyMargins.delete(t);
+    const walkKey = [t.terrain, t.elev, t.flooded, t.river, t.rail, t.levee].join('/');
+    if (t.v.walkKey !== walkKey) {
+      t.v.walkKey = walkKey;
+      folkLand++;
+    }
     t.v.pipLift = 0;
     if (t.b?.type === 'dock') t.v.dockDirty = true;
     const occupied = !!t.platform || t.b?.type === 'tidal';
@@ -14597,6 +14627,7 @@ function stockFinish(piece, x, y, z) {
     if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
     t.v.herd = null;
+    t.v.herdVerge = null;
     t.v.flow = null;
     if (t.v.fresh)
       for (const m of t.v.fresh.m) {
@@ -14920,6 +14951,10 @@ function stockFinish(piece, x, y, z) {
     }
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
+      if (feat === 'herd') {
+        const { turn, gap } = trackSide(ends);
+        t.v.herdVerge = { x: -0.52 * Math.sin(turn), z: -0.52 * Math.cos(turn), scale: gap < 1.5 ? 0.14 : gap < 2.5 ? 0.28 : 0.37 };
+      }
       t.v.trackKey = [t.i, topY(t), ...ends.flatMap(e => [e.n.i, e.rise])].join(',');
       permanentWay(d, t, ends);
       if (t.b) alignTrackside(views.get(t.b.id));
@@ -15641,18 +15676,18 @@ function stockFinish(piece, x, y, z) {
   }
   // The course is a set of marks sorted by angle. In the lagoon, consecutive
   // marks can be on opposite sides of a headland. Join them through free water
-  // once, preferring marked tiles, keeping the selected port as the waypoint.
-  function merchantPath(course, at) {
-    const marked = new Set(course),
-      open = t => t && t.flooded && !t.b && !t.platform;
+  // preferring marked tiles and keeping the selected port as the waypoint.
+  const merchantWater = t => t && t.flooded && !t.b && !t.platform;
+  function merchantPath(course, at, sailing, cut) {
+    const marked = new Set(course);
     // If a rig or fishing boat occupies the berth, prefer a neighbouring
     // course mark over unmarked water the same distance away.
     const nearest = t => {
-      if (open(t)) return t;
+      if (merchantWater(t)) return t;
       let best = t,
         score = Infinity;
       for (const n of st.list) {
-        if (!open(n)) continue;
+        if (!merchantWater(n)) continue;
         const d = S.hexDist(t, n) + (marked.has(n) ? 0 : 0.5);
         if (d < score) {
           best = n;
@@ -15672,7 +15707,7 @@ function stockFinish(piece, x, y, z) {
         if (S.hexDist(t, b) < S.hexDist(end, b)) end = t;
         if (end === b) break;
         for (const n of S.nbrs(st, t)) {
-          if (!open(n)) continue;
+          if (!merchantWater(n)) continue;
           const price = cost.get(t) + (n === avoid ? 12 : marked.has(n) ? 1 : 3);
           if (price >= (cost.get(n) ?? Infinity)) continue;
           if (!cost.has(n)) q.push(n);
@@ -15684,14 +15719,21 @@ function stockFinish(piece, x, y, z) {
       for (let t = end; t; t = prev.get(t)) path.push(t);
       return path;
     };
+    // Keep the sailed part of the curve when construction closes a channel.
+    // Only the remainder of the interrupted leg and the way out need a new path.
     const port = nearest(course[Math.max(0, at)]),
-      start = leg(port, course[0]),
-      finish = leg(port, course[course.length - 1], start[start.length - 2]).reverse(),
-      tiles = start.concat(finish.slice(1));
-    // Follow the tangent at both ends for two extra tiles. If this runs
-    // into a headland, take the nearest clear heading instead.
-    for (let side = 0; side < 2; side++) {
-      for (let k = 0; k < 2; k++) {
+      tiles = sailing ? sailing.route.slice(0, cut) : leg(port, course[0]),
+      join = target => tiles.push(...leg(tiles.at(-1), target, tiles.at(-2)).reverse().slice(1));
+    let stop = sailing ? sailing.stop : tiles.length + 1;
+    if (sailing && cut <= stop) {
+      join(port);
+      stop = tiles.length - 1;
+    }
+    if (!sailing || cut <= sailing.end - 2) join(course.at(-1));
+    // Extend both ends out to sea. On a detour, only replace the remaining
+    // departure cells, even if construction happens in the last two tiles.
+    const extend = steps => {
+      for (let k = 0; k < steps; k++) {
         const a = tiles[0],
           b = tiles[1] || { x: 0, z: 0 },
           water = S.nbrs(st, a),
@@ -15699,18 +15741,82 @@ function stockFinish(piece, x, y, z) {
             const q = a.q + dq,
               r = a.r + dr;
             return water[i] || { q, r, x: Math.sqrt(3) * (q + r / 2), z: 1.5 * r, flooded: true };
-          }).filter(open);
+          }).filter(merchantWater);
         const score = t => (t.x - a.x) * (a.x - b.x) + (t.z - a.z) * (a.z - b.z);
         tiles.unshift(choices.sort((x, y) => score(y) - score(x))[0] || a);
       }
-      tiles.reverse();
-    }
+    };
+    if (!sailing) extend(2);
+    tiles.reverse();
+    extend(sailing ? Math.min(2, sailing.end + 1 - cut) : 2);
+    tiles.reverse();
     const points = tiles.map(t => new THREE.Vector3(t.x, 0, t.z));
     return {
       curve: new THREE.CatmullRomCurve3(points, false, 'catmullrom'),
-      stop: start.length + 1,
+      route: tiles,
+      cleared: -1,
+      stop,
       end: points.length - 1,
     };
+  }
+  // Only an edit on the current span needs a narrow clearance test. Use
+  // the actual tilted hull and gunwales, excluding the sails and rigging.
+  function hullTouches(s, t) {
+    const mesh = s.g.children[0],
+      vertices = mesh.geometry.attributes.position;
+    mesh.updateWorldMatrix(true, false);
+    for (let i = 0; i < vertices.count; i++) {
+      if (vertices.getY(i) > 0.15) continue;
+      bow.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld);
+      const x = Math.abs(bow.x - t.x),
+        z = Math.abs(bow.z - t.z);
+      if (x < Math.sqrt(3) / 2 && z + x / Math.sqrt(3) < 1) return true;
+    }
+    return false;
+  }
+  function checkChannel(s) {
+    // A boat or platform can arrive without a change to the shoreline.
+    // Check only the untravelled waypoints and the cell under the keel.
+    const end = s.state === 'lying' ? s.stop : s.end;
+    let cut = Math.floor(s.distance);
+    if (cut === s.cleared) cut++;
+    while (cut <= end && merchantWater(s.route[cut])) cut++;
+    if (cut > end) return;
+    // A tile closing astern must not pull the ship back onto a detour.
+    // Only if built under its stern, ease it forward to the first clear pose.
+    if (cut < s.distance && merchantWater(s.route[cut + 1])) {
+      while (s.distance < cut + 1 && hullTouches(s, s.route[cut])) {
+        s.distance = Math.min(cut + 1, s.distance + 1 / 32);
+        steerMerchant(s, s.distance);
+      }
+      s.cleared = cut;
+      return;
+    }
+    if (s.state === 'lying') {
+      // Construction under an anchored ship moves it to the same free
+      // mooring as a restored call. The sails remain furled.
+      Object.assign(s, merchantPath(s.course, s.at));
+      s.distance = s.stop;
+    } else {
+      if (paused && (cut > Math.ceil(s.distance) || !hullTouches(s, s.route[cut]))) return;
+      const keep = cut > 0 && merchantWater(s.route[cut - 1]);
+      Object.assign(s, merchantPath(s.course, s.at, keep && s, cut));
+      if (keep && cut - s.distance >= 2) return;
+      // A last-moment obstruction changes the span under the hull or the
+      // tangent just ahead of it. Rejoin the detour at its nearest point.
+      const lo = keep ? Math.max(0, cut - 2) : 0,
+        hi = Math.min(keep ? cut + 3 : s.end, s.state === 'in' && s.at >= 0 ? s.stop : s.end);
+      let best = Infinity;
+      for (let i = lo * 32; i <= hi * 32; i++) {
+        s.curve.getPoint(i / (32 * s.end), bow);
+        const delta = bow.distanceToSquared(s.g.position);
+        if (delta < best) {
+          best = delta;
+          s.distance = i / 32;
+        }
+      }
+    }
+    s.lastDistance = null;
   }
   // The wake shares a single strip buffer between voyages. The bow curls move
   // with the hull, but the two narrow arms astern follow its track through turns.
@@ -15770,13 +15876,17 @@ function stockFinish(piece, x, y, z) {
   const heading = new THREE.Vector3(),
     bow = new THREE.Vector3(),
     stern = new THREE.Vector3();
-  function merchantPose(s, u, power) {
-    const { curve, end, g, wake } = s;
+  function steerMerchant(s, u) {
+    const { curve, end, g } = s;
     curve.getPoint(u / end, g.position);
     curve.getPoint(Math.min(1, (u + 0.24) / end), bow);
     curve.getPoint(Math.max(0, (u - 0.24) / end), stern);
     heading.subVectors(bow, stern).normalize();
     g.rotation.y = Math.atan2(heading.x, heading.z);
+  }
+  function merchantPose(s, u, power) {
+    const { curve, end, g, wake } = s;
+    steerMerchant(s, u);
     g.children[0].morphTargetInfluences[0] = 1 - power;
     wake.visible = power > 0.01;
     if (!wake.visible) return;
@@ -15849,6 +15959,7 @@ function stockFinish(piece, x, y, z) {
     if (!ship) return;
     const s = ship;
     if (s.state === 'lying' && !d) shipLeave();
+    checkChannel(s);
     if (!paused && s.state !== 'lying') {
       const landing = s.state === 'in' && s.at >= 0;
       // Slow to a stop over the last tile and fill the sails gradually when casting off.
@@ -15868,7 +15979,7 @@ function stockFinish(piece, x, y, z) {
       // Preserve the rules' indices even where the ship uses an unmarked channel.
       const index = Math.max(0, s.at);
       s.pos =
-        s.distance <= s.stop
+        s.stop > 0 && s.distance <= s.stop
           ? -2 + ((index + 2) * s.distance) / s.stop
           : index + ((s.course.length + 1 - index) * (s.distance - s.stop)) / (s.end - s.stop);
       merchantPose(s, s.distance, s.power);
@@ -16431,9 +16542,38 @@ function fishingDock(v) {
   beam(g, cedar, x - 0.075, h - 0.042, z, x + 0.348, h + 0.064, z, 0.047);
   beam(g, pine, x, deck + 0.13, z, x + 0.205, h + 0.025, z, 0.032);
   part(g, 'drum', iron, 0.044, 0.059, 0.044, x + 0.31, h + 0.05, z).rotation.x = Math.PI / 2;
-  beam(g, iron, x + 0.334, h + 0.05, z, x + 0.334, deck + 0.22, z, 0.01);
-  part(g, 'drum', signal, 0.071, 0.117, 0.071, x + 0.334, deck + 0.164, z);
-  part(g, 'cyl', pine, 0.074, 0.016, 0.074, x + 0.334, deck + 0.22, z);
+  // The crane is also the upgrade silhouette when a crossing displaces the shed.
+  if (v.b.level >= 2) {
+    part(g, 'drum', signal, 0.063, 0.107, 0.063, x, deck + 0.188, z).rotation.x = Math.PI / 2;
+    part(g, 'box', iron, 0.107, 0.052, 0.093, x, h - 0.028, z);
+  }
+  if (v.b.level >= 3) {
+    beam(g, iron, x, h, z, x, h + 0.16, z, 0.031);
+    beam(g, iron, x, h + 0.16, z, x + 0.315, h + 0.062, z, 0.012);
+    part(g, 'box', signal, 0.14, 0.07, 0.017, x - 0.07, h + 0.16, z);
+  }
+  cargoLift(v, x + 0.334, z, h + 0.05, deck + 0.22, true);
+}
+
+// Weld the cable and load last. Shorten only the cable as the winch winds in.
+function cargoLift(v, x, z, high, low, fish) {
+  const g = v.g, start = g.children.length;
+  const { iron, signal, pine, linen } = DIORAMA;
+  beam(g, iron, x, high, z, x, low, z, 0.01);
+  if (fish) {
+    part(g, 'drum', signal, 0.071, 0.117, 0.071, x, low - 0.056, z);
+    part(g, 'cyl', pine, 0.074, 0.016, 0.074, x, low, z);
+    part(g, 'drum', linen, 0.074, 0.025, 0.074, x, low - 0.061, z);
+  } else {
+    part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, x, low - 0.06, z);
+    for (const dx of [-0.04, 0.04]) part(g, 'box', signal, 0.019, 0.125, 0.145, x + dx, low - 0.06, z);
+  }
+  const count = g.children.slice(start).reduce((sum, m) => sum + flatGeo(m.geometry).pos.length / 3, 0);
+  v.lift = { count, high, travel: high - low - 0.096, phase: 0 };
+}
+function windCable(p, lift) {
+  for (let i = p.count - lift.count; i < p.count; i++)
+    if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
 }
 
 // The fishing fleet anchors on its own shoal. Outfit the same hull at each
@@ -16702,6 +16842,7 @@ function siteWorking(b) {
   if (!(b.out > 0) || b.down || b.wreck || b.gone || b.storm > 0 || b.status === 'spent' || b.status === 'nothing') return false;
   // Power warnings take precedence over an empty deposit in the inspector.
   const d = DEFS[b.type];
+  if (b.type === 'boat' && b.tile.feat !== 'shoal') return false;
   if (d.drains && !(b.tile.ore > 0)) return false;
   if (d.inp) for (const key in d.inp) if (S.spare(st, key) <= 1e-6) return false;
   return true;
@@ -17212,9 +17353,8 @@ function brokenSite(g, type) {
       beam(g, 0xd0a23c, -0.2, 1.11, 0, -0.2, 1.34, 0, 0.022); // the head, and the ties down to both arms
       beam(g, 0x2f2b28, -0.2, 1.34, 0, 0.4, 1.13, 0, 0.007);
       beam(g, 0x2f2b28, -0.2, 1.34, 0, -0.5, 1.12, 0, 0.007);
-      beam(g, 0x2f2b28, 0.42, 1.1, 0, 0.42, 0.62, 0, 0.007); // the rope
-      part(g, 'box', 0x8f8a78, 0.14, 0.12, 0.14, 0.42, 0.56, 0);
       part(g, 'box', 0x8a6238, 0.24, 0.16, 0.2, 0.3, 0.08, 0.3); // what it has set down
+      cargoLift(v, 0.42, 0, 1.1, 0.62, false);
     } else if (ty === 'mill') {
       // a windmill: a stone tower that narrows as it rises, a timber gallery round it, a cap, and four sails of
       // cloth on spars that turn while it has a crew
@@ -17836,6 +17976,7 @@ function brokenSite(g, type) {
       }
       bake(g, keep, true);
       if (v.reef) v.reef = harborTarget(g, reefJib);
+      if (v.lift) v.lift.weight = harborTarget(g, p => windCable(p, v.lift));
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -18150,12 +18291,12 @@ function brokenSite(g, type) {
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
-    const lamps =
-      stop || v.b.type === 'habitat'
-        ? v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material)
-        : null;
+    const lamps = v.extras.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material);
     if (stop) {
       v.lit = lamps;
+      v.on = undefined;
+    } else if (!v.lampEnds && v.b.type !== 'habitat') {
+      v.lit = v.lit.filter(m => m.parent === v.g).concat(lamps);
       v.on = undefined;
     }
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
@@ -19177,26 +19318,59 @@ function brokenSite(g, type) {
     fresh = null;
   let cableSig = '',
     cableObj = null;
-  // Power on the move: a light runs along the top wire between two towers, there and back, while both are working.
-  // A tower that is down, or drowned, carries nothing, and its wires go dark.
-  const CHARGE = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+  // The rules report throughput per tower. Both ends must be carrying power.
+  const CHARGE = new THREE.MeshBasicMaterial({ color: 0xffe9a8 }),
+    WIRE = new THREE.LineBasicMaterial({ color: 0x23282c }),
+    spans = 10;
   let cableRuns = [];
+  function cableAnchor(out, v, other, j) {
+    const x = other.position.x - v.g.position.x, z = other.position.z - v.g.position.z,
+      turn = v.g.rotation.y,
+      side = x * Math.cos(turn) - z * Math.sin(turn) >= 0 ? 1 : -1;
+    out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? 0.455 : 0), 0).applyMatrix4(v.g.matrix);
+    out.set(Math.fround(out.x), Math.fround(out.y), Math.fround(out.z));
+  }
+  const cablePoint = new THREE.Vector3();
+  const carrying = b => !b.down && b.thru < S.SUB_CAP[b.level - 1] - 1e-6;
   function animCables(time) {
+    if (!cableRuns.length) return;
+    const pos = cableObj.geometry.attributes.position;
     for (const r of cableRuns) {
-      const live = b => !b.down && !b.tile.flooded;
-      r.m.visible = live(r.a) && live(r.b);
-      if (!r.m.visible) continue;
-      const u = (time * 0.45 + r.off) % 2,
-        f = u < 1 ? u : 2 - u,
-        top = PYLON.arms[PYLON.arms.length - 1] - 0.08,
-        ya = topY(r.a.tile) + top,
-        yb = topY(r.b.tile) + top;
-      r.m.position.set(
-        r.a.tile.x + (r.b.tile.x - r.a.tile.x) * f,
-        ya + (yb - ya) * f - 0.2 * Math.sin(Math.PI * f),
-        r.a.tile.z + (r.b.tile.z - r.a.tile.z) * f,
-      );
-      r.m.scale.setScalar(0.03 + 0.012 * Math.sin(time * 9 + r.off * 20)); // it flickers a little
+      const a = views.get(r.a.id), b = views.get(r.b.id);
+      const up = a && b && !a.wrecked && !b.wrecked && !r.a.gone && !r.b.gone;
+      r.m.visible = !!up && carrying(r.a) && carrying(r.b);
+      if (up) {
+        a.g.updateMatrix();
+        b.g.updateMatrix();
+      }
+      // Keep the sag and the pulse attached after an upgrade, rail move or sea rise.
+      // A missing tower collapses its own span until the topology refresh.
+      for (let j = 0; j < PYLON.arms.length; j++) {
+        const start = r.offset + j * spans * 2;
+        if (up) {
+          cableAnchor(r.from, a, b.g, j);
+          cableAnchor(r.to, b, a.g, j);
+        } else {
+          r.from.setScalar(0);
+          r.to.setScalar(0);
+        }
+        const end = start + 2 * spans - 1;
+        if (r.from.equals(cablePoint.fromBufferAttribute(pos, start)) && r.to.equals(cablePoint.fromBufferAttribute(pos, end))) continue;
+        for (let k = 0; k <= spans; k++) {
+          const f = k / spans, index = start + k * 2;
+          cablePoint.lerpVectors(r.from, r.to, f);
+          if (up) cablePoint.y -= 0.2 * Math.sin(Math.PI * f);
+          if (k) pos.setXYZ(index - 1, cablePoint.x, cablePoint.y, cablePoint.z);
+          if (k < spans) pos.setXYZ(index, cablePoint.x, cablePoint.y, cablePoint.z);
+        }
+        pos.needsUpdate = true;
+      }
+      if (r.m.visible) {
+        const u = (time * 0.45 + r.off) % 2, f = 1 - Math.abs(1 - u);
+        r.m.position.lerpVectors(r.from, r.to, f);
+        r.m.position.y -= 0.2 * Math.sin(Math.PI * f);
+        r.m.scale.setScalar(0.03 + 0.012 * Math.sin(time * 9 + r.off * 20));
+      }
     }
   }
   function syncCables() {
@@ -19206,34 +19380,22 @@ function brokenSite(g, type) {
     const sig = pairs.map(p => p[0].id + '-' + p[1].id).join() + '|' + (world ? world.uuid : '');
     if (sig === cableSig) return;
     cableSig = sig;
-    if (cableObj && cableObj.parent) cableObj.parent.remove(cableObj);
+    if (cableObj) {
+      if (cableObj.parent) cableObj.parent.remove(cableObj);
+      cableObj.geometry.dispose();
+    }
     cableObj = null;
     cableRuns = [];
     if (!pairs.length || !world) return;
-    const pos = [];
-    // three wires from tower to tower, one from each cross-arm, each hanging in a curve
-    for (const [a, b] of pairs)
-      for (const arm of PYLON.arms) {
-        const ya = topY(a.tile) + arm - 0.08,
-          yb = topY(b.tile) + arm - 0.08,
-          N = 10,
-          at = f => [
-            a.tile.x + (b.tile.x - a.tile.x) * f,
-            ya + (yb - ya) * f - 0.2 * Math.sin(Math.PI * f),
-            a.tile.z + (b.tile.z - a.tile.z) * f,
-          ];
-        for (let k = 0; k < N; k++) pos.push(...at(k / N), ...at((k + 1) / N));
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cableObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x23282c }));
-    // a small light for each pair of towers, which runs along the wire while both are working
+    const g = new THREE.BufferGeometry(), count = spans * 2 * PYLON.arms.length;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pairs.length * count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    cableObj = new THREE.LineSegments(g, WIRE);
+    cableObj.frustumCulled = false;
     cableRuns = pairs.map(([a, b], i) => {
       const m = new THREE.Mesh(GEO.puff, CHARGE);
-      m.scale.setScalar(0.035);
-      m.castShadow = false;
+      m.visible = false;
       cableObj.add(m);
-      return { a, b, m, off: i * 0.37 };
+      return { a, b, m, off: i * 0.37, offset: i * count, from: new THREE.Vector3(), to: new THREE.Vector3() };
     });
     world.add(cableObj);
   }
@@ -19289,7 +19451,7 @@ function brokenSite(g, type) {
     routedSwitches = new Map();
     lines.forEach((l, k) => {
       const path = trainPath(l);
-      if (path.length > 1) trains.push(train(path, k * 2.3));
+      if (path.length > 1) trains.push(train(path, k * 2.3, l));
     });
     if (!first) for (const t of oldSwitches.keys()) if (!routedSwitches.has(t)) decorate(t);
     for (const t of routedSwitches.keys()) decorate(t);
@@ -19364,7 +19526,8 @@ function brokenSite(g, type) {
   // A train is an engine and two wagons. It follows the rails: its way is the chain of curves the track makes through
   // each tile of the line, end to end, and each car is set on that chain a little behind the one ahead.
   const TRAIN = { speed: 1.5, wait: 1.6, gap: 0.39, axle: 0.1, buffer: 0.22, ride: 0.07 };
-  function train(tiles, off) {
+  function train(tiles, off, line) {
+    const { people = false, goods = true } = line || {};
     const pts = []; // the way, in the world: x, y, z and how far along
     tiles.forEach((t, i) => {
       const ends = trackEnds(t),
@@ -19408,7 +19571,13 @@ function brokenSite(g, type) {
         part(g, 'cyl', tar, 0.043, 0.022, 0.043, 0, 0.288, 0.092);
         part(g, 'box', clay, 0.24, 0.036, 0.024, 0, 0.082, 0.179);
         part(g, 'box', glow(0xffe9a8), 0.054, 0.054, 0.021, 0, 0.15, 0.17).castShadow = false;
-      } else if (i === 1) {
+      } else if (people && (!goods || i === 1)) {
+        // Two coaches for passenger service, one coach and cases on mixed lines.
+        part(g, 'box', patina, 0.233, 0.142, 0.294, 0, 0.15, 0);
+        part(g, 'box', chalk, 0.248, 0.031, 0.312, 0, 0.235, 0);
+        part(g, 'box', signal, 0.237, 0.015, 0.297, 0, 0.131, 0);
+        for (const z of [-0.094, 0, 0.094]) part(g, 'box', 0xffe2a0, 0.241, 0.053, 0.064, 0, 0.181, z);
+      } else if (i === 1 || people) {
         // Banded cases on a timber wagon.
         part(g, 'box', cedar, 0.242, 0.05, 0.29, 0, 0.108, 0);
         for (const z of [-0.06, 0.06]) {
@@ -19426,7 +19595,7 @@ function brokenSite(g, type) {
       world.add(g);
       return g;
     });
-    return { cars, pts, len: pts[pts.length - 1].s, off, at: 0 };
+    return { cars, pts, len: pts[pts.length - 1].s, off, at: 0, people, goods };
   }
   // Sample the same path under both axles, so pitch and yaw blend across segment boundaries.
   function wheelAt(tr, s, out) {
@@ -19471,7 +19640,7 @@ function brokenSite(g, type) {
   // ---------- people: a few figures walk between each working site and the home its crew lives in; idle people stand about among the homes ----------
   let folk = [],
     folkSig = '',
-    folkAt = 0,
+    folkLand = 0,
     folkWorld = null;
   const FOLK = { max: 60, waiting: 8, idle: 12, tones: [0xd9c7a3, 0xb5533c, 0x4f7a8a, 0xd0a23c], speed: 0.55, rest: 2.2 };
   // A person: a tunic, a head and two legs. Everyone on the island is drawn in two pieces, however many there are:
@@ -19541,7 +19710,7 @@ function brokenSite(g, type) {
     const cost = new Map([[from, 0]]),
       came = new Map([[from, null]]),
       todo = [from],
-      ok = n => n && !n.flooded && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
+      ok = n => n && !n.flooded && !n.rail && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
     while (todo.length) {
       todo.sort((a, b) => cost.get(a) - cost.get(b));
       const t = todo.shift();
@@ -19574,8 +19743,8 @@ function brokenSite(g, type) {
         b = next ? edge(next) : door(prev),
         curve = prev && next ? pathCurve(a, TILE_MID, TILE_MID, b) : [a, b],
         top = topY(t),
-        yIn = prev ? (topY(prev) + top) / 2 : top,
-        yOut = next ? (topY(next) + top) / 2 : top;
+        yIn = prev ? Math.max(topY(prev), top) : top,
+        yOut = next ? Math.max(topY(next), top) : top;
       curve.forEach((p, k) => {
         if (i && !k) return;
         const u = k / (curve.length - 1);
@@ -19634,32 +19803,24 @@ function brokenSite(g, type) {
     wornMesh.receiveShadow = true;
     world.add(wornMesh);
   }
-  function syncFolk(now) {
-    if (!world || !started || now - folkAt < 1500) return;
-    folkAt = now;
-    const sig =
-      st.bld.length +
-      '|' +
-      st.bld.reduce((a, b) => a + (b.workers || 0) * ((b.id % 7) + 1), 0) +
-      '|' +
-      Math.min(FOLK.idle, st.idle | 0) +
-      '|' +
-      gfxAt;
+  function syncFolk() {
+    if (!world || !started) return;
+    const idle = gfxAt ? Math.min(FOLK.idle, st.idle | 0) : 0;
+    let sig = [folkLand, gfxAt, idle, S.walkReach(st), !!st.tech.drones].join('/');
+    for (const b of st.bld)
+      if (b.type === 'habitat' || b.type === 'station' || b.type === 'pub' || (b.workers && !st.tech.drones))
+        sig += '|' + b.id + ':' + b.type + ':' + b.level + ':' + (siteWorking(b) ? b.workers || 0 : -1);
     if (sig === folkSig && folkWorld === world) return;
     folkSig = sig;
     folkWorld = world;
     folk = [];
     const lines = [];
-    if (gfxAt === 0) {
-      wearPaths(lines);
-      return; // low graphics: nobody is drawn
-    }
     for (const b of st.bld) {
-      if (folk.length >= FOLK.max) break;
-      if (!DEFS[b.type].jobs || !(b.workers > 0) || b.tile.flooded || !S.commutes(b.type)) continue;
+      if (st.tech.drones || folk.length >= FOLK.max) break;
+      if (!DEFS[b.type].jobs || !(b.workers > 0) || !siteWorking(b) || b.tile.flooded || b.tile.rail || !S.commutes(b.type)) continue;
       const t = b.tile,
         home = S.commute(st, b.type, t, b.level)
-          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded)
+          .homes.filter(o => o.by === 'foot' && !o.h.tile.flooded && !o.h.tile.rail)
           .map(o => o.h.tile)
           .sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
       if (!home) continue;
@@ -19668,14 +19829,14 @@ function brokenSite(g, type) {
       const pts = walkLine(way);
       lines.push(pts);
       // each goes at their own time, so there is always someone on the path
-      for (let i = 0, n = Math.min(3, Math.ceil(b.workers / 4)); i < n; i++)
+      for (let i = 0, n = Math.min(gfxAt ? 3 : 1, Math.ceil(b.workers / 4)); i < n; i++)
         folk.push({ pts, len: pts[pts.length - 1].s, ph: ((b.id * 37 + i * 91) % 100) / 7, tone: b.id + i, at: 0 });
     }
     wearPaths(lines);
     // people waiting on the platform of every working station
     for (const b of st.bld) {
       if (b.type !== 'station') continue;
-      for (let j = 0; j < 3 && folk.length < FOLK.max + FOLK.waiting; j++)
+      for (let j = 0; j < (gfxAt ? 3 : 1) && folk.length < FOLK.max + FOLK.waiting; j++)
         folk.push({
           stand: true,
           station: b,
@@ -19688,8 +19849,8 @@ function brokenSite(g, type) {
         });
     }
     // people with nothing to do gather in twos and threes about the homes and the pub, facing one another
-    const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.tile.flooded);
-    let left = spots.length ? Math.min(FOLK.idle, st.idle | 0) : 0;
+    const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.down && !b.tile.flooded && !b.tile.rail);
+    let left = spots.length ? idle : 0;
     for (let k = 0; left > 0; k++) {
       const h = spots[k % spots.length].tile,
         a = k * 2.4 + h.i,
@@ -19724,7 +19885,7 @@ function brokenSite(g, type) {
     _fe = new THREE.Euler();
   function animFolk(time) {
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
-    folkMesh.rest.visible = folkMesh.tunic.visible = !started || gfxAt !== 0;
+    folkMesh.rest.visible = folkMesh.tunic.visible = folk.length > 0;
     if (!folkMesh.rest.visible) return;
     folk.forEach((f, i) => {
       let size = 0.85;
@@ -25118,14 +25279,13 @@ function brokenSite(g, type) {
     animDirect();
     syncClusters();
     animRail(time);
-    animCables(time);
     animSlick(time, seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012);
     animFire(time);
     animStorm(time, dt);
     animEvents(time, dt);
     animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
-    syncFolk(now);
+    syncFolk();
     placePower();
     for (const el of cluLabels) {
       let x = 0,
@@ -25458,7 +25618,15 @@ function brokenSite(g, type) {
         for (const m of v.lit) m.visible = v.on;
       }
       if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
-      if (v.spin && active) v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2);
+      if (v.spin && active) {
+        const wind = b.type === 'turbine' && st.fx.storm ? 1.5 : 1;
+        v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
+      }
+      if (v.lift && active && live) {
+        const lift = v.lift;
+        lift.phase += live * Math.min(1, b.out) * 1.7;
+        lift.weight[0] = 0.5 - 0.5 * Math.cos(lift.phase);
+      }
       if (v.flame) {
         v.flame.visible = active;
         if (active && live) v.flame.scale.y = 0.21 + 0.05 * Math.sin(time * 24 + b.id);
@@ -25498,6 +25666,7 @@ function brokenSite(g, type) {
       }
     });
 
+    animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);
     syncPips(wy);

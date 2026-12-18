@@ -119,6 +119,10 @@ try {
   assert.equal(afloat.triangles, fishing.triangles, 'boat survives flood');
   assert(damaged.triangles < fishing.triangles, 'boat lost its mast');
   assert.equal(fishing.harbor.scale, 1, 'full size in stills');
+  assert.equal((await render('boat', 3, 'depleted', 'low')).harbor.reefed, 1, 'lost shoal stops fishing');
+  const services = [];
+  for (const state of ['healthy', 'passengers', 'mixed']) services.push((await render('train', 1, state, 'low')).triangles);
+  assert.equal(new Set(services).size, 3, 'distinct freight, passenger and mixed consists');
   assert.deepEqual(
     [fishing, storm, afloat].map(({ harbor }) => harbor.reefed),
     [0, 1, 0],

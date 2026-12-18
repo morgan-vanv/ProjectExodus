@@ -185,6 +185,7 @@ function siteWorking(b) {
   if (!(b.out > 0) || b.down || b.wreck || b.gone || b.storm > 0 || b.status === 'spent' || b.status === 'nothing') return false;
   // Power warnings take precedence over an empty deposit in the inspector.
   const d = DEFS[b.type];
+  if (b.type === 'boat' && b.tile.feat !== 'shoal') return false;
   if (d.drains && !(b.tile.ore > 0)) return false;
   if (d.inp) for (const key in d.inp) if (S.spare(st, key) <= 1e-6) return false;
   return true;

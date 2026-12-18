@@ -95,6 +95,8 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
+    if (name === 'boat') states.push('depleted');
+    if (name === 'train') states.push('passengers', 'mixed');
     if (name === 'trader') states.push('at anchor');
     if (name === 'dock') states.push('walled', 'rail', 'walled rail', 'offshore platform');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
@@ -183,7 +185,7 @@ function studio() {
     }
     if (['coal', 'vein', 'uranium', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
     if (name === 'pasture') t.feat = 'herd';
-    if (name === 'boat') t.feat = 'shoal';
+    if (name === 'boat' && state !== 'depleted') t.feat = 'shoal';
     if (name === 'dock') {
       // The quay serves a single inlet. Leave the high bank visible after flooding.
       land(left).elev = state === 'flood' ? 3 : t.elev;
@@ -281,8 +283,9 @@ function studio() {
       decorate(t);
     }
     stormK = state === 'storm' ? 1 : 0;
-    trains =
-      name === 'train' && !t.flooded ? [train([left, t, state === 'bend' ? st.list.find(t => t.q === 0 && t.r === 1) : right], 1.8)] : [];
+    const end = state === 'bend' ? st.list.find(t => t.q === 0 && t.r === 1) : right;
+    const service = { people: state === 'passengers' || state === 'mixed', goods: state !== 'passengers' };
+    trains = name === 'train' && !t.flooded ? [train([left, t, end], 1.8, service)] : [];
     ship = null;
     if (name === 'trader') {
       const boat = shipModel();
