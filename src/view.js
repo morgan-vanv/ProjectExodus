@@ -5,7 +5,9 @@
   // giving a mark of renown (#134): declared first, since putting a tool down ends it
   let giving = false,
     giveAt = 0,
-    giveCache = [];
+    giveCache = [],
+    nudging = false; // picking where a falling star should land instead, from the launch pad
+
   const H = 0.42,
     BOT = -1.6,
     SAVE_KEY = 'tidefall-save-v13',
@@ -97,7 +99,7 @@
     shoal: 'A shoal of fish',
     coal: 'A coal seam',
     helium: 'A helium pocket',
-    uranium: 'A uranium seam',
+    uranium: 'Uranium from a fallen star',
     oil: 'Oil',
   };
   const COLOR = {
@@ -2516,7 +2518,8 @@
         b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
       });
     }
-    if (feat === 'uranium') {
+    if (feat === 'uranium' && !t.flooded) {
+      // a star that sank shows nothing here yet: its look under the water is to come
       // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
       // they stand at the edge of the tile.
       const R = t.b || t.terrain === 'peak' ? 0.68 : 0,
@@ -2871,7 +2874,7 @@
   // ---- events on the map ----
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
   // list changes.
-  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
+  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86, nudge: 0xffd9a0 };
   const marks = {};
   function setMarks(kind, tiles) {
     const sig = tiles.map(t => t.i).join();
@@ -4790,7 +4793,7 @@
     world:
       'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
-    events: 'decision forecast weather meteor wrecked rebuilt found renown mark sail resolved log note',
+    events: 'decision forecast weather meteor incoming wrecked rebuilt found renown mark sail resolved log note',
   };
   const kindOf = {};
   for (const k in KIND_OF) for (const ty of KIND_OF[k].split(' ')) kindOf[ty] = k;
@@ -5487,6 +5490,9 @@
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
         direct(e.tile, false, EVENTS.meteor.name);
+        if (nudging) endNudge();
+      } else if (e.type === 'incoming') {
+        direct(e.tile, false, EVENTS.meteor.name);
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
@@ -5530,7 +5536,10 @@
         logLine(`Research complete: ${TECH[e.id].name}.`, 'research', 'good');
         showDone(e.id);
         const found = st.list.filter(
-          t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
+          t =>
+            t.feat &&
+            S.knownFeat(st, t) &&
+            (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium')),
         );
         found.forEach((t, i) => {
           decorate(t);
@@ -5539,13 +5548,15 @@
         });
         if (found.length)
           logLine(
-            e.id === 'mining'
-              ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
-              : e.id === 'drilling'
-                ? `Oil: ${found.length} seeps on land. What lies under the sea needs Offshore platforms.`
-                : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
-                  ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
-                  : `Helium under ${found.length} of the peaks.`,
+            e.id === 'fission'
+              ? `Every fallen star holds uranium: ${found.filter(t => !t.flooded).length} craters, and ${found.filter(t => t.flooded).length} stars that sank.`
+              : e.id === 'mining'
+                ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
+                : e.id === 'drilling'
+                  ? `Oil: ${found.length} seeps on land. What lies under the sea needs Offshore platforms.`
+                  : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
+                    ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
+                    : `Helium under ${found.length} of the peaks.`,
           );
         fresh = e.id;
         sigTools = '';
@@ -7235,7 +7246,8 @@
       `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
     grove: () =>
       "A greenhouse for trees: it goes on any ground, even bare, and pollution does not touch it. Needs power. Three times a plantation's timber, and it cools the world.",
-    umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
+    umine: () =>
+      "Digs uranium out of a fallen star's crater until it is gone; over a star that sank, it stands on an offshore platform. Reactors burn it.",
     drill: () => 'Ore from deep under any hill, stripped or not, and more of it than a mine. Wants a big crew and a lot of power.',
     wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
     tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
@@ -7343,6 +7355,10 @@
   function setTool(t) {
     if (t !== tool) snd('tick');
     giving = false; // any tool, or none, puts down a mark of renown that was being given
+    if (nudging) {
+      nudging = false; // or a falling star that was being aimed
+      setMarks('nudge', []);
+    }
     tool = t;
     $('tip').style.display = 'none';
     if (t) {
@@ -8018,6 +8034,11 @@
       /\bremnants?\b/i,
       'What the people before you left: wrecks in the shallows, ruins on good ground, caches buried out of sight.',
     ],
+    [
+      'star',
+      /\bfalling stars?\b/i,
+      'Comes down every few minutes on any tile, built on or not. It wrecks what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
+    ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
     // the game's own words, besides the world's (#51)
@@ -8070,6 +8091,7 @@
     tip: 'Tipping point',
     noreturn: 'No return',
     keep: 'Kept back',
+    star: 'Falling star',
   };
   const glossName = k => GLOSS_NAME[k] || k[0].toUpperCase() + k.slice(1);
   const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
@@ -8126,11 +8148,14 @@
     return Math.max(0, Math.min(1, S.dilemmaLeft(st) / (d.secs || S.DECISION_SECS)));
   }
   function markWaiting(d) {
-    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null;
+    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null,
+      star = started && !st.over ? S.starComing(st) : null; // a falling star seen coming drains its pin as it nears
     for (const b of beacons) {
-      const on = b.t === live;
-      b.el.classList.toggle('act', on);
+      const on = b.t === live,
+        fall = !!star && b.t === star.tile;
+      b.el.classList.toggle('act', on || fall);
       if (on) b.el.style.setProperty('--left', windowLeft(d).toFixed(3));
+      else if (fall) b.el.style.setProperty('--left', Math.min(1, star.left / star.secs).toFixed(3));
     }
   }
   function renderCard() {
@@ -8198,6 +8223,55 @@
         );
       })
       .join('');
+  }
+  // A falling star seen coming (Deep survey), at the top of the card of the tile it will hit: how long, what it will do,
+  // and, with a launch pad, a nudge to bring it down somewhere else.
+  function starStrip(t) {
+    const c = S.starComing(st);
+    if (!c || c.tile !== t || st.over) return '';
+    const left = Math.ceil(c.left),
+      pct = Math.round(Math.min(1, c.left / c.secs) * 100),
+      sea = t.flooded || t.terrain === 'sea',
+      what = t.b
+        ? `It will wreck the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
+        : '',
+      pad = st.pad && !st.pad.wreck,
+      can = S.canNudge(st, null),
+      cost = Object.entries(S.STAR.nudge);
+    const nudge = c.steered
+      ? '<p class="faint">The launch pad has nudged it here.</p>'
+      : pad
+        ? `<button class="opt${st.res.propellant < S.STAR.nudge.propellant ? ' no' : ''}" data-nudge="1" title="${esc(/propellant/i.test(can.why) ? can.why : '')}"><b class="t">Nudge it</b>` +
+          `<span class="pay"><small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}">${rico(r)}${q}</span>`).join('')}</span>` +
+          `<span class="live">Fire from the launch pad and bring it down on a tile you pick, up to ${S.STAR.reach} tiles from here. Once a star.</span></button>`
+        : '<p class="faint">A launch pad could nudge it aside.</p>';
+    return (
+      `<div class="evt"><div class="caps blow">Seen coming</div><h3>${esc(EVENTS.meteor.name)}</h3>` +
+      `<p>${sea ? 'It will come down in the water here and sink.' : 'It will come down here, leave a crater, and burn the ground about it bare; forest beside it may catch.'} ${what}</p>` +
+      `<div class="win"><span>${left} s until it lands</span><i><b style="width:${pct}%"></b></i></div>` +
+      (nudging ? '<p class="dim">Pick a marked tile for it to land on instead. Esc puts it down.</p>' : nudge) +
+      '</div>'
+    );
+  }
+  // Aiming a falling star from the launch pad: the tiles it can be brought down on are ringed; a click on one fires.
+  function nudgeTiles() {
+    const c = S.starComing(st);
+    return c ? st.list.filter(t => S.hexDist(t, c.tile) <= S.STAR.reach && S.canNudge(st, t).ok) : [];
+  }
+  function startNudge() {
+    if (!nudgeTiles().length) return snd('nope');
+    setTool(null);
+    nudging = true;
+    $('cancelTool').hidden = false;
+    setMarks('nudge', nudgeTiles());
+    renderInsp();
+    hud(true);
+  }
+  function endNudge() {
+    nudging = false;
+    setMarks('nudge', []);
+    $('cancelTool').hidden = !tool;
+    renderInsp();
   }
   // The decision waiting on this tile, at the top of its card: what is happening, how long there is, and the choices.
   function eventStrip(t) {
@@ -8888,41 +8962,49 @@
       if (groundOpen)
         h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
-      h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
+      h += `<h2>${kf ? FEAT[kf] : t.star === 'crater' && !t.flooded ? 'A crater' : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
       const noteT =
-        kf === 'herd'
-          ? 'A pasture here keeps them for milk and wool.'
-          : kf === 'vein'
-            ? 'A mine here digs ore for as long as it stands: a vein does not run out.'
-            : kf === 'helium'
-              ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
-              : kf === 'coal'
-                ? 'A mine here digs fuel straight out of the ground.'
-                : kf === 'oil'
-                  ? t.flooded
-                    ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
-                    : 'An oil well here pumps crude for the refinery.'
-                  : kf === 'shoal'
-                    ? 'A fishing dock on the shore beside it fishes it for good.'
-                    : t.flooded
-                      ? ''
-                      : t.river
-                        ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-                        : {
-                            meadow: 'Good open ground.',
-                            forest:
-                              'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
-                            hill: 'High ground. Mines and the launch pad go here.',
-                            peak: 'Too steep to build on.',
-                            barren: 'Dried out. Farms yield half here.',
-                            lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
-                            marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
-                          }[t.terrain];
+        kf === 'uranium'
+          ? t.flooded
+            ? 'A star sank here. A uranium mine on an offshore platform over it digs it until it is gone.'
+            : "A fallen star's crater. A uranium mine here digs it until it is gone. Reactors burn it, and the last projects want it."
+          : t.star === 'crater' && !t.flooded
+            ? t.ore > 0
+              ? 'A falling star came down here. Something lies in the crater that nobody here understands yet.'
+              : 'An old crater. What the star held has been dug out.'
+            : kf === 'herd'
+              ? 'A pasture here keeps them for milk and wool.'
+              : kf === 'vein'
+                ? 'A mine here digs ore for as long as it stands: a vein does not run out.'
+                : kf === 'helium'
+                  ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
+                  : kf === 'coal'
+                    ? 'A mine here digs fuel straight out of the ground.'
+                    : kf === 'oil'
+                      ? t.flooded
+                        ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
+                        : 'An oil well here pumps crude for the refinery.'
+                      : kf === 'shoal'
+                        ? 'A fishing dock on the shore beside it fishes it for good.'
+                        : t.flooded
+                          ? ''
+                          : t.river
+                            ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
+                            : {
+                                meadow: 'Good open ground.',
+                                forest:
+                                  'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
+                                hill: 'High ground. Mines and the launch pad go here.',
+                                peak: 'Too steep to build on.',
+                                barren: 'Dried out. Farms yield half here.',
+                                lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
+                                marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
+                              }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
-    h = eventStrip(t) + h;
+    h = starStrip(t) + eventStrip(t) + h;
     if (el.dataset.h === h) return;
     if (soft && el.dataset.h) {
       // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
@@ -8978,6 +9060,12 @@
   });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
+    const nb = ev.target.closest('[data-nudge]');
+    if (nb) {
+      if (!nb.classList.contains('no')) startNudge();
+      else snd('nope');
+      return;
+    }
     const o = ev.target.closest('[data-o]');
     if (o) {
       if (!o.classList.contains('no') && S.resolveDilemma(st, +o.dataset.o)) {
@@ -11457,6 +11545,16 @@
       renderInsp();
       return;
     }
+    if (nudging) {
+      if (S.nudgeStar(st, t)) {
+        endNudge();
+        drainEvents();
+        sel = t;
+        renderInsp();
+        hud(true);
+      } else snd('nope');
+      return;
+    }
     if (giving) {
       if (S.giveRenown(st, t)) {
         drainEvents();
@@ -11897,6 +11995,10 @@
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
     placeInsp();
     if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
+    const fall = started && !st.over ? S.starComing(st) : null;
+    if (fall)
+      beacon(fall.tile, 0.5, EVENTS.meteor.name, true); // so does a falling star, until it lands
+    else if (nudging) endNudge();
     beacons = beacons.filter(b => {
       if (!b.hold && (hover === b.t || sel === b.t) && time - b.born > 0.6) b.until = Math.min(b.until, time + 0.25); // seen
       if (time > b.until || !b.el.isConnected) {

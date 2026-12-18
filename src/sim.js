@@ -266,9 +266,11 @@
       jobs: 10,
       need: 2,
       out: 'uranium',
-      on: ['peak', 'hill'],
+      deck: true, // over a star that sank, it stands on an offshore platform
+      on: [...LAND, 'peak'],
       tech: 'fission',
-      blurb: 'Digs uranium from the seam under a peak, until it is gone.',
+      blurb:
+        'Digs the uranium out of a fallen star, until it is gone. On land it stands in the crater; over a star that sank, on an offshore platform.',
     },
     plantation: {
       name: 'Tree plantation',
@@ -788,7 +790,7 @@
   ];
   const pubAt = b => Math.min(b.level, b.eff || b.level); // the tier a pub is working at: lower than its level with no power, or no fuel
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
-  const REACTOR = { p: 60, u: 0.008, grace: 45 },
+  const REACTOR = { p: 60, u: 0.04, grace: 45 }, // u: a crater of 100 runs a level 2 reactor about 20 minutes, so uranium is a budget
     FUSION = { p: 150, u: 0.012 };
   const FILL_ORDER = [
     'farm',
@@ -1246,8 +1248,10 @@
       gives: [
         ['Helium', 'shown under the peaks'],
         ['Peak cutting', 'peaks can be lowered, not only hills'],
+        ['Falling stars', 'seen a minute before they land, on the tile they will hit'],
       ],
-      blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills.',
+      blurb:
+        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors watch the sky too: a falling star is seen a minute before it lands.',
     },
     lifesupport: {
       name: 'Life support',
@@ -1380,8 +1384,9 @@
       row: 2,
       pre: ['survey', 'substations'],
       pay: ['elec', 'steel'],
-      gives: [['Uranium', 'shown under the peaks']],
-      blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
+      gives: [['Uranium', 'found in every crater the falling stars have left, and every star that sank']],
+      blurb:
+        'Shows what the falling stars really were: every crater, and every star that sank, holds uranium. Unlocks the uranium mine and the reactor.',
     },
     greenhouses: {
       name: 'Industrial greenhouses',
@@ -1610,7 +1615,11 @@
   const needs = (st, id) => (has(st, id) ? '' : ` That needs research: ${TECH[id].name}.`);
   const sc = (st, n) => Math.max(5, Math.round((n * big(st)) / 5) * 5);
   const CYCLONE = { chance: 0.25, reach: 8, foul: 0.4 }; // how likely after a storm in a tipped world; how far inland; what a wrecked works spills
-  const METEOR = { ore: 1200, reach: 4 };
+  const HERD_NEAR = 5; // how near the colony a herd comes down to graze
+  // Falling stars: their own clock, steady all game, whatever the weather or the warming. Each lands on a tile picked at
+  // random, built on or not. On land it leaves a crater, in the water it sinks; either way it holds uranium, which only
+  // Fission shows. Deep survey sees one coming a minute ahead; a launch pad can nudge it, for propellant.
+  const STAR = { first: 300, gap: [360, 120], lead: 60, crater: 100, sunk: 150, reach: 2, nudge: { propellant: 20 } };
   const SURGE = 0.5; // how far a storm lifts the sea at its height: half a step of ground
   const RENOWN = 0.25; // what a renowned site makes more, for good. It also counts twice as a neighbour (#134)
   const TRADE = { reach: 4, off: 2, arc: Math.PI * 0.55 }; // a dock this near the ship's course can call it in; the course lies this far off the land and runs this far either side of where it comes from
@@ -1725,47 +1734,13 @@
     },
 
     // Things that simply happen, at a place, and leave something on the map.
+    // Falling stars keep their own clock (`tickStars`). This entry is only for dev mode, which can bring one down at once.
     meteor: {
       name: 'A falling star',
-      good: true,
-      w: st => goodW(st),
-      setup: st =>
-        pickTile(
-          st,
-          t =>
-            !t.flooded &&
-            !t.b &&
-            !t.feat &&
-            !t.find &&
-            !t.river &&
-            !t.spring &&
-            !t.levee &&
-            !t.rail &&
-            ['meadow', 'forest', 'barren', 'hill'].includes(t.terrain) &&
-            !nbrs(st, t).some(n => n && n.b) &&
-            st.bld.some(b => hexDist(b.tile, t) <= METEOR.reach),
-        ) || false,
+      w: () => 0,
+      setup: st => pickTile(st, t => starTile(st, t)) || false,
       strike(st, t) {
-        t.terrain = 'hill';
-        t.feat = 'vein';
-        t.ore = METEOR.ore;
-        t.stand = 0;
-        t.sapling = false;
-        for (const n of nbrs(st, t))
-          if (n && !n.b && !n.flooded && !n.river && (n.terrain === 'meadow' || n.terrain === 'forest')) {
-            n.terrain = 'barren';
-            n.stand = 0;
-            n.sapling = false;
-            st.events.push({ type: 'redraw', tile: n });
-          }
-        st.netMemo = null;
-        st.events.push({ type: 'meteor', tile: t });
-        st.events.push({
-          type: 'note',
-          kind: 'good',
-          tile: t,
-          text: `A falling star has come down. There is ore in the crater, and the ground about it is burnt bare.${needs(st, 'mining')}`,
-        });
+        landStar(st, t);
       },
     },
     herdcome: {
@@ -1785,7 +1760,7 @@
             !t.spring &&
             t.poll < 0.15 &&
             !nbrs(st, t).some(n => n && n.b && INDUSTRY.includes(n.b.type)) &&
-            st.bld.some(b => hexDist(b.tile, t) <= METEOR.reach + 1),
+            st.bld.some(b => hexDist(b.tile, t) <= HERD_NEAR),
         ) || false,
       strike(st, t) {
         t.feat = 'herd';
@@ -2669,6 +2644,7 @@
       clusters: [],
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
       ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
+      star: { next: STAR.first, ti: -1, steer: false },
       fx: {},
       dilemma: null,
       rates: Object.fromEntries(RKEYS.map(r => [r, { made: 0, used: 0 }])),
@@ -3040,11 +3016,9 @@
       const t = peaks.splice(Math.floor(rnd() * peaks.length), 1)[0];
       t.feat = 'helium';
     }
-    // uranium lies under one more peak, or failing that a bare hill
-    {
-      const u = peaks.length ? peaks[Math.floor(rnd() * peaks.length)] : land.find(t => t.terrain === 'hill' && !t.feat && !t.river);
-      if (u) u.feat = 'uranium';
-    }
+    // No uranium at the start: all of it comes down with the falling stars. The draw that once placed a seam under a
+    // peak is still made, so every island keeps the shape it had.
+    if (peaks.length) rnd();
     const cands = land
       .filter(t => (t.elev === 3 || t.elev === 4) && !t.river && !t.feat && t.terrain !== 'lake')
       .sort(
@@ -3093,7 +3067,6 @@
       if (t.terrain === 'hill') t.ore = t.feat === 'vein' ? 2000 : t.feat === 'coal' ? 900 : 400;
       if (t.feat === 'herd' || t.feat === 'shoal') t.stock = 1;
       if (t.feat === 'helium') t.ore = 250;
-      if (t.feat === 'uranium') t.ore = 300;
       if (t.feat === 'oil') {
         t.ore = t.terrain === 'sea' ? 2500 : 1200;
         if (t.terrain === 'forest') t.terrain = 'meadow';
@@ -4316,11 +4289,15 @@
     if (decked(tile) && DECK.includes(type)) {
       // on an offshore platform
       if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
+      if (type === 'umine' && kf !== 'uranium') return { ok: false, why: 'Needs a fallen star under the platform' };
       const short = missing(st, type === 'substation' ? addCost(placeCost(st, type), cableCost(st, tile)) : placeCost(st, type));
       return short ? { ok: false, why: short } : { ok: true };
     }
     if (tile.flooded)
-      return { ok: false, why: tile.platform ? 'A platform carries an oil rig, a wind turbine or a substation' : 'Under water' };
+      return {
+        ok: false,
+        why: tile.platform ? 'A platform carries an oil rig, a uranium mine, a wind turbine or a substation' : 'Under water',
+      };
     if (tile.terrain === 'peak' && type !== 'bore' && type !== 'umine') return { ok: false, why: 'Too steep to build on' };
     if (tile.terrain === 'lake') return { ok: false, why: 'Open water' };
     if (tile.terrain === 'marsh')
@@ -4344,7 +4321,7 @@
     if (type === 'plantation' && !waterWithin(st, tile, WATER_REACH))
       return { ok: false, why: `Needs a river or a pond within ${WATER_REACH} tiles` };
     if (type === 'umine') {
-      if (kf !== 'uranium') return { ok: false, why: 'Needs a uranium seam' };
+      if (kf !== 'uranium') return { ok: false, why: "Needs a fallen star's uranium" };
     }
     if (type === 'reactor' && !freshTiles(st, tile).length) return { ok: false, why: 'Needs fresh water beside it: a river or a pond' };
     if (type === 'well') {
@@ -4663,7 +4640,7 @@
       kind: 'engineering',
       cost: { steel: 120, stone: 40 },
       blurb:
-        'A deck on legs in open water. An oil rig can stand on it where there is oil below, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
+        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
     },
     reef: {
       name: 'Sink a reef',
@@ -4824,7 +4801,7 @@
     if (id === 'platform') {
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
-      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil')) return no('Something is here already');
+      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium')) return no('Something is here already');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -6238,6 +6215,126 @@
     st.fire = already;
     st.events.push({ type: 'redraw', tile: t });
   }
+  // ---------- falling stars ----------
+  // Where a star may come down: anywhere on the board, built on or not, but not on a deposit, a remnant, running or
+  // standing fresh water, or a star that still holds its uranium.
+  const starTile = (st, t) =>
+    !!t &&
+    !(t.feat && t.feat !== 'herd') &&
+    !t.find &&
+    !t.cache &&
+    !t.river &&
+    !t.spring &&
+    !t.reef &&
+    !(t.star && t.ore > 0) &&
+    !(!t.flooded && (t.terrain === 'lake' || t.terrain === 'marsh'));
+  // The star on its way, if the colony can see it: Deep survey watches the sky.
+  function starComing(st) {
+    const s = st.star;
+    if (!s || s.ti < 0 || !has(st, 'survey')) return null;
+    return { tile: st.list[s.ti], left: Math.max(0, s.next), secs: STAR.lead, steered: !!s.steer };
+  }
+  // A launch pad can fire at a star it can see, once, and move where it lands by up to two tiles.
+  function canNudge(st, t) {
+    const c = starComing(st);
+    if (!c) return { ok: false, why: 'No falling star is seen coming' };
+    if (!st.pad || st.pad.wreck) return { ok: false, why: 'Needs a launch pad' };
+    if (c.steered) return { ok: false, why: 'It has been nudged once already' };
+    if (!t || t === c.tile) return { ok: false, why: 'Pick where it should land instead' };
+    if (hexDist(t, c.tile) > STAR.reach) return { ok: false, why: `Only ${STAR.reach} tiles from where it would land` };
+    if (!starTile(st, t)) return { ok: false, why: 'It cannot be brought down there' };
+    const short = missing(st, STAR.nudge);
+    return short ? { ok: false, why: short } : { ok: true };
+  }
+  function nudgeStar(st, t) {
+    if (!canNudge(st, t).ok) return false;
+    pay(st, STAR.nudge);
+    const from = st.list[st.star.ti];
+    st.star.ti = t.i;
+    st.star.steer = true;
+    st.events.push({ type: 'incoming', tile: t, from });
+    st.events.push({ type: 'log', text: 'The launch pad has nudged the falling star. It will come down on the marked tile.' });
+    return true;
+  }
+  // The star comes down. What it hits is wrecked, as a cyclone wrecks it (a reactor melts down); forest about a crater
+  // catches fire; the open ground about it is burnt bare. In the water it sinks. Either way, it leaves its uranium.
+  function landStar(st, t) {
+    const sea = !!t.flooded || t.terrain === 'sea';
+    if (t.b) wreckTile(st, t, 'falling star');
+    t.burn = 0;
+    t.sapling = 0;
+    t.stand = 0;
+    t.ash = 0;
+    if (t.feat === 'herd') t.feat = null;
+    if (sea) t.kelp = false;
+    else if (t.terrain !== 'peak') t.terrain = 'barren';
+    t.star = sea ? 'sunk' : 'crater';
+    t.feat = 'uranium';
+    t.ore = sea ? STAR.sunk : STAR.crater;
+    if (!sea)
+      for (const n of nbrs(st, t)) {
+        if (!n || n.b || n.flooded || n.river || n.burn > 0) continue;
+        if (liveForest(n)) {
+          if (!tended(st, n)) {
+            ignite(st, n, Math.min(st.fire || 0, FIRE_CAP - 3)); // a few stands at most catch from it
+            st.events.push({ type: 'spread', tile: n });
+          }
+        } else if (n.terrain === 'meadow' && !n.feat) {
+          n.terrain = 'barren';
+          n.ash = 0;
+          st.events.push({ type: 'redraw', tile: n });
+        }
+      }
+    st.stats.stars = (st.stats.stars || 0) + 1;
+    st.netMemo = null;
+    st.events.push({ type: 'meteor', tile: t, sea });
+    const what = t.b ? ` It has wrecked the ${nameOf(t.b).toLowerCase()} there.` : '';
+    st.events.push({
+      type: 'note',
+      kind: t.b ? 'bad' : 'warn',
+      tile: t,
+      text: sea
+        ? `A falling star has come down in the water and sunk.${what}${has(st, 'fission') ? ' It holds uranium: a uranium mine on an offshore platform can reach it.' : ''}`
+        : `A falling star has come down, leaving a crater and the ground about it burnt bare.${what}${has(st, 'fission') ? ' It holds uranium.' : ' Something lies in the crater that nobody here understands yet.'}`,
+    });
+  }
+  // dev mode and the rules test: bring a star down on this tile now
+  function dropStar(st, t) {
+    if (!starTile(st, t)) return false;
+    landStar(st, t);
+    return true;
+  }
+  function tickStars(st, dt) {
+    const s = (st.star = st.star || { next: STAR.first, ti: -1, steer: false });
+    s.next -= dt;
+    if (s.ti < 0 && s.next <= STAR.lead) {
+      // where it will land is settled a minute ahead, seen or not
+      const t = pickTile(st, t => starTile(st, t));
+      if (!t) {
+        s.next = STAR.gap[0];
+        return;
+      }
+      s.ti = t.i;
+      s.steer = false;
+      if (has(st, 'survey')) {
+        st.events.push({ type: 'incoming', tile: t });
+        st.events.push({
+          type: 'note',
+          kind: 'warn',
+          tile: t,
+          text: `A falling star is coming down on the marked tile in a minute.${st.pad && !st.pad.wreck ? ' The launch pad can nudge it aside.' : ''}`,
+        });
+      }
+    }
+    if (s.ti >= 0 && s.next <= 0) {
+      const t = st.list[s.ti];
+      s.ti = -1;
+      s.steer = false;
+      s.next = STAR.gap[0] + st.rnd() * STAR.gap[1];
+      landStar(st, t);
+      st.events.push({ type: 'log', text: 'A falling star.', strike: 'meteor' });
+    }
+  }
   // A controlled burn (#126): forest a camp tends, burnt on purpose. It gives no timber and leaves ash, and it does not
   // spread, unless it is lit in a dry spell, when it can get away into the forest about it.
   function burnable(st, t) {
@@ -6434,7 +6531,7 @@
   // What a cyclone does to one tile. Forest is flattened. Anything built is wrecked: it stops, keeps its level, and is
   // rebuilt for half its cost. What it held gets out: a reactor melts down, and a works that fouls spills onto the
   // ground about it.
-  function wreckTile(st, t) {
+  function wreckTile(st, t, by = 'cyclone') {
     if (!t) return;
     if (liveForest(t)) t.stand = Math.max(0.15, t.stand * 0.3);
     const b = t.b;
@@ -6442,7 +6539,7 @@
       st.stats.wrecked = (st.stats.wrecked || 0) + 1;
       if (b.type === 'reactor') {
         meltdown(st, b);
-        st.events.push({ type: 'note', kind: 'bad', tile: t, text: 'The cyclone has torn the reactor open. It has melted down.' });
+        st.events.push({ type: 'note', kind: 'bad', tile: t, text: `The ${by} has torn the reactor open. It has melted down.` });
       } else {
         if (FOULS[b.type] || b.type === 'well' || b.type === 'refinery') {
           for (const n of [t].concat(nbrs(st, t))) if (n) n.poll = Math.min(1, n.poll + (n === t ? CYCLONE.foul * 2 : CYCLONE.foul));
@@ -7007,6 +7104,7 @@
     noteScore(st);
     const T = st.timers;
     tickEvents(st, dt);
+    tickStars(st, dt);
     if (st.buffs.some(b => b.until <= st.t)) st.buffs = activeBuffs(st);
 
     for (const b of st.bld)
@@ -7538,6 +7636,7 @@
       waste: t.waste,
       find: t.find,
       cache: t.cache,
+      star: t.star,
       ore: t.ore,
       poll: t.poll,
       down: t.down,
@@ -7835,7 +7934,12 @@
     FREE_ERA,
     towered,
     CYCLONE,
-    METEOR,
+    STAR,
+    starComing,
+    canNudge,
+    nudgeStar,
+    dropStar,
+    starTile,
     SURGE,
     RENOWN,
     FINDS,
