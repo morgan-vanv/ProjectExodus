@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-cada289fef58","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-7c6ad6ca76c9","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -15369,16 +15369,22 @@ function stockFinish(piece, x, y, z) {
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
     const m = wreck.children[0];
-    if (fade > 0 && m.material === PAINT) {
-      m.material = PAINT.clone();
-      m.material.transparent = true;
-      m.material.depthWrite = false;
+    if (fade > 0) {
+      if (!wreck.userData.fade) {
+        const ink = (wreck.userData.fade = PAINT.clone());
+        ink.transparent = true;
+        ink.depthWrite = false;
+        m.geometry.addEventListener('dispose', () => ink.dispose());
+      }
+      m.material = wreck.userData.fade;
+      m.material.opacity = 1 - fade;
       m.renderOrder = -1;
-      m.geometry.addEventListener('dispose', () => m.material.dispose());
+    } else if (m.material !== PAINT) {
+      // A scheduled reef can lapse without replacing the hull. Restore
+      // opaque depth writes too, or water draws over the exposed stern.
+      m.material = PAINT;
+      m.renderOrder = 0;
     }
-    // A scheduled reef can lapse without replacing the hull. Use only
-    // the countdown, so the appearance never gives away a hidden seam.
-    if (m.material !== PAINT) m.material.opacity = 1 - fade;
   }
   // Keep finds available on their original tiles. Move their component
   // meshes together before the ordinary tile weld, clear of the loading gauge.

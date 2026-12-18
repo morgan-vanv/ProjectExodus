@@ -2931,16 +2931,22 @@
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
     const m = wreck.children[0];
-    if (fade > 0 && m.material === PAINT) {
-      m.material = PAINT.clone();
-      m.material.transparent = true;
-      m.material.depthWrite = false;
+    if (fade > 0) {
+      if (!wreck.userData.fade) {
+        const ink = (wreck.userData.fade = PAINT.clone());
+        ink.transparent = true;
+        ink.depthWrite = false;
+        m.geometry.addEventListener('dispose', () => ink.dispose());
+      }
+      m.material = wreck.userData.fade;
+      m.material.opacity = 1 - fade;
       m.renderOrder = -1;
-      m.geometry.addEventListener('dispose', () => m.material.dispose());
+    } else if (m.material !== PAINT) {
+      // A scheduled reef can lapse without replacing the hull. Restore
+      // opaque depth writes too, or water draws over the exposed stern.
+      m.material = PAINT;
+      m.renderOrder = 0;
     }
-    // A scheduled reef can lapse without replacing the hull. Use only
-    // the countdown, so the appearance never gives away a hidden seam.
-    if (m.material !== PAINT) m.material.opacity = 1 - fade;
   }
   // Keep finds available on their original tiles. Move their component
   // meshes together before the ordinary tile weld, clear of the loading gauge.

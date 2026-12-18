@@ -191,7 +191,11 @@ function cycle({ map, tier }) {
   check(Math.abs(hullMat.opacity - 0.5) < 0.001, 'interrupted countdown did not fade');
   for (let i = 0; i < 5; i++) S.tick(st, 0.25);
   shot(blocked, 'reef-cancelled');
-  check(S.reefIn(st, blocked) === null && blocked.find === 'wreck' && hullMat.opacity === 1, 'stale fade after cancelled reef');
+  const restored = blocked.v.hulk.children[0].material;
+  check(
+    S.reefIn(st, blocked) === null && blocked.find === 'wreck' && !restored.transparent && restored.depthWrite,
+    'stale fade after cancelled reef',
+  );
   restore();
   check(st.list[r.i].v.shoal && !st.list[r.i].v.hulk && !st.list[w.i].v.hulk, 'wreck lifecycle stale after reload');
   if (map === 'island') {
