@@ -1,6 +1,6 @@
 # Rendering delivery plan and transfer manifest
 
-T1–T5 shipped on the preview. T6 is in validation. Morgan 8708314 is integrated. Finish the in-flight harbor checks before T7. The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
+T1–T8 shipped on the preview. Morgan 8708314 is integrated. The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
 
 ## Gates for every stage, including T6 closeout
 
@@ -103,3 +103,21 @@ Starting preview `3dbbd08`, Morgan `8708314`, candidate `preview-62128283f722`. 
 - The first rapid capture pass showed partial frames on both the earlier and new renderer. A one-pixel synchronization in the disposable test contexts eliminated the gaps in the repeated flood sequence. The opening diagnostic still matched Morgan's recorded game values, decisions and picks. No runtime readback was added.
 - Transfer the wave mesh in src/coast.js with its lifecycle, sea height, deck and ground mask changes in src/view.js. The optional tools/verify-flood.mjs accepts PREVIEW. The simulation, save format and interface are unchanged. The integrated laptop check remains pending.
 - Rules and fingerprints passed. After the combined test process exited with signal 15 during browser startup, the isolated four-lane rerun passed 52 checks in 110 seconds. The gallery passed 174 stages and 577 variants with five stable returns at 28 geometries and 11 textures. Coast, crossing, harbor, joins and the T6 matched readability matrix passed. The 90-site Balanced comparison stayed at 465 draws and 167,978 triangles.
+
+### T8 desktop results · 8ba50c1
+
+Both hosted outputs matched the deployment substitutions byte for byte. Eleven samples survived the restart. The resumed browser first used SwiftShader, so that sample is excluded. With the desktop display available to Chromium the final run used the same ANGLE OpenGL RTX 3070 backend as the first eleven. The complete native series is in `dist/t8/native/`, verified against the original production hashes. Same seed, DPR, orbit and counts as T7 except where noted.
+
+- All twelve medians were 16.7 ms. Low p95 was 16.8 / 16.8 / 16.8 ms for Morgan and 16.7 / 16.8 / 16.7 ms for T8. Balanced was 16.8 / 16.8 / 16.8 and 16.8 / 16.8 / 16.7 ms respectively. Morgan's third Low run saw two stalls over 50 ms and 239 ticks. All other runs recorded 240 ticks and no stalls.
+- In storms Low used 495 calls and 175,540 triangles, Balanced 497 and 177,472. Five reloads held at 269 and 271 geometries respectively with ten textures. Full resolution 4× took 7.12 ms of script per frame across 361 frames. Integrated laptop measurements remain pending.
+
+## T9 · Contamination and recovery
+
+Recovered from `8ba50c1` with Morgan `8708314` unchanged. Carry the shared marks, production predicates and broken parts in src/works.js together with src/view.js. The gallery fixtures and tools/verify-recovery.mjs are optional. No changes to costs, production, storage, tray, cards or menus.
+
+- Black and gold bands mark the dry land pollution threshold, scars and waste. A pair of striped boards marks active treatment, with flat panels between track approaches on the railway. A permanent scar keeps its cracked surface and warning after treatment. The idle gate has paired white slats. Homes, agricultural sites, works and pumps leave distinct remnants. Repair while paused refreshes the status and windows without waiting for the visual clock.
+- Independent review identified hidden bands on walled ground, signs on a working railway and a farm's buried level marks. The revised diagnostics place walls and track using the game rules. A shortage can precede the first production tick and power warnings can mask depleted ore. Both now stop the relevant effects even if staffing is positive.
+- At 1280 × 720 on Low and Balanced, `preview-9f6686842067` passed 34 captures, 316 picks and six reloads per map. See `dist/t9/wall/`. On Lone Island 3645 follow home 148, farm 129, kiln 130 and pump 111. On Spine 505 follow 100, 101, 84 and 102. Crest warnings and stripes coexist. In the sloping rail view one cleanup panel can sit behind the grade. The temporary find reward crosses the view on both builds.
+- The first resource comparison mixed Low-only reloads with returns from Balanced. Repeating the same quality changes each time gave five identical results of 110 geometries and ten textures on Lone Island and 136 and eleven on Spine. The matched Morgan comparison passed 64 views and 100 browser picks per game, including touch, oblique views and shared edges. Local review is under `dist/t9/matched/`.
+- Rules and twelve fingerprints passed. The four-lane suite passed 52 checks in 114 seconds and the gallery passed 174 stages and 579 variants with five returns at 31 geometries and 11 textures. Six join views, 18 directed river edges and 18 picks passed. The initial combined command stopped with signal 15 after the rail samples. Both Balanced routes passed independently with 2,085 clear motion samples. The 90-site normal view changed from 465 draws and 167,978 triangles to 466 and 168,842. The increase is one shared idle batch. Desktop timing follows separately. Integrated hardware is pending.
+- After the level mark adjustment, pips, walls, water, events and render passed again. The 4× desktop sample took 6.60 ms of script per frame over 360 frames.

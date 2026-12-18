@@ -70,6 +70,15 @@ try {
       await render(name, level, state, tier);
   // The two shoal batches change population together without changing draw count.
   for (const tier of ['low', 'balanced']) {
+    const field = await render('farm', 1, 'working', tier);
+    const idle = await render('farm', 1, 'idle', tier);
+    assert(idle.triangles > field.triangles, 'gate on closed farm');
+    const land = await render('meadow', 1, 'healthy', tier);
+    const spill = await render('meadow', 1, 'pollution', tier);
+    const cleaning = await render('meadow', 1, 'cleanup', tier);
+    const scar = await render('meadow', 1, 'treated scar', tier);
+    assert(cleaning.calls > spill.calls && spill.calls > land.calls, 'cleanup and pollution batches');
+    assert(scar.triangles > spill.triangles && scar.triangles < cleaning.triangles, 'cracks outlast cleanup');
     const full = await render('shoal', 1, null, tier);
     const thin = await render('shoal', 2, null, tier);
     assert.equal(full.calls, thin.calls, 'same batches for thinned shoal');

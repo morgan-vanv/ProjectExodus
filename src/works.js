@@ -179,3 +179,102 @@ function furnaceWorks(v) {
   for (const y of [0.443, 0.501, 0.559]) part(g, 'box', p.copper, 0.042, 0.018, 0.22, 0.101, y, 0.015);
   part(g, 'box', p.tar, 0.112, 0.016, 0.112, 0.26, 1.01, -0.18);
 }
+
+// A site can be staffed while its ore is gone or its last input is reserved.
+function siteWorking(b) {
+  if (!(b.out > 0) || b.down || b.wreck || b.gone || b.storm > 0 || b.status === 'spent' || b.status === 'nothing') return false;
+  // Power warnings take precedence over an empty deposit in the inspector.
+  const d = DEFS[b.type];
+  if (d.drains && !(b.tile.ore > 0)) return false;
+  if (d.inp) for (const key in d.inp) if (S.spare(st, key) <= 1e-6) return false;
+  return true;
+}
+
+// Leave the southwest edge free for level marks. The stripes sit outside
+// field rows and still read on a raised, shadowed or scarred plot.
+const hazardStock = {};
+let hazardMeshes = {};
+const hazardPose = new THREE.Matrix4();
+function hazardGeometry(kind) {
+  const g = new THREE.Group();
+  if (kind === 'pollution') {
+    for (const a of [0, Math.PI / 3, Math.PI]) {
+      const put = seat(g, Math.cos(a) * 0.77, Math.sin(a) * 0.77, Math.PI / 2 - a);
+      put('box', 0x302834, 0.52, 0.019, 0.125, 0, 0, 0);
+      for (let i = -1; i <= 1; i++) put('box', 0xffbf48, 0.065, 0.01, 0.126, i * 0.146, 0.011, 0).rotateY(0.41);
+    }
+  } else if (kind === 'idle') {
+    // A closed gate with paired white slats. Its foot stays inside the plot.
+    const put = seat(g, -0.378, -0.655, 0.524);
+    put('box', DIORAMA.tar, 0.388, 0.194, 0.102, 0, 0.105, 0);
+    for (const x of [-0.075, 0.075]) put('box', DIORAMA.chalk, 0.071, 0.157, 0.122, x, 0.131, 0);
+  } else if (kind === 'railCleanup') {
+    // Keep warning boards flat in the two gaps between radial tracks.
+    for (const side of [-1, 1]) {
+      const put = seat(g, 0, side * 0.64, 0);
+      put('box', 0x237867, 0.32, 0.014, 0.156, 0, 0, 0);
+      for (const x of [-0.094, 0, 0.094]) put('box', 0xe0ffdc, 0.04, 0.01, 0.142, x, 0.009, 0).rotateY(0.32);
+    }
+  } else {
+    for (const sign of [-1, 1]) {
+      const put = seat(g, sign * 0.18, sign * 0.55, 0.32);
+      for (const x of [-0.166, 0.166]) put('box', DIORAMA.pine, 0.04, 0.32, 0.05, x, 0.105, 0);
+      put('box', 0x237867, 0.432, 0.119, 0.056, 0, 0.18, 0);
+      for (const x of [-0.116, 0, 0.116]) put('box', 0xe0ffdc, 0.045, 0.123, 0.061, x, 0.18, 0).rotateZ(-0.32);
+    }
+  }
+  bake(g, []);
+  return g.children[0].geometry;
+}
+function hazardAt(kind, index, t, y) {
+  // On protected plots the outer bands and gate must clear the coping.
+  if (t.levee && (kind === 'idle' || kind === 'pollution')) y = Math.max(y, topY(t) + S.WALL * H + 0.048);
+  let mesh = hazardMeshes[kind];
+  if (!mesh) {
+    const geo = (hazardStock[kind] ??= hazardGeometry(kind));
+    mesh = hazardMeshes[kind] = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), st.list.length);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.name = kind;
+    world.add(mesh);
+  }
+  // Update only changed slots, including those displaced when a site clears.
+  const a = mesh.instanceMatrix.array,
+    k = index * 16 + 12;
+  if (a[k] !== Math.fround(t.x) || a[k + 2] !== Math.fround(t.z) || a[k + 1] !== Math.fround(y)) {
+    mesh.setMatrixAt(index, hazardPose.makeTranslation(t.x, y, t.z));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+function finishHazards(kind, count) {
+  const mesh = hazardMeshes[kind];
+  if (mesh) {
+    mesh.visible = count > 0;
+    mesh.count = count;
+  }
+}
+
+// Retain one identifying remnant in the existing rubble weld.
+function brokenSite(g, type) {
+  const { chalk, clay, cedar, iron, slate, patina, zinc, signal } = DIORAMA;
+  if (type === 'habitat') {
+    part(g, 'box', chalk, 0.394, 0.235, 0.085, 0, 0.114, -0.24);
+    part(g, 'box', clay, 0.113, 0.37, 0.114, -0.14, 0.185, -0.217).rotation.z = -0.12;
+    part(g, 'box', 0xcf5533, 0.47, 0.058, 0.34, 0.09, 0.179, -0.047).rotation.set(0.52, 0.13, 0.16);
+  } else if (type === 'farm' || type === 'pasture') {
+    for (const x of [-0.22, 0.22]) part(g, 'box', cedar, 0.052, 0.26, 0.052, x, 0.115, 0.365).rotation.z = x;
+    beam(g, chalk, -0.23, 0.213, 0.365, 0.241, 0.067, 0.365, 0.038);
+    part(g, 'cyl', chalk, 0.119, 0.34, 0.119, 0, 0.136, -0.252).rotation.z = 1.39;
+    part(g, 'cone', patina, 0.147, 0.155, 0.147, -0.226, 0.18, -0.252).rotation.z = 1.39;
+  } else if (type === 'pump') {
+    beam(g, patina, 0.18, 0.023, -0.115, 0.18, 0.217, -0.115, 0.13);
+    beam(g, patina, 0.18, 0.217, -0.115, -0.213, 0.095, -0.28, 0.12);
+    part(g, 'cyl', clay, 0.083, 0.028, 0.083, 0.18, 0.226, -0.115);
+  } else if (FAMILY[type] === 'industry' || FAMILY[type] === 'power') {
+    part(g, 'cyl', iron, 0.134, 0.26, 0.134, -0.172, 0.125, -0.194);
+    part(g, 'cyl', slate, 0.093, 0.269, 0.093, -0.172, 0.126, -0.194);
+    const stack = seat(g, 0.127, 0.063, 0.52);
+    stack('cyl', zinc, 0.094, 0.487, 0.094, 0, 0.159, 0).rotateZ(1.29);
+    for (const x of [-0.14, 0.14]) stack('cyl', signal, 0.099, 0.054, 0.099, x, 0.159 - x * 0.29, 0).rotateZ(1.29);
+  }
+}

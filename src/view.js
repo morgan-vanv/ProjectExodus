@@ -252,9 +252,9 @@
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   // Scarred ground is cracked, and stays cracked: dark lines drawn once and laid flat on the tile.
   const crackGeo = new THREE.PlaneGeometry(1.5, 1.5);
-  let crackTex = null;
+  let scarInk = null;
   const crackMat = () => {
-    if (!crackTex) {
+    if (!scarInk) {
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const g = c.getContext('2d');
@@ -279,9 +279,9 @@
         }
         g.stroke();
       }
-      crackTex = new THREE.CanvasTexture(c);
+      scarInk = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
     }
-    return new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false });
+    return scarInk;
   };
   const FRESH = { water: 0x49b4c6, dry: 0x9c8a66, murk: new THREE.Color(0x6f6a2c), clear: 0.84, deep: 0.24 }; // pond and river are one water: its colour, how far the bed shows through, and how much darker it is far from a bank; // the sea's own blue-green, a little lighter and clearer
   // The sea carries a faint pattern of wave crests that drifts across it.
@@ -2818,6 +2818,7 @@
   }
   function decorate(t) {
     dirtyMargins.delete(t);
+    t.v.pipLift = 0;
     if (t.b?.type === 'dock') t.v.dockDirty = true;
     const occupied = !!t.platform || t.b?.type === 'tidal';
     if (!!t.v.occupiedChannel !== occupied) {
@@ -3213,12 +3214,17 @@
           // a block set out along the edge: x runs along it, z is how far out from the middle of the tile
           block = (c, sx, sy, sz, x, y, z) => (part(d, 'box', c, sx, sy, sz, x * ca + z * sa, y, -x * sa + z * ca).rotation.y = a),
           tone = k => [0xb3ada0, 0x9d978b, 0xa8a296, 0x8f897e][Math.floor(hash(t, k) * 4)];
+        // The level marks occupy the face at 120 degrees. Only lift them
+        // where the wall actually crosses their normal position.
+        const underMarks = n.x < t.x && n.z > t.z;
+        if (underMarks) t.v.pipLift = hgt + 0.033;
         if (joinedTrack(t, n)) {
           // A lift gate in paired guides. Flood removes the approach and reinstates a solid
           // wall on the wet face below. This opening is visual only, never a change to WALL.
           const sill = Math.max(0, topY(n) - topY(t)),
             steel = 0x354958,
             brass = 0xe2a741;
+          if (underMarks) t.v.pipLift = sill + 0.58;
           for (const side of [-1, 1]) {
             for (let row = 0; row < 3; row++)
               block(tone(row + 5 * side), 0.194, hgt / 3 - 0.009, 0.175, side * 0.38, sill + ((row + 0.5) * hgt) / 3, 0.8);
@@ -4186,7 +4192,7 @@
     const n = { smoke: 0, steam: 0, soot: 0, cloud: 0 };
     for (const v of views.values()) {
       const b = v.b;
-      if (!v.smokeAt || !(b.out > 0)) continue;
+      if (!v.smokeAt || v.dying || b.tile.b !== b || !siteWorking(b)) continue;
       const kind = PLUME.steam.includes(b.type) ? 'steam' : b.tile.poll > PLUME.foul ? 'soot' : 'smoke',
         mesh = plumeMesh(kind);
       if (n[kind] >= PLUME.most * PLUME.puffs) continue;
@@ -4210,7 +4216,7 @@
     }
     // a building the storm has put out of action has a dark cloud standing over it
     for (const v of views.values()) {
-      if (!(v.b.storm > 0) || n.cloud >= (PLUME.most - 1) * PLUME.puffs) continue;
+      if (!(v.b.storm > 0) || v.dying || v.b.gone || v.b.tile.b !== v.b || n.cloud >= (PLUME.most - 1) * PLUME.puffs) continue;
       const mesh = plumeMesh('cloud'),
         g = v.g;
       for (let i = 0; i < PLUME.puffs; i++) {
@@ -5709,7 +5715,7 @@
     for (const v of views.values()) {
       if (v.dying) continue;
       const { x, z } = v.b.tile,
-        height = v.afloat ? wy : v.g.position.y;
+        height = v.afloat ? wy : Math.max(wy, v.g.position.y + (v.b.tile.v.pipLift || 0));
       if (v.pipStart !== count || v.pipY !== height) {
         v.pipStart = count;
         v.pipY = height;
@@ -5832,6 +5838,7 @@
     horizon = [mistRing(14.1 * WIDE), shelf()];
     world.add(...horizon);
     surgeFoam = null;
+    hazardMeshes = {};
     seaPrev = st.sea;
     seaVis = st.sea + (st.surge || 0);
     seaSpeed = 0;
@@ -5845,6 +5852,7 @@
     sigCol = '';
     sigCard = '';
     clearOverlay();
+    for (const fx of fxList) if (fx.m) fx.m.material.dispose();
     fxList = [];
     worked.clear();
     lastNet = {};
@@ -12692,7 +12700,7 @@
           )
             fits.add(t);
     }
-    let crestCount = 0;
+    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
@@ -12717,6 +12725,12 @@
       if (heatK > 0.03 && !t.flooded && (t.terrain === 'meadow' || t.terrain === 'forest' || t.terrain === 'marsh'))
         tintToward(T, base, SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
       if (t.poll > 0.05) tintToward(T, base, FOUL, Math.min(0.85, t.poll * 1.5));
+      if (!t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'sea' && (t.poll > 0.08 || t.scar || t.waste))
+        hazardAt('pollution', pollutionCount++, t, Math.max(topY(t), wy) + 0.058);
+      if (!t.flooded && t.heal > 0) {
+        if (t.rail) hazardAt('railCleanup', railCleanupCount++, t, Math.max(topY(t), wy) + 0.04);
+        else hazardAt('cleanup', cleanupCount++, t, Math.max(topY(t), wy) + 0.054);
+      }
       if ((t.scar || t.waste) && !t.flooded) {
         if (!v.crack) {
           v.crack = new THREE.Mesh(crackGeo, crackMat());
@@ -12840,6 +12854,9 @@
       ground.light(v.gi, T, GLOW);
     }
     ground.flush();
+    finishHazards('pollution', pollutionCount);
+    finishHazards('cleanup', cleanupCount);
+    finishHazards('railCleanup', railCleanupCount);
     if (surgeFoam) {
       surgeFoam.visible = crestCount > 0;
       surgeFoam.count = crestCount;
@@ -12910,7 +12927,10 @@
             jetty(v.rubble, v.dock, true);
             if (!v.dock.rail) buildingRubble(v.rubble);
           } else if (b.type === 'boat') wreckedBoat(v.rubble);
-          else buildingRubble(v.rubble);
+          else {
+            buildingRubble(v.rubble);
+            brokenSite(v.rubble, b.type);
+          }
           bake(v.rubble, []);
           g.add(v.rubble);
         }
@@ -12949,11 +12969,15 @@
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
         if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05;
       }
-      if (v.nod) v.nod.rotation.z = b.out > 0 ? Math.sin(time * 2.2) * 0.28 : 0.2;
+      const active = siteWorking(b);
+      if (!active && !v.wrecked && !b.down && !(b.storm > 0) && !v.afloat && !b.tile.flooded && !b.tile.rail &&
+          (b.type === 'farm' || b.type === 'pasture' || b.type === 'pump' || FAMILY[b.type] === 'industry'))
+        hazardAt('idle', idleCount++, b.tile, Math.max(topY(b.tile), wy) + 0.025);
+      if (v.nod) v.nod.rotation.z = active ? Math.sin(time * 2.2) * 0.28 : 0.2;
       // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
       // is short. Not working: dark and still.
       if (v.windows) {
-        const home = (b.res || 0) > 0 && b.lit !== false;
+        const home = (b.res || 0) > 0 && b.lit !== false && !b.down && !v.wrecked;
         if (v.home !== home) {
           v.home = home;
           for (const m of v.windows) m.visible = home;
@@ -12967,16 +12991,16 @@
           lamps.visible = tier > 0;
           lamps.geometry.setDrawRange(0, v.lampEnds[tier]);
         }
-      } else if (v.lit && v.on !== b.out > 0) {
-        v.on = b.out > 0;
+      } else if (v.lit && v.on !== active) {
+        v.on = active;
         if (v.reef) v.reef[0] = v.on ? 0 : 1;
         for (const m of v.lit) m.visible = v.on;
       }
-      if (v.azimuth && !v.wrecked) v.azimuth.rotation.y += live * Math.min(1, Math.max(0, b.out)) * 0.19;
-      if (v.spin) v.spin.rotation.z += live * Math.min(1, Math.max(0, b.out)) * (b.type === 'wheel' ? 1.2 : 2.2);
+      if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
+      if (v.spin && active) v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2);
       if (v.flame) {
-        v.flame.visible = b.out > 0;
-        v.flame.scale.y = 0.16 + Math.random() * 0.1;
+        v.flame.visible = active;
+        if (active && live) v.flame.scale.y = 0.21 + 0.05 * Math.sin(time * 24 + b.id);
       }
       if (v.rocket && !launching) {
         const p = S.readiness(st),
@@ -12987,8 +13011,11 @@
         for (const key of COMP_ORDER) v.modules[key].visible = st.ship.comp[key].done;
         v.modules.nav.position.y = 0.3 + hb;
       }
-      if (!(time - (v.czAt || -9) < 0.5)) {
+      // A repair or outage can change status while visual time is frozen.
+      if (v.czStatus !== b.status || v.czWreck !== b.wreck || time - (v.czAt ?? -9) >= 0.5) {
         v.czAt = time + (b.id % 10) * 0.01;
+        v.czStatus = b.status;
+        v.czWreck = b.wreck;
         v.cz = started ? causesOf(b) : [];
       }
       const cz = v.cz.filter(c => !c.folded && !(powerView && c.k === 'power')); // while power is being planned, every site already wears its power figure
@@ -13011,6 +13038,7 @@
     });
 
     animFolk(time);
+    finishHazards('idle', idleCount);
     syncPips(wy);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
@@ -13021,7 +13049,10 @@
       if (f.t < 0) return true;
       const k = f.t / f.life;
       if (k >= 1) {
-        if (f.m) world.remove(f.m);
+        if (f.m) {
+          world.remove(f.m);
+          f.m.material.dispose();
+        }
         if (f.el) f.el.remove();
         return false;
       }

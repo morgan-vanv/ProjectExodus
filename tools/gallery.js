@@ -98,7 +98,7 @@ function studio() {
     if (name === 'trader') states.push('at anchor');
     if (name === 'dock') states.push('walled', 'rail', 'walled rail', 'offshore platform');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
-    if (name === 'meadow') states.push('yellowing', 'withered');
+    if (name === 'meadow') states.push('yellowing', 'withered', 'cleanup', 'treated scar');
     if (name === 'rail' || name === 'train') states.push('gate', 'bend', 'junction');
     if (name === 'station' || name === 'storehouse') states.push('no power', 'bend', 'terminus', 'junction');
     if (name === 'pub') states.push('no power', 'no fuel');
@@ -229,6 +229,8 @@ function studio() {
     // Permanent flooding removes the dock. An anchored boat survives and
     // can work the shoal again as soon as the storm passes.
     if (DEFS[name] && !(name === 'dock' && state === 'flood')) {
+      if (DEFS[name].drains) t.ore = 100;
+      for (const key in DEFS[name].inp) st.res[key] = (st.keep[key] || 0) + 100;
       const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || name === 'boat');
       t.b = {
         id: 1,
@@ -236,7 +238,7 @@ function studio() {
         level,
         tile: t,
         out: +active,
-        status: 'ok',
+        status: state === 'wrecked' ? 'wreck' : state === 'idle' || state === 'storm' ? state : 'ok',
         workers: 0,
         cap: 0,
         storm: +(state === 'storm'),
@@ -258,6 +260,8 @@ function studio() {
     }
     if (state === 'pollution') t.poll = 0.85;
     if (state === 'scar') t.scar = true;
+    if (state === 'cleanup') Object.assign(t, { poll: 0.65, heal: 12 });
+    if (state === 'treated scar') Object.assign(t, { poll: S.POLLUTE.scarFloor, scar: true });
     if (state === 'fire') t.burn = 5;
     if (state === 'storm' || state === 'drought') st.fx[state] = true;
     if (state === 'flood') {
