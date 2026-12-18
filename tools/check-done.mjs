@@ -1,5 +1,5 @@
-// Browser check: when a project finishes, a small card under the research button says what each new thing is for, and a
-// click on one puts it in hand.
+// Browser check: when a project finishes, a card in the news column says what each new thing is for, covers none of the
+// panels on the left, and a click on one puts it in hand.
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.waitForTimeout(300);
@@ -29,10 +29,16 @@ export default async function (p, expect) {
   await p.waitForTimeout(1500);
   const card = await p.evaluate(() => {
     const el = document.getElementById('done');
-    return { shown: !el.hidden, text: el.innerText, items: [...el.querySelectorAll('.un')].map(b => b.dataset.t) };
+    const a = el.getBoundingClientRect(),
+      over = [...document.querySelectorAll('#lefttop > *')]
+        .filter(n => n.offsetParent)
+        .map(n => n.getBoundingClientRect())
+        .some(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+    return { shown: !el.hidden, over, text: el.innerText, items: [...el.querySelectorAll('.un')].map(b => b.dataset.t) };
   });
   console.log(id, JSON.stringify(card));
   expect(card.shown && card.items.length >= 1, `a card says what the project gave (${JSON.stringify(card)})`);
+  expect(!card.over, 'the card covers none of the panels on the left');
   await p.screenshot({ path: 'done-1.png' });
   await p.click(`#done .un[data-t="${card.items[0]}"]`);
   await p.waitForTimeout(300);

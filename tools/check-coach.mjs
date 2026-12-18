@@ -1,4 +1,5 @@
-// Browser check: the first time research is possible, the research button pulses and a short note sits under it.
+// Browser check: the first time research is possible, the research button pulses and a short note sits beside it, covering
+// none of the panels under the button.
 // Opening research puts it away for good; it never comes back, not even after a reload.
 import { hud, until } from './wait.mjs';
 export default async function (p, expect) {
@@ -17,11 +18,17 @@ export default async function (p, expect) {
   const place = await p.evaluate(() => {
     const b = document.getElementById('techBtn').getBoundingClientRect(),
       a = document.getElementById('coach').getBoundingClientRect();
-    return { dx: Math.round(a.left - b.left), dy: Math.round(a.top - b.bottom), on: a.left >= 0 && a.right <= innerWidth };
+    const col = document.getElementById('lefttop').getBoundingClientRect();
+    return {
+      dx: Math.round(a.left - b.right),
+      dy: Math.round(a.top - b.top),
+      clear: a.left >= col.right,
+      on: a.left >= 0 && a.right <= innerWidth,
+    };
   });
   expect(
-    place.on && Math.abs(place.dx) < 12 && place.dy >= 0 && place.dy < 30,
-    `the note sits under the button (${JSON.stringify(place)})`,
+    place.on && place.clear && place.dx >= 0 && place.dx < 30 && Math.abs(place.dy) < 12,
+    `the note sits beside the button, clear of the panels under it (${JSON.stringify(place)})`,
   );
   await p.click('#coachGo');
   await until(p, () => document.getElementById('techVeil').classList.contains('show'));

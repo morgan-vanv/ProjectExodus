@@ -25,7 +25,7 @@ const html = src('page.html')
   .replace('/*TAPE*/', () => src('tape.js'))
   .replace('/*GROUND*/', () => src('ground.js'))
   .replace('/*AUDIO*/', () => src('audio.js'))
-  .replace('/*VIEW*/', () => src('view.js'));
+  .replace('/*VIEW*/', () => src('view.js').replace('/*JOURNAL*/', () => src('journal.js')));
 if (!html.includes('window.BUILD = ')) throw new Error('the /*BUILD*/ mark is missing from page.html');
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
