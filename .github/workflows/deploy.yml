@@ -69,6 +69,13 @@ jobs:
         with:
           path: dist
 
+      # the live game as one file, for the archive job below
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-build
+          path: dist/Tidefall.html
+          retention-days: 1
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -104,3 +111,27 @@ jobs:
               }' "$GITHUB_EVENT_PATH" > payload.json
           cat payload.json
           curl -fsS -H 'Content-Type: application/json' --data @payload.json "$WEBHOOK"
+
+  # Every live build is kept as a release (build-<sha>, with the one-file game), because a playtest's run tape only plays
+  # back on the build that recorded it (src/tape.js), and Pages only ever serves the newest. Only a push to main makes one.
+  archive:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: live-build
+      - name: Keep this build as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="build-${SHA:0:7}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "$tag is kept already"; exit 0; fi
+          mv Tidefall.html "Tidefall-${SHA:0:7}.html"
+          gh release create "$tag" "Tidefall-${SHA:0:7}.html" --repo "$GITHUB_REPOSITORY" --target "$SHA" --prerelease --latest=false \
+            --title "Live build ${SHA:0:7}" \
+            --notes "The live game as it was at ${SHA:0:7}: open the file in a browser. Playtest run files made on this build play back here (dev mode, REPLAY)."

@@ -11,6 +11,7 @@ Good feedback names a moment ("at 6:40 I didn't know why the farm stopped"). Vag
 - **The run:** a new colony on the Lone island (the fair start), sound on, nothing changed in the menu. No dev mode.
 - **How long:** 30 to 45 minutes, or until the run ends. Stop sooner if they want to stop, and note when: wanting to stop is a finding too.
 - **Ask, and write down:** have they played Tidefall before? How often do they play games like it (colony, city, incremental)?
+- **Transcript:** ask "OK if I transcribe our call? Only Charles and I read it, and the audio isn't kept." If yes, start `python3 tools/playtest-listen.py <name>` (see *Transcript* below) before they start, so the yes is its first line.
 - **Tell them only:** "Play as you like and think out loud. I won't help unless you're stuck for a minute or more." Don't explain the rules or the goal.
 
 ## Watch, don't help
@@ -61,7 +62,24 @@ Ask for a number on each, and why for any 1 or 5. Scores show a trend across ses
 
 ## After the session: turn the notes into issues
 
-Raw notes stay out of the repository (they name players). Keep them in the Playtests folder in the shared Drive, one document per session copied from the notes template there, headed with the date, who ran it, the player's first name or a nickname, the build (from the menu), what they played on, how long they played and how the run ended. Run files players send go in its Saves folder.
+Raw notes, transcripts and run files stay out of the repository (they name players). Each session gets its own folder in the Playtests folder in the shared Drive, filed by hand:
+
+```
+Playtests/
+  Playtest scores                  one row per session, with a link to its folder
+  2026-12/
+    2026-12-18 Sam watched main-a1b2c3d/
+      Notes            copied from the notes template
+      report.md        the Send feedback text
+      run.json         the run file: the island, and a tape that plays the run back
+      transcript.txt   watched sessions only
+```
+
+The folder name is the date, the player's first name or a nickname, `watched` or `solo`, and the build (branch and sha, from the menu). The notes are headed with who ran it, what they played on, how long they played and how the run ended. Older run files are in the Saves folder. Anyone can ask for their sessions to be deleted: it is one folder each.
+
+**Transcript.** `tools/playtest-listen.py` (Linux; needs ffmpeg and `pip install faster-whisper`) listens to what the computer plays (the call) and to the mic until Ctrl+C, then writes `transcript.txt` with the clock time and who spoke, and deletes the audio (`--keep-audio` keeps it; delete it after 90 days). It writes into `~/Playtests/<date> <name> watched/`, ready to drag into Drive. `--file` transcribes a recording made some other way.
+
+**The run tape.** A run file made on a build carries a tape of the whole run: what was built, chosen and clicked, each on its step, with the clock time. In dev mode (type "uganda"), *Play back a run file…* plays it back: Space plays, *Next action* steps to the player's next move, *Go* jumps to a game time. The transcript's clock times and the tape's trail line up, so "12:34, why did my farm stop?" can be found in the run. A tape plays back on the build that made it: each live build is kept as a release (`build-<sha>`) on GitHub for that.
 
 Then, within a day or two:
 
@@ -73,4 +91,4 @@ Then, within a day or two:
 
 ## Playing on their own
 
-A friend playing without anyone watching (for example from the Discord) gets the same run settings and plays for at least 30 minutes. Whenever something goes wrong or surprises them, and once at the end, they use **Send feedback** in the menu: it copies a report with the build, the game time and the newest of the journal, and saves the run to a file. They paste the report into a new post in the **#playtest-feedback** forum, attach the file, and answer questions 1, 2, 10, 11, 13 and 14 and the four scores in the same post. Whoever reads the post files it like any other session, marked "unwatched".
+A friend playing without anyone watching (for example from the Discord) gets the same run settings and plays for at least 30 minutes. Whenever something goes wrong or surprises them, and once at the end, they use **Send feedback** in the menu: it copies a report with the build, the game time and the newest of the journal, and saves the run to a file. The file holds a replay of the run (what they built and clicked, never what they typed), which plays back in dev mode. They paste the report into a new post in the **#playtest-feedback** forum, attach the file, and answer questions 1, 2, 10, 11, 13 and 14 and the four scores in the same post. Whoever reads the post files it like any other session, marked "unwatched".
