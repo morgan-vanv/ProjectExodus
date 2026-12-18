@@ -22,6 +22,7 @@ try {
   await page.goto(pathToFileURL('dist/gallery.html') + '?still');
   const catalog = await page.evaluate(() => window.studio?.catalog);
   assert(catalog, errors.join('\n') || 'gallery boot');
+  assert.equal(await page.getByText('The island could not load', { exact: true }).count(), 0, 'studio boot recognized');
   for (const [name, def] of Object.entries(Sim.DEFS)) assert.equal(catalog[name], def.top || Sim.MAXLVL);
   const out = process.env.SHOTS;
   if (out) mkdirSync(out, { recursive: true });

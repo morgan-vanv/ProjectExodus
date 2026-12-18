@@ -116,8 +116,11 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .key.ico{display:inline-flex;align-items:center;gap:7px;padding:7px 11px}
 #menu{position:absolute;right:0;top:100%;margin-top:6px;display:flex;flex-direction:column;min-width:210px;padding:4px 0;z-index:8}
 #menu[hidden]{display:none!important}
+#menu{background:rgb(16,13,11)} /* solid: the panels' see-through dark let a toast under the menu show through its words */
+#feedCard{max-width:34em}#feedText{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);border-radius:3px;padding:.5em;resize:vertical}#feedText:focus{outline:none;border-color:#e8a23c}#feedNote{display:block;min-height:1.2em;margin-top:.4em}
+#buildTag{padding:4px 14px 2px;font-size:12px;opacity:.5;user-select:all}
 #menu button{text-align:left;padding:7px 14px;font-size:16px;color:var(--ink)}#menu button:hover{background:rgba(232,163,61,.14)}
-#menu button:last-child{border-top:1px solid rgba(241,228,200,.12);margin-top:4px;padding-top:9px}
+#menu #newBtn{border-top:1px solid rgba(241,228,200,.12);margin-top:4px;padding-top:9px}
 #sndLevels{display:flex;flex-direction:column;gap:2px;padding:0 14px 6px;border-bottom:1px solid rgba(241,228,200,.12);margin-bottom:4px}
 #sndLevels.off{opacity:.45}
 .sndRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink)}
@@ -610,6 +613,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .tool.nofit>svg,.tool.nofit .n,.tool.nofit .c,.tool.nofit .pw{opacity:.3}
 .trows{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.trowb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14)}.trowb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}.trowb.new{border-color:var(--amber)}
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 22px;margin:12px 0 0}.word{padding:6px 8px;border-left:2px solid transparent}.word dt{color:var(--amber-hi);font-weight:600}.word dd{margin:2px 0 0;color:var(--ink-dim)}.word.lit{border-left-color:var(--amber);background:rgba(232,163,61,.08)}.word[hidden]{display:none}#wordQ{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.4em .6em;margin-top:10px}
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
 #techBtn.coached{animation:coached 1.4s ease-in-out infinite}
 @keyframes coached{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 9px rgba(232,163,61,0)}}
@@ -720,7 +724,11 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
       <button id="gfxBtn" title="Low: fewer pixels and no shadows. Balanced: sharp up to 1440p. High: full resolution, rippled reflections, faster shadow updates and soft edges.">Graphics: balanced</button>
       <button id="sizeBtn" title="Make every panel larger or smaller">Interface size: normal</button>
       <button id="helpBtn">How to play</button>
+      <button id="fileSaveBtn" title="Download this run as a file, to keep or to send to us">Save to a file</button>
+      <button id="fileLoadBtn" title="Carry on a run from a file">Load a file…</button><input type="file" id="runFile" accept=".json,application/json" hidden>
+      <button id="feedBtn" title="Tell us what happened: it copies a report to paste into Discord">Send feedback</button>
       <button id="newBtn">New colony</button>
+      <small id="buildTag"></small>
     </div>
   </nav>
   <div id="mid"><div id="event" class="panel" hidden><span class="caps" id="evName"></span><span id="evText"></span><span class="num dim" id="evTime"></span></div><div id="card" class="panel" hidden></div></div>
@@ -810,12 +818,45 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <p id="endLead"></p>
   <div id="endScore"></div>
   <dl class="facts" id="endFacts"></dl>
-  <div class="row"><button class="cta" id="againNew">A new island</button><button class="link" id="againSame">Try this island again</button></div>
+  <div class="row"><button class="cta" id="againNew">A new island</button><button class="link" id="againSame">Try this island again</button><button class="link" id="endFeed">Send feedback</button></div>
 </div></div>
+<div class="veil" id="feedVeil"><div class="card panel" id="feedCard" role="dialog" aria-label="Send feedback">
+  <div class="caps">Playtest</div>
+  <h2>Send feedback</h2>
+  <p>What happened, and when? What did you expect instead? A game time (it is in the chronicle) helps us find the moment.</p>
+  <textarea id="feedText" rows="5" maxlength="4000" placeholder="At 6:40 the farm stopped and I could not tell why."></textarea>
+  <p class="faint" id="feedHow">Copy the report and paste it into a new post in <b>#playtest-feedback</b> on our Discord. Attach the run file too, if you can: it lets us open your island as you left it.</p>
+  <div class="row"><button class="cta" id="feedCopy">Copy the report</button><button class="key" id="feedFile">Save the run to a file</button><button class="link" id="feedClose">Back to the island</button></div>
+  <small id="feedNote" aria-live="polite"></small>
+</div></div>
+<script>
+/*BUILD*/
+// Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
+window.TIDEFALL_ERRORS = [];
+(() => {
+  const keep = (msg, where) => {
+    const E = window.TIDEFALL_ERRORS;
+    if (E.length < 20) E.push({ msg: String(msg).slice(0, 300), where: where || '', at: Date.now() });
+    if (window.TIDEFALL_ON_ERROR) window.TIDEFALL_ON_ERROR();
+  };
+  addEventListener('error', e => keep(e.message || 'an error', e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : ''));
+  addEventListener('unhandledrejection', e => keep((e.reason && e.reason.message) || e.reason || 'a promise failed', 'promise'));
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>/*SIM*/</script>
 <script>/*GROUND*/</script>
 <script>/*AUDIO*/</script>
 <script>/*VIEW*/</script>
+<script>
+// The game did not get as far as running: tell the player, instead of leaving a blank page.
+if (!window.__tidefall) {
+  const E = window.TIDEFALL_ERRORS, gl = !window.THREE || E.some(e => /webgl/i.test(e.msg));
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<div style="position:fixed;inset:0;display:grid;place-items:center;background:#14110d;color:#f1e4c8;font:17px/1.5 system-ui;padding:2em;z-index:99"><div style="max-width:32em"><h2>The island could not load</h2><p>${gl ? 'This browser could not start 3D drawing (WebGL), or could not fetch it. Try another browser, or turn on hardware acceleration in its settings.' : 'Something went wrong while starting the game.'}</p><p style="opacity:.7">If you tell us on Discord, include this: ${(window.BUILD && window.BUILD.sha) || ''} · ${E.map(e => e.msg).join(' | ').replace(/[<>&]/g, '') || 'no error recorded'}</p></div></div>`,
+  );
+}
+</script>
 </body>
 </html>
