@@ -60,13 +60,41 @@ def record(tracks, folder):
     return {k: v for k, v in paths.items() if os.path.exists(v) and os.path.getsize(v) > 1000}
 
 
-def load_model(name):
-    from faster_whisper import WhisperModel
+def cuda_libs():
+    """Loads the CUDA libraries pip installs (nvidia-cublas-cu12, nvidia-cudnn-cu12), if they are there, so the graphics
+    card can be used without setting LD_LIBRARY_PATH: a library loaded once is found again by name."""
+    import ctypes
+    import glob
 
     try:
-        return WhisperModel(name, device="cuda", compute_type="float16")
-    except Exception:  # no graphics card, or no CUDA libraries: slower, the same words
-        print("No CUDA here: transcribing on the processor, which is slower.", flush=True)
+        import nvidia
+    except ImportError:
+        return
+    libs = sorted(
+        (f for base in nvidia.__path__ for f in glob.glob(os.path.join(base, "*", "lib", "lib*.so*"))),
+        key=lambda f: (0 if "cublas" in f else 1, f),  # cuDNN needs cuBLAS first
+    )
+    for f in libs:
+        try:
+            ctypes.CDLL(f, mode=ctypes.RTLD_GLOBAL)
+        except OSError:
+            pass
+
+
+def load_model(name):
+    from faster_whisper import WhisperModel
+    import numpy as np
+
+    cuda_libs()
+    try:
+        model = WhisperModel(name, device="cuda", compute_type="float16")
+        # the card's libraries load only at the first use, so try a second of silence now rather than fail at the end
+        list(model.transcribe(np.zeros(16000, dtype=np.float32), language="en")[0])
+        print("Transcribing on the graphics card.", flush=True)
+        return model
+    except Exception as e:  # no card, or no CUDA libraries: slower, the same words
+        print(f"Transcribing on the processor, which is slower ({str(e)[:80]}).", flush=True)
+        print("For the graphics card: uv pip install -p ~/.venvs/listen nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'", flush=True)
         return WhisperModel(name, device="cpu", compute_type="int8")
 
 
@@ -138,7 +166,15 @@ def main():
             if not tracks:
                 sys.exit("Nothing was recorded.")
         print("Transcribing...", flush=True)
-        lines = transcribe(load_model(o.model), tracks)
+        try:
+            lines = transcribe(load_model(o.model), tracks)
+        except Exception:
+            # the session's words are not lost to a crash: the tracks stay, to transcribe again with --file
+            for label, path in tracks.items():
+                if not o.file:
+                    shutil.copy(path, os.path.join(folder, os.path.basename(path)))
+            print(f"Transcribing failed; the audio is kept in {folder} (transcribe it with --file).", file=sys.stderr)
+            raise
         kept = ""
         if o.keep_audio and not o.file:
             for label, path in tracks.items():
