@@ -24,7 +24,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
 #hud,#labels,#badges,#tip,#sumtip,#flowtip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
-#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
+#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
 #lefttop{grid-column:1;grid-row:1/3;align-self:start;display:flex;flex-direction:column;gap:10px;width:316px;pointer-events:none}#lefttop>*{pointer-events:auto}
@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .clim{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 12px 8px 10px;border-left:4px solid var(--good);color:var(--ink);overflow:hidden;transition:border-color .6s,box-shadow .6s}
 .clim:hover{border-color:var(--amber)}.clim[aria-expanded="true"]{background:rgba(232,163,61,.1)}
 .clim .ci svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px}
+.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px;min-height:1.2em}
 .clim .dot{position:absolute;top:7px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--amber-hi);box-shadow:0 0 0 3px rgba(232,163,61,.25);animation:dotPing 1.6s ease-in-out infinite}
 @keyframes dotPing{0%,100%{box-shadow:0 0 0 2px rgba(232,163,61,.35)}50%{box-shadow:0 0 0 6px rgba(232,163,61,0)}}
 #warmBtn.cooling{border-left-color:#6fc3a8}#warmBtn.cooling .ci{color:#8fd6bb;animation:coolPulse 3s ease-in-out infinite}
@@ -52,6 +52,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 @keyframes seaDanger{0%,100%{box-shadow:0 0 0 0 rgba(232,112,90,.5)}50%{box-shadow:0 0 0 6px rgba(232,112,90,0)}}
 .pop{border-top-width:3px}#seaPop{border-top-color:#6fc3e0}
 #topmid{grid-column:2;grid-row:1;justify-self:center;align-self:start;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;min-width:0;max-width:100%}#topmid>*{pointer-events:auto}
+#ship{grid-column:3;grid-row:3;align-self:end;justify-self:end;width:300px;pointer-events:auto}
 #tide{border-top-width:3px;border-top-color:var(--good);transition:border-color .6s,box-shadow .6s;padding-bottom:10px}
 #tide.s1{border-top-color:var(--amber)}#tide.s2{border-top-color:#f08a4a}#tide.s3{border-top-color:var(--bad)}
 .ghead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ghead .num{font-size:13.500px;color:var(--ink-dim)}
@@ -128,6 +129,9 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #sndLevels.off{opacity:.45}
 .sndRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink)}
 .sndRow input{width:110px;accent-color:#e8a33d}
+.sndCtl{display:flex;align-items:center;gap:6px}
+#sndLevels .sndRow .busMute{width:auto;padding:0 2px;font-size:14px;line-height:1;color:var(--ink);opacity:.8}#sndLevels .sndRow .busMute:hover{opacity:1}
+.sndRow.busOff input{opacity:.4}.sndRow.busOff>span:first-child{color:var(--ink-dim)}
 #sndLevels .sndRow button{border:0;margin:0;padding:2px 0;width:110px;text-align:left;font-size:14px;color:var(--amber,#e8a33d)}
 .key{font-family:var(--caps);letter-spacing:.1em;text-transform:uppercase;font-size:13px;padding:6px 10px;border:1px solid rgba(241,228,200,.16);color:var(--ink-dim);background:var(--panel)}
 .key:hover{color:var(--ink);border-color:var(--line)}
@@ -141,7 +145,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #bar{grid-column:2;grid-row:3;justify-self:center;align-self:end;max-width:100%;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 #advice .tip{background:var(--panel);border-left:3px solid var(--amber-hi);padding:4px 9px;font-size:14.500px;color:var(--ink);margin-top:3px}#advice .tip .caps{color:var(--amber-hi);font-size:11px;margin-right:8px}
 /* the tool card sits to the left of the tray, bottom-aligned with it, so it never covers the island above */
-#toolCard{position:absolute;left:0;bottom:100%;margin-bottom:8px;width:250px;padding:8px 11px 9px;font-size:13.500px;line-height:1.3;border-top-color:var(--amber);pointer-events:none}
+#toolCard{position:absolute;right:100%;bottom:0;margin-right:8px;width:250px;padding:8px 11px 9px;font-size:13.500px;line-height:1.3;border-top-color:var(--amber);pointer-events:none}
 #toolCard .tch b{font-size:16.500px!important}#toolCard p{font-size:13px}
 #toolCard[hidden]{display:none}
 #toolCard .tch{display:flex;justify-content:space-between;align-items:baseline;gap:12px}#toolCard .tch b{font-size:19px;font-weight:500;color:var(--amber-hi)}#toolCard .tch .cost{font-size:13.500px;margin-left:8px}
@@ -236,7 +240,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
   #hud{grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto auto;padding:8px;gap:6px}
   #tide{grid-column:1;grid-row:1;width:auto;max-width:280px}#ctl{grid-column:2;grid-row:1}#event{grid-column:1/3;grid-row:3}
   #stores{grid-column:1/3;grid-row:2;justify-self:stretch;gap:2px 12px}
-  #topmid{grid-column:1/3;grid-row:2;justify-self:stretch}
+  #topmid{grid-column:1/3;grid-row:2;justify-self:stretch}#ship{grid-column:2;grid-row:4}
   #log{display:none}#bar{grid-column:1/3;grid-row:5}
   #toolCard{position:static;width:min(440px,100%);margin:0}
   .tech{grid-template-columns:1fr}.card h2{font-size:27px}
@@ -263,6 +267,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #alerts{display:flex;flex-direction:column;gap:3px;font-size:14.500px;pointer-events:auto}
 #alerts>*{background:var(--panel);border-left:3px solid var(--bad);padding:4px 9px;color:#ffcdc6;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
 #alerts>.warn{border-left-color:var(--amber);color:#f6dfb0}
+#alerts>.good{border-left-color:var(--amber-hi);color:#ffe2a8}
 #alerts button svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
 #alerts button:hover{background:#231c15}#alerts button:hover svg{opacity:1;transform:translateX(2px)}
 #jrnBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-dim);background:var(--panel);padding:3px 8px;pointer-events:auto}#jrnBtn:hover,#jrnBtn[aria-expanded=true]{color:var(--amber-hi)}
@@ -621,20 +626,31 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .toast .tt b{font-weight:600}.toast .tt small{display:block;font-size:13px;color:var(--ink-dim);line-height:1.3;margin-top:2px}
 #jrnList .ki{width:13px;height:13px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
 #tools{flex-direction:column;align-items:center;gap:4px}
-.cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-top:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-top:2px solid transparent;margin-top:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-top-color:var(--amber)}.catb.peek{color:var(--ink);border-top-color:rgba(241,228,200,.45)}
-/* a tab opened: every row of it, each with its name; what cannot go on the picked tile steps back */
-.tfold{display:flex;flex-direction:column;align-self:stretch}
-.tsec{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;gap:10px;padding:2px 0;border-top:1px solid rgba(241,228,200,.07)}.tsec:first-child{border-top:0}
-.tname{font-family:var(--caps);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);text-align:right;white-space:nowrap}.tsec.new .tname{color:var(--amber-hi)}
-#tools.open{background:rgba(22,18,13,.96)}
-.tfold .tool .n{font-size:12px;letter-spacing:.03em}.tfold .tool{display:flex;flex-direction:row;width:auto;gap:5px;padding:5px 7px 5px 6px;align-items:center;min-height:32px}.tfold .tool>svg{width:20px;height:20px;grid-row:auto}.tfold .tool .c{display:none}.tfold .tool .pw{position:static;font-size:10px;margin-left:-2px}.tfold .tool.poor>svg,.tfold .tool.poor .n{opacity:.45}
-.tsec .trow{justify-content:flex-start}
-/* the open tray: a name and its cost under it; the tab of the tool in hand stays gold while another is open */
-.tfold .tool{display:grid!important;grid-template-columns:auto auto;column-gap:6px;row-gap:0;justify-items:start;min-height:38px;padding:3px 8px 3px 6px}.tfold .tool>svg{grid-row:1/3}.tfold .tool .c{display:flex!important;font-size:10.5px;gap:5px}.tfold .tool .c .ri{width:11px;height:11px}.tfold .tool .pw{grid-row:1;grid-column:3}
-.catb.held{color:var(--amber-hi)}.csep{width:1px;align-self:center;height:16px;background:rgba(241,228,200,.15);margin:0 4px}
-.tsearch{display:flex;align-items:center;gap:10px;align-self:stretch;padding:2px 0 4px 108px;font-family:var(--caps);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim)}.tsearch input{font:15px var(--serif);text-transform:none;letter-spacing:0;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:3px 8px;width:240px;outline:none}
-.tool.nofit>svg,.tool.nofit .n,.tool.nofit .c,.tool.nofit .pw{opacity:.3}
-.trows{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.trowb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14)}.trowb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}.trowb.new{border-color:var(--amber)}
+.cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}
+.catb.srch{margin-left:6px;font-size:14px;padding:3px 8px 5px}
+/* a narrow window: the tabs wrap onto a second line inside the tray, never under the ship panel */
+.cats{flex-wrap:wrap;row-gap:2px}#bar,#tools{min-width:0;max-width:100%}
+/* the groups are sub-tabs: the tab row's own look, smaller, centred over the buildings (Charles and Morgan's pick); the buildings stay left-aligned */
+.subs{position:relative;display:flex;gap:2px;justify-content:center;flex-wrap:nowrap;align-items:flex-end;align-self:stretch;height:24px;border-bottom:1px solid rgba(241,228,200,.08)}
+.subb{font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:3px 8px 4px;color:var(--ink-faint);border:0;border-bottom:2px solid transparent;border-radius:0;background:none;margin-bottom:-1px}
+.subb:hover{color:var(--ink)}
+.subb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+/* Here sits at the right end, out of the flow, so it does not pull the groups off centre */
+.subb.here{position:absolute;right:0;bottom:0}
+.subb.ghost{visibility:hidden}
+/* one width for the tray on a desk, whatever tab is open and however many tabs there are; a narrow window still wraps */
+body:not(.phone) #tools{width:740px}
+/* the tray folds: at rest only the tab row; the chips and buildings open in a panel above it, over the map */
+#tools{position:relative}
+.tpanel{position:absolute;left:-1px;right:-1px;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;background:var(--panel);border:1px solid rgba(241,228,200,.1);border-top:2px solid var(--line);border-bottom:0}
+#tools:not(.open) .tpanel{display:none}
+#tools.open .catb.on{color:var(--amber-hi)}
+
+.tsearch{align-self:center}.tsearch input{font:inherit;font-size:12.5px;height:20px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:0 8px;width:220px;outline:none}
+/* the buildings start at the left too, so each slot is in one place */
+.tpanel .trow{justify-content:flex-start;align-self:stretch}
+
+
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}
 .words{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 22px;margin:12px 0 0}.word{padding:6px 8px;border-left:2px solid transparent}.word dt{color:var(--amber-hi);font-weight:600}.word dd{margin:2px 0 0;color:var(--ink-dim)}.word.lit{border-left-color:var(--amber);background:rgba(232,163,61,.08)}.word[hidden]{display:none}#wordQ{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.4em .6em;margin-top:10px}
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
@@ -654,7 +670,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .tradeGo.ready:hover{background:var(--amber-hi)}.tradeGo.no{cursor:not-allowed}
 @keyframes tradeReady{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 8px rgba(232,163,61,0)}}
 .tleave{text-align:center;margin:4px 0 6px}.tleave .link{font-size:12.5px;color:var(--ink-dim)}
-.tnone{font-size:13px;padding:6px 10px}
+.tnone{font-size:13px;padding:6px 10px}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
 .trow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}
 #tip .num{font-size:16px}
 .card.xwide{width:min(1280px,100%)}
@@ -725,6 +741,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     <div id="seaLead"></div>
     <div id="seaWords" class="faint"></div>
   </section>
+  </div>
   <section id="ship" class="panel" hidden>
     <div class="ghead"><span class="caps">The ship</span><span id="shipPct" class="num"></span></div>
     <div id="shipGoal"></div>
@@ -733,7 +750,6 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     <div id="shipWords" class="dim" style="font-size:14.5px"></div>
     <button class="cta" id="boardBtn" hidden>Board and launch</button>
   </section>
-  </div>
   <div id="topmid"><section id="stores" class="panel"></section></div>
   <nav id="ctl">
     <div class="seg" id="timeSeg" role="group" aria-label="Time">
@@ -864,7 +880,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-942f02ca6424","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-5ae895415212","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -1152,9 +1168,11 @@ window.TIDEFALL_ERRORS = [];
       jobs: 10,
       need: 2,
       out: 'uranium',
-      on: ['peak', 'hill'],
+      deck: true, // over a star that sank, it stands on an offshore platform
+      on: [...LAND, 'peak'],
       tech: 'fission',
-      blurb: 'Digs uranium from the seam under a peak, until it is gone.',
+      blurb:
+        'Digs the uranium out of a fallen star, until it is gone. On land it stands in the crater; over a star that sank, on an offshore platform.',
     },
     plantation: {
       name: 'Tree plantation',
@@ -1674,7 +1692,7 @@ window.TIDEFALL_ERRORS = [];
   ];
   const pubAt = b => Math.min(b.level, b.eff || b.level); // the tier a pub is working at: lower than its level with no power, or no fuel
   const pubT = level => PUB_TIERS[Math.max(1, Math.min(3, level)) - 1]; // food a second a level; percent for crews beside it; mood for each habitat beside one
-  const REACTOR = { p: 60, u: 0.008, grace: 45 },
+  const REACTOR = { p: 60, u: 0.04, grace: 45 }, // u: a crater of 100 runs a level 2 reactor about 20 minutes, so uranium is a budget
     FUSION = { p: 150, u: 0.012 };
   const FILL_ORDER = [
     'farm',
@@ -2132,8 +2150,10 @@ window.TIDEFALL_ERRORS = [];
       gives: [
         ['Helium', 'shown under the peaks'],
         ['Peak cutting', 'peaks can be lowered, not only hills'],
+        ['Falling stars', 'seen a minute before they land, on the tile they will hit'],
       ],
-      blurb: 'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills.',
+      blurb:
+        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors watch the sky too: a falling star is seen a minute before it lands.',
     },
     lifesupport: {
       name: 'Life support',
@@ -2266,8 +2286,9 @@ window.TIDEFALL_ERRORS = [];
       row: 2,
       pre: ['survey', 'substations'],
       pay: ['elec', 'steel'],
-      gives: [['Uranium', 'shown under the peaks']],
-      blurb: 'Finds the uranium under the peaks, and unlocks the uranium mine and the reactor.',
+      gives: [['Uranium', 'found in every crater the falling stars have left, and every star that sank']],
+      blurb:
+        'Shows what the falling stars really were: every crater, and every star that sank, holds uranium. Unlocks the uranium mine and the reactor.',
     },
     greenhouses: {
       name: 'Industrial greenhouses',
@@ -2496,12 +2517,20 @@ window.TIDEFALL_ERRORS = [];
   const needs = (st, id) => (has(st, id) ? '' : ` That needs research: ${TECH[id].name}.`);
   const sc = (st, n) => Math.max(5, Math.round((n * big(st)) / 5) * 5);
   const CYCLONE = { chance: 0.25, reach: 8, foul: 0.4 }; // how likely after a storm in a tipped world; how far inland; what a wrecked works spills
-  const METEOR = { ore: 1200, reach: 4 };
+  const HERD_NEAR = 5; // how near the colony a herd comes down to graze
+  // Falling stars: their own clock, steady all game, whatever the weather or the warming. Each lands on a tile picked at
+  // random, built on or not. On land it leaves a crater, in the water it sinks; either way it holds uranium, which only
+  // Fission shows. Deep survey sees one coming a minute ahead; a launch pad can nudge it, for propellant.
+  const STAR = { first: 300, gap: [360, 120], lead: 60, crater: 100, sunk: 150, reach: 2, nudge: { propellant: 20 } };
   const SURGE = 0.5; // how far a storm lifts the sea at its height: half a step of ground
-  const RENOWN = 0.25; // what each mark of renown adds to a site, for good
+  const RENOWN = 0.25; // what a renowned site makes more, for good. It also counts twice as a neighbour (#134)
   const TRADE = { reach: 4, off: 2, arc: Math.PI * 0.55 }; // a dock this near the ship's course can call it in; the course lies this far off the land and runs this far either side of where it comes from
   const RED_REACH = 4; // how far from its bloom a red tide cuts a catch
-  const FINDS = { ruin: 2, wreck: 2, cache: 2, apart: 3 }; // how many of each lie on an island, and how far apart
+  // Remnants (#134): what the people before you left. How many of each lie on an island; how many caches are buried near a
+  // ruin, and how near; how far apart the ruins and wrecks lie.
+  const FINDS = { ruin: 2, wreck: 2, cache: 4, nearRuin: 3, near: 2, apart: 3 };
+  // A wreck: a dock or boat this near can work it; left to the sea it is a reef this many seconds later; what salvage gives.
+  const WRECK = { reach: 2, reef: 200, timber: 60, steel: 20 };
   // An event's tone: 'gift' is all upside (choose one), 'blow' is all downside (choose what it costs), otherwise a trade.
   const EVENTS = {
     rains: {
@@ -2607,47 +2636,13 @@ window.TIDEFALL_ERRORS = [];
     },
 
     // Things that simply happen, at a place, and leave something on the map.
+    // Falling stars keep their own clock (`tickStars`). This entry is only for dev mode, which can bring one down at once.
     meteor: {
       name: 'A falling star',
-      good: true,
-      w: st => goodW(st),
-      setup: st =>
-        pickTile(
-          st,
-          t =>
-            !t.flooded &&
-            !t.b &&
-            !t.feat &&
-            !t.find &&
-            !t.river &&
-            !t.spring &&
-            !t.levee &&
-            !t.rail &&
-            ['meadow', 'forest', 'barren', 'hill'].includes(t.terrain) &&
-            !nbrs(st, t).some(n => n && n.b) &&
-            st.bld.some(b => hexDist(b.tile, t) <= METEOR.reach),
-        ) || false,
+      w: () => 0,
+      setup: st => pickTile(st, t => starTile(st, t)) || false,
       strike(st, t) {
-        t.terrain = 'hill';
-        t.feat = 'vein';
-        t.ore = METEOR.ore;
-        t.stand = 0;
-        t.sapling = false;
-        for (const n of nbrs(st, t))
-          if (n && !n.b && !n.flooded && !n.river && (n.terrain === 'meadow' || n.terrain === 'forest')) {
-            n.terrain = 'barren';
-            n.stand = 0;
-            n.sapling = false;
-            st.events.push({ type: 'redraw', tile: n });
-          }
-        st.netMemo = null;
-        st.events.push({ type: 'meteor', tile: t });
-        st.events.push({
-          type: 'note',
-          kind: 'good',
-          tile: t,
-          text: `A falling star has come down. There is ore in the crater, and the ground about it is burnt bare.${needs(st, 'mining')}`,
-        });
+        landStar(st, t);
       },
     },
     herdcome: {
@@ -2667,7 +2662,7 @@ window.TIDEFALL_ERRORS = [];
             !t.spring &&
             t.poll < 0.15 &&
             !nbrs(st, t).some(n => n && n.b && INDUSTRY.includes(n.b.type)) &&
-            st.bld.some(b => hexDist(b.tile, t) <= METEOR.reach + 1),
+            st.bld.some(b => hexDist(b.tile, t) <= HERD_NEAR),
         ) || false,
       strike(st, t) {
         t.feat = 'herd';
@@ -2682,50 +2677,24 @@ window.TIDEFALL_ERRORS = [];
       },
     },
 
+    // A storm can leave a wreck in the shallows. It is a remnant like the old ones, with its choices on its tile, and it
+    // turns to reef by itself if nobody works it in time.
     wreck: {
       name: 'A wreck offshore',
       good: true,
-      tone: 'gift',
-      decision: true,
-      text: 'The storm has left a wreck in the marked water, heavy with old cargo.',
       w: () => 0, // never on its own: a storm leaves it
-      setup: st => pickTile(st, t => t.terrain === 'sea' && !t.feat && nbrs(st, t).some(n => n && n.terrain !== 'sea' && !n.flooded)),
-      options: [
-        {
-          label: 'Strip it where it lies',
-          say: 'Its oil pollutes the water where it lies, and any shoal there.',
-          note: st => `+${sc(st, 70)} timber now. Its oil pollutes the water around it, and any shoal there.`,
-          run(st, t) {
-            give(st, 'timber', sc(st, 70));
-            if (t) {
-              t.poll = Math.min(1, t.poll + 0.6);
-              for (const n of nbrs(st, t))
-                if (n && isWater(n)) {
-                  n.poll = Math.min(1, n.poll + 0.35);
-                  if (n.flooded) n.slick = Math.min(1, (n.slick || 0) + 0.35);
-                }
-            }
-          },
-        },
-        {
-          label: 'Tow it in and study it',
-          say: '',
-          note: st => `+${sc(st, 30)} timber and +${sc(st, 25)} knowledge. The crews are slowed for a minute.`,
-          run(st) {
-            give(st, 'timber', sc(st, 30));
-            give(st, 'know', sc(st, 25));
-            addBuff(st, 'Hauling the wreck', 60, { all: 0.85 });
-          },
-        },
-        {
-          label: 'Leave it to the sea',
-          say: 'Wrecks make reefs, in time.',
-          note: 'Nothing now. Wrecks make reefs, in time.',
-          run(st, t) {
-            if (t) later(st, 200, 'reef', t.i);
-          },
-        },
-      ],
+      setup: st => pickTile(st, t => wreckSpot(st, t)) || false,
+      strike(st, t) {
+        t.find = 'wreck';
+        later(st, WRECK.reef, 'reef', t.i);
+        st.events.push({ type: 'redraw', tile: t, pulse: true });
+        st.events.push({
+          type: 'note',
+          kind: 'good',
+          tile: t,
+          text: `The storm has left a wreck in the shallows. A dock or boat within ${WRECK.reach} tiles can salvage it before the sea makes it a reef.`,
+        });
+      },
     },
     whales: {
       name: 'A pod offshore',
@@ -2910,10 +2879,10 @@ window.TIDEFALL_ERRORS = [];
         {
           label: 'Skilled hands only',
           say: 'The rest are turned away, and the colony remembers it.',
-          note: 'A master of a trade settles at one of your working sites, which becomes renowned: a quarter more, for good. +2 people. The rest are turned away, and the colony remembers it.',
+          note: 'A master of a trade settles: a mark of renown to give to any site. +2 people. The rest are turned away, and the colony remembers it.',
           run(st) {
             st.pop += 2;
-            renown(st, null);
+            earnRenown(st, 'A master of a trade has settled');
             addBuff(st, 'Families turned away', 120, {}, -0.1);
           },
         },
@@ -2992,10 +2961,10 @@ window.TIDEFALL_ERRORS = [];
         },
         {
           label: 'Work it carefully',
-          say: 'The mine makes its name.',
-          note: 'This mine becomes renowned: a quarter more, for good.',
-          run(st, t) {
-            if (t.b) renown(st, t.b);
+          say: 'The colony makes its name.',
+          note: 'A mark of renown to give to any site.',
+          run(st) {
+            earnRenown(st, 'Careful work at the rich seam');
           },
         },
       ],
@@ -3255,7 +3224,8 @@ window.TIDEFALL_ERRORS = [];
   const FOLLOW = {
     reef(st, ti) {
       const t = st.list[ti];
-      if (t && t.terrain === 'sea' && !t.feat) {
+      if (t && t.find === 'wreck' && t.terrain === 'sea' && !t.feat) {
+        t.find = null;
         t.feat = 'shoal';
         t.stock = 0.6;
         st.events.push({ type: 'redraw', tile: t, pulse: true });
@@ -3576,6 +3546,7 @@ window.TIDEFALL_ERRORS = [];
       clusters: [],
       timers: { birth: 0, starve: 0, expose: 0, parch: 0, poll: 0, leave: 0 },
       ev: { next: EV_GAP.first, pending: null, active: null, count: 0, last: null, queue: [] },
+      star: { next: STAR.first, ti: -1, steer: false },
       fx: {},
       dilemma: null,
       rates: Object.fromEntries(RKEYS.map(r => [r, { made: 0, used: 0 }])),
@@ -3605,61 +3576,113 @@ window.TIDEFALL_ERRORS = [];
     st.rnd = () => rand(st);
     return st;
   }
-  // Finds: things left on the island before you came. Each lies on wild ground until something is built on it or
-  // beside it. A ruin teaches a project whole, a wreck is goods, a cache makes the site that claims it renowned.
+  // Remnants (#134): what the people before you left. Each sits where it teaches something, and only one act claims it.
+  // A wreck lies in the shallows, for a dock or boat to salvage or leave to become a reef. A ruin is old foundations on good
+  // ground: a home built on it starts as a block. A cache is buried out of sight, most near a ruin, and comes to light
+  // when the ground is worked; it holds a mark of renown for the player to give.
+  const landOf = n => n && !n.flooded && n.terrain !== 'sea';
+  const wreckSpot = (st, t) =>
+    t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf);
   function seedFinds(st) {
     const wild = t =>
-        !isWater(t) &&
-        !t.flooded &&
-        !t.b &&
-        !t.feat &&
-        !t.river &&
-        !t.spring &&
-        !t.find &&
-        ['meadow', 'forest', 'hill'].includes(t.terrain),
-      placed = [];
-    for (const kind of ['ruin', 'wreck', 'cache'])
-      for (let k = 0; k < FINDS[kind]; k++) {
-        const t = pickTile(
-          st,
-          t =>
-            wild(t) &&
-            (kind !== 'wreck' || nbrs(st, t).some(n => n && n.terrain === 'sea')) &&
-            placed.every(o => hexDist(o, t) >= FINDS.apart),
-        );
-        if (t) {
-          t.find = kind;
-          placed.push(t);
-        }
+        landOf(t) && !t.b && !t.feat && !t.river && !t.spring && !t.find && !t.cache && ['meadow', 'forest', 'hill'].includes(t.terrain),
+      placed = [],
+      apart = t => placed.every(o => hexDist(o, t) >= FINDS.apart);
+    // the old builders chose good ground: beside fresh water or the sea
+    const good = t =>
+      wild(t) && t.terrain !== 'hill' && nbrs(st, t).some(n => (landOf(n) ? n.river || n.terrain === 'lake' : n && n.terrain === 'sea'));
+    for (let k = 0; k < FINDS.ruin; k++) {
+      const t = pickTile(st, t => good(t) && apart(t)) || pickTile(st, t => wild(t) && apart(t));
+      if (t) {
+        t.find = 'ruin';
+        placed.push(t);
       }
+    }
+    const ruins = placed.slice();
+    for (let k = 0; k < FINDS.wreck; k++) {
+      const t = pickTile(st, t => wreckSpot(st, t) && apart(t));
+      if (t) {
+        t.find = 'wreck';
+        placed.push(t);
+      }
+    }
+    for (let k = 0; k < FINDS.cache; k++) {
+      const r = k < FINDS.nearRuin && ruins.length ? ruins[k % ruins.length] : null;
+      const t = pickTile(st, t => wild(t) && (!r || hexDist(t, r) <= FINDS.near)) || pickTile(st, wild);
+      if (t) t.cache = true;
+    }
   }
-  function claimFind(st, t, b) {
-    const kind = t.find;
+  // Something built on a ruin: a home stands on its old foundations, anything else buries them.
+  function claimRuin(st, t, b) {
     t.find = null;
-    st.stats.finds = (st.stats.finds || 0) + 1;
-    st.events.push({ type: 'found', kind, tile: t, b });
-    if (kind === 'ruin') {
-      const id = freeProject(st);
-      if (id) grant(st, id, 'The ruin');
-      else {
-        give(st, 'know', 40);
-        st.events.push({ type: 'note', kind: 'good', tile: t, text: 'The ruin held notes on things you already know: +40 knowledge.' });
-      }
-    } else if (kind === 'wreck') {
-      const n = sc(st, 60);
-      give(st, 'timber', n);
-      give(st, 'steel', Math.round(n / 3));
+    if (b.type === 'habitat') {
+      st.stats.finds = (st.stats.finds || 0) + 1;
+      b.level = Math.max(b.level, 2);
+      b.found = true;
+      st.events.push({ type: 'found', kind: 'ruin', tile: t, b });
       st.events.push({
         type: 'note',
         kind: 'good',
         tile: t,
-        text: `The old wreck is broken up: +${n} timber and ${resKnown(st, 'steel') ? `${Math.round(n / 3)} steel` : `${Math.round(n / 3)} more for its iron`}.`,
+        text: 'A home on old foundations. It starts as a block, with room for ten.',
       });
-    } else {
-      st.events.push({ type: 'note', kind: 'good', tile: t, text: 'A cache of tools and plans, left by whoever was here before.' });
-      renown(st, b);
-    }
+    } else
+      st.events.push({ type: 'note', kind: 'bad', tile: t, text: `The old foundations are lost under the ${nameOf(b).toLowerCase()}.` });
     st.events.push({ type: 'redraw', tile: t, pulse: true });
+  }
+  // The ground is worked here (built on, felled, lowered, dug): a buried cache comes to light.
+  function unearth(st, t) {
+    if (!t || !t.cache) return false;
+    t.cache = false;
+    st.stats.finds = (st.stats.finds || 0) + 1;
+    st.events.push({ type: 'found', kind: 'cache', tile: t });
+    earnRenown(st, 'A buried cache, left by whoever was here before', t);
+    return true;
+  }
+  // A wreck: a dock or a boat this near can work it. Salvage is goods now and oil in the water; left, it becomes a reef.
+  const wreckCrew = (st, t) => st.bld.some(b => (b.type === 'dock' || b.type === 'boat') && !b.wreck && hexDist(b.tile, t) <= WRECK.reach);
+  const reefIn = (st, t) => {
+    const q = st.ev.queue.find(q => q.fn === 'reef' && q.ti === t.i);
+    return q ? Math.max(0, q.at - st.t) : null;
+  };
+  const salvageGives = st => ({ timber: sc(st, WRECK.timber), steel: sc(st, WRECK.steel) });
+  function canSalvage(st, t) {
+    if (!t || t.find !== 'wreck') return { ok: false, why: 'No wreck here' };
+    if (!wreckCrew(st, t)) return { ok: false, why: `Needs a fishing dock or boat within ${WRECK.reach} tiles` };
+    return { ok: true };
+  }
+  function salvage(st, t, leave) {
+    if (!canSalvage(st, t).ok) return false;
+    if (leave) {
+      if (reefIn(st, t) !== null) return false;
+      later(st, WRECK.reef, 'reef', t.i);
+      st.events.push({
+        type: 'note',
+        kind: 'good',
+        tile: t,
+        text: 'The wreck is left to the sea. In time it will be a reef, and fish will gather on it.',
+      });
+      return true;
+    }
+    t.find = null;
+    st.ev.queue = st.ev.queue.filter(q => !(q.fn === 'reef' && q.ti === t.i));
+    const { timber: n, steel: m } = salvageGives(st);
+    give(st, 'timber', n);
+    give(st, 'steel', m);
+    // its oil and rot go into the water where it lay
+    t.poll = Math.min(1, t.poll + 0.6);
+    for (const w of nbrs(st, t)) if (w && !landOf(w)) w.poll = Math.min(1, w.poll + 0.35);
+    st.stats.finds = (st.stats.finds || 0) + 1;
+    st.events.push({ type: 'found', kind: 'wreck', tile: t });
+    st.events.push({
+      type: 'note',
+      kind: 'good',
+      tile: t,
+      text: `The wreck is broken up. +${n} timber and ${m} steel, and its oil fouls the water where it lay.`,
+    });
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    recompute(st);
+    return true;
   }
   function create(seed, map) {
     const st = newState(seed, map);
@@ -3895,11 +3918,9 @@ window.TIDEFALL_ERRORS = [];
       const t = peaks.splice(Math.floor(rnd() * peaks.length), 1)[0];
       t.feat = 'helium';
     }
-    // uranium lies under one more peak, or failing that a bare hill
-    {
-      const u = peaks.length ? peaks[Math.floor(rnd() * peaks.length)] : land.find(t => t.terrain === 'hill' && !t.feat && !t.river);
-      if (u) u.feat = 'uranium';
-    }
+    // No uranium at the start: all of it comes down with the falling stars. The draw that once placed a seam under a
+    // peak is still made, so every island keeps the shape it had.
+    if (peaks.length) rnd();
     const cands = land
       .filter(t => (t.elev === 3 || t.elev === 4) && !t.river && !t.feat && t.terrain !== 'lake')
       .sort(
@@ -3948,7 +3969,6 @@ window.TIDEFALL_ERRORS = [];
       if (t.terrain === 'hill') t.ore = t.feat === 'vein' ? 2000 : t.feat === 'coal' ? 900 : 400;
       if (t.feat === 'herd' || t.feat === 'shoal') t.stock = 1;
       if (t.feat === 'helium') t.ore = 250;
-      if (t.feat === 'uranium') t.ore = 300;
       if (t.feat === 'oil') {
         t.ore = t.terrain === 'sea' ? 2500 : 1200;
         if (t.terrain === 'forest') t.terrain = 'meadow';
@@ -4252,7 +4272,7 @@ window.TIDEFALL_ERRORS = [];
     };
     const beside = ty => ns.filter(n => n && n.b && !n.flooded && n.b.type === ty);
     const of = ty => beside(ty).concat([...wt.keys()].filter(f => f.b.type === ty));
-    const wOf = n => wt.get(n) || 1;
+    const wOf = n => (wt.get(n) || 1) * (n.b && n.b.fame ? 2 : 1); // a renowned site counts twice as a neighbour (#134)
     const lv = list => list.reduce((a, n) => a + n.b.level * wOf(n), 0);
     const cnt = list => list.reduce((a, n) => a + wOf(n), 0);
     let mult = 1,
@@ -4503,6 +4523,11 @@ window.TIDEFALL_ERRORS = [];
       }
       if (foul) pips.push({ good: false, text: '−1 room a level on polluted ground' });
       if (bare) pips.push({ good: false, text: '−1 room a level on bare ground' });
+      // renown holds a quarter more rooms (#134): homes return here, before the producers' sum below
+      if (tile.b && tile.b.type === 'habitat' && tile.b.fame) {
+        val = Math.round(val * (1 + RENOWN));
+        pips.push({ good: true, text: `renowned: +${Math.round(RENOWN * 100)}% rooms` });
+      }
       clubPips();
       return { val, pips, links, potential: val };
     } else if (type === 'wheel') {
@@ -4893,6 +4918,12 @@ window.TIDEFALL_ERRORS = [];
     const kf = knownFeat(st, tile),
       digs = { coal: 'pit', oil: type === 'rig' ? 'rig' : 'well', vein: 'mine' }[kf];
     if (tile.spring && !tile.b) pips.push({ good: false, text: 'stands on a spring: building here caps it for good' });
+    if (tile.find === 'ruin' && !tile.b)
+      pips.push(
+        type === 'habitat'
+          ? { good: true, text: 'old foundations: it starts as a block' }
+          : { good: false, text: 'stands on a ruin: only a home keeps its old foundations' },
+      );
     if (digs && type !== digs)
       pips.push({
         good: false,
@@ -4976,7 +5007,7 @@ window.TIDEFALL_ERRORS = [];
       pips.push({ good: true, text: 'an eclipse: twice as much from the sky' });
     }
     const fame = tile.b && tile.b.type === type ? tile.b.fame || 0 : 0;
-    if (fame) pips.push({ good: true, text: `renowned${fame > 1 ? ` ×${fame}` : ''}: +${Math.round(RENOWN * 100 * fame)}%` });
+    if (fame) pips.push({ good: true, text: `renowned: +${Math.round(RENOWN * 100 * fame)}%` });
     const raw = val * mult * ashX * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
       total = type === 'habitat' ? Math.round(raw) : raw;
     return {
@@ -5098,6 +5129,7 @@ window.TIDEFALL_ERRORS = [];
   //                                     people or a storehouse add across many kinds of site
   function siteGain(st, type, tile, level, alone) {
     type = siteFor(type, tile);
+    if (type === 'habitat' && tile.find === 'ruin' && !tile.b) level = Math.max(level || 1, 2); // old foundations: a block
     const ef = effect(st, type, tile, level || 1),
       u0 = unitOf(type),
       own = { unit: u0, n: u0 ? perMin(type, ef.val) : 0 },
@@ -5159,11 +5191,15 @@ window.TIDEFALL_ERRORS = [];
     if (decked(tile) && DECK.includes(type)) {
       // on an offshore platform
       if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
+      if (type === 'umine' && kf !== 'uranium') return { ok: false, why: 'Needs a fallen star under the platform' };
       const short = missing(st, type === 'substation' ? addCost(placeCost(st, type), cableCost(st, tile)) : placeCost(st, type));
       return short ? { ok: false, why: short } : { ok: true };
     }
     if (tile.flooded)
-      return { ok: false, why: tile.platform ? 'A platform carries an oil rig, a wind turbine or a substation' : 'Under water' };
+      return {
+        ok: false,
+        why: tile.platform ? 'A platform carries an oil rig, a uranium mine, a wind turbine or a substation' : 'Under water',
+      };
     if (tile.terrain === 'peak' && type !== 'bore' && type !== 'umine') return { ok: false, why: 'Too steep to build on' };
     if (tile.terrain === 'lake') return { ok: false, why: 'Open water' };
     if (tile.terrain === 'marsh')
@@ -5187,7 +5223,7 @@ window.TIDEFALL_ERRORS = [];
     if (type === 'plantation' && !waterWithin(st, tile, WATER_REACH))
       return { ok: false, why: `Needs a river or a pond within ${WATER_REACH} tiles` };
     if (type === 'umine') {
-      if (kf !== 'uranium') return { ok: false, why: 'Needs a uranium seam' };
+      if (kf !== 'uranium') return { ok: false, why: "Needs a fallen star's uranium" };
     }
     if (type === 'reactor' && !freshTiles(st, tile).length) return { ok: false, why: 'Needs fresh water beside it: a river or a pond' };
     if (type === 'well') {
@@ -5247,7 +5283,8 @@ window.TIDEFALL_ERRORS = [];
     if (mate) pay(st, cableCost(st, tile));
     const b = addBuilding(st, type, tile);
     st.events.push({ type: 'built', b, wood });
-    for (const n of [tile].concat(nbrs(st, tile))) if (n && n.find) claimFind(st, n, b); // built on a find or beside it: it is yours
+    if (tile.find === 'ruin') claimRuin(st, tile, b);
+    unearth(st, tile);
     // a dam drowns the river tile above it into a pond, with whatever stood there
     if (type === 'dam') {
       const up = upstream(st, tile);
@@ -5407,6 +5444,7 @@ window.TIDEFALL_ERRORS = [];
       tile.terrain = 'meadow';
       tile.stand = 0;
       st.stats.cleared++;
+      unearth(st, tile);
     } else if (c.kind === 'field') {
       const b = tile.b;
       removeBuilding(st, b);
@@ -5504,7 +5542,7 @@ window.TIDEFALL_ERRORS = [];
       kind: 'engineering',
       cost: { steel: 120, stone: 40 },
       blurb:
-        'A deck on legs in open water. An oil rig can stand on it where there is oil below, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
+        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
     },
     reef: {
       name: 'Sink a reef',
@@ -5599,10 +5637,13 @@ window.TIDEFALL_ERRORS = [];
       : id === 'fill' && t && depthOf(t) > 1
         ? scale(LANDWORK.fill.cost, BED_COST[depthOf(t)]) // raising the sea bed: dearer the deeper it lies
         : LANDWORK[id].cost;
+  const RESHAPE = ['level', 'fill', 'pond', 'channel', 'marsh', 'reclaim', 'unriver']; // works that would dig away or drown a ruin
   function canWork(st, id, t) {
     const L = LANDWORK[id],
       no = why => ({ ok: false, why });
     if (!L) return no('Unknown');
+    if (t && t.find === 'wreck') return no('A wreck lies here');
+    if (t && t.find === 'ruin' && RESHAPE.includes(id)) return no('Old foundations stand here: build a home on them');
     const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
@@ -5662,7 +5703,7 @@ window.TIDEFALL_ERRORS = [];
     if (id === 'platform') {
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
-      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil')) return no('Something is here already');
+      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium')) return no('Something is here already');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -5743,6 +5784,7 @@ window.TIDEFALL_ERRORS = [];
     pay(st, workCost(st, id, t));
     (st.did = st.did || {})[id] = true; // which land works this colony has ever done: How to play ticks them off
     if (id === 'pond' || id === 'channel') t.spring = false; // tapped
+    if (id === 'pond' || id === 'channel' || id === 'level') unearth(st, t); // digging turns up what was buried
     if (id === 'plant') {
       t.terrain = 'forest';
       t.stand = 0.05;
@@ -7075,6 +7117,126 @@ window.TIDEFALL_ERRORS = [];
     st.fire = already;
     st.events.push({ type: 'redraw', tile: t });
   }
+  // ---------- falling stars ----------
+  // Where a star may come down: anywhere on the board, built on or not, but not on a deposit, a remnant, running or
+  // standing fresh water, or a star that still holds its uranium.
+  const starTile = (st, t) =>
+    !!t &&
+    !(t.feat && t.feat !== 'herd') &&
+    !t.find &&
+    !t.cache &&
+    !t.river &&
+    !t.spring &&
+    !t.reef &&
+    !(t.star && t.ore > 0) &&
+    !(!t.flooded && (t.terrain === 'lake' || t.terrain === 'marsh'));
+  // The star on its way, if the colony can see it: Deep survey watches the sky.
+  function starComing(st) {
+    const s = st.star;
+    if (!s || s.ti < 0 || !has(st, 'survey')) return null;
+    return { tile: st.list[s.ti], left: Math.max(0, s.next), secs: STAR.lead, steered: !!s.steer };
+  }
+  // A launch pad can fire at a star it can see, once, and move where it lands by up to two tiles.
+  function canNudge(st, t) {
+    const c = starComing(st);
+    if (!c) return { ok: false, why: 'No falling star is seen coming' };
+    if (!st.pad || st.pad.wreck) return { ok: false, why: 'Needs a launch pad' };
+    if (c.steered) return { ok: false, why: 'It has been nudged once already' };
+    if (!t || t === c.tile) return { ok: false, why: 'Pick where it should land instead' };
+    if (hexDist(t, c.tile) > STAR.reach) return { ok: false, why: `Only ${STAR.reach} tiles from where it would land` };
+    if (!starTile(st, t)) return { ok: false, why: 'It cannot be brought down there' };
+    const short = missing(st, STAR.nudge);
+    return short ? { ok: false, why: short } : { ok: true };
+  }
+  function nudgeStar(st, t) {
+    if (!canNudge(st, t).ok) return false;
+    pay(st, STAR.nudge);
+    const from = st.list[st.star.ti];
+    st.star.ti = t.i;
+    st.star.steer = true;
+    st.events.push({ type: 'incoming', tile: t, from });
+    st.events.push({ type: 'log', text: 'The launch pad has nudged the falling star. It will come down on the marked tile.' });
+    return true;
+  }
+  // The star comes down. What it hits is wrecked, as a cyclone wrecks it (a reactor melts down); forest about a crater
+  // catches fire; the open ground about it is burnt bare. In the water it sinks. Either way, it leaves its uranium.
+  function landStar(st, t) {
+    const sea = !!t.flooded || t.terrain === 'sea';
+    if (t.b) wreckTile(st, t, 'falling star');
+    t.burn = 0;
+    t.sapling = 0;
+    t.stand = 0;
+    t.ash = 0;
+    if (t.feat === 'herd') t.feat = null;
+    if (sea) t.kelp = false;
+    else if (t.terrain !== 'peak') t.terrain = 'barren';
+    t.star = sea ? 'sunk' : 'crater';
+    t.feat = 'uranium';
+    t.ore = sea ? STAR.sunk : STAR.crater;
+    if (!sea)
+      for (const n of nbrs(st, t)) {
+        if (!n || n.b || n.flooded || n.river || n.burn > 0) continue;
+        if (liveForest(n)) {
+          if (!tended(st, n)) {
+            ignite(st, n, Math.min(st.fire || 0, FIRE_CAP - 3)); // a few stands at most catch from it
+            st.events.push({ type: 'spread', tile: n });
+          }
+        } else if (n.terrain === 'meadow' && !n.feat) {
+          n.terrain = 'barren';
+          n.ash = 0;
+          st.events.push({ type: 'redraw', tile: n });
+        }
+      }
+    st.stats.stars = (st.stats.stars || 0) + 1;
+    st.netMemo = null;
+    st.events.push({ type: 'meteor', tile: t, sea });
+    const what = t.b ? ` It has wrecked the ${nameOf(t.b).toLowerCase()} there.` : '';
+    st.events.push({
+      type: 'note',
+      kind: t.b ? 'bad' : 'warn',
+      tile: t,
+      text: sea
+        ? `A falling star has come down in the water and sunk.${what}${has(st, 'fission') ? ' It holds uranium: a uranium mine on an offshore platform can reach it.' : ''}`
+        : `A falling star has come down, leaving a crater and the ground about it burnt bare.${what}${has(st, 'fission') ? ' It holds uranium.' : ' Something lies in the crater that nobody here understands yet.'}`,
+    });
+  }
+  // dev mode and the rules test: bring a star down on this tile now
+  function dropStar(st, t) {
+    if (!starTile(st, t)) return false;
+    landStar(st, t);
+    return true;
+  }
+  function tickStars(st, dt) {
+    const s = (st.star = st.star || { next: STAR.first, ti: -1, steer: false });
+    s.next -= dt;
+    if (s.ti < 0 && s.next <= STAR.lead) {
+      // where it will land is settled a minute ahead, seen or not
+      const t = pickTile(st, t => starTile(st, t));
+      if (!t) {
+        s.next = STAR.gap[0];
+        return;
+      }
+      s.ti = t.i;
+      s.steer = false;
+      if (has(st, 'survey')) {
+        st.events.push({ type: 'incoming', tile: t });
+        st.events.push({
+          type: 'note',
+          kind: 'warn',
+          tile: t,
+          text: `A falling star is coming down on the marked tile in a minute.${st.pad && !st.pad.wreck ? ' The launch pad can nudge it aside.' : ''}`,
+        });
+      }
+    }
+    if (s.ti >= 0 && s.next <= 0) {
+      const t = st.list[s.ti];
+      s.ti = -1;
+      s.steer = false;
+      s.next = STAR.gap[0] + st.rnd() * STAR.gap[1];
+      landStar(st, t);
+      st.events.push({ type: 'log', text: 'A falling star.', strike: 'meteor' });
+    }
+  }
   // A controlled burn (#126): forest a camp tends, burnt on purpose. It gives no timber and leaves ash, and it does not
   // spread, unless it is lit in a dry spell, when it can get away into the forest about it.
   function burnable(st, t) {
@@ -7145,25 +7307,69 @@ window.TIDEFALL_ERRORS = [];
         }
     return [...seen];
   }
-  // Renown: a mark a site keeps for good, each worth a quarter more. With no site named, one that is working is chosen.
-  function renown(st, b) {
-    if (!b) {
-      const makes = st.bld.filter(x => DEFS[x.type].out && !x.wreck),
-        working = makes.filter(x => x.out > 0 && !x.down),
-        c = working.length ? working : makes;
-      b = c.length ? c[Math.floor(st.rnd() * c.length)] : null;
-    }
-    if (!b) return null;
-    b.fame = (b.fame || 0) + 1;
-    st.events.push({ type: 'renown', tile: b.tile, b });
+  // Renown (#134): the colony earns a mark, and the player gives it to the site of their choosing. One mark to a site, for
+  // good: it makes a quarter more (or holds a quarter more rooms, or gives a quarter more power), and it counts twice as a
+  // neighbour to every site that gains from it. So the mark is worth most where the most sites touch it.
+  const famed = b => !!(b && (DEFS[b.type].out || b.type === 'habitat' || DEFS[b.type].source));
+  function earnRenown(st, from, tile) {
+    st.marks = (st.marks || 0) + 1;
+    st.events.push({ type: 'mark', tile: tile || null });
     st.events.push({
       type: 'note',
       kind: 'good',
-      tile: b.tile,
-      text: `The ${nameOf(b).toLowerCase()} is renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(RENOWN * 100 * b.fame)}% more, for good.`,
+      tile: tile || undefined,
+      text: `${from}. A mark of renown to give: choose the site it goes to.`,
+    });
+  }
+  function canRenown(st, t) {
+    const b = t && t.b,
+      no = why => ({ ok: false, why });
+    if (!(st.marks > 0)) return no('No mark of renown to give');
+    if (!b || t.flooded) return no('Nothing stands here');
+    if (!famed(b)) return no('It makes nothing for renown to lift');
+    if (b.fame) return no('Already renowned');
+    return { ok: true };
+  }
+  function giveRenown(st, t) {
+    if (!canRenown(st, t).ok) return false;
+    const b = t.b;
+    st.marks--;
+    b.fame = 1;
+    st.events.push({ type: 'renown', tile: t, b });
+    st.events.push({
+      type: 'note',
+      kind: 'good',
+      tile: t,
+      text: `The ${nameOf(b).toLowerCase()} is renowned: ${Math.round(RENOWN * 100)}% more, for good, and it counts twice to the sites beside it.`,
     });
     recompute(st);
-    return b;
+    return true;
+  }
+  // What a mark would do on this site: its own gain, and each site it would lift as a neighbour, in the same terms as the
+  // build preview (a minute, or rooms, or power).
+  function renownGain(st, t) {
+    const b = t.b,
+      around = [t].concat(nbrs(st, t).filter(n => n && n.b && !n.flooded));
+    for (const h of hubsNear(st, t)) for (const f of linkedBy(st, h)) if (f && f.b && !f.flooded && !around.includes(f)) around.push(f);
+    const club = clusterAt(st, t, b.type);
+    if (club) for (const f of club.tiles) if (f.b && !around.includes(f)) around.push(f);
+    const val = () => around.map(n => effect(st, n.b.type, n, n.b.level).val);
+    const was = val(),
+      keep = b.fame;
+    b.fame = 1;
+    const now = val();
+    b.fame = keep;
+    const unit = unitOf(b.type),
+      own = { unit, n: unit ? perMin(b.type, now[0] - was[0]) : 0 },
+      rows = [];
+    for (let k = 1; k < around.length; k++) {
+      const n = around[k],
+        u = unitOf(n.b.type),
+        d = u ? perMin(n.b.type, now[k] - was[k]) : 0;
+      if (Math.abs(d) > 0.001) rows.push({ i: n.i, type: n.b.type, unit: u, n: d });
+    }
+    const same = rows.filter(r => r.unit === unit).reduce((a, r) => a + r.n, 0);
+    return { own, rows, unit, net: own.n + same };
   }
   // A project given whole: one that could be started now, never from the last era. Null if there is none.
   function freeProject(st) {
@@ -7227,7 +7433,7 @@ window.TIDEFALL_ERRORS = [];
   // What a cyclone does to one tile. Forest is flattened. Anything built is wrecked: it stops, keeps its level, and is
   // rebuilt for half its cost. What it held gets out: a reactor melts down, and a works that fouls spills onto the
   // ground about it.
-  function wreckTile(st, t) {
+  function wreckTile(st, t, by = 'cyclone') {
     if (!t) return;
     if (liveForest(t)) t.stand = Math.max(0.15, t.stand * 0.3);
     const b = t.b;
@@ -7235,7 +7441,7 @@ window.TIDEFALL_ERRORS = [];
       st.stats.wrecked = (st.stats.wrecked || 0) + 1;
       if (b.type === 'reactor') {
         meltdown(st, b);
-        st.events.push({ type: 'note', kind: 'bad', tile: t, text: 'The cyclone has torn the reactor open. It has melted down.' });
+        st.events.push({ type: 'note', kind: 'bad', tile: t, text: `The ${by} has torn the reactor open. It has melted down.` });
       } else {
         if (FOULS[b.type] || b.type === 'well' || b.type === 'refinery') {
           for (const n of [t].concat(nbrs(st, t))) if (n) n.poll = Math.min(1, n.poll + (n === t ? CYCLONE.foul * 2 : CYCLONE.foul));
@@ -7450,7 +7656,7 @@ window.TIDEFALL_ERRORS = [];
       fx.push({ k: 'people', n: Math.round(s2.pop - st.pop), rooms: Math.floor(st.house - st.pop), eats: eatRate(st) * 60 });
     for (const id of Object.keys(s2.tech)) if (s2.tech[id] && !st.tech[id] && TECH[id]) fx.push({ k: 'tech', id });
     {
-      const fame = s2.bld.reduce((a, b) => a + (b.fame || 0), 0) - st.bld.reduce((a, b) => a + (b.fame || 0), 0);
+      const fame = (s2.marks || 0) - (st.marks || 0);
       if (fame > 0) fx.push({ k: 'renown', n: fame, pct: Math.round(RENOWN * 100) });
     }
     for (const b of s2.buffs.slice(st.buffs.length)) {
@@ -7800,6 +8006,7 @@ window.TIDEFALL_ERRORS = [];
     noteScore(st);
     const T = st.timers;
     tickEvents(st, dt);
+    tickStars(st, dt);
     if (st.buffs.some(b => b.until <= st.t)) st.buffs = activeBuffs(st);
 
     for (const b of st.bld)
@@ -8330,6 +8537,8 @@ window.TIDEFALL_ERRORS = [];
       heal: t.heal,
       waste: t.waste,
       find: t.find,
+      cache: t.cache,
+      star: t.star,
       ore: t.ore,
       poll: t.poll,
       down: t.down,
@@ -8627,12 +8836,28 @@ window.TIDEFALL_ERRORS = [];
     FREE_ERA,
     towered,
     CYCLONE,
-    METEOR,
+    STAR,
+    starComing,
+    canNudge,
+    nudgeStar,
+    dropStar,
+    starTile,
     SURGE,
     RENOWN,
+    FINDS,
+    WRECK,
     TRADE,
     FINDS,
-    renown,
+    earnRenown,
+    canRenown,
+    giveRenown,
+    renownGain,
+    famed,
+    canSalvage,
+    salvage,
+    salvageGives,
+    reefIn,
+    unearth,
     freeProject,
     grant,
     cyclonePath,
@@ -8767,11 +8992,14 @@ window.TIDEFALL_ERRORS = [];
     'launch',
     'trade',
     'resolveDilemma',
+    'giveRenown',
+    'salvage',
     'setPriority',
     'setKeep',
     'takeUp',
     'queueResearch',
     'seedClouds',
+    'nudgeStar',
     'devMode',
     'devSafe',
     'devUnlock',
@@ -8795,6 +9023,7 @@ window.TIDEFALL_ERRORS = [];
   // Checks play a calm island: nothing of the game's own choosing happens. Kept here, so a replay of a check is calm too.
   function calm(st) {
     if (st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9;
+    if (st.star && st.star.ti < 0) st.star.next = 1e9; // and no star falls unless a check drops one
   }
   // A call's arguments as plain data: a tile by its number, a site by its tile's number, anything else as it is.
   function enc(st, a) {
@@ -9996,6 +10225,7 @@ const Ground = (() => {
   const level = Object.assign({}, LEVELS);
   let muted = false,
     saved0 = {};
+  const off = {}; // a bus muted on its own toggle, its slider kept where it was
   try {
     const saved = store && JSON.parse(store.getItem(KEY) || 'null');
     if (saved) saved0 = saved;
@@ -10003,6 +10233,7 @@ const Ground = (() => {
       if (typeof saved.sea === 'number' && typeof saved.amb !== 'number') saved.amb = saved.sea; // the bus was called the sea
       for (const b of BUSES) if (typeof saved[b] === 'number') level[b] = Math.max(0, Math.min(1, saved[b]));
       muted = !!saved.muted;
+      if (saved.off) for (const b of BUSES) off[b] = !!saved.off[b];
     } else muted = !!store && store.getItem(OLD_MUTE) === '1';
   } catch (e) {
     /* a bad save means the defaults */
@@ -10010,7 +10241,7 @@ const Ground = (() => {
   function save() {
     if (!store) return;
     try {
-      store.setItem(KEY, JSON.stringify(Object.assign({ muted, pick: vibe }, level)));
+      store.setItem(KEY, JSON.stringify(Object.assign({ muted, off, pick: vibe }, level)));
     } catch (e) {
       /* fine */
     }
@@ -10021,7 +10252,8 @@ const Ground = (() => {
     key = { root: 60, mode: 'major' }; // the key the music is in, which the interface plays in too
   const bus = {};
   // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
-  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
+  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : off[b] ? 0 : level[b] * level[b]);
+  const heard = b => !muted && !off[b] && level[b] > 0;
   function syncGains() {
     if (!AC) return;
     for (const b of ['master', ...BUSES]) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
@@ -10649,13 +10881,13 @@ const Ground = (() => {
       t = AC.currentTime;
     for (const k in fx.beds) beds[k].gain.setTargetAtTime(fx.beds[k] * beds[k].top, t, 2.5);
     if (fx.beds.fire > 0 && !muted) kit(AC, bus.amb, noiseBuf, t).clicks(0, 0.25, Math.round(3 * fx.beds.fire), 2600, 0.08);
-    if (!muted && level.amb) islandTick(AC, beds, bus.amb, noiseBuf, t, nearNow, uneaseOf(warm), fx.beds.rain, 0.25);
+    if (heard('amb')) islandTick(AC, beds, bus.amb, noiseBuf, t, nearNow, uneaseOf(warm), fx.beds.rain, 0.25);
     if (musicFx) {
       const m = fx.music;
       musicFx.lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), t, 1.5);
       musicFx.duck.gain.setTargetAtTime(1 - m.duck, t, 2);
       musicFx.drone.gain.setTargetAtTime(m.drone * 0.05, t, 3);
-      if (m.whales && t - lastWhale > 14 && !muted && level.music) {
+      if (m.whales && t - lastWhale > 14 && heard('music')) {
         lastWhale = t;
         CUES.whales(kit(AC, musicFx.out, noiseBuf, t + Math.random() * 3));
       }
@@ -11514,7 +11746,7 @@ const Ground = (() => {
       () => ({ pick: vibe, warm }),
       P => (key = { root: P.root, mode: P.mode }),
     );
-    const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
+    const tick = () => (!heard('music') ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
     tick();
     setInterval(tick, 250);
   }
@@ -11527,6 +11759,13 @@ const Ground = (() => {
     setLevel(b, v) {
       if (!BUSES.includes(b)) return;
       level[b] = Math.max(0, Math.min(1, +v || 0));
+      syncGains();
+      save();
+    },
+    busOff: b => !!off[b],
+    setBusOff(b, on) {
+      if (!BUSES.includes(b)) return;
+      off[b] = !!on;
       syncGains();
       save();
     },
@@ -11658,6 +11897,12 @@ const Ground = (() => {
   const S = Sim,
     $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
+  // giving a mark of renown (#134): declared first, since putting a tool down ends it
+  let giving = false,
+    giveAt = 0,
+    giveCache = [],
+    nudging = false; // picking where a falling star should land instead, from the launch pad
+
   const H = 0.42,
     BOT = -1.6,
     SAVE_KEY = 'tidefall-slop-save-v13',
@@ -11749,7 +11994,7 @@ const Ground = (() => {
     shoal: 'A shoal of fish',
     coal: 'A coal seam',
     helium: 'A helium pocket',
-    uranium: 'A uranium seam',
+    uranium: 'Uranium from a fallen star',
     oil: 'Oil',
   };
   const COLOR = {
@@ -15659,7 +15904,7 @@ function stockFinish(piece, x, y, z) {
         b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
       });
     }
-    if (feat === 'uranium' && (!isPeak(t) || t.rail)) {
+    if (feat === 'uranium' && !t.flooded && (!isPeak(t) || t.rail)) {
       // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
       // they stand at the edge of the tile.
       const R = t.b ? 0.68 : 0,
@@ -15731,9 +15976,9 @@ function stockFinish(piece, x, y, z) {
     if (t.sapling > 0) trees(plants, t, 0.08, feat); // planted, and not yet a forest
     if (t.v.kind === 'ash') burntGround(plants, t, feat);
     else if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
-    if (t.find && !t.b && !t.flooded) {
+    if (t.find && !t.b && (!t.flooded || t.find === 'wreck')) {
       const start = d.children.length;
-      FOUND[t.find](d, 0);
+      FOUND[t.find](d, t.flooded ? -0.1 : 0);
       if (t.rail) offsetFind(d, start, t);
     }
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
@@ -15776,7 +16021,7 @@ function stockFinish(piece, x, y, z) {
       const ox = t.x - cam.target.x,
         oz = t.z - cam.target.z,
         d = Math.hypot(ox, oz);
-      if (d >= R || t.flooded) continue; // a tile right on the edge weighs nothing, and a sum of nothing would make the pan NaN
+      if (d >= R || t.flooded) continue;
       const w = (1 - d / R) * (1 - d / R),
         dx = (ox * rx + oz * rz) / R;
       if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
@@ -15804,7 +16049,7 @@ function stockFinish(piece, x, y, z) {
   $('sndLevels').innerHTML =
     Sound.BUSES.map(
       b =>
-        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+        `<div class="sndRow"><span>${SND_NAMES[b]}</span><span class="sndCtl"><button class="busMute" data-mute="${b}" aria-label="Mute ${SND_NAMES[b]}"></button><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></span></div>`,
     ).join('') +
     `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
   // the vibe: one music sketch or another, for playtests to compare (#80)
@@ -15819,6 +16064,24 @@ function stockFinish(piece, x, y, z) {
     r.value = Math.round(Sound.level(r.dataset.bus) * 100);
     r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
     r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
+  }
+  // each bus has its own mute beside its slider; it keeps the slider where it was, and is kept between visits
+  const syncBus = b => {
+    const m = $('sndLevels').querySelector(`[data-mute="${b}"]`),
+      on = Sound.busOff(b);
+    m.textContent = on ? '🔇' : '🔊';
+    m.title = on ? `${SND_NAMES[b]} muted: click to hear it` : `Mute ${SND_NAMES[b].toLowerCase()}`;
+    m.setAttribute('aria-pressed', on);
+    m.closest('.sndRow').classList.toggle('busOff', on);
+  };
+  for (const m of $('sndLevels').querySelectorAll('[data-mute]')) {
+    m.onclick = () => {
+      const b = m.dataset.mute;
+      Sound.setBusOff(b, !Sound.busOff(b));
+      syncBus(b);
+      if (b === 'fx' && !Sound.busOff(b)) snd('tick');
+    };
+    syncBus(m.dataset.mute);
   }
   function syncMute() {
     $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
@@ -16592,7 +16855,7 @@ function passingPod(group) {
   const eventMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
   // list or a visible height changes.
-  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
+  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86, nudge: 0xffd9a0 };
   const marks = {};
   function setMarks(kind, tiles) {
     // A surge can cover a river bed long before the tile floods permanently.
@@ -20026,7 +20289,7 @@ function brokenSite(g, type) {
     world:
       'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
-    events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
+    events: 'decision forecast weather meteor incoming wrecked rebuilt found renown mark sail resolved log note',
   };
   const kindOf = {};
   for (const k in KIND_OF) for (const ty of KIND_OF[k].split(' ')) kindOf[ty] = k;
@@ -20054,6 +20317,7 @@ function brokenSite(g, type) {
     } else if (go === 'c') toggleColony(true);
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
+    else if (go === 'g') startGiving();
   };
   // The stack holds three. When it is full the oldest plain notice goes first: one that says where something happened
   // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
@@ -20732,6 +20996,9 @@ function brokenSite(g, type) {
       } else if (e.type === 'meteor') {
         meteorFx(e.tile);
         direct(e.tile, false, EVENTS.meteor.name);
+        if (nudging) endNudge();
+      } else if (e.type === 'incoming') {
+        direct(e.tile, false, EVENTS.meteor.name);
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
@@ -20748,8 +21015,11 @@ function brokenSite(g, type) {
         pulse(e.tile, 0xffcf86, 0.3);
         decorate(e.tile);
       } else if (e.type === 'renown') {
+        snd('good');
         floater(e.tile, '★ Renowned', 'slam');
         pulse(e.tile, 0xffcf86);
+      } else if (e.type === 'mark') {
+        if (e.tile) floater(e.tile, '★ Renown to give', 'slam');
       } else if (e.type === 'sail') {
         shipSail(e.course, -1);
       } else if (e.type === 'decision') {
@@ -20772,7 +21042,10 @@ function brokenSite(g, type) {
         logLine(`Research complete: ${TECH[e.id].name}.`, 'research', 'good');
         showDone(e.id);
         const found = st.list.filter(
-          t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
+          t =>
+            t.feat &&
+            S.knownFeat(st, t) &&
+            (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium')),
         );
         found.forEach((t, i) => {
           decorate(t);
@@ -20781,13 +21054,15 @@ function brokenSite(g, type) {
         });
         if (found.length)
           logLine(
-            e.id === 'mining'
-              ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
-              : e.id === 'drilling'
-                ? `Oil: ${found.length} seeps on land. What lies under the sea needs Offshore platforms.`
-                : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
-                  ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
-                  : `Helium under ${found.length} of the peaks.`,
+            e.id === 'fission'
+              ? `Every fallen star holds uranium: ${found.filter(t => !t.flooded).length} craters, and ${found.filter(t => t.flooded).length} stars that sank.`
+              : e.id === 'mining'
+                ? `The survey marks ${found.filter(t => t.feat === 'vein').length} ore veins and ${found.filter(t => t.feat === 'coal').length} coal seams.`
+                : e.id === 'drilling'
+                  ? `Oil: ${found.length} seeps on land. What lies under the sea needs Offshore platforms.`
+                  : S.SEA_OIL.includes(e.id) && found.some(S.seaOil)
+                    ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
+                    : `Helium under ${found.length} of the peaks.`,
           );
         fresh = e.id;
         sigTools = '';
@@ -22011,7 +22286,7 @@ function brokenSite(g, type) {
       if ((t.terrain === 'forest' && t.v.q !== standQ(t)) || (t.terrain === 'marsh' && t.v.q !== marshQ(t))) decorate(t);
     }
     milestones();
-    if (tool) refreshOverlay();
+    if (tool || giving) refreshOverlay();
     // what needs attention
     const al = [],
       site = status => {
@@ -22083,6 +22358,9 @@ function brokenSite(g, type) {
       if (S.has(st, 'rocketry') && !st.pad) al.push(['warn', 'Build the launch pad on high ground. Its crew builds the ship.', 'kI']);
     }
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
+    // a mark of renown waits with no clock; the chip is the way to give it (#134)
+    if (st.marks > 0 && !giving)
+      al.unshift(['good', `★ ${st.marks > 1 ? `${st.marks} marks` : 'A mark'} of renown to give. Choose the site.`, 'g']);
     const alh = started
       ? al
           .slice(0, 4)
@@ -22095,7 +22373,13 @@ function brokenSite(g, type) {
       : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
-    const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + trayState();
+    const tsig =
+      S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() +
+      S.has(st, 'replant') +
+      fresh +
+      cat +
+      '|' +
+      trayFilterSig();
     if (tsig !== sigTools) {
       sigTools = tsig;
       buildTools();
@@ -22157,13 +22441,19 @@ function brokenSite(g, type) {
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
-  // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
-  // A row with no name is a tab's only row.
-  // The build tray, in one table: seven tabs of much the same size, each opened by its first letter. Land and Nature are
-  // the two answers the research tree calls Hold the sea and Cool the world.
+  // The build tray, in one table (Morgan's, shared with trays A and B): seven tabs, each opened by its first letter, and
+  // the rows of each tab with what is in them. A named row is a group chip on its tab; a row with no name is a tab's only
+  // row. Land and Nature are the two answers the research tree calls Hold the sea and Cool the world.
+  // A tab appears once something in it is open.
   const TRAY = [
+    {
+      name: 'Town',
+      key: 't',
+      rows: [
+        ['People', ['habitat', 'pub', 'lab']],
+        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
+      ],
+    },
     { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
     {
       name: 'Materials',
@@ -22174,25 +22464,22 @@ function brokenSite(g, type) {
       ],
     },
     {
+      name: 'Power',
+      key: 'p',
+      rows: [
+        ['Clean', ['wheel', 'tidal', 'dam', 'turbine']],
+        ['Burning', ['burner', 'oilplant']], // these warm the world
+        ['Atomic', ['reactor', 'fusion']],
+      ],
+      every: ['substation'], // joins any of them to the sites it serves, so it is at the end of every group
+    },
+    {
       name: 'Industry',
       key: 'i',
       rows: [
         ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
         ['Works', ['smelter', 'arc', 'factory']],
         ['Ship', ['cryo', 'pad']],
-      ],
-    },
-    {
-      name: 'Power',
-      key: 'p',
-      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
-    },
-    {
-      name: 'Town',
-      key: 't',
-      rows: [
-        ['People', ['habitat', 'pub', 'lab']],
-        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
       ],
     },
     {
@@ -22212,9 +22499,9 @@ function brokenSite(g, type) {
       ],
     },
   ];
-  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
-    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
-    TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1]).concat(tab.every || [])])), // everything in each tab
+    EVERY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.every || []])), // in a tab whichever group is picked
+    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food', // the tab the tool in hand is from
@@ -22223,21 +22510,42 @@ function brokenSite(g, type) {
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
-  // The tray is open all the time on the tab in use, every row of it at once. A click on a tab, or its letter, changes the
-  // tab; pointing at one does nothing, so the way up from a tab to a building can cross other tabs safely (#105).
-  // "Here" lists what fits the selected tile, from every tab, and "/" searches every tab by name.
-  // On a phone a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
-  const rowOf = {}; // the row each tab last built from (on a phone)
-  let pinned = false, // on a phone, the tab in use is pinned open
-    query = null, // null: not searching
-    here = false; // listing what fits the selected tile
-  const rowsOf = c => TAB[c].rows.map(([name, list], i) => ({ name, i, list: list.filter(open) })).filter(r => r.list.length);
-  const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
-  const small = () => document.body.classList.contains('phone');
+  // ---- filters over the tray ----
+  // A crowded tab splits into small groups, and remembers the one you last picked. "Here" shows what fits the selected
+  // tile, from every tab; "/" searches every tab by name.
+  // a tab's groups are its named rows
+  const SUBS = Object.fromEntries(
+    TRAY.filter(tab => tab.rows.length > 1).map(tab => [tab.name, Object.fromEntries(tab.rows.map(([name, list]) => [name, list]))]),
+  );
+  // a tab as rows, [name, list]: its groups, or the whole tab as one unnamed row
+  const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]).concat(EVERY[c].length ? [['', EVERY[c]]] : []) : [['', CATS[c]]]);
+  const SUB_MIN = 6; // a tab shows its groups once it holds this many things
+  // each tab remembers the group last picked in it, across reloads; a first visit opens on its first group
+  const GROUP_KEY = 'tidefall-slop-tray-groups';
+  const subPick = (() => {
+    try {
+      return JSON.parse((store && store.getItem(GROUP_KEY)) || '{}') || {};
+    } catch (err) {
+      return {};
+    }
+  })();
+  const groupOf = c => {
+    const gs = subsOf(c);
+    return gs.length ? (gs.includes(subPick[c]) ? subPick[c] : gs[0]) : null;
+  };
+  const pickGroup = (c, g) => {
+    subPick[c] = g;
+    try {
+      if (store) store.setItem(GROUP_KEY, JSON.stringify(subPick));
+    } catch (err) {
+      /* remembered for this visit only */
+    }
+  };
+  let query = null, // null: not searching
+    here = false;
+  const trayFilterSig = () => [groupOf(cat), query, here && sel ? sel.i : -1, sel ? 1 : 0].join('|');
   const nameOf = ty => (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
-  const allOpen = () => TRAY.flatMap(t => t.rows.flatMap(r => r[1])).filter(open);
-  const trayState = () => [cat, pinned, rowOf[cat], small(), query, here && sel ? sel.i : -1, !!sel].join();
-  // would this go on the tile, if you could pay for it
+  // would this fit the tile, if you could pay for it
   const fitsHere = (ty, t) => {
     let ok;
     if (LW[ty]) ok = S.canWork(st, ty, t);
@@ -22246,66 +22554,67 @@ function brokenSite(g, type) {
     else ok = S.canPlace(st, ty, t);
     return ok.ok || /^Need (\d|room)/.test(ok.why || '');
   };
-  // what the open tray lists: the tab's rows, or one row of what fits the tile or matches the search
-  function trayRows(shown) {
+  const allOpen = () => Object.values(CATS).flat().filter(open);
+  // what the tray shows
+  function trayList() {
     if (query !== null) {
       const q = query.trim().toLowerCase();
-      return [
-        {
-          name: 'Found',
-          i: -1,
-          list: q ? allOpen().filter(ty => [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q))) : [],
-        },
-      ];
+      return allOpen().filter(ty => !q || [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q)));
     }
-    if (here && sel) return [{ name: 'Fits here', i: -1, list: allOpen().filter(ty => fitsHere(ty, sel)) }];
-    return rowsOf(shown);
+    if (here && sel) return allOpen().filter(ty => fitsHere(ty, sel));
+    const list = CATS[cat].filter(open),
+      g = groupOf(cat);
+    return g ? list.filter(ty => SUBS[cat][g].includes(ty) || EVERY[cat].includes(ty)) : list;
   }
+  const subsOf = c => {
+    if (!SUBS[c] || CATS[c].filter(open).length < SUB_MIN) return [];
+    return Object.keys(SUBS[c]).filter(g => SUBS[c][g].some(open));
+  };
+  const toolBtn = ty => {
+    const isNew = fresh && techOf(ty) === fresh;
+    return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+  };
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
-      if (c)
-        ((cat = c),
-          (rowOf[c] = rowWith(
-            c,
-            CATS[c].find(ty => techOf(ty) === fresh),
-          )));
+      if (c) {
+        cat = c;
+        // and the group the new thing is in, so it is in sight
+        const ty = CATS[c].find(x => techOf(x) === fresh),
+          g = SUBS[c] && Object.keys(SUBS[c]).find(k => SUBS[c][k].includes(ty));
+        if (g && subsOf(c).includes(g) && groupOf(c) !== g) pickGroup(c, g);
+      }
     }
-    if (here && !sel) here = false;
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
-    const filtering = query !== null || (here && !!sel),
-      rows = trayRows(cat),
-      at = rows.find(r => r.i === rowOf[cat]) || rows[0],
-      whole = !small() || filtering, // on a desk the whole tab, always
-      heldTab = tool && Object.keys(CATS).find(k => CATS[k].includes(tool)),
-      button = ty => {
-        const isNew = fresh && techOf(ty) === fresh;
-        return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
-      },
-      tools = r =>
-        r.list.length
-          ? r.list.map(button).join('')
-          : `<span class="faint tnone">${query !== null ? (query.trim() ? 'Nothing by that name.' : 'Type a name.') : 'Nothing you know fits this tile.'}</span>`,
-      hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
+    const groups = subsOf(cat);
+    const sub = groupOf(cat);
+    if (here && !sel) here = false;
+    const filtering = query !== null || here;
+    const chips = [];
+    if (!filtering) for (const g of groups) chips.push(`<button class="subb${sub === g ? ' on' : ''}" data-sub="${g}">${g}</button>`);
+    if (sel && started)
+      chips.push(
+        `<button class="subb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>`,
+      );
+    if (query !== null)
+      chips.push(
+        `<span class="tsearch"><input id="traySearch" type="search" placeholder="Search every tab" value="${esc(query)}" autocomplete="off"></span>`,
+      );
+    const list = trayList();
     $('tools').innerHTML =
-      (query !== null
-        ? `<div class="tsearch"><label for="traySearch">Search every tab</label><input id="traySearch" type="search" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>`
-        : '') +
-      (small() && !pinned && !filtering
-        ? ''
-        : whole
-          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name || cat}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
-          : (rows.length > 1
-              ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
-              : '') + `<div class="trow">${tools(at)}</div>`) +
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : k === heldTab ? ' held' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}` +
-      `<span class="csep"></span>${sel && started ? `<button class="catb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>` : ''}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">Search<kbd>/</kbd></button></div>`;
-    $('tools').classList.toggle('open', !!whole && !(small() && !pinned && !filtering));
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">⌕<kbd>/</kbd></button></div>` +
+      // the panel over the tabs: the chip row (always there, empty or not, so it is the same height on every tab) and the
+      // buildings. It shows only while the tray is open; the tab row under it never moves.
+      `<div class="tpanel"><div class="subs">${chips.length ? chips.join('') : '<span class="subb ghost" aria-hidden="true">·</span>'}</div>` +
+      `<div class="trow">${list.length ? list.map(toolBtn).join('') : `<span class="faint tnone">${query !== null ? 'Nothing by that name.' : 'Nothing you know fits this tile.'}</span>`}</div></div>`;
     for (const b of $('tools').querySelectorAll('.catb[data-cat]'))
-      b.onclick = () => {
-        // on a phone a second tap on the tab folds it
-        if (small()) pinned = b.dataset.cat === cat ? !pinned : true;
+      b.onclick = e => {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        const same = b.dataset.cat === cat && query === null && !here;
+        if (e.pointerType && e.pointerType !== 'mouse') setOpen(!(same && trayOpen));
+        else setOpen(true);
         cat = b.dataset.cat;
         query = null;
         here = false;
@@ -22313,6 +22622,24 @@ function brokenSite(g, type) {
         buildTools();
         hud();
       };
+    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
+    // a group opens on a click, or once the pointer rests on it a moment, as the tabs do
+    const toGroup = g => {
+      clearTimeout(subAim);
+      if (groupOf(cat) === g) return;
+      pickGroup(cat, g);
+      buildTools();
+      hud();
+    };
+    for (const b of $('tools').querySelectorAll('[data-sub]')) {
+      b.onclick = () => toGroup(b.dataset.sub);
+      b.onpointerenter = e => {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(subAim);
+        subAim = setTimeout(() => toGroup(b.dataset.sub), TAB_DWELL);
+      };
+      b.onpointerleave = () => clearTimeout(subAim);
+    }
     const hb = $('tools').querySelector('[data-here]');
     if (hb)
       hb.onclick = () => {
@@ -22321,7 +22648,6 @@ function brokenSite(g, type) {
         buildTools();
         hud();
       };
-    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
     const box = $('traySearch');
     if (box) {
       box.oninput = () => {
@@ -22329,10 +22655,12 @@ function brokenSite(g, type) {
         buildTools();
       };
       box.onkeydown = e => {
-        e.stopPropagation(); // the letters are for the search, not the tabs
-        if (e.key === 'Escape') closeSearch();
-        else if (e.key === 'Enter') {
-          const first = trayRows(cat)[0].list[0];
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeSearch();
+        } else if (e.key === 'Enter') {
+          e.stopPropagation();
+          const first = trayList()[0];
           if (first) {
             closeSearch();
             setTool(first);
@@ -22344,12 +22672,6 @@ function brokenSite(g, type) {
         box.setSelectionRange(box.value.length, box.value.length);
       }
     }
-    for (const b of $('tools').querySelectorAll('.trowb'))
-      b.onclick = () => {
-        rowOf[cat] = +b.dataset.row;
-        buildTools();
-        hud();
-      };
     for (const b of $('tools').querySelectorAll('.tool')) {
       const ty = b.dataset.t;
       b.onclick = () => setTool(tool === ty ? null : ty);
@@ -22362,46 +22684,115 @@ function brokenSite(g, type) {
         syncToolCard();
       };
     }
-    syncToolCard();
+  }
+  // ---- the tray folds: at rest only its tabs show ----
+  // Pointing at the tray opens it on the tab under the pointer. Pointing at another tab switches to it once the pointer
+  // rests there a moment (TAB_DWELL); a pointer heading up into the open panel is passing through, so tabs it crosses
+  // on the way do not switch. It folds a moment after the pointer leaves. A letter, / or Here open it from the keyboard;
+  // then it folds on Esc, on a click on the map, or once the pointer has been in it and left. A finger taps a tab open.
+  const TAB_DWELL = 150,
+    FOLD_AFTER = 350;
+  let trayOpen = false,
+    inTray = false,
+    foldT = 0;
+  const tabAim = { c: null, t: 0 };
+  let subAim = 0; // the group the pointer is resting on, counting down
+  function setOpen(on) {
+    clearTimeout(foldT);
+    if (trayOpen === on) return;
+    trayOpen = on;
+    $('tools').classList.toggle('open', on);
+  }
+  function switchTab(c) {
+    if (c === cat && query === null && !here) return;
+    cat = c;
+    query = null;
+    here = false;
+    fresh = null;
+    buildTools();
+    hud();
+  }
+  {
+    const el = $('tools'),
+      tabAt = (x, y) => {
+        const b = document.elementFromPoint(x, y);
+        return b && b.closest('.catb[data-cat]');
+      };
+    el.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse' || !started) return;
+      inTray = true;
+      if (!trayOpen) {
+        const b = tabAt(e.clientX, e.clientY);
+        if (b) switchTab(b.dataset.cat); // from rest, the tab pointed at opens at once: nothing is open to lose
+        setOpen(true);
+      } else clearTimeout(foldT);
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !trayOpen) return;
+      const b = e.target.closest && e.target.closest('.catb[data-cat]');
+      if (!b || (b.dataset.cat === cat && query === null && !here)) {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        return;
+      }
+      const c = b.dataset.cat,
+        up = e.movementY < 0;
+      if (c === tabAim.c && !up) return; // already counting down on this tab
+      clearTimeout(tabAim.t);
+      tabAim.c = c;
+      tabAim.t = setTimeout(() => {
+        tabAim.c = null;
+        switchTab(c);
+      }, TAB_DWELL);
+    });
+    el.addEventListener('pointerleave', e => {
+      if (e.pointerType !== 'mouse') return;
+      inTray = false;
+      clearTimeout(tabAim.t);
+      tabAim.c = null;
+      if (query !== null) return; // typing a search: it stays until the search is closed
+      clearTimeout(foldT);
+      foldT = setTimeout(() => setOpen(false), FOLD_AFTER);
+    });
+    // a click anywhere off the tray folds it
+    addEventListener('pointerdown', e => {
+      if (trayOpen && !e.target.closest('#bar')) {
+        if (query !== null) query = null;
+        setOpen(false);
+        buildTools();
+      }
+    });
   }
   function openSearch() {
     query = '';
     here = false;
+    setOpen(true);
     buildTools();
     hud();
   }
   function closeSearch() {
     query = null;
-    if ($('traySearch')) $('traySearch').blur();
+    if (!inTray) setOpen(false);
     buildTools();
     hud();
   }
-  // Escape lets a search, a Here list or a phone's opened tab go
-  function unfold() {
-    if (!pinned && query === null && !here) return;
-    pinned = false;
-    query = null;
-    here = false;
-    buildTools();
-  }
-  // A tab's letter opens it and takes its first thing in hand; the same letter again steps through everything in it.
+  // A group's letter opens it; the same letter again steps through what is in it.
   function catKey(k) {
-    if (k === '/' && started) {
-      openSearch();
-      return true;
-    }
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
-    const list = CATS[c].filter(open);
+    setOpen(true);
     if (cat !== c || query !== null || here) {
       cat = c;
       query = null;
       here = false;
       fresh = null;
-      const at = rowsOf(c).find(r => r.i === rowOf[c]) || rowsOf(c)[0];
-      setTool(at.list[0]);
       buildTools();
-    } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
+      setTool(trayList()[0]);
+    } else {
+      // the same letter steps through what the tab is showing
+      const list = trayList();
+      setTool(list[(list.indexOf(tool) + 1) % list.length]);
+    }
     hud();
     return true;
   }
@@ -22443,7 +22834,8 @@ function brokenSite(g, type) {
       `A timber farm on meadow, within ${S.WATER_REACH} tiles of a river or pond. More for every plantation beside it. It does not cool the world.`,
     grove: () =>
       "A greenhouse for trees: it goes on any ground, even bare, and pollution does not touch it. Needs power. Three times a plantation's timber, and it cools the world.",
-    umine: () => 'Digs uranium from under a peak until it is gone. Reactors burn it.',
+    umine: () =>
+      "Digs uranium out of a fallen star's crater until it is gone; over a star that sank, it stands on an offshore platform. Reactors burn it.",
     drill: () => 'Ore from deep under any hill, stripped or not, and more of it than a mine. Wants a big crew and a lot of power.',
     wheel: () => 'Clean power for the sites beside it. It stands in the river: more power further downstream. Stops in a dry spell.',
     tidal: () => 'Clean, steady power from the tide, with no crew. It stands in the shallows beside land.',
@@ -22545,38 +22937,25 @@ function brokenSite(g, type) {
       el.innerHTML = h;
       el.hidden = false;
     }
-    // On a desk the card sits right over the button it is about, so what is in hand, or pointed at, is plain (#105)
-    if (!small()) {
-      const b = $('tools').querySelector(`.tool[data-t="${ty}"]`),
-        bar = $('bar').getBoundingClientRect(),
-        w = el.offsetWidth;
-      let x = 0;
-      if (b) {
-        const r = b.getBoundingClientRect();
-        x = r.left + r.width / 2 - w / 2 - bar.left;
-      }
-      x = Math.round(Math.max(-bar.left + 8, Math.min(innerWidth - bar.left - w - 8, x)));
-      if (el._x !== x) {
-        el._x = x;
-        el.style.left = `${x}px`;
-      }
-    } else if (el._x !== undefined) {
-      el._x = undefined;
-      el.style.left = '';
-    }
   }
   // while a tool is in hand the bottom-left column steps aside: the tile under the pointer says what matters
   const placing = () => $('hud').classList.toggle('placing', !!tool && started);
   function setTool(t) {
     if (t !== tool) snd('tick');
+    giving = false; // any tool, or none, puts down a mark of renown that was being given
+    if (nudging) {
+      nudging = false; // or a falling star that was being aimed
+      setMarks('nudge', []);
+    }
     tool = t;
     $('tip').style.display = 'none';
     if (t) {
-      // the tray follows the tool: its tab is the one in use, and a search or a Here list it came from is done with
+      // the tray follows the tool: its tab is the one in use, and its row the one that tab shows at rest
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
-      if (c && (c !== cat || rowOf[c] !== rowWith(c, t) || query !== null || here)) {
+      if (c) {
         cat = c;
-        rowOf[c] = rowWith(c, t);
+        const g = SUBS[c] && Object.keys(SUBS[c]).find(k => SUBS[c][k].includes(t));
+        if (g && subsOf(c).length) pickGroup(c, g);
         query = null;
         here = false;
         buildTools();
@@ -22656,6 +23035,63 @@ function brokenSite(g, type) {
   const BEST_PLACES = 3;
   // an amount a minute, as it is written on a tile: whole above ten, one place below
   const amount = n => `${n > 0 ? '+' : '−'}${Math.abs(n) >= 9.95 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
+  // Giving a mark of renown (#134): every site that can take one shows what it would gain, and a click gives it. Worked out
+  // again every couple of seconds at most: each figure tries the mark on the site and its neighbours.
+  function startGiving() {
+    if (!(st.marks > 0)) return;
+    setTool(null);
+    giving = true;
+    giveAt = 0;
+    sel = null;
+    renderInsp();
+    $('cancelTool').hidden = false;
+    refreshOverlay();
+    hud(true);
+  }
+  function giveOverlay() {
+    if (!(st.marks > 0)) {
+      giving = false;
+      $('cancelTool').hidden = !tool;
+      return clearOverlay();
+    }
+    const now = performance.now();
+    if (now - giveAt > 2000) {
+      giveAt = now;
+      const out = [];
+      for (const b of st.bld) if (S.canRenown(st, b.tile).ok) out.push({ t: b.tile, g: S.renownGain(st, b.tile) });
+      // ranked within each kind of output against the best of that kind, and a little for every site it lifts as a neighbour
+      const top = {};
+      for (const d of out) top[d.g.unit] = Math.max(top[d.g.unit] || 0.0001, d.g.net);
+      for (const d of out) d.score = d.g.net / top[d.g.unit] + 0.25 * d.g.rows.length;
+      const best = new Set(
+        out
+          .slice()
+          .sort((a, b) => b.score - a.score)
+          .slice(0, BEST_PLACES),
+      );
+      for (const d of out) d.rank = best.has(d) ? 'best' : '';
+      giveCache = out;
+    }
+    const have = new Map(overlay.map(o => [o.t.i, o])),
+      next = [];
+    for (const d of giveCache) {
+      let o = have.get(d.t.i);
+      if (!o) {
+        const el = document.createElement('div');
+        $('labels').appendChild(el);
+        o = { t: d.t, el };
+      } else have.delete(d.t.i);
+      const html = `<b>★${d.g.unit && Math.abs(d.g.own.n) > 0.04 ? amount(d.g.own.n) : ''}</b>${d.rank === 'best' ? '<u>most</u>' : ''}${
+        d.g.rows.length ? `<span><i class="mu" title="sites it lifts as a neighbour">▲${d.g.rows.length}</i></span>` : ''
+      }`;
+      const cls = 'lab ' + d.rank + (d.g.rows.length ? ' rich' : '');
+      if (o.html !== html) o.el.innerHTML = o.html = html;
+      if (o.el.className !== cls) o.el.className = cls;
+      next.push(o);
+    }
+    have.forEach(o => o.el.remove());
+    overlay = next;
+  }
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
@@ -22761,6 +23197,7 @@ function brokenSite(g, type) {
     return (ovCache = out);
   }
   function refreshOverlay() {
+    if (giving && started) return giveOverlay();
     if (!tool || LW[tool] || !started) {
       for (const o of overlay) o.el.remove();
       overlay = [];
@@ -23253,7 +23690,8 @@ function brokenSite(g, type) {
       );
     }
     if (f.k === 'tech') return `You learn <b class="g">${esc(TECH[f.id].name)}</b>, whole and free.`;
-    if (f.k === 'renown') return `One site makes <b class="g">${f.pct}% more</b>, for good.`;
+    if (f.k === 'renown')
+      return `A mark of renown to give: the site you choose makes <b class="g">${f.pct}% more</b>, for good, and counts twice to the sites beside it.`;
     if (f.k === 'people' && f.n > 0)
       return (
         (f.rooms >= f.n
@@ -23337,8 +23775,18 @@ function brokenSite(g, type) {
     ],
     [
       'renown',
-      /\brenowned\b/i,
-      'A mark a site keeps for good: a quarter more of what it makes, or of its rooms. A site can earn more than one.',
+      /\brenown(ed)?\b/i,
+      'A mark the colony earns and you give to a site, one to a site, for good: it makes a quarter more (or holds a quarter more rooms), and it counts twice to the sites beside it.',
+    ],
+    [
+      'remnant',
+      /\bremnants?\b/i,
+      'What the people before you left: wrecks in the shallows, ruins on good ground, caches buried out of sight.',
+    ],
+    [
+      'star',
+      /\bfalling stars?\b/i,
+      'Comes down every few minutes on any tile, built on or not. It wrecks what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
     ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
@@ -23392,6 +23840,7 @@ function brokenSite(g, type) {
     tip: 'Tipping point',
     noreturn: 'No return',
     keep: 'Kept back',
+    star: 'Falling star',
   };
   const glossName = k => GLOSS_NAME[k] || k[0].toUpperCase() + k.slice(1);
   const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
@@ -23448,11 +23897,14 @@ function brokenSite(g, type) {
     return Math.max(0, Math.min(1, S.dilemmaLeft(st) / (d.secs || S.DECISION_SECS)));
   }
   function markWaiting(d) {
-    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null;
+    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null,
+      star = started && !st.over ? S.starComing(st) : null; // a falling star seen coming drains its pin as it nears
     for (const b of beacons) {
-      const on = b.t === live;
-      b.el.classList.toggle('act', on);
+      const on = b.t === live,
+        fall = !!star && b.t === star.tile;
+      b.el.classList.toggle('act', on || fall);
       if (on) b.el.style.setProperty('--left', windowLeft(d).toFixed(3));
+      else if (fall) b.el.style.setProperty('--left', Math.min(1, star.left / star.secs).toFixed(3));
     }
   }
   function renderCard() {
@@ -23520,6 +23972,55 @@ function brokenSite(g, type) {
         );
       })
       .join('');
+  }
+  // A falling star seen coming (Deep survey), at the top of the card of the tile it will hit: how long, what it will do,
+  // and, with a launch pad, a nudge to bring it down somewhere else.
+  function starStrip(t) {
+    const c = S.starComing(st);
+    if (!c || c.tile !== t || st.over) return '';
+    const left = Math.ceil(c.left),
+      pct = Math.round(Math.min(1, c.left / c.secs) * 100),
+      sea = t.flooded || t.terrain === 'sea',
+      what = t.b
+        ? `It will wreck the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
+        : '',
+      pad = st.pad && !st.pad.wreck,
+      can = S.canNudge(st, null),
+      cost = Object.entries(S.STAR.nudge);
+    const nudge = c.steered
+      ? '<p class="faint">The launch pad has nudged it here.</p>'
+      : pad
+        ? `<button class="opt${st.res.propellant < S.STAR.nudge.propellant ? ' no' : ''}" data-nudge="1" title="${esc(/propellant/i.test(can.why) ? can.why : '')}"><b class="t">Nudge it</b>` +
+          `<span class="pay"><small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}">${rico(r)}${q}</span>`).join('')}</span>` +
+          `<span class="live">Fire from the launch pad and bring it down on a tile you pick, up to ${S.STAR.reach} tiles from here. Once a star.</span></button>`
+        : '<p class="faint">A launch pad could nudge it aside.</p>';
+    return (
+      `<div class="evt"><div class="caps blow">Seen coming</div><h3>${esc(EVENTS.meteor.name)}</h3>` +
+      `<p>${sea ? 'It will come down in the water here and sink.' : 'It will come down here, leave a crater, and burn the ground about it bare; forest beside it may catch.'} ${what}</p>` +
+      `<div class="win"><span>${left} s until it lands</span><i><b style="width:${pct}%"></b></i></div>` +
+      (nudging ? '<p class="dim">Pick a marked tile for it to land on instead. Esc puts it down.</p>' : nudge) +
+      '</div>'
+    );
+  }
+  // Aiming a falling star from the launch pad: the tiles it can be brought down on are ringed; a click on one fires.
+  function nudgeTiles() {
+    const c = S.starComing(st);
+    return c ? st.list.filter(t => S.hexDist(t, c.tile) <= S.STAR.reach && S.canNudge(st, t).ok) : [];
+  }
+  function startNudge() {
+    if (!nudgeTiles().length) return snd('nope');
+    setTool(null);
+    nudging = true;
+    $('cancelTool').hidden = false;
+    setMarks('nudge', nudgeTiles());
+    renderInsp();
+    hud(true);
+  }
+  function endNudge() {
+    nudging = false;
+    setMarks('nudge', []);
+    $('cancelTool').hidden = !tool;
+    renderInsp();
   }
   // The decision waiting on this tile, at the top of its card: what is happening, how long there is, and the choices.
   function eventStrip(t) {
@@ -23998,7 +24499,20 @@ function brokenSite(g, type) {
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
-    if (t.find) h += `<p class="good">${FIND[t.find][0]}. ${FIND[t.find][1]} Build on it or beside it to claim it.</p>`;
+    if (t.find === 'ruin' && !t.flooded && !t.b) h += `<p class="good">${FIND.ruin[0]}. ${FIND.ruin[1]}</p>`;
+    if (t.find === 'wreck') {
+      const left = S.reefIn(st, t),
+        can = S.canSalvage(st, t),
+        get = S.salvageGives(st);
+      h += `<p class="good">${FIND.wreck[0]}. ${FIND.wreck[1]}${left !== null ? ` It becomes a reef in ${fmtT(left)}.` : ''}</p>`;
+      h += can.ok
+        ? `<div class="row"><button class="build" data-a="salvage" title="Its oil fouls the water where it lies">Salvage <small>+${get.timber} timber, +${get.steel} steel</small></button>${
+            left === null
+              ? `<button class="build" data-a="leave" title="A reef with a shoal on it, in ${fmtT(S.WRECK.reef)}">Leave it to the sea</button>`
+              : ''
+          }</div>`
+        : `<p class="dim">${esc(can.why)}.</p>`;
+    }
     if (t.spring && !t.flooded)
       h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.techNeeds(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
@@ -24164,7 +24678,10 @@ function brokenSite(g, type) {
         h += `<div class="row"><button class="build up" data-a="rebuild" ${can.ok ? '' : 'disabled'} title="${can.ok ? 'Half of what it cost at this level' : esc(can.why)}">Rebuild <small>${S.costText(S.rebuildCost(b))}</small></button></div>`;
       }
       if (b.fame)
-        h += `<p class="good">★ Renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(S.RENOWN * 100 * b.fame)}% more, for good.</p>`;
+        h += `<p class="good">★ Renowned: ${Math.round(S.RENOWN * 100)}% more, for good, and it counts twice to the sites beside it.</p>`;
+      else if (st.marks > 0 && S.canRenown(st, t).ok)
+        h += `<div class="row"><button class="build" data-a="give" title="One mark to a site, for good: it makes a quarter more and counts twice as a neighbour">★ Give renown here <small>${esc(renownWords(S.renownGain(st, t)))}</small></button></div>`;
+      if (b.found && b.type === 'habitat') h += '<p class="dim">Built on old foundations.</p>';
       if (b.type === 'habitat' && !b.wreck) h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
@@ -24195,41 +24712,49 @@ function brokenSite(g, type) {
       if (groundOpen)
         h += `<div class="gnd"><div class="caps">${tag}</div><p class="dim">${when}</p>${kf && b.type !== 'mine' ? consumeRow(t) : ''}${landRow(t)}${takeRow(t)}</div>`;
     } else {
-      h += `<h2>${kf ? FEAT[kf] : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
+      h += `<h2>${kf ? FEAT[kf] : t.star === 'crater' && !t.flooded ? 'A crater' : t.flooded && t.terrain !== 'sea' ? 'The sea' : t.river ? 'The river' : TERRAIN[t.terrain]}</h2>`;
       if (when) h += `<p class="dim">${when}</p>`;
       const noteT =
-        kf === 'herd'
-          ? 'A pasture here keeps them for milk and wool.'
-          : kf === 'vein'
-            ? 'A mine here digs ore for as long as it stands: a vein does not run out.'
-            : kf === 'helium'
-              ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
-              : kf === 'coal'
-                ? 'A mine here digs fuel straight out of the ground.'
-                : kf === 'oil'
-                  ? t.flooded
-                    ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
-                    : 'An oil well here pumps crude for the refinery.'
-                  : kf === 'shoal'
-                    ? 'A fishing dock on the shore beside it fishes it for good.'
-                    : t.flooded
-                      ? ''
-                      : t.river
-                        ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-                        : {
-                            meadow: 'Good open ground.',
-                            forest:
-                              'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
-                            hill: 'High ground. Mines and the launch pad go here.',
-                            peak: 'Too steep to build on.',
-                            barren: 'Dried out. Farms yield half here.',
-                            lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
-                            marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
-                          }[t.terrain];
+        kf === 'uranium'
+          ? t.flooded
+            ? 'A star sank here. A uranium mine on an offshore platform over it digs it until it is gone.'
+            : "A fallen star's crater. A uranium mine here digs it until it is gone. Reactors burn it, and the last projects want it."
+          : t.star === 'crater' && !t.flooded
+            ? t.ore > 0
+              ? 'A falling star came down here. Something lies in the crater that nobody here understands yet.'
+              : 'An old crater. What the star held has been dug out.'
+            : kf === 'herd'
+              ? 'A pasture here keeps them for milk and wool.'
+              : kf === 'vein'
+                ? 'A mine here digs ore for as long as it stands: a vein does not run out.'
+                : kf === 'helium'
+                  ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
+                  : kf === 'coal'
+                    ? 'A mine here digs fuel straight out of the ground.'
+                    : kf === 'oil'
+                      ? t.flooded
+                        ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
+                        : 'An oil well here pumps crude for the refinery.'
+                      : kf === 'shoal'
+                        ? 'A fishing dock on the shore beside it fishes it for good.'
+                        : t.flooded
+                          ? ''
+                          : t.river
+                            ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
+                            : {
+                                meadow: 'Good open ground.',
+                                forest:
+                                  'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
+                                hill: 'High ground. Mines and the launch pad go here.',
+                                peak: 'Too steep to build on.',
+                                barren: 'Dried out. Farms yield half here.',
+                                lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
+                                marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
+                              }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
-    h = eventStrip(t) + h;
+    h = starStrip(t) + eventStrip(t) + h;
     if (el.dataset.h === h) return;
     if (soft && el.dataset.h) {
       // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
@@ -24285,6 +24810,12 @@ function brokenSite(g, type) {
   });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
+    const nb = ev.target.closest('[data-nudge]');
+    if (nb) {
+      if (!nb.classList.contains('no')) startNudge();
+      else snd('nope');
+      return;
+    }
     const o = ev.target.closest('[data-o]');
     if (o) {
       if (!o.classList.contains('no') && S.resolveDilemma(st, +o.dataset.o)) {
@@ -24324,6 +24855,16 @@ function brokenSite(g, type) {
     if (act === 'burn' && S.burnOff(st, sel)) {
       snd('land');
       drainEvents();
+      return renderInsp();
+    }
+    if ((act === 'salvage' || act === 'leave') && S.salvage(st, sel, act === 'leave')) {
+      snd(act === 'salvage' ? 'land' : 'good');
+      drainEvents();
+      return renderInsp();
+    }
+    if (act === 'give' && S.giveRenown(st, sel)) {
+      drainEvents();
+      hud(true);
       return renderInsp();
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
@@ -24372,6 +24913,11 @@ function brokenSite(g, type) {
     }
     coach(true);
   }
+  // the note, and a slow pulse on the button it is about
+  const coachShow = on => {
+    $('coach').hidden = !on;
+    $('techBtn').classList.toggle('coached', on);
+  };
   function coachDone() {
     coachSeen = true;
     coachForce = false;
@@ -24382,11 +24928,6 @@ function brokenSite(g, type) {
       /* it may show once more */
     }
   }
-  // the note, and a slow pulse on the button it is about
-  const coachShow = on => {
-    $('coach').hidden = !on;
-    $('techBtn').classList.toggle('coached', on);
-  };
   function coach(want) {
     const card = $('coach');
     if (coachSeen) return;
@@ -25204,7 +25745,7 @@ function brokenSite(g, type) {
       // What you do to the island, what it does back, and the two ways to answer.
       const warm = st ? st.warm : 0,
         used = k => !!(st && st.did && st.did[k]),
-        LANDS = TAB.Land.rows,
+        LANDS = trayRows('Land').concat(trayRows('Nature')),
         act = k => {
           const d = LW[k],
             on = used(k) || (k === 'levee' && !!st && st.list.some(t => t.levee));
@@ -25226,12 +25767,12 @@ function brokenSite(g, type) {
         `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
         `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
         `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
-        `<li>${tick(!!(st && st.stats.finds), 'a find')}<b>Finds</b> lie on wild ground: a ruin teaches a project whole, an old wreck is timber and iron, a cache makes a site renowned. Build on one or beside it to claim it.</li>` +
-        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renowned</b> sites make a quarter more, for good, and can earn the mark more than once.</li>` +
+        `<li>${tick(!!(st && st.stats.finds), 'a remnant')}<b>Remnants</b> are what the people before you left. A wreck in the shallows is salvaged by a dock or boat within two tiles, or left to become a reef. A home built on a ruin stands on its old foundations and starts as a block. Caches lie buried, most near a ruin, and turn up when you build, fell, lower or dig there.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renown</b> is earned (a buried cache, careful work, skilled hands) and given to the site you choose, one mark to a site: it makes a quarter more, for good, and counts twice to the sites beside it.</li>` +
         `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
         `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
         '</ul>' +
-        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land tab of the build tray. Ticked once you have used it.</p>` +
+        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Nature tab of the build tray. Ticked once you have used it.</p>` +
         LANDS.map(([name, list]) =>
           list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
             ? `<div class="gacts"><span class="caps">${name}</span>${list
@@ -25301,11 +25842,11 @@ function brokenSite(g, type) {
             '</div></section>'
           );
         };
-      for (const t of TRAY)
-        for (const [name, list] of t.rows) {
+      for (const c of Object.keys(CATS))
+        for (const [name, list] of trayRows(c)) {
           const shown = list.filter(ty => DEFS[ty] && open(ty));
           if (!shown.length) continue;
-          h += `<div class="ggroup"><div class="caps">${t.name}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
+          h += `<div class="ggroup"><div class="caps">${c}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
         }
     }
     $('guideBody').innerHTML = h;
@@ -26139,7 +26680,7 @@ function brokenSite(g, type) {
     else if (a === 'rstop') repStop();
     else if (a === 'coach') {
       coachReplay();
-      devNote('The research arrow is showing, as on a first run.');
+      devNote('The research note is showing, as on a first run.');
     }
     hud(true);
     renderInsp();
@@ -26185,10 +26726,13 @@ function brokenSite(g, type) {
         snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
+    } else if (e.key === '/' && started && !document.querySelector('.veil.show')) {
+      e.preventDefault();
+      openSearch();
     } else if (e.key === 'Escape') {
+      setOpen(false);
       if (jrnOpen()) jrnToggle(false);
       setTool(null);
-      unfold();
       sel = null;
       renderInsp();
       for (const id of ['techVeil', 'boardVeil']) veil(id, false);
@@ -26897,6 +27441,25 @@ function brokenSite(g, type) {
       renderInsp();
       return;
     }
+    if (nudging) {
+      if (S.nudgeStar(st, t)) {
+        endNudge();
+        drainEvents();
+        sel = t;
+        renderInsp();
+        hud(true);
+      } else snd('nope');
+      return;
+    }
+    if (giving) {
+      if (S.giveRenown(st, t)) {
+        drainEvents();
+        giveAt = 0;
+        if (!(st.marks > 0)) setTool(null);
+        hud(true);
+      } else snd('nope');
+      return;
+    }
     if (tool) {
       // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
       // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
@@ -26967,12 +27530,23 @@ function brokenSite(g, type) {
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
-  // Finds: what each is called, and what claiming it gives.
+  // Remnants (#134): what the people before you left. What each is called, and what it is for.
   const FIND = {
-    ruin: ['A ruin', 'Whoever built it knew things: it teaches a project whole.'],
-    wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
-    cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
+    ruin: [
+      'A ruin',
+      'Old foundations on good ground. A home built here starts as a block, with room for ten. Anything else buries them. Something may be buried within two tiles.',
+    ],
+    wreck: [
+      'A wreck',
+      'A fishing dock or boat within two tiles can salvage it for timber and steel, which fouls the water, or leave it to the sea to become a reef.',
+    ],
+    cache: ['A buried cache', 'It holds a mark of renown to give.'],
   };
+  // what a mark of renown would give a site, in a line: its own gain, and how many sites it lifts as a neighbour
+  const unitWord = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : u ? `${RES[u].name.toLowerCase()} a minute` : '');
+  const renownWords = g =>
+    (g.unit && Math.abs(g.own.n) > 0.04 ? `${amount(g.own.n)} ${unitWord(g.unit)}` : 'a quarter more') +
+    (g.rows.length ? `, and lifts ${g.rows.length} site${g.rows.length > 1 ? 's' : ''} beside it` : '');
   // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
   const served = new WeakMap(); // b -> { at, sig, text }: worked out when the colony changes, and at most every few seconds
   const serves = b => {
@@ -27322,6 +27896,10 @@ function brokenSite(g, type) {
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
     placeInsp();
     if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
+    const fall = started && !st.over ? S.starComing(st) : null;
+    if (fall)
+      beacon(fall.tile, 0.5, EVENTS.meteor.name, true); // so does a falling star, until it lands
+    else if (nudging) endNudge();
     beacons = beacons.filter(b => {
       if (!b.hold && (hover === b.t || sel === b.t) && time - b.born > 0.6) b.until = Math.min(b.until, time + 0.25); // seen
       if (time > b.until || !b.el.isConnected) {
@@ -27842,19 +28420,8 @@ function brokenSite(g, type) {
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
-    // open the tab a tool is in, as clicking it would
-    showTool(ty) {
-      const c = Object.keys(CATS).find(k => CATS[k].includes(ty));
-      cat = c;
-      rowOf[c] = rowWith(c, ty);
-      if (small()) pinned = true;
-      query = null;
-      here = false;
-      buildTools();
-      hud();
-    },
     get tray() {
-      return { cat, tool, query, here };
+      return { cat, tool };
     },
     get ship() {
       return (
@@ -27875,6 +28442,18 @@ function brokenSite(g, type) {
     inView: t => inView(t),
     get st() {
       return st;
+    },
+    // bring a tool's button into the tray (its tab, group and family slot) without putting it in hand
+    showTool(ty) {
+      setTool(ty);
+      setTool(null);
+      setOpen(true);
+    },
+    selectTile(t) {
+      setTool(null);
+      sel = t;
+      renderInsp();
+      hud(true);
     },
     get notes() {
       return notes;

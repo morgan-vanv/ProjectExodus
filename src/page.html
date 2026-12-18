@@ -24,7 +24,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dim{color:var(--ink-dim)}.faint{color:var(--ink-faint)}.bad{color:var(--bad)}.good{color:var(--good)}
 #hud,#labels,#badges,#tip,#sumtip,#flowtip,#climAlert,#colony,.veil{zoom:var(--ui,1)}
-#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
+#hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:10px;padding:12px}
 #hud>*{pointer-events:auto}
 /* tide */
 #lefttop{grid-column:1;grid-row:1/3;align-self:start;display:flex;flex-direction:column;gap:10px;width:316px;pointer-events:none}#lefttop>*{pointer-events:auto}
@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .clim{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 12px 8px 10px;border-left:4px solid var(--good);color:var(--ink);overflow:hidden;transition:border-color .6s,box-shadow .6s}
 .clim:hover{border-color:var(--amber)}.clim[aria-expanded="true"]{background:rgba(232,163,61,.1)}
 .clim .ci svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px}
+.clim .cl{display:flex;flex-direction:column;line-height:1.15}.clim .caps{font-size:11px;color:var(--ink-dim)}.clim b{font-weight:500;font-size:17px;min-height:1.2em}
 .clim .dot{position:absolute;top:7px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--amber-hi);box-shadow:0 0 0 3px rgba(232,163,61,.25);animation:dotPing 1.6s ease-in-out infinite}
 @keyframes dotPing{0%,100%{box-shadow:0 0 0 2px rgba(232,163,61,.35)}50%{box-shadow:0 0 0 6px rgba(232,163,61,0)}}
 #warmBtn.cooling{border-left-color:#6fc3a8}#warmBtn.cooling .ci{color:#8fd6bb;animation:coolPulse 3s ease-in-out infinite}
@@ -52,6 +52,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 @keyframes seaDanger{0%,100%{box-shadow:0 0 0 0 rgba(232,112,90,.5)}50%{box-shadow:0 0 0 6px rgba(232,112,90,0)}}
 .pop{border-top-width:3px}#seaPop{border-top-color:#6fc3e0}
 #topmid{grid-column:2;grid-row:1;justify-self:center;align-self:start;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;min-width:0;max-width:100%}#topmid>*{pointer-events:auto}
+#ship{grid-column:3;grid-row:3;align-self:end;justify-self:end;width:300px;pointer-events:auto}
 #tide{border-top-width:3px;border-top-color:var(--good);transition:border-color .6s,box-shadow .6s;padding-bottom:10px}
 #tide.s1{border-top-color:var(--amber)}#tide.s2{border-top-color:#f08a4a}#tide.s3{border-top-color:var(--bad)}
 .ghead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ghead .num{font-size:13.500px;color:var(--ink-dim)}
@@ -128,6 +129,9 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #sndLevels.off{opacity:.45}
 .sndRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink)}
 .sndRow input{width:110px;accent-color:#e8a33d}
+.sndCtl{display:flex;align-items:center;gap:6px}
+#sndLevels .sndRow .busMute{width:auto;padding:0 2px;font-size:14px;line-height:1;color:var(--ink);opacity:.8}#sndLevels .sndRow .busMute:hover{opacity:1}
+.sndRow.busOff input{opacity:.4}.sndRow.busOff>span:first-child{color:var(--ink-dim)}
 #sndLevels .sndRow button{border:0;margin:0;padding:2px 0;width:110px;text-align:left;font-size:14px;color:var(--amber,#e8a33d)}
 .key{font-family:var(--caps);letter-spacing:.1em;text-transform:uppercase;font-size:13px;padding:6px 10px;border:1px solid rgba(241,228,200,.16);color:var(--ink-dim);background:var(--panel)}
 .key:hover{color:var(--ink);border-color:var(--line)}
@@ -141,7 +145,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #bar{grid-column:2;grid-row:3;justify-self:center;align-self:end;max-width:100%;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 #advice .tip{background:var(--panel);border-left:3px solid var(--amber-hi);padding:4px 9px;font-size:14.500px;color:var(--ink);margin-top:3px}#advice .tip .caps{color:var(--amber-hi);font-size:11px;margin-right:8px}
 /* the tool card sits to the left of the tray, bottom-aligned with it, so it never covers the island above */
-#toolCard{position:absolute;left:0;bottom:100%;margin-bottom:8px;width:250px;padding:8px 11px 9px;font-size:13.500px;line-height:1.3;border-top-color:var(--amber);pointer-events:none}
+#toolCard{position:absolute;right:100%;bottom:0;margin-right:8px;width:250px;padding:8px 11px 9px;font-size:13.500px;line-height:1.3;border-top-color:var(--amber);pointer-events:none}
 #toolCard .tch b{font-size:16.500px!important}#toolCard p{font-size:13px}
 #toolCard[hidden]{display:none}
 #toolCard .tch{display:flex;justify-content:space-between;align-items:baseline;gap:12px}#toolCard .tch b{font-size:19px;font-weight:500;color:var(--amber-hi)}#toolCard .tch .cost{font-size:13.500px;margin-left:8px}
@@ -236,7 +240,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
   #hud{grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto auto;padding:8px;gap:6px}
   #tide{grid-column:1;grid-row:1;width:auto;max-width:280px}#ctl{grid-column:2;grid-row:1}#event{grid-column:1/3;grid-row:3}
   #stores{grid-column:1/3;grid-row:2;justify-self:stretch;gap:2px 12px}
-  #topmid{grid-column:1/3;grid-row:2;justify-self:stretch}
+  #topmid{grid-column:1/3;grid-row:2;justify-self:stretch}#ship{grid-column:2;grid-row:4}
   #log{display:none}#bar{grid-column:1/3;grid-row:5}
   #toolCard{position:static;width:min(440px,100%);margin:0}
   .tech{grid-template-columns:1fr}.card h2{font-size:27px}
@@ -263,6 +267,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #alerts{display:flex;flex-direction:column;gap:3px;font-size:14.500px;pointer-events:auto}
 #alerts>*{background:var(--panel);border-left:3px solid var(--bad);padding:4px 9px;color:#ffcdc6;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
 #alerts>.warn{border-left-color:var(--amber);color:#f6dfb0}
+#alerts>.good{border-left-color:var(--amber-hi);color:#ffe2a8}
 #alerts button svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
 #alerts button:hover{background:#231c15}#alerts button:hover svg{opacity:1;transform:translateX(2px)}
 #jrnBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-dim);background:var(--panel);padding:3px 8px;pointer-events:auto}#jrnBtn:hover,#jrnBtn[aria-expanded=true]{color:var(--amber-hi)}
@@ -621,20 +626,31 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .toast .tt b{font-weight:600}.toast .tt small{display:block;font-size:13px;color:var(--ink-dim);line-height:1.3;margin-top:2px}
 #jrnList .ki{width:13px;height:13px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
 #tools{flex-direction:column;align-items:center;gap:4px}
-.cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-top:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-top:2px solid transparent;margin-top:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-top-color:var(--amber)}.catb.peek{color:var(--ink);border-top-color:rgba(241,228,200,.45)}
-/* a tab opened: every row of it, each with its name; what cannot go on the picked tile steps back */
-.tfold{display:flex;flex-direction:column;align-self:stretch}
-.tsec{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;gap:10px;padding:2px 0;border-top:1px solid rgba(241,228,200,.07)}.tsec:first-child{border-top:0}
-.tname{font-family:var(--caps);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);text-align:right;white-space:nowrap}.tsec.new .tname{color:var(--amber-hi)}
-#tools.open{background:rgba(22,18,13,.96)}
-.tfold .tool .n{font-size:12px;letter-spacing:.03em}.tfold .tool{display:flex;flex-direction:row;width:auto;gap:5px;padding:5px 7px 5px 6px;align-items:center;min-height:32px}.tfold .tool>svg{width:20px;height:20px;grid-row:auto}.tfold .tool .c{display:none}.tfold .tool .pw{position:static;font-size:10px;margin-left:-2px}.tfold .tool.poor>svg,.tfold .tool.poor .n{opacity:.45}
-.tsec .trow{justify-content:flex-start}
-/* the open tray: a name and its cost under it; the tab of the tool in hand stays gold while another is open */
-.tfold .tool{display:grid!important;grid-template-columns:auto auto;column-gap:6px;row-gap:0;justify-items:start;min-height:38px;padding:3px 8px 3px 6px}.tfold .tool>svg{grid-row:1/3}.tfold .tool .c{display:flex!important;font-size:10.5px;gap:5px}.tfold .tool .c .ri{width:11px;height:11px}.tfold .tool .pw{grid-row:1;grid-column:3}
-.catb.held{color:var(--amber-hi)}.csep{width:1px;align-self:center;height:16px;background:rgba(241,228,200,.15);margin:0 4px}
-.tsearch{display:flex;align-items:center;gap:10px;align-self:stretch;padding:2px 0 4px 108px;font-family:var(--caps);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim)}.tsearch input{font:15px var(--serif);text-transform:none;letter-spacing:0;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:3px 8px;width:240px;outline:none}
-.tool.nofit>svg,.tool.nofit .n,.tool.nofit .c,.tool.nofit .pw{opacity:.3}
-.trows{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.trowb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14)}.trowb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}.trowb.new{border-color:var(--amber)}
+.cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-bottom:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-bottom:2px solid transparent;margin-bottom:-1px}.catb kbd{opacity:.7}
+.catb.srch{margin-left:6px;font-size:14px;padding:3px 8px 5px}
+/* a narrow window: the tabs wrap onto a second line inside the tray, never under the ship panel */
+.cats{flex-wrap:wrap;row-gap:2px}#bar,#tools{min-width:0;max-width:100%}
+/* the groups are sub-tabs: the tab row's own look, smaller, centred over the buildings (Charles and Morgan's pick); the buildings stay left-aligned */
+.subs{position:relative;display:flex;gap:2px;justify-content:center;flex-wrap:nowrap;align-items:flex-end;align-self:stretch;height:24px;border-bottom:1px solid rgba(241,228,200,.08)}
+.subb{font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:3px 8px 4px;color:var(--ink-faint);border:0;border-bottom:2px solid transparent;border-radius:0;background:none;margin-bottom:-1px}
+.subb:hover{color:var(--ink)}
+.subb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+/* Here sits at the right end, out of the flow, so it does not pull the groups off centre */
+.subb.here{position:absolute;right:0;bottom:0}
+.subb.ghost{visibility:hidden}
+/* one width for the tray on a desk, whatever tab is open and however many tabs there are; a narrow window still wraps */
+body:not(.phone) #tools{width:740px}
+/* the tray folds: at rest only the tab row; the chips and buildings open in a panel above it, over the map */
+#tools{position:relative}
+.tpanel{position:absolute;left:-1px;right:-1px;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;background:var(--panel);border:1px solid rgba(241,228,200,.1);border-top:2px solid var(--line);border-bottom:0}
+#tools:not(.open) .tpanel{display:none}
+#tools.open .catb.on{color:var(--amber-hi)}
+
+.tsearch{align-self:center}.tsearch input{font:inherit;font-size:12.5px;height:20px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:0 8px;width:220px;outline:none}
+/* the buildings start at the left too, so each slot is in one place */
+.tpanel .trow{justify-content:flex-start;align-self:stretch}
+
+
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}
 .words{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 22px;margin:12px 0 0}.word{padding:6px 8px;border-left:2px solid transparent}.word dt{color:var(--amber-hi);font-weight:600}.word dd{margin:2px 0 0;color:var(--ink-dim)}.word.lit{border-left-color:var(--amber);background:rgba(232,163,61,.08)}.word[hidden]{display:none}#wordQ{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.4em .6em;margin-top:10px}
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
@@ -654,7 +670,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .tradeGo.ready:hover{background:var(--amber-hi)}.tradeGo.no{cursor:not-allowed}
 @keyframes tradeReady{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 8px rgba(232,163,61,0)}}
 .tleave{text-align:center;margin:4px 0 6px}.tleave .link{font-size:12.5px;color:var(--ink-dim)}
-.tnone{font-size:13px;padding:6px 10px}
+.tnone{font-size:13px;padding:6px 10px}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
 .trow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}
 #tip .num{font-size:16px}
 .card.xwide{width:min(1280px,100%)}
@@ -725,6 +741,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     <div id="seaLead"></div>
     <div id="seaWords" class="faint"></div>
   </section>
+  </div>
   <section id="ship" class="panel" hidden>
     <div class="ghead"><span class="caps">The ship</span><span id="shipPct" class="num"></span></div>
     <div id="shipGoal"></div>
@@ -733,7 +750,6 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     <div id="shipWords" class="dim" style="font-size:14.5px"></div>
     <button class="cta" id="boardBtn" hidden>Board and launch</button>
   </section>
-  </div>
   <div id="topmid"><section id="stores" class="panel"></section></div>
   <nav id="ctl">
     <div class="seg" id="timeSeg" role="group" aria-label="Time">

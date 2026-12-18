@@ -22,6 +22,7 @@
   const level = Object.assign({}, LEVELS);
   let muted = false,
     saved0 = {};
+  const off = {}; // a bus muted on its own toggle, its slider kept where it was
   try {
     const saved = store && JSON.parse(store.getItem(KEY) || 'null');
     if (saved) saved0 = saved;
@@ -29,6 +30,7 @@
       if (typeof saved.sea === 'number' && typeof saved.amb !== 'number') saved.amb = saved.sea; // the bus was called the sea
       for (const b of BUSES) if (typeof saved[b] === 'number') level[b] = Math.max(0, Math.min(1, saved[b]));
       muted = !!saved.muted;
+      if (saved.off) for (const b of BUSES) off[b] = !!saved.off[b];
     } else muted = !!store && store.getItem(OLD_MUTE) === '1';
   } catch (e) {
     /* a bad save means the defaults */
@@ -36,7 +38,7 @@
   function save() {
     if (!store) return;
     try {
-      store.setItem(KEY, JSON.stringify(Object.assign({ muted, pick: vibe }, level)));
+      store.setItem(KEY, JSON.stringify(Object.assign({ muted, off, pick: vibe }, level)));
     } catch (e) {
       /* fine */
     }
@@ -47,7 +49,8 @@
     key = { root: 60, mode: 'major' }; // the key the music is in, which the interface plays in too
   const bus = {};
   // A slider is heard on a curve: half way along should sound about half as loud, which a straight line does not.
-  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : level[b] * level[b]);
+  const gainOf = b => (b === 'master' ? (muted ? 0 : MASTER) : off[b] ? 0 : level[b] * level[b]);
+  const heard = b => !muted && !off[b] && level[b] > 0;
   function syncGains() {
     if (!AC) return;
     for (const b of ['master', ...BUSES]) bus[b].gain.setTargetAtTime(gainOf(b), AC.currentTime, 0.03);
@@ -675,13 +678,13 @@
       t = AC.currentTime;
     for (const k in fx.beds) beds[k].gain.setTargetAtTime(fx.beds[k] * beds[k].top, t, 2.5);
     if (fx.beds.fire > 0 && !muted) kit(AC, bus.amb, noiseBuf, t).clicks(0, 0.25, Math.round(3 * fx.beds.fire), 2600, 0.08);
-    if (!muted && level.amb) islandTick(AC, beds, bus.amb, noiseBuf, t, nearNow, uneaseOf(warm), fx.beds.rain, 0.25);
+    if (heard('amb')) islandTick(AC, beds, bus.amb, noiseBuf, t, nearNow, uneaseOf(warm), fx.beds.rain, 0.25);
     if (musicFx) {
       const m = fx.music;
       musicFx.lp.frequency.setTargetAtTime(18000 * Math.pow(0.01, m.muffle), t, 1.5);
       musicFx.duck.gain.setTargetAtTime(1 - m.duck, t, 2);
       musicFx.drone.gain.setTargetAtTime(m.drone * 0.05, t, 3);
-      if (m.whales && t - lastWhale > 14 && !muted && level.music) {
+      if (m.whales && t - lastWhale > 14 && heard('music')) {
         lastWhale = t;
         CUES.whales(kit(AC, musicFx.out, noiseBuf, t + Math.random() * 3));
       }
@@ -1540,7 +1543,7 @@
       () => ({ pick: vibe, warm }),
       P => (key = { root: P.root, mode: P.mode }),
     );
-    const tick = () => (muted || !level.music ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
+    const tick = () => (!heard('music') ? music.skip(AC.currentTime + 0.1) : music.schedule(AC.currentTime + 1.6));
     tick();
     setInterval(tick, 250);
   }
@@ -1553,6 +1556,13 @@
     setLevel(b, v) {
       if (!BUSES.includes(b)) return;
       level[b] = Math.max(0, Math.min(1, +v || 0));
+      syncGains();
+      save();
+    },
+    busOff: b => !!off[b],
+    setBusOff(b, on) {
+      if (!BUSES.includes(b)) return;
+      off[b] = !!on;
       syncGains();
       save();
     },

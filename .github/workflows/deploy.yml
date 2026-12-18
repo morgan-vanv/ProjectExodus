@@ -1,10 +1,11 @@
 name: Deploy to GitHub Pages
 
-# The live game is built from main. The three test branches are built beside it:
+# The live game is built from main. The test branches are built beside it:
 #   /            main
 #   /morgan/     morgan-cooking
 #   /charles/    charles-cooking
 #   /slop/       morgan-cooking-slop (after render-preview.yml passes)
+#   /tray-b/     tray-b, the build-from-the-tile tray, for playtests beside /morgan/
 # A push to main deploys everything. A push to a test branch asks this workflow to run again (see preview.yml),
 # so the deploy itself always runs from main, which is the only branch the Pages environment accepts.
 
@@ -48,7 +49,7 @@ jobs:
       # A test branch that is missing, or does not build, gets a page saying so. It never stops the live game deploying.
       - name: Build the test branches
         run: |
-          for pair in morgan:morgan-cooking charles:charles-cooking slop:morgan-cooking-slop; do
+          for pair in morgan:morgan-cooking charles:charles-cooking slop:morgan-cooking-slop tray-b:tray-b; do
             name=${pair%%:*}; branch=${pair##*:}; out="$PWD/dist/$name"; mkdir -p "$out"
             note() { printf '<!doctype html><meta charset="utf-8"><title>Tidefall: %s</title><body style="font:16px/1.5 system-ui;margin:3em;max-width:40em"><h1>%s</h1><p>%s</p><p><a href="../">The live game</a></p>' "$branch" "$branch" "$1" > "$out/index.html"; }
             if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then note "This branch does not exist yet."; continue; fi

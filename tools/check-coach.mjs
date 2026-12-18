@@ -10,8 +10,14 @@ export default async function (p, expect) {
     p.evaluate(() => !document.getElementById('coach').hidden && document.getElementById('techBtn').classList.contains('coached'));
   expect(!(await shown()), 'no note before anything can be researched');
   await p.evaluate(() => {
-    const { st } = window.__tidefall;
-    st.res.know = 120;
+    // research is possible once there is a lab to do the work and a project whose goods can be paid
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(st.res)) st.res[k] = Math.max(st.res[k], 200);
+    S.place(
+      st,
+      'lab',
+      st.list.find(t => S.canPlace(st, 'lab', t).ok),
+    );
   });
   await until(p, () => !document.getElementById('coach').hidden && document.getElementById('techBtn').classList.contains('coached'));
   expect(await shown(), 'the pulse and the note appear once research is possible');

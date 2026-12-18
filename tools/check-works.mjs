@@ -64,7 +64,7 @@ export default async function (p, expect) {
   console.log('marsh card:', await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / ').slice(0, 220)));
   await p.screenshot({ path: 'works-1.png' });
   await p.keyboard.press('Escape');
-  // L takes up the first thing in the Land tab, and L again the next; the open tab shows both
+  // L takes up the first thing in the Land tab, and L again the next
   const tray = () => p.evaluate(() => ({ ...window.__tidefall.tray, on: document.querySelector('.catb.on')?.dataset.cat }));
   await p.keyboard.press('l');
   const l1 = await tray();
@@ -72,9 +72,7 @@ export default async function (p, expect) {
   const l2 = await tray();
   expect(l1.cat === 'Land' && l1.on === 'Land' && l1.tool, 'works: L opens the Land tab with a tool in hand: ' + JSON.stringify(l1));
   expect(l2.cat === 'Land' && l2.tool && l2.tool !== l1.tool, `works: L again steps to the next land tool (${l1.tool} to ${l2.tool})`);
-  const shown = await p.evaluate(() => [...document.querySelectorAll('#tools .tool')].map(b => b.dataset.t));
-  expect(shown.includes(l1.tool) && shown.includes(l2.tool), 'works: the Land tab, open, shows both: ' + shown.join(', '));
-  await p.keyboard.press('g');
+  await p.keyboard.press('p');
   await p.evaluate(() => window.__tidefall.showTool('substation'));
   await p.hover('.tool[data-t="substation"]');
   await until(p, () => document.getElementById('toolCard').innerText.trim());

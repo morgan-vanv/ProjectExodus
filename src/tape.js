@@ -20,11 +20,14 @@
     'launch',
     'trade',
     'resolveDilemma',
+    'giveRenown',
+    'salvage',
     'setPriority',
     'setKeep',
     'takeUp',
     'queueResearch',
     'seedClouds',
+    'nudgeStar',
     'devMode',
     'devSafe',
     'devUnlock',
@@ -48,6 +51,7 @@
   // Checks play a calm island: nothing of the game's own choosing happens. Kept here, so a replay of a check is calm too.
   function calm(st) {
     if (st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9;
+    if (st.star && st.star.ti < 0) st.star.next = 1e9; // and no star falls unless a check drops one
   }
   // A call's arguments as plain data: a tile by its number, a site by its tile's number, anything else as it is.
   function enc(st, a) {

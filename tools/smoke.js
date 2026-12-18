@@ -16,6 +16,8 @@ const up = (st, t) => {
 // some other rule. They keep that room. Storage itself is tested with the real figures in its own block at the end.
 const REAL_CAP = Object.fromEntries(Object.keys(S.RES).map(r => [r, S.RES[r].cap]));
 for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
+// A late project in hand: it keeps the labs working (with nothing in hand they stop once the stash is full).
+const busy = st => (st.research = { id: 'arcology' });
 let fails = 0;
 const check = (ok, msg) => {
   if (!ok) {
@@ -237,6 +239,11 @@ for (const id of Object.keys(S.EVENTS)) {
     if (ty === 'rig') {
       for (const x of st.list) if (x.flooded && x.feat === 'oil') x.platform = true;
     }
+    if (ty === 'umine')
+      S.dropStar(
+        st,
+        st.list.find(x => x.terrain === 'meadow' && !x.b && S.starTile(st, x)),
+      ); // uranium comes only from the sky
     if (ty === 'plantation') {
       const c = st.list.find(
         x =>
@@ -691,8 +698,7 @@ for (const id of Object.keys(S.EVENTS)) {
   S.setPriority(st, 'oilplant', 3);
   S.tick(st, 0.25);
   check(op.pcap === 40 && S.warming(st).industry > 0, `oil plant: forty power, and it warms (${op.pcap})`);
-  const seam = st.list.find(t => t.feat === 'uranium');
-  check(!!seam && seam.ore === 300, 'uranium: there is a seam on every island');
+  check(!st.list.some(t => t.feat === 'uranium' && !t.star), 'uranium: none at the start; all of it falls with the stars');
   fill();
   for (const k in st.res) st.res[k] = 3000;
   st.res.know = 0; // enough for a landmark
@@ -739,6 +745,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(12);
   S.settle(st);
+  busy(st); // keeps the labs working
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
     st.res.know = 0;
@@ -1570,6 +1577,7 @@ for (const id of Object.keys(S.EVENTS)) {
   {
     const s2 = S.create(19);
     S.settle(s2);
+    busy(s2); // keeps the labs working
     for (const k in s2.res) s2.res[k] = 290;
     s2.res.know = 0;
     s2.tech.construction = true;
@@ -1872,6 +1880,7 @@ for (const id of Object.keys(S.EVENTS)) {
   ]) {
     const st = S.create(seed, map);
     S.settle(st);
+    busy(st); // keeps the labs working
     powerUp(st);
     st.tech.substations = true;
     st.tech.construction = true;
@@ -1981,6 +1990,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'isle');
   S.settle(st);
+  busy(st); // keeps the labs working
   powerUp(st);
   for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey']) st.tech[id] = true;
   st.pop = 80;
@@ -2094,7 +2104,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
   const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
-    inTray = tray.flatMap(tab => tab.rows.flatMap(r => r[1])),
+    inTray = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -2590,7 +2600,10 @@ for (const id of Object.keys(S.EVENTS)) {
           [near(t => t.terrain === 'meadow' || t.terrain === 'forest', 4) >= 8, 'ground to farm'],
           [near(t => t.feat === 'herd' || t.feat === 'shoal', 6) >= 1, 'a herd or a shoal'],
           [count(g, t => t.feat === 'oil' && t.terrain !== 'sea') >= 1, 'oil on land'],
-          [count(g, t => t.feat === 'helium') === 2 && count(g, t => t.feat === 'uranium') === 1, 'helium and uranium'],
+          [
+            count(g, t => t.feat === 'helium') === 2 && count(g, t => t.feat === 'uranium') === 0,
+            'helium, and no uranium until a star falls',
+          ],
           [count(g, t => t.river && t.down != null && g.list[t.down].terrain === 'sea') === 1, 'a river that reaches the sea'],
           [!P.veinsApart || count(g, t => t.feat === 'vein' && !mine.has(t)) >= 1, 'a vein across the water'],
         ].filter(x => !x[0]);
@@ -3907,10 +3920,10 @@ for (const id of Object.keys(S.EVENTS)) {
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
     tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
     row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1],
-    size = x => x.rows.reduce((a, r) => a + r[1].length, 0),
-    all = tray.flatMap(x => x.rows.flatMap(r => r[1]));
+    size = x => x.rows.reduce((a, r) => a + r[1].length, 0) + (x.every || []).length,
+    all = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])); // a tab's `every` is listed once, shown in each group
   check(
-    tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
+    tray.map(x => x.name).join() === 'Town,Food,Materials,Power,Industry,Land,Nature',
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
@@ -3929,7 +3942,8 @@ for (const id of Object.keys(S.EVENTS)) {
       row('Materials', 'Stone and ore').includes('bore') &&
       row('Town', 'Stores and rail').includes('storehouse') &&
       row('Town', 'People').join() === 'habitat,pub,lab' &&
-      row('Power', '').includes('substation') &&
+      tray.find(x => x.name === 'Power').every.join() === 'substation' &&
+      row('Power', 'Burning').join() === 'burner,oilplant' &&
       row('Land', 'Ground').includes('pump') &&
       row('Nature', 'Clean-up').includes('capture') &&
       row('Land', 'Ground').join().startsWith('fill,level') &&
@@ -4903,6 +4917,121 @@ for (const id of Object.keys(S.EVENTS)) {
     for (let k = 0; k < secs * 4; k++) S.tick(st, 0.25);
   };
   const nb = (st, t) => S.nbrs(st, t).filter(Boolean);
+  // Falling stars: their own clock, any tile, uranium hidden until Fission, wrecks and fire, sinking, warning, nudging.
+  function stars() {
+    const st = mk(8);
+    rich(st);
+    st.dev = { full: true }; // a colony that does not starve while the clock runs
+    delete st.tech.fission;
+    delete st.tech.survey;
+    S.place(
+      st,
+      'habitat',
+      st.list.find(t => S.canPlace(st, 'habitat', t).ok),
+    );
+    const seen = [];
+    for (let k = 0; k < (S.STAR.first + 1) * 4; k++) {
+      S.tick(st, 0.25);
+      for (const e of st.events) if (e.type === 'meteor' || e.type === 'incoming') seen.push(e);
+      st.events.length = 0;
+    }
+    const first = seen.find(e => e.type === 'meteor');
+    check(!!first && !!first.tile.star, 'star: the first falls at five minutes');
+    check(!seen.some(e => e.type === 'incoming'), 'star: without Deep survey nobody sees it coming');
+    check(first.tile.feat === 'uranium' && S.knownFeat(st, first.tile) === null, 'star: its uranium is hidden until Fission');
+    st.tech.fission = true;
+    check(S.knownFeat(st, first.tile) === 'uranium', 'star: Fission shows the uranium in it');
+    check(
+      first.tile.ore === (first.sea ? S.STAR.sunk : S.STAR.crater),
+      `star: a crater holds ${S.STAR.crater}, a sunk star ${S.STAR.sunk}`,
+    );
+    // a crater on land: a uranium mine goes in it, and digs it out
+    const open = st.list.find(t => t.terrain === 'meadow' && !t.b && S.starTile(st, t) && nb(st, t).every(n => !n.b));
+    S.dropStar(st, open);
+    check(open.star === 'crater' && open.terrain === 'barren' && S.canPlace(st, 'umine', open).ok, 'star: a uranium mine goes in a crater');
+    // on something built: it is wrecked
+    const farm = S.place(
+      st,
+      'farm',
+      st.list.find(t => S.canPlace(st, 'farm', t).ok && S.starTile(st, t)),
+    );
+    S.dropStar(st, farm.tile);
+    check(farm.wreck && farm.tile.star === 'crater', 'star: what it hits is wrecked, and the crater is under it');
+    // on a reactor: it melts down
+    const rs = st.list.find(t => S.canPlace(st, 'reactor', t).ok && S.starTile(st, t));
+    const re = S.place(st, 'reactor', rs);
+    const melts = st.stats.meltdowns || 0;
+    S.dropStar(st, rs);
+    check(!!re && (st.stats.meltdowns || 0) === melts + 1, 'star: a reactor it hits melts down');
+    // beside untended forest: the forest catches
+    const wood = st.list.find(
+      t =>
+        S.starTile(st, t) &&
+        !t.b &&
+        t.terrain !== 'forest' &&
+        !t.flooded &&
+        nb(st, t).some(n => n.terrain === 'forest' && !n.b && !(n.burn > 0) && !S.tended(st, n)),
+    );
+    if (wood) {
+      S.dropStar(st, wood);
+      check(
+        nb(st, wood).some(n => n.burn > 0),
+        'star: forest beside a crater catches fire',
+      );
+    }
+    // in the water: it sinks, and a mine on a platform reaches it
+    const sea = st.list.find(t => t.flooded && t.terrain === 'sea' && S.starTile(st, t) && S.canWork(st, 'platform', t).ok);
+    S.dropStar(st, sea);
+    check(
+      sea.star === 'sunk' && sea.feat === 'uranium' && !S.canPlace(st, 'umine', sea).ok,
+      'star: one that sinks needs a platform over it',
+    );
+    S.work(st, 'platform', sea);
+    check(S.canPlace(st, 'umine', sea).ok, 'star: a uranium mine stands on a platform over a sunk star');
+    check(S.deserialize(S.serialize(st)).list[sea.i].star === 'sunk', 'star: a save keeps where the stars fell');
+    // seen coming with Deep survey; nudged from the launch pad
+    st.tech.survey = true;
+    st.star.next = S.STAR.lead + 1;
+    st.star.ti = -1;
+    S.tick(st, 1.5);
+    const c = S.starComing(st);
+    check(!!c && st.events.some(e => e.type === 'incoming'), 'star: Deep survey sees it coming a minute ahead');
+    check(
+      !S.canNudge(st, c.tile).ok &&
+        /pad/.test(
+          S.canNudge(
+            st,
+            st.list.find(t => S.hexDist(t, c.tile) === 1),
+          ).why,
+        ),
+      'star: only a launch pad can nudge it',
+    );
+    S.place(
+      st,
+      'pad',
+      st.list.find(t => S.canPlace(st, 'pad', t).ok),
+    );
+    const far = st.list.find(t => S.hexDist(t, c.tile) === 3);
+    check(far && !S.canNudge(st, far).ok, 'star: no further than two tiles');
+    const to = st.list.find(t => S.hexDist(t, c.tile) === 2 && S.starTile(st, t));
+    st.dev = null;
+    st.res.propellant = 50;
+    check(
+      S.nudgeStar(st, to) && st.res.propellant === 30 && st.star.ti === to.i,
+      'star: a nudge costs 20 propellant and moves where it lands',
+    );
+    check(
+      !S.canNudge(
+        st,
+        st.list.find(t => S.hexDist(t, to) === 1 && S.starTile(st, t)),
+      ).ok,
+      'star: one nudge a star',
+    );
+    st.events.length = 0;
+    st.dev = { full: true };
+    run(st, S.STAR.lead + 2);
+    check(to.star && st.events.some(e => e.type === 'meteor' && e.tile === to), 'star: it comes down where it was nudged');
+  }
   const gone = ['fishrun', 'kingtide', 'squall', 'bounty', 'prospectors', 'floodmine', 'smugglers', 'strike', 'herd'];
   check(
     gone.every(id => !S.EVENTS[id]),
@@ -5093,22 +5222,17 @@ for (const id of Object.keys(S.EVENTS)) {
       'habitat',
       st.list.find(t => S.canPlace(st, 'habitat', t).ok),
     );
-    const veins = st.list.filter(t => t.feat === 'vein').length,
-      built = st.bld.length;
-    check(S.devEvent(st, 'meteor') === '', 'meteor: there is somewhere for it to fall');
+    const veins = st.list.filter(t => t.feat === 'vein').length;
+    check(S.devEvent(st, 'meteor') === '', 'star: there is somewhere for it to fall');
     const crater = st.events.find(e => e.type === 'meteor').tile;
     check(
-      st.list.filter(t => t.feat === 'vein').length === veins + 1 &&
-        crater.ore === S.METEOR.ore &&
-        crater.terrain === 'hill' &&
-        st.bld.length === built,
-      'meteor: it leaves an ore vein, and never falls on anything built',
+      st.list.filter(t => t.feat === 'vein').length === veins && crater.feat === 'uranium' && !!crater.star,
+      'star: it brings uranium, never ore',
     );
     check(
-      !nb(st, crater).some(n => !n.b && (n.terrain === 'meadow' || n.terrain === 'forest') && !n.flooded && !n.river),
-      'meteor: the open ground about it is burnt bare',
+      !nb(st, crater).some(n => !n.b && n.terrain === 'meadow' && !n.feat && !n.flooded && !n.river),
+      'star: the open meadow about a crater is burnt bare',
     );
-    check(S.canPlace(st, 'mine', crater).ok, 'meteor: a mine can be put on the crater');
     const herds = st.list.filter(t => t.feat === 'herd').length;
     check(
       S.devEvent(st, 'herdcome') === '' && st.list.filter(t => t.feat === 'herd').length === herds + 1,
@@ -5116,54 +5240,116 @@ for (const id of Object.keys(S.EVENTS)) {
     );
     const hd = st.events.filter(e => e.type === 'note' && e.tile && e.tile.feat === 'herd').pop().tile;
     check(S.canPlace(st, 'pasture', hd).ok, 'herd: a pasture can be put on it');
+    stars();
     const springs = st.list.filter(t => t.spring).length;
     S.devEvent(st, 'rains');
     check(st.list.filter(t => t.spring).length === springs + 1, 'rains: they open a spring');
     const st0 = mk(6);
     check(S.pickEvent ? true : true, 'ok');
   }
-  // finds: on every island; claimed by building beside one; a ruin teaches a project that is never from the last era
+  // remnants (#134): wrecks in the shallows, ruins on land, caches buried out of sight, most near a ruin
   {
     for (const map of Object.keys(S.MAPS)) {
       const st = S.create(8, map);
-      const f = st.list.filter(t => t.find);
+      const of = k => st.list.filter(t => t.find === k),
+        caches = st.list.filter(t => t.cache),
+        land = t => !t.flooded && t.terrain !== 'sea';
       check(
-        f.length >= 4 && f.every(t => !t.b && !t.feat && !t.flooded) && ['ruin', 'wreck', 'cache'].every(k => f.some(t => t.find === k)),
-        `finds: ${map} has ruins, wrecks and caches lying on wild ground (${f.map(t => t.find)})`,
+        of('ruin').length === S.FINDS.ruin &&
+          of('ruin').every(t => land(t) && !t.b && !t.feat) &&
+          of('wreck').length === S.FINDS.wreck &&
+          of('wreck').every(t => t.terrain === 'sea' && !t.feat && nb(st, t).some(land)) &&
+          caches.length === S.FINDS.cache &&
+          caches.every(land) &&
+          caches.filter(c => of('ruin').some(r => S.hexDist(c, r) <= S.FINDS.near)).length >= S.FINDS.nearRuin,
+        `remnants: ${map} has ruins on land, wrecks in the shallows and caches buried, most near a ruin`,
       );
     }
     const st = S.create(8);
     S.settle(st);
     rich(st);
-    const last = S.ERAS.length - 1;
-    const ruin = st.list.find(t => t.find === 'ruin'),
-      by = nb(st, ruin).find(t => S.canPlace(st, 'habitat', t).ok) || ruin;
-    const known = Object.keys(st.tech).filter(k => st.tech[k]).length;
-    S.place(st, 'habitat', by);
-    const got = Object.keys(st.tech).filter(k => st.tech[k]);
-    check(!ruin.find && got.length === known + 1, 'finds: building beside a ruin claims it, and it teaches a project whole');
-    for (const k of Object.keys(S.TECH)) if (S.TECH[k].era < last) st.tech[k] = true;
-    check(S.freeProject(st) === null, 'finds: a free project is never one from the last era');
-    const cache = st.list.find(t => t.find === 'cache');
-    const cb = nb(st, cache).find(t => S.canPlace(st, 'camp', t).ok) || nb(st, cache).find(t => S.canPlace(st, 'habitat', t).ok);
-    const ty = S.canPlace(st, 'camp', cb).ok ? 'camp' : 'habitat';
-    for (const n of nb(st, cb).concat(cb)) if (n.find && n !== cache) n.find = null;
-    S.place(st, ty, cb);
-    check(cb.b.fame === 1 && !cache.find, 'finds: a cache makes the site that claims it renowned');
-    const one = S.effect(st, ty, cb, 1).potential;
-    S.renown(st, cb.b);
-    S.renown(st, cb.b);
-    const three = S.effect(st, ty, cb, 1);
+    st.ev.next = 1e9;
+    const [r1, r2] = st.list.filter(t => t.find === 'ruin');
+    const by = nb(st, r1).find(t => S.canPlace(st, 'farm', t).ok);
+    if (by) S.place(st, 'farm', by);
+    check(r1.find === 'ruin', 'remnants: building beside a ruin claims nothing');
+    check(!S.canWork(st, 'level', r1).ok && !S.canWork(st, 'pond', r1).ok, 'remnants: a ruin cannot be dug away');
+    const cot = S.effect(st, 'habitat', r1, 1).val;
+    S.place(st, 'habitat', r1);
     check(
-      cb.b.fame === 3 &&
-        three.pips.some(p => /renowned ×3: \+75%/.test(p.text)) &&
-        (one === 0 || Math.abs(three.potential / one - 1.75 / 1.25) < 0.02),
-      `renown: each mark is a quarter more, and they stack (${one} to ${three.potential})`,
+      !r1.find && r1.b.level === 2 && r1.b.found && S.effect(st, 'habitat', r1, 2).val > cot,
+      'remnants: a home on a ruin stands on its old foundations and starts as a block',
     );
+    S.place(st, S.canPlace(st, 'farm', r2).ok ? 'farm' : 'storehouse', r2);
+    check(!r2.find && r2.b.level === 1, 'remnants: anything else built on a ruin buries its foundations');
+    // a cache comes to light when the ground is worked, and holds a mark of renown
+    const caches = st.list.filter(t => t.cache);
+    const c1 = caches.find(t => S.canPlace(st, 'farm', t).ok);
+    st.marks = 0;
+    S.place(st, 'farm', c1);
+    check(!c1.cache && st.marks === 1, 'remnants: building on a buried cache finds it: a mark of renown');
+    const c2 = st.list.find(t => t.cache);
+    c2.terrain = 'forest';
+    c2.stand = 1;
+    S.consume(st, c2);
+    check(!c2.cache && st.marks === 2, 'remnants: felling a forest turns up a cache under it');
+    // renown is given, one mark to a site, only to a site that makes something
+    const store =
+      st.bld.find(b => b.type === 'storehouse') ||
+      (S.place(
+        st,
+        'storehouse',
+        st.list.find(t => S.canPlace(st, 'storehouse', t).ok),
+      ) &&
+        st.bld.find(b => b.type === 'storehouse'));
+    check(!S.canRenown(st, store.tile).ok, 'renown: a storehouse makes nothing for it to lift');
+    const f = c1,
+      mate = nb(st, f).find(t => S.canPlace(st, 'farm', t).ok);
+    S.place(st, 'farm', mate);
+    S.tick(st, 0.25);
+    const own0 = S.effect(st, 'farm', f, 1).val,
+      mate0 = S.effect(st, 'farm', mate, 1).val,
+      g = S.renownGain(st, f);
+    check(S.giveRenown(st, f) && f.b.fame === 1 && st.marks === 1, 'renown: a mark is given to the site chosen');
+    const own1 = S.effect(st, 'farm', f, 1).val,
+      mate1 = S.effect(st, 'farm', mate, 1).val;
+    check(Math.abs(own1 / own0 - (1 + S.RENOWN)) < 0.02, `renown: the site makes a quarter more (${own0} to ${own1})`);
+    check(mate1 > mate0 * 1.02, `renown: it counts twice as a neighbour (${mate0} to ${mate1})`);
+    check(
+      Math.abs(g.own.n - (own1 - own0) * 60) < 0.05 && g.rows.some(r => r.i === mate.i && r.n > 0),
+      'renown: the preview says what it will give, and to whom',
+    );
+    check(!S.giveRenown(st, f) && st.marks === 1, 'renown: one mark to a site');
+    // a wreck needs a dock or a boat near it; salvage is goods and fouled water, or it is left to become a reef
+    const [w1, w2] = st.list.filter(t => t.find === 'wreck');
+    check(!S.canSalvage(st, w1).ok, 'wrecks: nothing in reach, nothing to do');
+    const shore = st.list.find(t => S.hexDist(t, w1) <= S.WRECK.reach && S.canPlace(st, 'dock', t).ok);
+    S.place(st, 'dock', shore);
+    st.res.timber = 0;
+    const tim = st.res.timber;
+    check(
+      S.salvage(st, w1) && !w1.find && st.res.timber > tim && w1.poll > 0.3,
+      'wrecks: salvage is timber and steel, and fouls the water',
+    );
+    const shore2 = st.list.find(t => S.hexDist(t, w2) <= S.WRECK.reach && S.canPlace(st, 'dock', t).ok);
+    if (shore2) {
+      S.place(st, 'dock', shore2);
+      check(S.salvage(st, w2, true) && S.reefIn(st, w2) === S.WRECK.reef, 'wrecks: left to the sea, it will be a reef');
+      run(st, S.WRECK.reef + 2);
+      check(!w2.find && w2.feat === 'shoal', 'wrecks: and it is: a reef with a shoal on it');
+    }
+    // a storm leaves a fresh wreck, which turns to reef by itself if nobody works it
+    const st2 = mk(5);
+    check(!S.devEvent(st2, 'wreck'), 'wrecks: a storm can leave one');
+    const fresh = st2.list.filter(t => t.find === 'wreck' && S.reefIn(st2, t) !== null);
+    check(fresh.length === 1 && fresh[0].terrain === 'sea', 'wrecks: a storm wreck lies in the sea, and the clock runs on it');
     const back = S.deserialize(S.serialize(st));
     check(
-      back.bld.find(b => b.tile.i === cb.i).fame === 3 && back.list.filter(t => t.find).length === st.list.filter(t => t.find).length,
-      'finds: renown and finds survive a save',
+      back.marks === st.marks &&
+        back.bld.find(b => b.tile.i === f.i).fame === 1 &&
+        back.list.filter(t => t.cache).length === st.list.filter(t => t.cache).length &&
+        back.list.filter(t => t.find).length === st.list.filter(t => t.find).length,
+      'remnants: marks, renown, ruins, wrecks and buried caches survive a save',
     );
   }
   // the trading ship: no dock, no trade; three docks about the island land it more often than not, on every map
@@ -5362,8 +5548,8 @@ for (const id of Object.keys(S.EVENTS)) {
     const fx = S.optEffects(st, 2);
     S.resolveDilemma(st, 2);
     check(
-      st.bld.some(b => b.fame === 1) && fx.some(f => f.k === 'renown'),
-      'a sail: skilled hands make one working site renowned, and the card says so',
+      st.marks === 1 && !st.bld.some(b => b.fame) && fx.some(f => f.k === 'renown'),
+      'a sail: skilled hands bring a mark of renown to give, and the card says so',
     );
   }
 }
