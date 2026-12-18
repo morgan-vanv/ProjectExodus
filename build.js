@@ -22,6 +22,7 @@ const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/t
 const html = src('page.html')
   .replace('/*BUILD*/', () => `window.BUILD = ${JSON.stringify(BUILD)};`)
   .replace('/*SIM*/', () => src('sim.js'))
+  .replace('/*TAPE*/', () => src('tape.js'))
   .replace('/*GROUND*/', () => src('ground.js'))
   .replace('/*AUDIO*/', () => src('audio.js'))
   .replace('/*VIEW*/', () => src('view.js'));

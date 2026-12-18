@@ -7386,6 +7386,8 @@
       spring: t.spring,
       from: t.from,
       ring: t.ring,
+      depth: t.depth,
+      wither: t.wither,
     }));
     o.bld = st.bld.map(b => {
       const c = {};
