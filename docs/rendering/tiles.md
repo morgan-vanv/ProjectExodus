@@ -351,3 +351,15 @@ Morgan's event decides when a merchant calls, which docks can trade and where th
 - Recovered the unfinished merchant from `a6f0ae8`. In `a792256` the bow wave and stern foam share a reusable strip buffer. Bending the wake around an arc fixed a fold on the inside of a turn. An independent two-map sweep of 24 bearings per map found 4,122 folded or degenerate triangle samples on the draft and zero on the corrected geometry over 19,416 poses per version.
 - The integrated probe from `115361f` exercised 48 views, 24 picks and 6,234 motion samples on Lone Island 3645 and the Spine 505 across Low, Balanced and High. No sampled hull struck land or an occupied cell. The largest step was 0.149 in 50 ms. Pausing, a passing ship, an occupied berth, trade, save reload and departure all passed. The wake disappears and stops uploading at anchor. The same buffer returns on departure.
 - Gallery changes from `1182b7b` and `fb482e9` correct the tiny first-frame fishing boat, add walled and shared docks, and leave a working boat after the dock floods. Select `trader` at anchor to inspect the furled sails. The trader uses 11 draws and 12,994 triangles in either gallery pose. Four focused models passed 10 stages and 43 variants. Seven browser checks passed including trade, ship, events and reload.
+
+### T6 recovery audit · 18 December
+
+The merchant shipped in `2839839`. See the [verification ledger and transfer manifest](roadmap.md) for the separate Morgan build, two-map review and outstanding hardware check. No review media is needed at runtime.
+
+| Scope | Integrated coverage through 56955ff | Remaining review |
+| --- | --- | --- |
+| M1, M2 and T1–T4 | Model kit, gallery, level marks, joined terraces, fresh water, shore, forests and regrowth | T7 resource contrast and opening play, T8 surge, land loss and protection |
+| M3–M5 and T5–T6 | Homes, agriculture, industry, fishing boats, merchants, working track, gates and stops | T9 damage and repair, T10 production, livestock, freight, crane motion, rail-side upgrades and mid-call obstructions |
+| M6 | Forecasts, storms, wrecks, regrowth and flood removal | T8–T9 combined states, repeated repairs, reclamation and reload |
+| M7 | Project-specific rocket modules, launch arm and ignition | T12 exhaust, flight, pause and replay after all other visual changes |
+| M8 | Rules, browser checks, gallery, preview build and deployment | T11 rehearsal and efficiency, T13 final verification and real integrated laptop measurements |
