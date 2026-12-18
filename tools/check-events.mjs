@@ -1,12 +1,12 @@
 // Browser check: events happen on the map. The camera makes sure a place can be seen and goes home after; a storm's reach
 // is marked beforehand with Climate science; a cyclone leaves wrecks that are rebuilt from their card; an eclipse darkens
-// the island; the trading ship sails its course and lies off a dock; a find says what it is.
+// the island; the trading ship sails its course and lies off a dock; a ruin says what it is.
 import { cardSays, frames, shows, still, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.click('#mapGo');
-  // Settlement and docks can claim every ruin on some seeds. Inspect a real
-  // find before construction and close its card before testing the camera.
+  // Settlement can build on a ruin on some seeds. Inspect a real one before
+  // construction and close its card before testing the camera.
   const findCard = await p.evaluate(() => {
     const { st, select } = window.__tidefall;
     const ruin = st.list.find(t => t.find === 'ruin');
@@ -17,8 +17,8 @@ export default async function (p, expect) {
     return text;
   });
   expect(
-    /A ruin/.test(findCard) && /Build on it or beside it/.test(findCard),
-    `a find's tile says what it is and how to claim it (${findCard.slice(0, 160)})`,
+    /A ruin/.test(findCard) && /A home built here starts as a block/.test(findCard),
+    `a ruin's tile says what it is and what it is for (${findCard.slice(0, 160)})`,
   );
   await p.evaluate(() => window.__tidefall.settle());
   await p.evaluate(() => {

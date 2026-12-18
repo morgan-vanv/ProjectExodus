@@ -1612,10 +1612,14 @@
   const CYCLONE = { chance: 0.25, reach: 8, foul: 0.4 }; // how likely after a storm in a tipped world; how far inland; what a wrecked works spills
   const METEOR = { ore: 1200, reach: 4 };
   const SURGE = 0.5; // how far a storm lifts the sea at its height: half a step of ground
-  const RENOWN = 0.25; // what each mark of renown adds to a site, for good
+  const RENOWN = 0.25; // what a renowned site makes more, for good. It also counts twice as a neighbour (#134)
   const TRADE = { reach: 4, off: 2, arc: Math.PI * 0.55 }; // a dock this near the ship's course can call it in; the course lies this far off the land and runs this far either side of where it comes from
   const RED_REACH = 4; // how far from its bloom a red tide cuts a catch
-  const FINDS = { ruin: 2, wreck: 2, cache: 2, apart: 3 }; // how many of each lie on an island, and how far apart
+  // Remnants (#134): what the people before you left. How many of each lie on an island; how many caches are buried near a
+  // ruin, and how near; how far apart the ruins and wrecks lie.
+  const FINDS = { ruin: 2, wreck: 2, cache: 4, nearRuin: 3, near: 2, apart: 3 };
+  // A wreck: a dock or boat this near can work it; left to the sea it is a reef this many seconds later; what salvage gives.
+  const WRECK = { reach: 2, reef: 200, timber: 60, steel: 20 };
   // An event's tone: 'gift' is all upside (choose one), 'blow' is all downside (choose what it costs), otherwise a trade.
   const EVENTS = {
     rains: {
@@ -1796,50 +1800,24 @@
       },
     },
 
+    // A storm can leave a wreck in the shallows. It is a remnant like the old ones, with its choices on its tile, and it
+    // turns to reef by itself if nobody works it in time.
     wreck: {
       name: 'A wreck offshore',
       good: true,
-      tone: 'gift',
-      decision: true,
-      text: 'The storm has left a wreck in the marked water, heavy with old cargo.',
       w: () => 0, // never on its own: a storm leaves it
-      setup: st => pickTile(st, t => t.terrain === 'sea' && !t.feat && nbrs(st, t).some(n => n && n.terrain !== 'sea' && !n.flooded)),
-      options: [
-        {
-          label: 'Strip it where it lies',
-          say: 'Its oil pollutes the water where it lies, and any shoal there.',
-          note: st => `+${sc(st, 70)} timber now. Its oil pollutes the water around it, and any shoal there.`,
-          run(st, t) {
-            give(st, 'timber', sc(st, 70));
-            if (t) {
-              t.poll = Math.min(1, t.poll + 0.6);
-              for (const n of nbrs(st, t))
-                if (n && isWater(n)) {
-                  n.poll = Math.min(1, n.poll + 0.35);
-                  if (n.flooded) n.slick = Math.min(1, (n.slick || 0) + 0.35);
-                }
-            }
-          },
-        },
-        {
-          label: 'Tow it in and study it',
-          say: '',
-          note: st => `+${sc(st, 30)} timber and +${sc(st, 25)} knowledge. The crews are slowed for a minute.`,
-          run(st) {
-            give(st, 'timber', sc(st, 30));
-            give(st, 'know', sc(st, 25));
-            addBuff(st, 'Hauling the wreck', 60, { all: 0.85 });
-          },
-        },
-        {
-          label: 'Leave it to the sea',
-          say: 'Wrecks make reefs, in time.',
-          note: 'Nothing now. Wrecks make reefs, in time.',
-          run(st, t) {
-            if (t) later(st, 200, 'reef', t.i);
-          },
-        },
-      ],
+      setup: st => pickTile(st, t => wreckSpot(st, t)) || false,
+      strike(st, t) {
+        t.find = 'wreck';
+        later(st, WRECK.reef, 'reef', t.i);
+        st.events.push({ type: 'redraw', tile: t, pulse: true });
+        st.events.push({
+          type: 'note',
+          kind: 'good',
+          tile: t,
+          text: `The storm has left a wreck in the shallows. A dock or boat within ${WRECK.reach} tiles can salvage it before the sea makes it a reef.`,
+        });
+      },
     },
     whales: {
       name: 'A pod offshore',
@@ -2024,10 +2002,10 @@
         {
           label: 'Skilled hands only',
           say: 'The rest are turned away, and the colony remembers it.',
-          note: 'A master of a trade settles at one of your working sites, which becomes renowned: a quarter more, for good. +2 people. The rest are turned away, and the colony remembers it.',
+          note: 'A master of a trade settles: a mark of renown to give to any site. +2 people. The rest are turned away, and the colony remembers it.',
           run(st) {
             st.pop += 2;
-            renown(st, null);
+            earnRenown(st, 'A master of a trade has settled');
             addBuff(st, 'Families turned away', 120, {}, -0.1);
           },
         },
@@ -2106,10 +2084,10 @@
         },
         {
           label: 'Work it carefully',
-          say: 'The mine makes its name.',
-          note: 'This mine becomes renowned: a quarter more, for good.',
-          run(st, t) {
-            if (t.b) renown(st, t.b);
+          say: 'The colony makes its name.',
+          note: 'A mark of renown to give to any site.',
+          run(st) {
+            earnRenown(st, 'Careful work at the rich seam');
           },
         },
       ],
@@ -2369,7 +2347,8 @@
   const FOLLOW = {
     reef(st, ti) {
       const t = st.list[ti];
-      if (t && t.terrain === 'sea' && !t.feat) {
+      if (t && t.find === 'wreck' && t.terrain === 'sea' && !t.feat) {
+        t.find = null;
         t.feat = 'shoal';
         t.stock = 0.6;
         st.events.push({ type: 'redraw', tile: t, pulse: true });
@@ -2719,61 +2698,113 @@
     st.rnd = () => rand(st);
     return st;
   }
-  // Finds: things left on the island before you came. Each lies on wild ground until something is built on it or
-  // beside it. A ruin teaches a project whole, a wreck is goods, a cache makes the site that claims it renowned.
+  // Remnants (#134): what the people before you left. Each sits where it teaches something, and only one act claims it.
+  // A wreck lies in the shallows, for a dock or boat to salvage or leave to become a reef. A ruin is old foundations on good
+  // ground: a home built on it starts as a block. A cache is buried out of sight, most near a ruin, and comes to light
+  // when the ground is worked; it holds a mark of renown for the player to give.
+  const landOf = n => n && !n.flooded && n.terrain !== 'sea';
+  const wreckSpot = (st, t) =>
+    t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf);
   function seedFinds(st) {
     const wild = t =>
-        !isWater(t) &&
-        !t.flooded &&
-        !t.b &&
-        !t.feat &&
-        !t.river &&
-        !t.spring &&
-        !t.find &&
-        ['meadow', 'forest', 'hill'].includes(t.terrain),
-      placed = [];
-    for (const kind of ['ruin', 'wreck', 'cache'])
-      for (let k = 0; k < FINDS[kind]; k++) {
-        const t = pickTile(
-          st,
-          t =>
-            wild(t) &&
-            (kind !== 'wreck' || nbrs(st, t).some(n => n && n.terrain === 'sea')) &&
-            placed.every(o => hexDist(o, t) >= FINDS.apart),
-        );
-        if (t) {
-          t.find = kind;
-          placed.push(t);
-        }
+        landOf(t) && !t.b && !t.feat && !t.river && !t.spring && !t.find && !t.cache && ['meadow', 'forest', 'hill'].includes(t.terrain),
+      placed = [],
+      apart = t => placed.every(o => hexDist(o, t) >= FINDS.apart);
+    // the old builders chose good ground: beside fresh water or the sea
+    const good = t =>
+      wild(t) && t.terrain !== 'hill' && nbrs(st, t).some(n => (landOf(n) ? n.river || n.terrain === 'lake' : n && n.terrain === 'sea'));
+    for (let k = 0; k < FINDS.ruin; k++) {
+      const t = pickTile(st, t => good(t) && apart(t)) || pickTile(st, t => wild(t) && apart(t));
+      if (t) {
+        t.find = 'ruin';
+        placed.push(t);
       }
+    }
+    const ruins = placed.slice();
+    for (let k = 0; k < FINDS.wreck; k++) {
+      const t = pickTile(st, t => wreckSpot(st, t) && apart(t));
+      if (t) {
+        t.find = 'wreck';
+        placed.push(t);
+      }
+    }
+    for (let k = 0; k < FINDS.cache; k++) {
+      const r = k < FINDS.nearRuin && ruins.length ? ruins[k % ruins.length] : null;
+      const t = pickTile(st, t => wild(t) && (!r || hexDist(t, r) <= FINDS.near)) || pickTile(st, wild);
+      if (t) t.cache = true;
+    }
   }
-  function claimFind(st, t, b) {
-    const kind = t.find;
+  // Something built on a ruin: a home stands on its old foundations, anything else buries them.
+  function claimRuin(st, t, b) {
     t.find = null;
-    st.stats.finds = (st.stats.finds || 0) + 1;
-    st.events.push({ type: 'found', kind, tile: t, b });
-    if (kind === 'ruin') {
-      const id = freeProject(st);
-      if (id) grant(st, id, 'The ruin');
-      else {
-        give(st, 'know', 40);
-        st.events.push({ type: 'note', kind: 'good', tile: t, text: 'The ruin held notes on things you already know: +40 knowledge.' });
-      }
-    } else if (kind === 'wreck') {
-      const n = sc(st, 60);
-      give(st, 'timber', n);
-      give(st, 'steel', Math.round(n / 3));
+    if (b.type === 'habitat') {
+      st.stats.finds = (st.stats.finds || 0) + 1;
+      b.level = Math.max(b.level, 2);
+      b.found = true;
+      st.events.push({ type: 'found', kind: 'ruin', tile: t, b });
       st.events.push({
         type: 'note',
         kind: 'good',
         tile: t,
-        text: `The old wreck is broken up: +${n} timber and ${resKnown(st, 'steel') ? `${Math.round(n / 3)} steel` : `${Math.round(n / 3)} more for its iron`}.`,
+        text: 'A home on old foundations. It starts as a block, with room for ten.',
       });
-    } else {
-      st.events.push({ type: 'note', kind: 'good', tile: t, text: 'A cache of tools and plans, left by whoever was here before.' });
-      renown(st, b);
-    }
+    } else
+      st.events.push({ type: 'note', kind: 'bad', tile: t, text: `The old foundations are lost under the ${nameOf(b).toLowerCase()}.` });
     st.events.push({ type: 'redraw', tile: t, pulse: true });
+  }
+  // The ground is worked here (built on, felled, lowered, dug): a buried cache comes to light.
+  function unearth(st, t) {
+    if (!t || !t.cache) return false;
+    t.cache = false;
+    st.stats.finds = (st.stats.finds || 0) + 1;
+    st.events.push({ type: 'found', kind: 'cache', tile: t });
+    earnRenown(st, 'A buried cache, left by whoever was here before', t);
+    return true;
+  }
+  // A wreck: a dock or a boat this near can work it. Salvage is goods now and oil in the water; left, it becomes a reef.
+  const wreckCrew = (st, t) => st.bld.some(b => (b.type === 'dock' || b.type === 'boat') && !b.wreck && hexDist(b.tile, t) <= WRECK.reach);
+  const reefIn = (st, t) => {
+    const q = st.ev.queue.find(q => q.fn === 'reef' && q.ti === t.i);
+    return q ? Math.max(0, q.at - st.t) : null;
+  };
+  const salvageGives = st => ({ timber: sc(st, WRECK.timber), steel: sc(st, WRECK.steel) });
+  function canSalvage(st, t) {
+    if (!t || t.find !== 'wreck') return { ok: false, why: 'No wreck here' };
+    if (!wreckCrew(st, t)) return { ok: false, why: `Needs a fishing dock or boat within ${WRECK.reach} tiles` };
+    return { ok: true };
+  }
+  function salvage(st, t, leave) {
+    if (!canSalvage(st, t).ok) return false;
+    if (leave) {
+      if (reefIn(st, t) !== null) return false;
+      later(st, WRECK.reef, 'reef', t.i);
+      st.events.push({
+        type: 'note',
+        kind: 'good',
+        tile: t,
+        text: 'The wreck is left to the sea. In time it will be a reef, and fish will gather on it.',
+      });
+      return true;
+    }
+    t.find = null;
+    st.ev.queue = st.ev.queue.filter(q => !(q.fn === 'reef' && q.ti === t.i));
+    const { timber: n, steel: m } = salvageGives(st);
+    give(st, 'timber', n);
+    give(st, 'steel', m);
+    // its oil and rot go into the water where it lay
+    t.poll = Math.min(1, t.poll + 0.6);
+    for (const w of nbrs(st, t)) if (w && !landOf(w)) w.poll = Math.min(1, w.poll + 0.35);
+    st.stats.finds = (st.stats.finds || 0) + 1;
+    st.events.push({ type: 'found', kind: 'wreck', tile: t });
+    st.events.push({
+      type: 'note',
+      kind: 'good',
+      tile: t,
+      text: `The wreck is broken up. +${n} timber and ${m} steel, and its oil fouls the water where it lay.`,
+    });
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    recompute(st);
+    return true;
   }
   function create(seed, map) {
     const st = newState(seed, map);
@@ -3366,7 +3397,7 @@
     };
     const beside = ty => ns.filter(n => n && n.b && !n.flooded && n.b.type === ty);
     const of = ty => beside(ty).concat([...wt.keys()].filter(f => f.b.type === ty));
-    const wOf = n => wt.get(n) || 1;
+    const wOf = n => (wt.get(n) || 1) * (n.b && n.b.fame ? 2 : 1); // a renowned site counts twice as a neighbour (#134)
     const lv = list => list.reduce((a, n) => a + n.b.level * wOf(n), 0);
     const cnt = list => list.reduce((a, n) => a + wOf(n), 0);
     let mult = 1,
@@ -3617,6 +3648,11 @@
       }
       if (foul) pips.push({ good: false, text: '−1 room a level on polluted ground' });
       if (bare) pips.push({ good: false, text: '−1 room a level on bare ground' });
+      // renown holds a quarter more rooms (#134): homes return here, before the producers' sum below
+      if (tile.b && tile.b.type === 'habitat' && tile.b.fame) {
+        val = Math.round(val * (1 + RENOWN));
+        pips.push({ good: true, text: `renowned: +${Math.round(RENOWN * 100)}% rooms` });
+      }
       clubPips();
       return { val, pips, links, potential: val };
     } else if (type === 'wheel') {
@@ -4007,6 +4043,12 @@
     const kf = knownFeat(st, tile),
       digs = { coal: 'pit', oil: type === 'rig' ? 'rig' : 'well', vein: 'mine' }[kf];
     if (tile.spring && !tile.b) pips.push({ good: false, text: 'stands on a spring: building here caps it for good' });
+    if (tile.find === 'ruin' && !tile.b)
+      pips.push(
+        type === 'habitat'
+          ? { good: true, text: 'old foundations: it starts as a block' }
+          : { good: false, text: 'stands on a ruin: only a home keeps its old foundations' },
+      );
     if (digs && type !== digs)
       pips.push({
         good: false,
@@ -4090,7 +4132,7 @@
       pips.push({ good: true, text: 'an eclipse: twice as much from the sky' });
     }
     const fame = tile.b && tile.b.type === type ? tile.b.fame || 0 : 0;
-    if (fame) pips.push({ good: true, text: `renowned${fame > 1 ? ` ×${fame}` : ''}: +${Math.round(RENOWN * 100 * fame)}%` });
+    if (fame) pips.push({ good: true, text: `renowned: +${Math.round(RENOWN * 100 * fame)}%` });
     const raw = val * mult * ashX * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
       total = type === 'habitat' ? Math.round(raw) : raw;
     return {
@@ -4212,6 +4254,7 @@
   //                                     people or a storehouse add across many kinds of site
   function siteGain(st, type, tile, level, alone) {
     type = siteFor(type, tile);
+    if (type === 'habitat' && tile.find === 'ruin' && !tile.b) level = Math.max(level || 1, 2); // old foundations: a block
     const ef = effect(st, type, tile, level || 1),
       u0 = unitOf(type),
       own = { unit: u0, n: u0 ? perMin(type, ef.val) : 0 },
@@ -4361,7 +4404,8 @@
     if (mate) pay(st, cableCost(st, tile));
     const b = addBuilding(st, type, tile);
     st.events.push({ type: 'built', b, wood });
-    for (const n of [tile].concat(nbrs(st, tile))) if (n && n.find) claimFind(st, n, b); // built on a find or beside it: it is yours
+    if (tile.find === 'ruin') claimRuin(st, tile, b);
+    unearth(st, tile);
     // a dam drowns the river tile above it into a pond, with whatever stood there
     if (type === 'dam') {
       const up = upstream(st, tile);
@@ -4521,6 +4565,7 @@
       tile.terrain = 'meadow';
       tile.stand = 0;
       st.stats.cleared++;
+      unearth(st, tile);
     } else if (c.kind === 'field') {
       const b = tile.b;
       removeBuilding(st, b);
@@ -4713,10 +4758,13 @@
       : id === 'fill' && t && depthOf(t) > 1
         ? scale(LANDWORK.fill.cost, BED_COST[depthOf(t)]) // raising the sea bed: dearer the deeper it lies
         : LANDWORK[id].cost;
+  const RESHAPE = ['level', 'fill', 'pond', 'channel', 'marsh', 'reclaim', 'unriver']; // works that would dig away or drown a ruin
   function canWork(st, id, t) {
     const L = LANDWORK[id],
       no = why => ({ ok: false, why });
     if (!L) return no('Unknown');
+    if (t && t.find === 'wreck') return no('A wreck lies here');
+    if (t && t.find === 'ruin' && RESHAPE.includes(id)) return no('Old foundations stand here: build a home on them');
     const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
@@ -4857,6 +4905,7 @@
     pay(st, workCost(st, id, t));
     (st.did = st.did || {})[id] = true; // which land works this colony has ever done: How to play ticks them off
     if (id === 'pond' || id === 'channel') t.spring = false; // tapped
+    if (id === 'pond' || id === 'channel' || id === 'level') unearth(st, t); // digging turns up what was buried
     if (id === 'plant') {
       t.terrain = 'forest';
       t.stand = 0.05;
@@ -6259,25 +6308,69 @@
         }
     return [...seen];
   }
-  // Renown: a mark a site keeps for good, each worth a quarter more. With no site named, one that is working is chosen.
-  function renown(st, b) {
-    if (!b) {
-      const makes = st.bld.filter(x => DEFS[x.type].out && !x.wreck),
-        working = makes.filter(x => x.out > 0 && !x.down),
-        c = working.length ? working : makes;
-      b = c.length ? c[Math.floor(st.rnd() * c.length)] : null;
-    }
-    if (!b) return null;
-    b.fame = (b.fame || 0) + 1;
-    st.events.push({ type: 'renown', tile: b.tile, b });
+  // Renown (#134): the colony earns a mark, and the player gives it to the site of their choosing. One mark to a site, for
+  // good: it makes a quarter more (or holds a quarter more rooms, or gives a quarter more power), and it counts twice as a
+  // neighbour to every site that gains from it. So the mark is worth most where the most sites touch it.
+  const famed = b => !!(b && (DEFS[b.type].out || b.type === 'habitat' || DEFS[b.type].source));
+  function earnRenown(st, from, tile) {
+    st.marks = (st.marks || 0) + 1;
+    st.events.push({ type: 'mark', tile: tile || null });
     st.events.push({
       type: 'note',
       kind: 'good',
-      tile: b.tile,
-      text: `The ${nameOf(b).toLowerCase()} is renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(RENOWN * 100 * b.fame)}% more, for good.`,
+      tile: tile || undefined,
+      text: `${from}. A mark of renown to give: choose the site it goes to.`,
+    });
+  }
+  function canRenown(st, t) {
+    const b = t && t.b,
+      no = why => ({ ok: false, why });
+    if (!(st.marks > 0)) return no('No mark of renown to give');
+    if (!b || t.flooded) return no('Nothing stands here');
+    if (!famed(b)) return no('It makes nothing for renown to lift');
+    if (b.fame) return no('Already renowned');
+    return { ok: true };
+  }
+  function giveRenown(st, t) {
+    if (!canRenown(st, t).ok) return false;
+    const b = t.b;
+    st.marks--;
+    b.fame = 1;
+    st.events.push({ type: 'renown', tile: t, b });
+    st.events.push({
+      type: 'note',
+      kind: 'good',
+      tile: t,
+      text: `The ${nameOf(b).toLowerCase()} is renowned: ${Math.round(RENOWN * 100)}% more, for good, and it counts twice to the sites beside it.`,
     });
     recompute(st);
-    return b;
+    return true;
+  }
+  // What a mark would do on this site: its own gain, and each site it would lift as a neighbour, in the same terms as the
+  // build preview (a minute, or rooms, or power).
+  function renownGain(st, t) {
+    const b = t.b,
+      around = [t].concat(nbrs(st, t).filter(n => n && n.b && !n.flooded));
+    for (const h of hubsNear(st, t)) for (const f of linkedBy(st, h)) if (f && f.b && !f.flooded && !around.includes(f)) around.push(f);
+    const club = clusterAt(st, t, b.type);
+    if (club) for (const f of club.tiles) if (f.b && !around.includes(f)) around.push(f);
+    const val = () => around.map(n => effect(st, n.b.type, n, n.b.level).val);
+    const was = val(),
+      keep = b.fame;
+    b.fame = 1;
+    const now = val();
+    b.fame = keep;
+    const unit = unitOf(b.type),
+      own = { unit, n: unit ? perMin(b.type, now[0] - was[0]) : 0 },
+      rows = [];
+    for (let k = 1; k < around.length; k++) {
+      const n = around[k],
+        u = unitOf(n.b.type),
+        d = u ? perMin(n.b.type, now[k] - was[k]) : 0;
+      if (Math.abs(d) > 0.001) rows.push({ i: n.i, type: n.b.type, unit: u, n: d });
+    }
+    const same = rows.filter(r => r.unit === unit).reduce((a, r) => a + r.n, 0);
+    return { own, rows, unit, net: own.n + same };
   }
   // A project given whole: one that could be started now, never from the last era. Null if there is none.
   function freeProject(st) {
@@ -6564,7 +6657,7 @@
       fx.push({ k: 'people', n: Math.round(s2.pop - st.pop), rooms: Math.floor(st.house - st.pop), eats: eatRate(st) * 60 });
     for (const id of Object.keys(s2.tech)) if (s2.tech[id] && !st.tech[id] && TECH[id]) fx.push({ k: 'tech', id });
     {
-      const fame = s2.bld.reduce((a, b) => a + (b.fame || 0), 0) - st.bld.reduce((a, b) => a + (b.fame || 0), 0);
+      const fame = (s2.marks || 0) - (st.marks || 0);
       if (fame > 0) fx.push({ k: 'renown', n: fame, pct: Math.round(RENOWN * 100) });
     }
     for (const b of s2.buffs.slice(st.buffs.length)) {
@@ -7444,6 +7537,7 @@
       heal: t.heal,
       waste: t.waste,
       find: t.find,
+      cache: t.cache,
       ore: t.ore,
       poll: t.poll,
       down: t.down,
@@ -7744,9 +7838,20 @@
     METEOR,
     SURGE,
     RENOWN,
+    FINDS,
+    WRECK,
     TRADE,
     FINDS,
-    renown,
+    earnRenown,
+    canRenown,
+    giveRenown,
+    renownGain,
+    famed,
+    canSalvage,
+    salvage,
+    salvageGives,
+    reefIn,
+    unearth,
     freeProject,
     grant,
     cyclonePath,

@@ -20,6 +20,8 @@
     'launch',
     'trade',
     'resolveDilemma',
+    'giveRenown',
+    'salvage',
     'setPriority',
     'setKeep',
     'takeUp',
