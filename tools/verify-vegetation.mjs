@@ -10,8 +10,8 @@ const out = process.env.OUT || 'dist/vegetation',
     'window.__tidefall = { topY, rayPick: pick, drainEvents, decorate, trackCurves, loadGame, hold: () => speed = 0,',
   ),
   cases = [
-    { seed: 3645, map: 'island', wood: 36, find: 132, home: 95, fire: 111, dying: 87, yaw: -1.68 },
-    { seed: 505, map: 'ridge', wood: 39, find: 150, home: 84, fire: 140, dying: 216, yaw: -0.58 },
+    { seed: 3645, map: 'island', wood: 36, find: 87, home: 95, fire: 111, dying: 87, yaw: -1.68 },
+    { seed: 505, map: 'ridge', wood: 39, find: 208, home: 84, fire: 140, dying: 216, yaw: -0.58 },
   ],
   stages = ['find', 'healthy', 'polluted', 'cleared', 'planted', 'thin', 'regrown', 'built', 'flooded'],
   errors = [];
@@ -105,7 +105,7 @@ try {
             }
             T.drainEvents();
             cam.target.set(target.x, T.topY(target) + 0.2, target.z);
-            Object.assign(cam, { theta: stage === 'find' ? -2.5 : yaw, phi: 0.95, dist: 6.5 });
+            Object.assign(cam, { theta: stage === 'find' ? 0.55 : yaw, phi: 0.95, dist: 6.5 });
             window.step(18);
             const plants = flora(target);
             if (stage === 'healthy') healthy = plants;

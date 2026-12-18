@@ -981,6 +981,8 @@
       s = Math.sin(turn) * (t.levee ? 0.84 : 1);
     return [u * c - v * s + 0.07 * (hash(t, i) - 0.5), u * s + v * c + 0.07 * (hash(t, i + 10) - 0.5)];
   }
+  // Older saves could put a cache in find. Never alter the foliage over a buried cache.
+  const remnant = t => t.find === 'ruin' || t.find === 'wreck';
   function trees(plants, t, g, feat) {
     const stage = diebackStage(t),
       turn = hash(t, 125) * Math.PI * 2,
@@ -989,7 +991,11 @@
       // A shared bias gives each grove a dominant species and leaf colour.
       pines = PINES(t.elev) + (hash(t, 87) - 0.5) * 0.64,
       leaf = Math.floor(hash(t, 88) * LEAVES.length),
-      clear = t.find || feat,
+      clear = remnant(t) || feat,
+      // The opening camera looks down this row. A full canopy on the lip
+      // of a bank can hide a whole village or hull one step downhill.
+      below = S.nbrs(st, t).find(n => n && n.x < t.x && n.z < t.z),
+      drop = below ? Math.min(2, t.elev - below.elev) * H : 0,
       // A line of slim aspens leaves room for trains even at junctions.
       scale = t.rail ? (t.levee ? 0.415 : 0.5) : clear ? 0.68 : 1,
       count = Math.round((t.rail ? 2 : 4) * (1 + g)),
@@ -997,14 +1003,16 @@
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
       const [x, z] = groveRoot(t, i, turn, clear),
         a = turn + i * 2.4;
-      // Leave a window onto wrecks, ruins and revealed deposits.
+      // Leave a window onto ruins and revealed deposits.
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
       if (t.spring && Math.hypot(x - 0.3, z - 0.3) < 0.48) continue;
       if (i >= count) {
         if (!t.v.tended && !t.rail && g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
         continue;
       }
-      const size = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale,
+      const height = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale,
+        sight = 1.16 + 0.78 * (0.5 * x + 0.866 * z) - drop,
+        size = drop > 0 && Math.abs(0.866 * x - 0.5 * z) < 0.58 ? Math.min(height, Math.max(0.3, sight)) : height,
         pine = !t.rail && hash(t, i + 70) < pines,
         choice = hash(t, i + 90),
         aspen = t.rail || (!pine && choice > 0.76),
@@ -1092,7 +1100,7 @@
     if (t.b || t.river || t.sapling) return;
     const stage = t.v.ashStage,
       turn = hash(t, 125) * Math.PI * 2,
-      clear = t.find || feat;
+      clear = remnant(t) || feat;
     for (let i = 0; i < (t.rail ? 4 : 6); i++) {
       const [x, z] = groveRoot(t, i, turn, clear);
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
@@ -1116,7 +1124,7 @@
   function groundCover(plants, t, feat) {
     if (t.b || t.rail || t.levee || t.river || t.v.worked || t.sapling) return;
     const hill = t.terrain === 'hill',
-      reserved = t.find || feat || t.spring,
+      reserved = remnant(t) || feat || t.spring,
       dry = t.v.kind === 'wilt2' ? 2 : t.v.kind === 'wilt1' ? 1 : 0;
     let turn = t.spring ? Math.PI * 1.25 : hash(t, 472) * 6.28; // away from spring at (+0.3, +0.3)
     if (hill) {
@@ -2817,49 +2825,115 @@
     for (const n of S.nbrs(st, t)) if (n && n.v && freshAt(n)) decorate(n);
   };
   let marshWater = null; // made on first use: the water pictures are not painted until the sea is
-  // What a find looks like where it lies: broken columns, the ribs of a hull, a stack of sealed crates.
+  // The old village surrounds a narrow grassy lane. Keep its only gable
+  // open through the middle so both faces read as a shell from above.
+  const OLD_STONE = [0xb4a187, 0xeadbb6, 0xd9c39c, 0x96836a];
   const FOUND = {
-    ruin(g, y) {
-      part(g, 'cyl', 0xb9b2a2, 0.3, 0.03, 0.3, 0, y + 0.015, 0).castShadow = false;
-      [
-        [-0.16, -0.1, 0.34],
-        [0.14, -0.14, 0.2],
-        [0.02, 0.16, 0.12],
-      ].forEach(([x, z, h]) => {
-        part(g, 'cyl', 0xcfc8b8, 0.05, h, 0.05, x, y + h / 2, z);
-        part(g, 'box', 0xb9b2a2, 0.13, 0.03, 0.13, x, y + h + 0.015, z);
-      });
-      part(g, 'cyl', 0xcfc8b8, 0.05, 0.26, 0.05, 0.18, y + 0.05, 0.12).rotation.z = Math.PI / 2; // one has fallen
-      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.1, 0).castShadow = false;
-    },
-    wreck(g, y) {
-      part(g, 'box', 0x6b4a2e, 0.14, 0.05, 0.6, 0, y + 0.03, 0).rotation.y = 0.5; // the keel
-      for (let i = -2; i <= 2; i++)
-        for (const sd of [-1, 1]) {
-          const m = part(g, 'box', 0x7a5a3a, 0.025, 0.22 - Math.abs(i) * 0.035, 0.025, sd * 0.11, y + 0.1, i * 0.11);
-          m.position.set(
-            Math.cos(0.5) * sd * 0.11 + Math.sin(0.5) * i * 0.11,
-            y + 0.1,
-            -Math.sin(0.5) * sd * 0.11 + Math.cos(0.5) * i * 0.11,
-          );
-          m.rotation.set(0, 0.5, -sd * 0.35);
+    ruin(g, t) {
+      const turn = 0.37 + (hash(t, 367) - 0.5) * 0.77;
+      for (const s of [-1, 1]) {
+        const x = s * (0.23 * Math.cos(turn) + 0.055 * Math.sin(turn)),
+          z = s * (0.055 * Math.cos(turn) - 0.23 * Math.sin(turn)),
+          put = seat(g, x, z, turn + s * 0.11),
+          // Each wall winds down to a gap where the last stones fell.
+          stone = (w, h, d, x, y, z, i) => put('chamfer', OLD_STONE[i], w, h, d, x, y + h / 2, z);
+        stone(0.36, 0.02, 0.387, 0, 0.005, 0, 3);
+        stone(0.35, 0.088, 0.078, 0, 0, -0.186, 0);
+        stone(0.179, 0.074, 0.08, -s * 0.086, 0.088, -0.186, 2);
+        stone(0.075, 0.177, 0.316, -s * 0.142, 0, -0.013, 2);
+        stone(0.073, 0.074, 0.193, -s * 0.142, 0.177, 0.042, 1);
+        stone(0.075, 0.117, 0.193, s * 0.142, 0, -0.054, 1);
+        if (s < 0) {
+          // Two broken jambs, lintel and a little of the terracotta coping.
+          stone(0.083, 0.272, 0.09, -0.14, 0, 0.178, 2);
+          stone(0.159, 0.272, 0.09, 0.099, 0, 0.178, 1);
+          stone(0.17, 0.062, 0.1, 0.099, 0, 0.178, 0);
+          stone(0.13, 0.062, 0.095, 0.077, 0.062, 0.178, 2);
+          // The hearth and crumbling flue share the return wall.
+          stone(0.13, 0.266, 0.145, -0.143, 0, -0.075, 0);
+          put('box', 0x955f48, 0.079, 0.163, 0.086, -0.143, 0.343, -0.075);
+          stone(0.093, 0.041, 0.1, -0.143, 0.421, -0.075, 2);
+          put('box', 0x543c32, 0.054, 0.01, 0.063, -0.143, 0.462, -0.075);
+          stone(0.375, 0.059, 0.099, 0, 0.272, 0.178, 0);
+          put('gable', OLD_STONE[1], 0.363, 0.159, 0.087, 0, 0.33, 0.178);
+          put('box', 0x9d553b, 0.236, 0.029, 0.115, -0.104, 0.404, 0.178).rotateZ(0.72);
+          put('box', 0xb4714e, 0.118, 0.029, 0.111, 0.047, 0.457, 0.178).rotateZ(-0.72);
+          for (let i = 0; i < 4; i++)
+            put('rock', i % 2 ? 0x89a937 : 0x537735, 0.046, 0.046, 0.036, 0.159 - 0.022 * (i % 2), 0.344 - i * 0.06, 0.216);
+        } else {
+          stone(0.175, 0.105, 0.088, -0.095, 0, 0.18, 2);
+          stone(0.129, 0.071, 0.099, 0.126, 0, 0.201, 0).rotateY(-0.53);
+          stone(0.104, 0.072, 0.071, 0.051, 0.018, 0.102, 1).rotateZ(0.33);
         }
-      part(g, 'cyl', 0x6b4a2e, 0.02, 0.34, 0.02, 0.1, y + 0.12, 0.14).rotation.z = 1.1; // a mast, down
-      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.12, 0).castShadow = false;
+        for (let i = 0; i < 6; i++) {
+          const dx = (i % 3) * 0.048 - 0.058,
+            dz = i < 3 ? -0.081 : 0.282;
+          put('spray', i % 2 ? 0xb3c948 : 0x839732, 0.052, 0.119 + (i % 3) * 0.025, 0.055, dx, 0.068, dz).rotateZ(0.42 - (i % 3) * 0.38);
+        }
+      }
     },
-    cache(g, y) {
-      part(g, 'chamfer', 0x824734, 0.362, 0.154, 0.239, 0, y + 0.077, 0);
-      part(g, 'chamfer', 0xe49a39, 0.375, 0.084, 0.245, 0, y + 0.184, 0);
-      for (const x of [-0.12, 0.12]) part(g, 'box', DIORAMA.tar, 0.037, 0.23, 0.25, x, y + 0.115, 0);
-      part(g, 'box', glow(0xffdf84), 0.071, 0.098, 0.26, 0, y + 0.137, 0).castShadow = false;
+    wreck(g, t) {
+      const p = DIORAMA,
+        wreck = (t.v.hulk = new THREE.Group());
+      g.add(wreck);
+      // A dark waterlogged hold, the stern still afloat and the long
+      // split mast pointing across the hull instead of a standing sail.
+      hull(wreck, 0, 0, 0, 0.48, 0.32, 1.24, 0, 0x8b3d2e);
+      part(wreck, 'chamfer', p.tar, 0.342, 0.035, 0.575, 0, 0.199, -0.014);
+      for (let i = 0; i < 4; i++) {
+        const z = -0.26 + i * 0.157;
+        beam(wreck, p.cedar, -0.233, 0.214, z, 0.23 - (i % 2) * 0.247, 0.222, z, 0.037);
+      }
+      part(wreck, 'chamfer', p.linen, 0.345, 0.179, 0.277, 0, 0.256, -0.418);
+      part(wreck, 'chamfer', p.tar, 0.383, 0.049, 0.303, 0, 0.361, -0.419).rotation.x = 0.15;
+      for (const x of [-0.1, 0, 0.1]) part(wreck, 'box', p.slate, 0.067, 0.068, 0.018, x, 0.272, -0.556);
+      beam(wreck, p.pine, 0, 0.167, 0.116, -0.143, 0.834, 0.123, 0.073);
+      beam(wreck, p.sandstone, -0.15, 0.814, 0.127, -0.186, 0.927, 0.141, 0.032);
+      beam(wreck, p.cedar, -0.13, 0.743, 0.114, -0.16, 0.665, -0.401, 0.044);
+      beam(wreck, p.pine, -0.13, 0.775, 0.116, 0.357, 0.058, 0.412, 0.05);
+      for (let i = 0; i < 4; i++) {
+        const h = [0.32, 0.23, 0.31, 0.12][i];
+        part(wreck, 'box', p.chalk, 0.026, h, 0.115, -0.14 + 0.27 * h, 0.732 - i * 0.017 - h * 0.42, 0.05 - 0.114 * i).rotation.z = 0.54;
+      }
+      bake(wreck, []);
+      wreck.rotation.set(0.41, 1.26, -0.59, 'YXZ');
+      // On an inland-facing bank, shift the mast out of the cliff shadow.
+      const ns = S.nbrs(st, t);
+      if (ns.some(n => n && !n.flooded && n.z > t.z && n.x > t.x)) {
+        wreck.rotation.y = 2 * Math.PI / 3;
+        wreck.position.set(-0.13, 0, -0.225);
+      }
+      floatWreck(t, seaHeight(time));
     },
   };
+  // Sink and dissolve just before the simulation replaces the wreck
+  // with fish. The queue survives a reload. Salvage removes it immediately.
+  function floatWreck(t, wy) {
+    const wreck = t.v.hulk,
+      left = S.reefIn(st, t),
+      fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
+    wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
+    if (fade > 0) {
+      const m = wreck.children[0];
+      if (m.material === PAINT) {
+        m.material = PAINT.clone();
+        m.material.transparent = true;
+        m.material.depthWrite = false;
+        m.renderOrder = -1;
+        m.geometry.addEventListener('dispose', () => m.material.dispose());
+      }
+      m.material.opacity = 1 - fade;
+    }
+  }
   // Keep finds available on their original tiles. Move their component
   // meshes together before the ordinary tile weld, clear of the loading gauge.
   function offsetFind(d, start, t) {
     const { turn, gap } = trackSide(trackEnds(t)),
       r = t.levee ? 0.53 : 0.61,
-      k = gap < 1.5 ? 0.39 : gap < 2.5 ? 0.55 : 0.71;
+      // A village spans both sides of a lane. Fit its full footprint
+      // between the rails and the shorter verge inside a wall.
+      fit = t.find === 'ruin' ? (t.levee ? 0.39 : 0.53) : 1,
+      k = fit * (gap < 1.5 ? 0.39 : gap < 2.5 ? 0.55 : 0.71);
     for (const m of d.children.slice(start)) {
       m.position.multiplyScalar(k);
       m.scale.multiplyScalar(k);
@@ -3038,6 +3112,10 @@
     dirtyMargins.delete(t);
     const walkKey = [t.terrain, t.elev, t.flooded, t.river, t.rail, t.levee].join('/');
     if (t.v.walkKey !== walkKey) {
+      // Refresh the sightline after the player raises or lowers the bank.
+      if (t.v.walkKey !== undefined)
+        for (const n of S.nbrs(st, t))
+          if (n?.v && (n.terrain === 'forest' || n.sapling) && n.x > t.x && n.z > t.z) dirtyMargins.add(n);
       t.v.walkKey = walkKey;
       folkLand++;
     }
@@ -3074,6 +3152,7 @@
     }
     if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
+    t.v.hulk = null;
     t.v.herd = null;
     t.v.herdVerge = null;
     t.v.flow = null;
@@ -3088,7 +3167,7 @@
       wetT = (t.river || t.terrain === 'lake') && !t.flooded && t.terrain !== 'sea';
     if (
       t.v.worked?.id === 'felled' &&
-      (t.terrain !== 'meadow' || t.flooded || t.b || t.river || feat || t.find || t.spring || t.rail || t.levee)
+      (t.terrain !== 'meadow' || t.flooded || t.b || t.river || feat || remnant(t) || t.spring || t.rail || t.levee)
     ) {
       t.v.worked = null;
       worked.delete(t);
@@ -3602,9 +3681,9 @@
     if (t.sapling > 0) trees(plants, t, 0.08, feat); // planted, and not yet a forest
     if (t.v.kind === 'ash') burntGround(plants, t, feat);
     else if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
-    if (t.find && !t.b && (!t.flooded || t.find === 'wreck')) {
+    if (remnant(t) && !t.b && (!t.flooded || t.find === 'wreck')) {
       const start = d.children.length;
-      FOUND[t.find](d, t.flooded ? -0.1 : 0);
+      FOUND[t.find](d, t);
       if (t.rail) offsetFind(d, start, t);
     }
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
@@ -5107,6 +5186,14 @@
     let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
     if (ty === 'habitat') {
       HABITATS.homeYard(g, b.tile);
+      // Old footings flank the new lane, even after a block becomes a tower.
+      if (b.found) {
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 3; i++)
+            part(g, 'chamfer', OLD_STONE[i], 0.117, 0.107 - i * 0.02, 0.096, s * (0.221 + i * 0.117), 0.05, 0.602 - i * 0.018);
+          part(g, 'chamfer', OLD_STONE[1], 0.126, 0.068, 0.101, s * 0.263, 0.125, 0.592);
+        }
+      }
     } else if (ty === 'farm') {
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
       v.blight = blighted(b.tile);
@@ -14568,6 +14655,7 @@
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
+      if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
         v.seep.position.y = wy - topY(t) + 0.02;
