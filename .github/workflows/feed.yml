@@ -39,8 +39,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          # the digest reads every branch's history; a post that goes out right away needs none
-          fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 0 || 1 }}
+          # the digest reads every branch's history (only the script's own file is checked out, and no file contents are fetched)
+          fetch-depth: 0
           sparse-checkout: tools/feed.mjs
           sparse-checkout-cone-mode: false
 

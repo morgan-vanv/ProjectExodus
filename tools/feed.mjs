@@ -124,6 +124,8 @@ const titles = {};
 const prTitle = n => (titles[n] ??= api(`repos/${REPO}/pulls/${n}`).title);
 
 function digest(since, until) {
+  // a shallow clone has no history to read: better no post than an empty one
+  if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('the digest needs every branch fetched in full');
   const inWindow = t => t && new Date(t) >= since && new Date(t) < until;
   const iso = d => d.toISOString();
   const lines = [`**Digest, ${stamp(since)} to ${stamp(until)}**`];
