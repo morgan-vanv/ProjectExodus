@@ -4,6 +4,13 @@
     python3 tools/playtest-listen.py Sam            listen to the call and the mic until Ctrl+C, then write the transcript
     python3 tools/playtest-listen.py Sam --keep-audio   the same, and keep the two tracks as .ogg
     python3 tools/playtest-listen.py Sam --file a.mp3   transcribe a recording made some other way (one track)
+    python3 tools/playtest-listen.py "Sam and Ash" --dir ~/Downloads/craig-abc/
+                                                    a group: one track a person (Craig's download), each named
+
+Three or more in a call: the call is one mixed track, so live listening can only say "you" and "the call". For a
+named line per person, record the call with Craig (a Discord bot that records each person as their own track), unzip
+its multi-track download, and pass the folder with --dir: each file is named for its speaker. --file Name=path works
+for tracks from anywhere else, as many times as there are people.
 
 Linux with PipeWire or PulseAudio (Morgan's PC). It records two tracks while the session runs: what the computer plays
 (the Discord call, so the tester) and the default mic (whoever runs it). Two tracks give "who spoke" for free. When the
@@ -138,7 +145,10 @@ def main():
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("name", help="the tester's first name or nickname")
     a.add_argument("--me", default="Morgan", help="who is on the mic (default Morgan)")
-    a.add_argument("--file", help="transcribe this recording instead of listening")
+    a.add_argument(
+        "--file", action="append", default=[], help="transcribe this recording instead of listening; Name=path names its speaker (repeat for each)"
+    )
+    a.add_argument("--dir", help="transcribe every audio file in this folder, one speaker each, named for the file (Craig's multi-track download)")
     a.add_argument("--keep-audio", action="store_true", help="keep the tracks as .ogg beside the transcript")
     a.add_argument("--model", default="medium.en", help="Whisper model: small.en is faster, medium.en more accurate")
     a.add_argument("--call", default="@DEFAULT_MONITOR@", help="the source the call plays on (default: what the computer plays)")
@@ -158,9 +168,14 @@ def main():
     os.makedirs(folder, exist_ok=True)
     work = tempfile.mkdtemp(prefix="playtest-")
     try:
-        if o.file:
-            began = dt.datetime.fromtimestamp(os.path.getmtime(o.file)) - dt.timedelta(seconds=duration(o.file))
-            tracks = {"Speaker": o.file}
+        given = files(o.file, o.dir)
+        if o.dir and not given:
+            sys.exit(f"No audio files in {o.dir}.")
+        if given:
+            # tracks from one recording start together: the session began the longest one's length before it was saved
+            first = max(given.values(), key=duration)
+            began = dt.datetime.fromtimestamp(os.path.getmtime(first)) - dt.timedelta(seconds=duration(first))
+            tracks = given
         else:
             tracks = record([(o.name, o.call), (o.me, o.mic)], work)
             if not tracks:
@@ -171,12 +186,12 @@ def main():
         except Exception:
             # the session's words are not lost to a crash: the tracks stay, to transcribe again with --file
             for label, path in tracks.items():
-                if not o.file:
+                if not given:
                     shutil.copy(path, os.path.join(folder, os.path.basename(path)))
             print(f"Transcribing failed; the audio is kept in {folder} (transcribe it with --file).", file=sys.stderr)
             raise
         kept = ""
-        if o.keep_audio and not o.file:
+        if o.keep_audio and not given:
             for label, path in tracks.items():
                 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-c:a", "libopus", os.path.join(folder, f"{label.lower()}.ogg")], check=False)
             kept = "Audio kept beside it: delete it after 90 days."
@@ -185,6 +200,32 @@ def main():
         print(f"{len(lines)} lines written to {out}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+AUDIO = (".flac", ".wav", ".ogg", ".opus", ".mp3", ".m4a", ".aac", ".webm", ".mka")
+
+
+def speaker(path):
+    """A speaker's name from a track's file name. Craig names them like 1-sam_1234.flac: the order, the name, a number."""
+    import re
+
+    stem = os.path.splitext(os.path.basename(path))[0]
+    stem = re.sub(r"^\d+-", "", stem)
+    stem = re.sub(r"_\d+$", "", stem)
+    return stem or "Speaker"
+
+
+def files(given, folder):
+    """{speaker: path} from --file (Name=path, or a bare path) and --dir."""
+    out = {}
+    for f in given:
+        name, _, path = f.rpartition("=") if "=" in f and not os.path.exists(f) else ("", "", f)
+        out[name or (speaker(path) if len(given) > 1 else "Speaker")] = os.path.expanduser(path)
+    if folder:
+        for f in sorted(os.listdir(os.path.expanduser(folder))):
+            if f.lower().endswith(AUDIO):
+                out[speaker(f)] = os.path.join(os.path.expanduser(folder), f)
+    return out
 
 
 def duration(path):
