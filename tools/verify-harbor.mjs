@@ -343,9 +343,9 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
     pick(26, 39, 38, 25);
     const p = new THREE.Vector3();
     // Compare actual vertex extents along each approach, including heel.
-    for (const id of [39, 38, 25]) {
+    const clearance = (id, other, label) => {
       const t = tile(id),
-        n = tile(26),
+        n = tile(other),
         dx = n.x - t.x,
         dz = n.z - t.z;
       const extent = (site, sign) => {
@@ -360,9 +360,39 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
         });
         return high;
       };
-      const gap = -extent(26, -1) - extent(id, 1);
-      check(gap > 0.015, 'hull clearance ' + id + ' = ' + gap);
+      const gap = -extent(other, -1) - extent(id, 1);
+      check(gap > 0.015, label + ' clearance ' + id + ' = ' + gap);
+    };
+    for (const id of [39, 38, 25]) clearance(id, 26, 'hull');
+
+    // The upgraded platform used to engulf the lamp and ladder of an existing pier.
+    build(121, 'dock');
+    frame(8);
+    const t = tile(121),
+      n = tile(104);
+    stock();
+    check(S.work(T.st, 'platform', n), 'cannot add offshore platform');
+    build(104, 'turbine');
+    cam.target.set((t.x + 2 * n.x) / 3, T.st.sea * T.H + 0.58, (t.z + 2 * n.z) / 3);
+    Object.assign(cam, { theta: Math.atan2(n.x - t.x, n.z - t.z) + 1.28, phi: 1.04, dist: 4.2 });
+    for (let level = 1; level <= 3; level++) {
+      stock();
+      if (level > 1) check(S.upgrade(T.st, n), 'cannot upgrade offshore turbine');
+      frame(8);
+      clearance(121, 104, 'platform level ' + level);
     }
+    snap('platform');
+    pick(121, 104);
+    stock();
+    check(S.work(T.st, 'platform', tile(122)), 'cannot close last channel');
+    frame(4);
+    check(view(121).dock.blocked, 'pier left in last channel');
+    clearance(121, 104, 'closed cove');
+    snap('closed');
+    check(S.scrapPlatform(T.st, tile(122)), 'cannot reopen channel');
+    frame(4);
+    check(!view(121).dock.blocked && view(121).dock.end > 1.2, 'pier did not return');
+    clearance(121, 104, 'reopened cove');
   }
   const former = tile(dock).b;
   T.st.sea = tile(dock).elev + S.WALL + 0.1;

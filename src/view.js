@@ -2715,6 +2715,11 @@
   function decorate(t) {
     dirtyMargins.delete(t);
     if (t.b?.type === 'dock') t.v.dockDirty = true;
+    const occupied = !!t.platform || t.b?.type === 'tidal';
+    if (!!t.v.occupiedChannel !== occupied) {
+      t.v.occupiedChannel = occupied;
+      for (const n of S.nbrs(st, t)) if (n?.b?.type === 'dock' && n.v) n.v.dockDirty = true;
+    }
     // Construction, fire and pollution can change a stand outside the HUD
     // growth pass. Carry that change across the edge even if the tile is
     // no longer forest or has just gone under water.
@@ -6098,6 +6103,8 @@
       } else if (e.type === 'planted') {
         decorate(e.tile);
         snd('land');
+      } else if (e.type === 'scrapped') {
+        decorate(e.tile);
       } else if (e.type === 'redraw') {
         reshape(e.tile);
         reshore(e.tile);
@@ -9604,7 +9611,6 @@
       }
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
-      decorate(sel);
       snd('land');
       logLine('The platform is taken down for its steel.');
     }

@@ -1,6 +1,6 @@
 # Living Diorama · island tiles
 
-[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t5--railway)
+[Play the branch preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Latest captures and checks](#t6--waterfront)
 
 ## T1 · 56f9140, published and verified on Pages, 16 December 2026
 
@@ -331,3 +331,14 @@ All six recorded 479–483 draws and 174,470 triangles in 359–361 frames. The 
 On Lone Island 3645, build a dock on 207 and a boat on 222. Add a sea wall to the dock. On the Spine 505 use 176 and 177, then place stations at 193 and 158 with track on the dock. The old decking ran straight through stone. A single track approaching from inland shrank the dock to a reach of 0.378. The new jetty keeps its coordinate frame through upgrades and track changes. A stair climbs over the wall. Beside the buffer a ladder fits behind it. Braced timber bents carry the apron and a second ladder reaches the sea. The outer span uses the same scallop profile as the shore.
 
 The regression in `tools/verify-harbor.mjs` from `8c5d905` failed before the change. On both Balanced fixtures the new structure reached 1.262 from the tile centre, with decking above all three wall samples and no obstruction at five offsets across the working route. Both maps passed 30 picks in total through upgrades, wreck, repair, reload, storm, recession and flooding. Rules and 12 fingerprints passed. The first gallery check covered 12 stages and 52 variants.
+
+### Recovery and channel clearance · 18 December
+
+The first crossing shipped in `4219526`. Morgan advanced to `b6651e34bf4a3ff7cb4fe488107e456bf7e564ee` in `54f2f6d`. The preview retains the always-open tray, click and key selection, research cards, notes, search, sound and test changes. Construction previews and overlays still use the original site IDs. Recovery resumed at published preview `14ca7db1fbe2423c47bf6fde2f35637fc655fffb`. Morgan's `870831475c43149e5824d244df56676f0e303e8a` merged as `748b998345e1dcd5701266c9fabd95424bd2d66c`. Only playtest instructions changed in that range. Neither merge added building, upgrade, technology, resource, event, unit or environmental state IDs.
+
+- `14ca7db` keeps fishing boats moored to their shoals. Outriggers, then a stack and antenna distinguish upgrades without enlarging the hull. The sail folds when fishing stops, including in a storm. Damage leaves a listing hull and a snapped mast. The dock on the Spine at 101 survives when marsh closes its last channel at 85.
+- On the Spine 505, place a dock at 121 and then a platform at 104. At level three the turbine deck overlapped the pier by 0.329 along the approach. The jetty now turns toward 122. A platform in both channels leaves the dock with a pair of mooring posts at the lip. Removing one restores the span. Tide mills also reserve their channel. Replanning happens when the neighbouring site changes.
+
+![The obstructed pier, rerouted jetty and closed channel, at the same camera and turbine level](tiles/t6-channel.webp)
+
+The expanded Balanced regression failed on all three turbine levels before the change. Afterward 37 views and 37 terrain picks passed on the two maps, including closure and reopening, and the dock, boat, turbine and tide mill gallery passed 10 stages and 33 variants.

@@ -2,13 +2,17 @@
 // the outer bent belongs to the water's edge and never moves with the shed.
 function dockPlan(t) {
   const ring = S.nbrs(st, t);
-  const sea = ring.find(n => n?.flooded && n.feat === 'shoal') || ring.find(n => n?.flooded);
+  // Leave room for the full upgrade envelope even before a platform is occupied.
+  const open = n => n?.flooded && !n.platform && n.b?.type !== 'tidal';
+  const sea = ring.find(n => open(n) && n.feat === 'shoal') || ring.find(open);
   const border = ring.indexOf(null);
-  const turn = sea ? Math.atan2(t.z - sea.z, sea.x - t.x) : border >= 0 ? (border * Math.PI) / 3 : 0;
+  const blocked = !sea && border < 0 && ring.find(n => n.flooded);
+  const target = sea || blocked;
+  const turn = target ? Math.atan2(t.z - target.z, target.x - t.x) : border >= 0 ? (border * Math.PI) / 3 : 0;
   const top = topY(t);
   // A reclaimed bay can strand an old dock. Leave a slip on dry ground.
-  const dry = !sea && !ring.includes(null);
-  let end = dry ? 0.7 : 1.24;
+  const dry = !target && border < 0;
+  let end = dry ? 0.7 : blocked ? 0.852 : 1.24;
   if (sea) {
     const { x, z } = edgeOf(t, sea),
       mx = t.x + x,
@@ -17,9 +21,9 @@ function dockPlan(t) {
     // Keep an aisle between the ladder and a boat on the same shoal.
     end = Math.min(1.27, Math.max(1.24, HEX_IN + shelf + 0.16));
   }
-  const wall = !!(sea && t.levee),
+  const wall = !!(target && t.levee),
     rail = !dry && !!t.rail;
-  return { turn, rail, wall, dry, end, top, deck: wall ? S.WALL * H + 0.137 : 0.095 };
+  return { turn, rail, wall, dry, blocked: !!blocked, end, top, deck: wall ? S.WALL * H + 0.137 : 0.095 };
 }
 
 function jetty(g, plan, broken) {
@@ -63,6 +67,12 @@ function jetty(g, plan, broken) {
     const z = s * 0.105;
     part(g, 'box', pine, span, 0.054, 0.045, (start + end) / 2, deck - 0.055, z);
     if (dry) continue;
+    if (plan.blocked) {
+      // The last inlet is occupied. Stop at the lip with two iron mooring bitts.
+      part(g, 'cyl', tar, 0.032, 0.12, 0.032, end - 0.046, deck + 0.035, z);
+      part(g, 'cyl', signal, 0.041, 0.025, 0.041, end - 0.046, deck + 0.092, z);
+      continue;
+    }
     const outer = end - 0.065,
       inner = 0.948;
     for (const x of [inner, outer]) {
@@ -78,7 +88,7 @@ function jetty(g, plan, broken) {
     if (deck - foot > 0.6) beam(g, 0x925c38, outer, deck - 0.31, s * 0.15, inner, foot, s * 0.15, 0.04);
     part(g, 'box', iron, 0.02, deck - foot + 0.1, 0.02, end + 0.008, (deck + foot + 0.1) / 2, s * 0.071);
   }
-  if (dry) return;
+  if (dry || plan.blocked) return;
   for (let y = deck - 0.094; y > S.SEA0 * H - top - 0.075; y -= 0.091) part(g, 'box', 0xc69a60, 0.023, 0.018, 0.154, end + 0.01, y, 0);
   if (!broken) {
     part(g, 'box', iron, 0.032, 0.222, 0.032, end - 0.065, deck + 0.15, 0.146);
@@ -100,7 +110,7 @@ function fishingDock(v) {
     for (const x of [0.18, 0.28, 0.38]) part(g, 'box', pine, 0.023, 0.012, 0.115, x, 0.157, 0.342);
     for (let i = 0; i < v.b.level; i++) part(g, 'chamfer', i % 2 ? cedar : 0xcb9855, 0.123, 0.114, 0.12, -0.22 + i * 0.142, 0.057, -0.36);
   }
-  if (dry) return;
+  if (dry || plan.blocked) return;
   const x = wall || rail ? 0.79 : 0.556,
     z = -0.116,
     h = deck + 0.39 + v.b.level * 0.053;
