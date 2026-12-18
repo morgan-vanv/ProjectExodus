@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** The tray's tabs run Town, Food, Materials, Power, Industry, Land, Nature (Morgan): the colony's own needs first, then what it makes, then the answers to the warming.
 - **18 Dec** The build tray is Charles's (Morgan and Charles, after playing trays A and B): seven tabs that fold to their row at rest and open on pointing, a tab's groups as sub-tabs centred over the buildings, which stay left-aligned so each slot is in one place, plus Here and / search. Tray A is replaced; tray B stays on its own branch as a reference.
 - **18 Dec** An early answer (dry spells, thin shoals, rough weather, high tides) is undone only once the warming is 2 under its line, not the moment it dips under (Morgan, #119). At the line they came and went within seconds, each time with a notice. Their effects on farms and docks already ramp smoothly and are unchanged.
 - **18 Dec** Events leave popup windows (Morgan and Charles, #125): a decision that happens somewhere waits on its tile, told once in News; its choices are on the tile's card, and the pin drains as its window closes. Ignoring it lets the world take its course. The trading ship, which opens only where it can trade, was the model. Plan: https://claude.ai/artifact/9qCKugARUXP9rQMv6wncG1

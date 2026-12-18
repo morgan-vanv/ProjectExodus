@@ -6835,6 +6835,14 @@
   // row. Land and Nature are the two answers the research tree calls Hold the sea and Cool the world.
   // A tab appears once something in it is open.
   const TRAY = [
+    {
+      name: 'Town',
+      key: 't',
+      rows: [
+        ['People', ['habitat', 'pub', 'lab']],
+        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
+      ],
+    },
     { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
     {
       name: 'Materials',
@@ -6842,15 +6850,6 @@
       rows: [
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
         ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
-      ],
-    },
-    {
-      name: 'Industry',
-      key: 'i',
-      rows: [
-        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
-        ['Works', ['smelter', 'arc', 'factory']],
-        ['Ship', ['cryo', 'pad']],
       ],
     },
     {
@@ -6864,11 +6863,12 @@
       every: ['substation'], // joins any of them to the sites it serves, so it is at the end of every group
     },
     {
-      name: 'Town',
-      key: 't',
+      name: 'Industry',
+      key: 'i',
       rows: [
-        ['People', ['habitat', 'pub', 'lab']],
-        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
+        ['Works', ['smelter', 'arc', 'factory']],
+        ['Ship', ['cryo', 'pad']],
       ],
     },
     {
