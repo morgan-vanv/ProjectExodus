@@ -1,0 +1,119 @@
+// Run from the preview tree. MORGAN is stock dist/Tidefall.html, TARGET is the rehearsal dist/.
+// Like shot.mjs, supply the CDN dependency from the installed Three r128. No live network.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch } from './shot.mjs';
+
+const { MORGAN, TARGET } = process.env;
+assert(MORGAN && TARGET, 'Set MORGAN=/path/to/stock/dist/Tidefall.html and TARGET=/path/to/transfer/dist');
+const three = readFileSync(new URL('../node_modules/three/build/three.min.js', import.meta.url));
+const cdn = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const key = 'tidefall-save-v13',
+  url = 'https://transfer.invalid/game.html';
+const errors = [],
+  browser = await launch();
+
+async function boot(file, save, output) {
+  const html = readFileSync(file, 'utf8');
+  if (output) {
+    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works']) {
+      const src = readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8');
+      assert(html.includes(src), output + ' missing or stale ' + name);
+    }
+    assert(!html.includes('/*STUDIO*/'));
+  }
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  let requests = 0;
+  page.on('pageerror', e => errors.push(file + ' ' + e.message));
+  page.on('console', m => {
+    if (m.type() === 'error') errors.push(file + ' ' + m.text());
+  });
+  await page.route('**/*', r => {
+    const u = r.request().url();
+    if (u === url) return r.fulfill({ contentType: 'text/html', body: html });
+    if (u === cdn) {
+      requests++;
+      return r.fulfill({ contentType: 'application/javascript', body: three });
+    }
+    if (u.startsWith('https://fonts.googleapis.com/css2?')) return r.fulfill({ contentType: 'text/css', body: '' });
+    errors.push(file + ' unexpected request ' + u);
+    return r.abort();
+  });
+  await page.addInitScript(
+    ({ key, save }) => {
+      window.TIDEFALL_CALM = true;
+      window.TIDEFALL_SEED = 3645;
+      if (save) localStorage.setItem(key, save);
+    },
+    { key, save },
+  );
+  await page.goto(url);
+  await page.waitForFunction(() => window.__tidefall?.frames > 2);
+  assert.equal(requests, output === 'index.html' ? 1 : 0);
+  assert(await page.evaluate(() => window.THREE.REVISION === '128' && window.__tidefall.perf().tris > 0 && !window.studio));
+  if (save) assert.equal(await page.getAttribute('#pauseBtn', 'aria-label'), 'Resume');
+  return page;
+}
+
+const snapshot = () => {
+  const { seed, map, t, res, bld, tech } = window.__tidefall.st;
+  return { seed, map, t, res, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
+};
+
+async function saveAndClose(page) {
+  const state = await page.evaluate(snapshot);
+  const raw = await page.evaluate(k => {
+    window.__tidefall.save();
+    return localStorage.getItem(k);
+  }, key);
+  assert(raw);
+  await page.close();
+  return { state, raw };
+}
+
+async function resume(page, t) {
+  await page.click('#pauseBtn');
+  await page.waitForFunction(start => window.__tidefall.st.t >= start + 0.5, t);
+  await page.click('#pauseBtn');
+}
+
+try {
+  const stock = await boot(MORGAN);
+  await stock.click('#beginBtn');
+  await stock.click('#mapGo');
+  await stock.click('#pauseBtn');
+  await stock.evaluate(() => {
+    const T = window.__tidefall,
+      { st, S } = T;
+    T.settle();
+    st.tech.masonry = true;
+    st.res.stone = st.res.timber = 200;
+    const tile = st.bld[0].tile;
+    if (!S.upgrade(st, tile)) throw Error('Home upgrade failed');
+    S.wreckTile(st, tile);
+  });
+  const before = await saveAndClose(stock);
+  assert.deepEqual(before.state.sites[0].slice(3), [2, true]);
+  for (const name of ['index.html', 'Tidefall.html']) {
+    const page = await boot(join(TARGET, name), before.raw, name);
+    assert.deepEqual(await page.evaluate(snapshot), before.state);
+    assert(
+      await page.evaluate(() => {
+        const T = window.__tidefall;
+        return T.census().pips === 1 && T.S.rebuild(T.st, T.st.bld[0].tile);
+      }),
+    );
+    await resume(page, before.state.t);
+    const after = await saveAndClose(page);
+    assert.deepEqual(after.state.sites[0].slice(3), [2, false]);
+    const back = await boot(MORGAN, after.raw);
+    assert.deepEqual(await back.evaluate(snapshot), after.state);
+    await resume(back, after.state.t);
+    await back.close();
+    assert.deepEqual(errors, []);
+    console.log(name, 'passed Morgan save, repair, return and resume');
+  }
+} finally {
+  await browser.close();
+}

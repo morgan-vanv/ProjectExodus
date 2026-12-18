@@ -424,6 +424,10 @@
     hex: new THREE.CylinderGeometry(0.965, 0.965, 1, 6),
     box: new THREE.BoxGeometry(1, 1, 1),
     cone: new THREE.ConeGeometry(1, 1, 6),
+    // Downward-facing bases are hidden in the crop rows. The stems meet
+    // the soil and enter the lowest crown, so neither end is exposed.
+    spray: new THREE.ConeGeometry(1, 1, 6, 1, true),
+    stem: new THREE.CylinderGeometry(1, 1, 1, 6, 1, true),
     roof: new THREE.ConeGeometry(1, 1, 4),
     ring: new THREE.TorusGeometry(1, 0.3, 6, 16).rotateX(Math.PI / 2), // a fat ring lying flat
     ball: new THREE.IcosahedronGeometry(1, 1),
@@ -2369,7 +2373,10 @@
         for (let r = Math.max(-n, -q - n); r <= Math.min(n, -q + n); r++)
           if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === n) at.push({ q, r, k });
     }
-    const mesh = new THREE.InstancedMesh(GEO.hex, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), at.length),
+    // The large seabed closes all six rings. Stop before the bottom cap.
+    const column = GEO.hex.clone();
+    column.setDrawRange(0, column.groups[2].start);
+    const mesh = new THREE.InstancedMesh(column, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), at.length),
       M = new THREE.Matrix4(),
       P = new THREE.Vector3(),
       Q = new THREE.Quaternion(),
@@ -3529,6 +3536,20 @@
     world.add(m);
     return (plumes[kind] = m);
   }
+  // The effect pools are sized for a disaster. Only send the live prefix to
+  // WebGL, and skip empty pools entirely until another event needs them.
+  function syncEffect(mesh, count) {
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (!count) return;
+    const { instanceMatrix, instanceColor } = mesh;
+    instanceMatrix.updateRange.count = count * instanceMatrix.itemSize;
+    instanceMatrix.needsUpdate = true;
+    if (instanceColor) {
+      instanceColor.updateRange.count = count * instanceColor.itemSize;
+      instanceColor.needsUpdate = true;
+    }
+  }
   // ---- oil on the water ----
   // A slick is black patches of no fixed shape lying on the sea, bigger and more of them the more oil there is, with a
   // thin sheen of colour moving over them. They turn and drift slowly, and where two tiles beside each other both
@@ -3596,9 +3617,8 @@
           );
     }
     _pq.set(0, 0, 0, 1);
-    slickMesh.oil.count = n;
-    slickMesh.sheen.count = ns;
-    slickMesh.oil.instanceMatrix.needsUpdate = slickMesh.sheen.instanceMatrix.needsUpdate = true;
+    syncEffect(slickMesh.oil, n);
+    syncEffect(slickMesh.sheen, ns);
   }
   const _slickTurn = new THREE.Euler();
   // ---- fire ----
@@ -3639,9 +3659,7 @@
         fireMesh.setMatrixAt(n, _pm);
         fireMesh.setColorAt(n++, C.setHex(FIRE.tones[i % 3]));
       }
-    fireMesh.count = n;
-    fireMesh.instanceMatrix.needsUpdate = true;
-    fireMesh.instanceColor.needsUpdate = true;
+    syncEffect(fireMesh, n);
   }
   // ---- events on the map ----
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
@@ -4361,8 +4379,7 @@
     for (const kind of Object.keys(n)) {
       const mesh = plumes[kind];
       if (!mesh || mesh.parent !== world) continue;
-      mesh.count = n[kind];
-      mesh.instanceMatrix.needsUpdate = true;
+      syncEffect(mesh, n[kind]);
     }
   }
   const GLASS = new THREE.MeshStandardMaterial({ color: 0xcfeee4, transparent: true, opacity: 0.42, roughness: 0.2, depthWrite: false });
@@ -4468,7 +4485,7 @@
             h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
           const crop = part(
             g,
-            grain ? 'cyl' : 'cone',
+            grain ? 'cyl' : 'spray',
             grain ? (r > 0.5 ? 0xe9b345 : 0xffd771) : r > 0.5 ? 0x96c541 : 0x74aa38,
             grain ? 0.042 : 0.062,
             h,
@@ -4479,7 +4496,7 @@
           );
           crop.rotation.z = (r - 0.27) * 0.28;
           if (grain) {
-            const ear = part(g, 'cone', 0xffdb76, 0.039, 0.079, 0.046, crop.position.x, 0.089 + h, crop.position.z);
+            const ear = part(g, 'spray', 0xffdb76, 0.039, 0.079, 0.046, crop.position.x, 0.089 + h, crop.position.z);
             ear.rotation.z = crop.rotation.z;
           }
         }
@@ -4734,10 +4751,10 @@
             part(g, 'cyl', 0xd8b98a, 0.036, 0.006, 0.036, x, 0.063, z);
             continue;
           }
-          part(g, 'cyl', 0x6b4a2e, 0.028, 0.16 * sz, 0.028, x, 0.08 * sz, z);
-          part(g, 'cone', tones[0], 0.15 * sz, 0.2 * sz, 0.15 * sz, x, 0.2 * sz, z);
-          part(g, 'cone', tones[1], 0.115 * sz, 0.18 * sz, 0.115 * sz, x, 0.32 * sz, z).rotation.y = 0.5;
-          part(g, 'cone', tones[2], 0.075 * sz, 0.17 * sz, 0.075 * sz, x, 0.44 * sz, z).rotation.y = 1;
+          part(g, 'stem', 0x6b4a2e, 0.028, 0.16 * sz, 0.028, x, 0.08 * sz, z);
+          part(g, 'spray', tones[0], 0.15 * sz, 0.2 * sz, 0.15 * sz, x, 0.2 * sz, z);
+          part(g, 'spray', tones[1], 0.115 * sz, 0.18 * sz, 0.115 * sz, x, 0.32 * sz, z).rotation.y = 0.5;
+          part(g, 'spray', tones[2], 0.075 * sz, 0.17 * sz, 0.075 * sz, x, 0.44 * sz, z).rotation.y = 1;
           if (big) beam(g, 0xd9c7a3, x + 0.07, 0.01, z, x + 0.03, 0.2, z, 0.01); // a stake
         }
       });
@@ -5212,7 +5229,7 @@
       }
       const boom = part(g, 'box', 0x6c7378, 0.6, 0.03, 0.03, -0.5, 0.62, 0.3);
       boom.rotation.z = -0.5;
-      v.flame = part(g, 'cone', new THREE.MeshBasicMaterial({ color: 0xffb44a }), 0.05, 0.2, 0.05, -0.76, 0.86, 0.3);
+      v.flame = part(g, 'cone', glow(0xffb44a), 0.05, 0.2, 0.05, -0.76, 0.86, 0.3);
     } else if (ty === 'well') {
       // an oil well: a pump that nods on its post, the weights that balance it, the engine that drives it, and a
       // tank for what comes up
@@ -8606,7 +8623,9 @@
     linkGood = new Set();
     linkBad = new Set();
     if (linkLines) {
-      world.remove(linkLines);
+      if (linkLines.parent) linkLines.parent.remove(linkLines);
+      linkLines.geometry.dispose();
+      linkLines.material.dispose();
       linkLines = null;
     }
     for (const m of clubRings) if (m.parent) m.parent.remove(m);
@@ -9763,6 +9782,7 @@
     if (selLines) {
       if (selLines.parent) selLines.parent.remove(selLines);
       selLines.geometry.dispose();
+      selLines.material.dispose();
       selLines = null;
     }
     if (!b) return;
@@ -11229,6 +11249,12 @@
   function syncGfx() {
     const g = GFX[gfxAt];
     sun.castShadow = g[2] && !SKETCH;
+    // Release the 2048-square render target when Low turns the pass off.
+    // The next shadow pass allocates it again before drawing any receivers.
+    if (!sun.castShadow && sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
     shadowDirty = true;
     document.body.classList.toggle('soft', g[3]);
     $('gfxBtn').textContent = `Graphics: ${g[0]}`;
