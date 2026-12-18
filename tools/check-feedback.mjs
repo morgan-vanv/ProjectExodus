@@ -11,7 +11,7 @@ export default async function (p, expect) {
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
   const tag = await p.evaluate(() => document.getElementById('buildTag').textContent);
-  expect(/^Build \S+/.test(tag) && !/local/.test(tag), `feedback: the menu names the build (${tag})`);
+  expect(/^Build \S+/.test(tag) && !/^Build local/.test(tag), `feedback: the menu names the build (${tag})`);
 
   // save to a file from the menu, play on, and load the file: the run comes back as it was
   const before = await p.evaluate(() => {

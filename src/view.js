@@ -6535,6 +6535,8 @@
         `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`,
         site('nopower'),
       ]);
+    if (crewlessN() >= CREW_FOLD)
+      al.push(['', `${crewlessN()} sites have no crew. Build homes for more people, or choose in Colony which work comes first.`, 'c']);
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length && started && !notes.miles.fullTip) {
       notes.miles.fullTip = 1; // once a game
@@ -10815,7 +10817,19 @@
             ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
             : 'A pub, forest or fresh water beside it would help.';
   };
+  // A site with work to do and nobody doing it.
+  const noCrew = b =>
+    DEFS[b.type].jobs && !(b.workers > 0) && !(b.machines > 0) && b.status !== 'full' && b.status !== 'spent' && b.status !== 'nothing';
+  // With this many sites short of a crew, the trouble is the colony's, not each site's: one alert says so, and the sites
+  // stop wearing a badge each, which covered the island in red (#106). Their cards still say it.
+  const CREW_FOLD = 5;
+  let crewless = { at: -1, n: 0 };
+  const crewlessN = () => {
+    if (crewless.at !== st.t) crewless = { at: st.t, n: st.bld.filter(noCrew).length };
+    return crewless.n;
+  };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
+  // folded: said by the colony's alert instead of a badge over the site.
   function causesOf(b) {
     const d = DEFS[b.type],
       out = [],
@@ -10851,10 +10865,11 @@
         fix: dark ? 'Put a power source or a substation beside it.' : 'The sources in reach are spent: add power.',
         stop: dark && !d.hand,
       });
-    if (d.jobs && !(b.workers > 0) && !(b.machines > 0) && s0 !== 'full' && s0 !== 'spent' && s0 !== 'nothing')
+    if (noCrew(b))
       out.push({
         ico: rico('people', '#fff'),
         text: 'No crew',
+        folded: crewlessN() >= CREW_FOLD,
         fix:
           b.cap === 0
             ? 'Its crew is set to none. Change that in Colony.'
@@ -11455,7 +11470,7 @@
         v.czAt = time + (b.id % 10) * 0.01;
         v.cz = started ? causesOf(b) : [];
       }
-      const cz = powerView ? v.cz.filter(c => c.k !== 'power') : v.cz; // while power is being planned, every site already wears its power figure
+      const cz = v.cz.filter(c => !c.folded && !(powerView && c.k === 'power')); // while power is being planned, every site already wears its power figure
       if (cz.length) {
         if (!v.badge) {
           v.badge = document.createElement('div');
