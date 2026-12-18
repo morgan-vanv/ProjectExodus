@@ -1,11 +1,11 @@
 name: Refresh the test builds
 
-# A push to a test branch asks the deploy workflow to run again from main, which rebuilds /morgan/ and /charles/.
+# A push to a test branch asks the deploy workflow to run again from main, which rebuilds /morgan/, /charles/ and /tray-b/.
 # This file has to exist on the test branch for its pushes to be seen.
 
 on:
   push:
-    branches: [morgan-cooking, charles-cooking]
+    branches: [morgan-cooking, charles-cooking, tray-b]
 
 permissions:
   actions: write

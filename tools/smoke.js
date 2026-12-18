@@ -16,6 +16,8 @@ const up = (st, t) => {
 // some other rule. They keep that room. Storage itself is tested with the real figures in its own block at the end.
 const REAL_CAP = Object.fromEntries(Object.keys(S.RES).map(r => [r, S.RES[r].cap]));
 for (const r in S.RES) if (isFinite(S.RES[r].cap)) S.RES[r].cap = 300;
+// A late project in hand: it keeps the labs working (with nothing in hand they stop once the stash is full).
+const busy = st => (st.research = { id: 'arcology' });
 let fails = 0;
 const check = (ok, msg) => {
   if (!ok) {
@@ -739,6 +741,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(12);
   S.settle(st);
+  busy(st); // keeps the labs working
   const fill = () => {
     for (const k in st.res) st.res[k] = 290;
     st.res.know = 0;
@@ -1570,6 +1573,7 @@ for (const id of Object.keys(S.EVENTS)) {
   {
     const s2 = S.create(19);
     S.settle(s2);
+    busy(s2); // keeps the labs working
     for (const k in s2.res) s2.res[k] = 290;
     s2.res.know = 0;
     s2.tech.construction = true;
@@ -1872,6 +1876,7 @@ for (const id of Object.keys(S.EVENTS)) {
   ]) {
     const st = S.create(seed, map);
     S.settle(st);
+    busy(st); // keeps the labs working
     powerUp(st);
     st.tech.substations = true;
     st.tech.construction = true;
@@ -1981,6 +1986,7 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const st = S.create(3, 'isle');
   S.settle(st);
+  busy(st); // keeps the labs working
   powerUp(st);
   for (const id of ['drilling', 'electronics', 'offshore', 'wind', 'substations', 'construction', 'survey']) st.tech[id] = true;
   st.pop = 80;
@@ -2094,7 +2100,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
   const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
-    inTray = tray.flatMap(tab => tab.rows.flatMap(r => r[1])),
+    inTray = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -3907,8 +3913,8 @@ for (const id of Object.keys(S.EVENTS)) {
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
     tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
     row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1],
-    size = x => x.rows.reduce((a, r) => a + r[1].length, 0),
-    all = tray.flatMap(x => x.rows.flatMap(r => r[1]));
+    size = x => x.rows.reduce((a, r) => a + r[1].length, 0) + (x.every || []).length,
+    all = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])); // a tab's `every` is listed once, shown in each group
   check(
     tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
@@ -3929,7 +3935,8 @@ for (const id of Object.keys(S.EVENTS)) {
       row('Materials', 'Stone and ore').includes('bore') &&
       row('Town', 'Stores and rail').includes('storehouse') &&
       row('Town', 'People').join() === 'habitat,pub,lab' &&
-      row('Power', '').includes('substation') &&
+      tray.find(x => x.name === 'Power').every.join() === 'substation' &&
+      row('Power', 'Burning').join() === 'burner,oilplant' &&
       row('Land', 'Ground').includes('pump') &&
       row('Nature', 'Clean-up').includes('capture') &&
       row('Land', 'Ground').join().startsWith('fill,level') &&

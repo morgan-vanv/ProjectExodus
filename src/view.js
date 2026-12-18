@@ -2646,7 +2646,7 @@
       const ox = t.x - cam.target.x,
         oz = t.z - cam.target.z,
         d = Math.hypot(ox, oz);
-      if (d >= R || t.flooded) continue; // a tile right on the edge weighs nothing, and a sum of nothing would make the pan NaN
+      if (d >= R || t.flooded) continue;
       const w = (1 - d / R) * (1 - d / R),
         dx = (ox * rx + oz * rz) / R;
       if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
@@ -2674,7 +2674,7 @@
   $('sndLevels').innerHTML =
     Sound.BUSES.map(
       b =>
-        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+        `<div class="sndRow"><span>${SND_NAMES[b]}</span><span class="sndCtl"><button class="busMute" data-mute="${b}" aria-label="Mute ${SND_NAMES[b]}"></button><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></span></div>`,
     ).join('') +
     `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
   // the vibe: one music sketch or another, for playtests to compare (#80)
@@ -2689,6 +2689,24 @@
     r.value = Math.round(Sound.level(r.dataset.bus) * 100);
     r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
     r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
+  }
+  // each bus has its own mute beside its slider; it keeps the slider where it was, and is kept between visits
+  const syncBus = b => {
+    const m = $('sndLevels').querySelector(`[data-mute="${b}"]`),
+      on = Sound.busOff(b);
+    m.textContent = on ? '🔇' : '🔊';
+    m.title = on ? `${SND_NAMES[b]} muted: click to hear it` : `Mute ${SND_NAMES[b].toLowerCase()}`;
+    m.setAttribute('aria-pressed', on);
+    m.closest('.sndRow').classList.toggle('busOff', on);
+  };
+  for (const m of $('sndLevels').querySelectorAll('[data-mute]')) {
+    m.onclick = () => {
+      const b = m.dataset.mute;
+      Sound.setBusOff(b, !Sound.busOff(b));
+      syncBus(b);
+      if (b === 'fx' && !Sound.busOff(b)) snd('tick');
+    };
+    syncBus(m.dataset.mute);
   }
   function syncMute() {
     $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
@@ -6744,7 +6762,13 @@
       : '';
     if ($('alerts').innerHTML !== alh) $('alerts').innerHTML = alh;
     // build bar
-    const tsig = S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() + S.has(st, 'replant') + fresh + trayState();
+    const tsig =
+      S.BUILD_ORDER.filter(ty => !DEFS[ty].tech || S.has(st, DEFS[ty].tech)).join() +
+      S.has(st, 'replant') +
+      fresh +
+      cat +
+      '|' +
+      trayFilterSig();
     if (tsig !== sigTools) {
       sigTools = tsig;
       buildTools();
@@ -6806,12 +6830,10 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  // The build tray. Grouped by what you need, not by what a thing is. A group shows once something in it is open.
-  // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
-  // The build tray, in one table: its tabs, the letter that opens each, and the rows of each tab with what is in them.
-  // A row with no name is a tab's only row.
-  // The build tray, in one table: seven tabs of much the same size, each opened by its first letter. Land and Nature are
-  // the two answers the research tree calls Hold the sea and Cool the world.
+  // The build tray, in one table (Morgan's, shared with trays A and B): seven tabs, each opened by its first letter, and
+  // the rows of each tab with what is in them. A named row is a group chip on its tab; a row with no name is a tab's only
+  // row. Land and Nature are the two answers the research tree calls Hold the sea and Cool the world.
+  // A tab appears once something in it is open.
   const TRAY = [
     { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
     {
@@ -6834,7 +6856,12 @@
     {
       name: 'Power',
       key: 'p',
-      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
+      rows: [
+        ['Clean', ['wheel', 'tidal', 'dam', 'turbine']],
+        ['Burning', ['burner', 'oilplant']], // these warm the world
+        ['Atomic', ['reactor', 'fusion']],
+      ],
+      every: ['substation'], // joins any of them to the sites it serves, so it is at the end of every group
     },
     {
       name: 'Town',
@@ -6861,9 +6888,9 @@
       ],
     },
   ];
-  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
-    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key])),
-    TAB = Object.fromEntries(TRAY.map(tab => [tab.name, tab]));
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1]).concat(tab.every || [])])), // everything in each tab
+    EVERY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.every || []])), // in a tab whichever group is picked
+    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food', // the tab the tool in hand is from
@@ -6872,21 +6899,42 @@
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
-  // The tray is open all the time on the tab in use, every row of it at once. A click on a tab, or its letter, changes the
-  // tab; pointing at one does nothing, so the way up from a tab to a building can cross other tabs safely (#105).
-  // "Here" lists what fits the selected tile, from every tab, and "/" searches every tab by name.
-  // On a phone a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
-  const rowOf = {}; // the row each tab last built from (on a phone)
-  let pinned = false, // on a phone, the tab in use is pinned open
-    query = null, // null: not searching
-    here = false; // listing what fits the selected tile
-  const rowsOf = c => TAB[c].rows.map(([name, list], i) => ({ name, i, list: list.filter(open) })).filter(r => r.list.length);
-  const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
-  const small = () => document.body.classList.contains('phone');
+  // ---- filters over the tray ----
+  // A crowded tab splits into small groups, and remembers the one you last picked. "Here" shows what fits the selected
+  // tile, from every tab; "/" searches every tab by name.
+  // a tab's groups are its named rows
+  const SUBS = Object.fromEntries(
+    TRAY.filter(tab => tab.rows.length > 1).map(tab => [tab.name, Object.fromEntries(tab.rows.map(([name, list]) => [name, list]))]),
+  );
+  // a tab as rows, [name, list]: its groups, or the whole tab as one unnamed row
+  const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]).concat(EVERY[c].length ? [['', EVERY[c]]] : []) : [['', CATS[c]]]);
+  const SUB_MIN = 6; // a tab shows its groups once it holds this many things
+  // each tab remembers the group last picked in it, across reloads; a first visit opens on its first group
+  const GROUP_KEY = 'tidefall-tray-groups';
+  const subPick = (() => {
+    try {
+      return JSON.parse((store && store.getItem(GROUP_KEY)) || '{}') || {};
+    } catch (err) {
+      return {};
+    }
+  })();
+  const groupOf = c => {
+    const gs = subsOf(c);
+    return gs.length ? (gs.includes(subPick[c]) ? subPick[c] : gs[0]) : null;
+  };
+  const pickGroup = (c, g) => {
+    subPick[c] = g;
+    try {
+      if (store) store.setItem(GROUP_KEY, JSON.stringify(subPick));
+    } catch (err) {
+      /* remembered for this visit only */
+    }
+  };
+  let query = null, // null: not searching
+    here = false;
+  const trayFilterSig = () => [groupOf(cat), query, here && sel ? sel.i : -1, sel ? 1 : 0].join('|');
   const nameOf = ty => (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
-  const allOpen = () => TRAY.flatMap(t => t.rows.flatMap(r => r[1])).filter(open);
-  const trayState = () => [cat, pinned, rowOf[cat], small(), query, here && sel ? sel.i : -1, !!sel].join();
-  // would this go on the tile, if you could pay for it
+  // would this fit the tile, if you could pay for it
   const fitsHere = (ty, t) => {
     let ok;
     if (LW[ty]) ok = S.canWork(st, ty, t);
@@ -6895,66 +6943,67 @@
     else ok = S.canPlace(st, ty, t);
     return ok.ok || /^Need (\d|room)/.test(ok.why || '');
   };
-  // what the open tray lists: the tab's rows, or one row of what fits the tile or matches the search
-  function trayRows(shown) {
+  const allOpen = () => Object.values(CATS).flat().filter(open);
+  // what the tray shows
+  function trayList() {
     if (query !== null) {
       const q = query.trim().toLowerCase();
-      return [
-        {
-          name: 'Found',
-          i: -1,
-          list: q ? allOpen().filter(ty => [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q))) : [],
-        },
-      ];
+      return allOpen().filter(ty => !q || [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q)));
     }
-    if (here && sel) return [{ name: 'Fits here', i: -1, list: allOpen().filter(ty => fitsHere(ty, sel)) }];
-    return rowsOf(shown);
+    if (here && sel) return allOpen().filter(ty => fitsHere(ty, sel));
+    const list = CATS[cat].filter(open),
+      g = groupOf(cat);
+    return g ? list.filter(ty => SUBS[cat][g].includes(ty) || EVERY[cat].includes(ty)) : list;
   }
+  const subsOf = c => {
+    if (!SUBS[c] || CATS[c].filter(open).length < SUB_MIN) return [];
+    return Object.keys(SUBS[c]).filter(g => SUBS[c][g].some(open));
+  };
+  const toolBtn = ty => {
+    const isNew = fresh && techOf(ty) === fresh;
+    return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+  };
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
-      if (c)
-        ((cat = c),
-          (rowOf[c] = rowWith(
-            c,
-            CATS[c].find(ty => techOf(ty) === fresh),
-          )));
+      if (c) {
+        cat = c;
+        // and the group the new thing is in, so it is in sight
+        const ty = CATS[c].find(x => techOf(x) === fresh),
+          g = SUBS[c] && Object.keys(SUBS[c]).find(k => SUBS[c][k].includes(ty));
+        if (g && subsOf(c).includes(g) && groupOf(c) !== g) pickGroup(c, g);
+      }
     }
-    if (here && !sel) here = false;
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
-    const filtering = query !== null || (here && !!sel),
-      rows = trayRows(cat),
-      at = rows.find(r => r.i === rowOf[cat]) || rows[0],
-      whole = !small() || filtering, // on a desk the whole tab, always
-      heldTab = tool && Object.keys(CATS).find(k => CATS[k].includes(tool)),
-      button = ty => {
-        const isNew = fresh && techOf(ty) === fresh;
-        return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
-      },
-      tools = r =>
-        r.list.length
-          ? r.list.map(button).join('')
-          : `<span class="faint tnone">${query !== null ? (query.trim() ? 'Nothing by that name.' : 'Type a name.') : 'Nothing you know fits this tile.'}</span>`,
-      hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
+    const groups = subsOf(cat);
+    const sub = groupOf(cat);
+    if (here && !sel) here = false;
+    const filtering = query !== null || here;
+    const chips = [];
+    if (!filtering) for (const g of groups) chips.push(`<button class="subb${sub === g ? ' on' : ''}" data-sub="${g}">${g}</button>`);
+    if (sel && started)
+      chips.push(
+        `<button class="subb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>`,
+      );
+    if (query !== null)
+      chips.push(
+        `<span class="tsearch"><input id="traySearch" type="search" placeholder="Search every tab" value="${esc(query)}" autocomplete="off"></span>`,
+      );
+    const list = trayList();
     $('tools').innerHTML =
-      (query !== null
-        ? `<div class="tsearch"><label for="traySearch">Search every tab</label><input id="traySearch" type="search" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>`
-        : '') +
-      (small() && !pinned && !filtering
-        ? ''
-        : whole
-          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name || cat}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
-          : (rows.length > 1
-              ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
-              : '') + `<div class="trow">${tools(at)}</div>`) +
-      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : k === heldTab ? ' held' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}` +
-      `<span class="csep"></span>${sel && started ? `<button class="catb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>` : ''}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">Search<kbd>/</kbd></button></div>`;
-    $('tools').classList.toggle('open', !!whole && !(small() && !pinned && !filtering));
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">⌕<kbd>/</kbd></button></div>` +
+      // the panel over the tabs: the chip row (always there, empty or not, so it is the same height on every tab) and the
+      // buildings. It shows only while the tray is open; the tab row under it never moves.
+      `<div class="tpanel"><div class="subs">${chips.length ? chips.join('') : '<span class="subb ghost" aria-hidden="true">·</span>'}</div>` +
+      `<div class="trow">${list.length ? list.map(toolBtn).join('') : `<span class="faint tnone">${query !== null ? 'Nothing by that name.' : 'Nothing you know fits this tile.'}</span>`}</div></div>`;
     for (const b of $('tools').querySelectorAll('.catb[data-cat]'))
-      b.onclick = () => {
-        // on a phone a second tap on the tab folds it
-        if (small()) pinned = b.dataset.cat === cat ? !pinned : true;
+      b.onclick = e => {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        const same = b.dataset.cat === cat && query === null && !here;
+        if (e.pointerType && e.pointerType !== 'mouse') setOpen(!(same && trayOpen));
+        else setOpen(true);
         cat = b.dataset.cat;
         query = null;
         here = false;
@@ -6962,6 +7011,24 @@
         buildTools();
         hud();
       };
+    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
+    // a group opens on a click, or once the pointer rests on it a moment, as the tabs do
+    const toGroup = g => {
+      clearTimeout(subAim);
+      if (groupOf(cat) === g) return;
+      pickGroup(cat, g);
+      buildTools();
+      hud();
+    };
+    for (const b of $('tools').querySelectorAll('[data-sub]')) {
+      b.onclick = () => toGroup(b.dataset.sub);
+      b.onpointerenter = e => {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(subAim);
+        subAim = setTimeout(() => toGroup(b.dataset.sub), TAB_DWELL);
+      };
+      b.onpointerleave = () => clearTimeout(subAim);
+    }
     const hb = $('tools').querySelector('[data-here]');
     if (hb)
       hb.onclick = () => {
@@ -6970,7 +7037,6 @@
         buildTools();
         hud();
       };
-    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
     const box = $('traySearch');
     if (box) {
       box.oninput = () => {
@@ -6978,10 +7044,12 @@
         buildTools();
       };
       box.onkeydown = e => {
-        e.stopPropagation(); // the letters are for the search, not the tabs
-        if (e.key === 'Escape') closeSearch();
-        else if (e.key === 'Enter') {
-          const first = trayRows(cat)[0].list[0];
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeSearch();
+        } else if (e.key === 'Enter') {
+          e.stopPropagation();
+          const first = trayList()[0];
           if (first) {
             closeSearch();
             setTool(first);
@@ -6993,12 +7061,6 @@
         box.setSelectionRange(box.value.length, box.value.length);
       }
     }
-    for (const b of $('tools').querySelectorAll('.trowb'))
-      b.onclick = () => {
-        rowOf[cat] = +b.dataset.row;
-        buildTools();
-        hud();
-      };
     for (const b of $('tools').querySelectorAll('.tool')) {
       const ty = b.dataset.t;
       b.onclick = () => setTool(tool === ty ? null : ty);
@@ -7011,46 +7073,115 @@
         syncToolCard();
       };
     }
-    syncToolCard();
+  }
+  // ---- the tray folds: at rest only its tabs show ----
+  // Pointing at the tray opens it on the tab under the pointer. Pointing at another tab switches to it once the pointer
+  // rests there a moment (TAB_DWELL); a pointer heading up into the open panel is passing through, so tabs it crosses
+  // on the way do not switch. It folds a moment after the pointer leaves. A letter, / or Here open it from the keyboard;
+  // then it folds on Esc, on a click on the map, or once the pointer has been in it and left. A finger taps a tab open.
+  const TAB_DWELL = 150,
+    FOLD_AFTER = 350;
+  let trayOpen = false,
+    inTray = false,
+    foldT = 0;
+  const tabAim = { c: null, t: 0 };
+  let subAim = 0; // the group the pointer is resting on, counting down
+  function setOpen(on) {
+    clearTimeout(foldT);
+    if (trayOpen === on) return;
+    trayOpen = on;
+    $('tools').classList.toggle('open', on);
+  }
+  function switchTab(c) {
+    if (c === cat && query === null && !here) return;
+    cat = c;
+    query = null;
+    here = false;
+    fresh = null;
+    buildTools();
+    hud();
+  }
+  {
+    const el = $('tools'),
+      tabAt = (x, y) => {
+        const b = document.elementFromPoint(x, y);
+        return b && b.closest('.catb[data-cat]');
+      };
+    el.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse' || !started) return;
+      inTray = true;
+      if (!trayOpen) {
+        const b = tabAt(e.clientX, e.clientY);
+        if (b) switchTab(b.dataset.cat); // from rest, the tab pointed at opens at once: nothing is open to lose
+        setOpen(true);
+      } else clearTimeout(foldT);
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !trayOpen) return;
+      const b = e.target.closest && e.target.closest('.catb[data-cat]');
+      if (!b || (b.dataset.cat === cat && query === null && !here)) {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        return;
+      }
+      const c = b.dataset.cat,
+        up = e.movementY < 0;
+      if (c === tabAim.c && !up) return; // already counting down on this tab
+      clearTimeout(tabAim.t);
+      tabAim.c = c;
+      tabAim.t = setTimeout(() => {
+        tabAim.c = null;
+        switchTab(c);
+      }, TAB_DWELL);
+    });
+    el.addEventListener('pointerleave', e => {
+      if (e.pointerType !== 'mouse') return;
+      inTray = false;
+      clearTimeout(tabAim.t);
+      tabAim.c = null;
+      if (query !== null) return; // typing a search: it stays until the search is closed
+      clearTimeout(foldT);
+      foldT = setTimeout(() => setOpen(false), FOLD_AFTER);
+    });
+    // a click anywhere off the tray folds it
+    addEventListener('pointerdown', e => {
+      if (trayOpen && !e.target.closest('#bar')) {
+        if (query !== null) query = null;
+        setOpen(false);
+        buildTools();
+      }
+    });
   }
   function openSearch() {
     query = '';
     here = false;
+    setOpen(true);
     buildTools();
     hud();
   }
   function closeSearch() {
     query = null;
-    if ($('traySearch')) $('traySearch').blur();
+    if (!inTray) setOpen(false);
     buildTools();
     hud();
   }
-  // Escape lets a search, a Here list or a phone's opened tab go
-  function unfold() {
-    if (!pinned && query === null && !here) return;
-    pinned = false;
-    query = null;
-    here = false;
-    buildTools();
-  }
-  // A tab's letter opens it and takes its first thing in hand; the same letter again steps through everything in it.
+  // A group's letter opens it; the same letter again steps through what is in it.
   function catKey(k) {
-    if (k === '/' && started) {
-      openSearch();
-      return true;
-    }
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
-    const list = CATS[c].filter(open);
+    setOpen(true);
     if (cat !== c || query !== null || here) {
       cat = c;
       query = null;
       here = false;
       fresh = null;
-      const at = rowsOf(c).find(r => r.i === rowOf[c]) || rowsOf(c)[0];
-      setTool(at.list[0]);
       buildTools();
-    } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
+      setTool(trayList()[0]);
+    } else {
+      // the same letter steps through what the tab is showing
+      const list = trayList();
+      setTool(list[(list.indexOf(tool) + 1) % list.length]);
+    }
     hud();
     return true;
   }
@@ -7194,25 +7325,6 @@
       el.innerHTML = h;
       el.hidden = false;
     }
-    // On a desk the card sits right over the button it is about, so what is in hand, or pointed at, is plain (#105)
-    if (!small()) {
-      const b = $('tools').querySelector(`.tool[data-t="${ty}"]`),
-        bar = $('bar').getBoundingClientRect(),
-        w = el.offsetWidth;
-      let x = 0;
-      if (b) {
-        const r = b.getBoundingClientRect();
-        x = r.left + r.width / 2 - w / 2 - bar.left;
-      }
-      x = Math.round(Math.max(-bar.left + 8, Math.min(innerWidth - bar.left - w - 8, x)));
-      if (el._x !== x) {
-        el._x = x;
-        el.style.left = `${x}px`;
-      }
-    } else if (el._x !== undefined) {
-      el._x = undefined;
-      el.style.left = '';
-    }
   }
   // while a tool is in hand the bottom-left column steps aside: the tile under the pointer says what matters
   const placing = () => $('hud').classList.toggle('placing', !!tool && started);
@@ -7221,11 +7333,12 @@
     tool = t;
     $('tip').style.display = 'none';
     if (t) {
-      // the tray follows the tool: its tab is the one in use, and a search or a Here list it came from is done with
+      // the tray follows the tool: its tab is the one in use, and its row the one that tab shows at rest
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
-      if (c && (c !== cat || rowOf[c] !== rowWith(c, t) || query !== null || here)) {
+      if (c) {
         cat = c;
-        rowOf[c] = rowWith(c, t);
+        const g = SUBS[c] && Object.keys(SUBS[c]).find(k => SUBS[c][k].includes(t));
+        if (g && subsOf(c).length) pickGroup(c, g);
         query = null;
         here = false;
         buildTools();
@@ -8860,6 +8973,11 @@
     }
     coach(true);
   }
+  // the note, and a slow pulse on the button it is about
+  const coachShow = on => {
+    $('coach').hidden = !on;
+    $('techBtn').classList.toggle('coached', on);
+  };
   function coachDone() {
     coachSeen = true;
     coachForce = false;
@@ -8870,11 +8988,6 @@
       /* it may show once more */
     }
   }
-  // the note, and a slow pulse on the button it is about
-  const coachShow = on => {
-    $('coach').hidden = !on;
-    $('techBtn').classList.toggle('coached', on);
-  };
   function coach(want) {
     const card = $('coach');
     if (coachSeen) return;
@@ -9692,7 +9805,7 @@
       // What you do to the island, what it does back, and the two ways to answer.
       const warm = st ? st.warm : 0,
         used = k => !!(st && st.did && st.did[k]),
-        LANDS = TAB.Land.rows,
+        LANDS = trayRows('Land').concat(trayRows('Nature')),
         act = k => {
           const d = LW[k],
             on = used(k) || (k === 'levee' && !!st && st.list.some(t => t.levee));
@@ -9719,7 +9832,7 @@
         `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
         `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
         '</ul>' +
-        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land tab of the build tray. Ticked once you have used it.</p>` +
+        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Nature tab of the build tray. Ticked once you have used it.</p>` +
         LANDS.map(([name, list]) =>
           list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
             ? `<div class="gacts"><span class="caps">${name}</span>${list
@@ -9789,11 +9902,11 @@
             '</div></section>'
           );
         };
-      for (const t of TRAY)
-        for (const [name, list] of t.rows) {
+      for (const c of Object.keys(CATS))
+        for (const [name, list] of trayRows(c)) {
           const shown = list.filter(ty => DEFS[ty] && open(ty));
           if (!shown.length) continue;
-          h += `<div class="ggroup"><div class="caps">${t.name}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
+          h += `<div class="ggroup"><div class="caps">${c}${name ? ' · ' + name : ''}</div><div class="gents">${shown.map(entry).join('')}</div></div>`;
         }
     }
     $('guideBody').innerHTML = h;
@@ -10621,7 +10734,7 @@
     else if (a === 'rstop') repStop();
     else if (a === 'coach') {
       coachReplay();
-      devNote('The research arrow is showing, as on a first run.');
+      devNote('The research note is showing, as on a first run.');
     }
     hud(true);
     renderInsp();
@@ -10667,10 +10780,13 @@
         snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
+    } else if (e.key === '/' && started && !document.querySelector('.veil.show')) {
+      e.preventDefault();
+      openSearch();
     } else if (e.key === 'Escape') {
+      setOpen(false);
       if (jrnOpen()) jrnToggle(false);
       setTool(null);
-      unfold();
       sel = null;
       renderInsp();
       for (const id of ['techVeil', 'boardVeil']) veil(id, false);
@@ -12144,19 +12260,8 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
-    // open the tab a tool is in, as clicking it would
-    showTool(ty) {
-      const c = Object.keys(CATS).find(k => CATS[k].includes(ty));
-      cat = c;
-      rowOf[c] = rowWith(c, ty);
-      if (small()) pinned = true;
-      query = null;
-      here = false;
-      buildTools();
-      hud();
-    },
     get tray() {
-      return { cat, tool, query, here };
+      return { cat, tool };
     },
     get ship() {
       return (
@@ -12177,6 +12282,18 @@
     inView: t => inView(t),
     get st() {
       return st;
+    },
+    // bring a tool's button into the tray (its tab, group and family slot) without putting it in hand
+    showTool(ty) {
+      setTool(ty);
+      setTool(null);
+      setOpen(true);
+    },
+    selectTile(t) {
+      setTool(null);
+      sel = t;
+      renderInsp();
+      hud(true);
     },
     get notes() {
       return notes;
