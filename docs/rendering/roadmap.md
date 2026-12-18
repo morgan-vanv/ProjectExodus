@@ -253,3 +253,7 @@ At the release fetch, Morgan advanced from d2c9392 to `b1fbede4eed0cc6abd7c194cd
 The saved tile fields `depth` and `wither` affect seabed height, water colour, shallow wave crests and the three meadow tints. Existing models and overlays consume the restored state. Extended the stock round trip to check both fields on every tile, including deep ocean and partially withered grass, plus inclusion of the tape module in both outputs. Both files passed through wreck, repair, journal retention and resume.
 
 Preview `preview-7d3970d10f31` passed rules, twelve updated fingerprints, all 55 browser checks in 115 s including tape and notices, and 174 gallery stages with 582 variants. The matched run passed 64 views and 100 picks per build against stock b1fbede. In `dist/morgan124/terrain/` before and after images show deep and shallow water and the drying meadow at the same locations. All 271 tiles on each map retained the same depth, withering, height and paint key, including both intermediate tints. Checked the paused replay and 90 coastal picks.
+
+## T7+ extension · [Tile events and fire](events.md)
+
+Morgan 7195122 supplies tile decisions, fire and pasture changes. Run node tools/check-event-coverage.js at each sync. Carry this checker together with the text event matrix in development. Neither is a runtime dependency. Reopen the relevant T13 checks as each visual pass lands.

@@ -1,10 +1,10 @@
 # T7+ · Island events
 
-This extends the first-play readability gate through T13. Baseline Morgan d2c9392. These are intended cues, not completion claims. Run `node tools/check-event-coverage.js` after each sync. Compare the actual rules diff too, including placement, timing, option effects, save migration and targeting. Update this table and the renderer together. The numbers count choices. A dash means no choice.
+This extends the first-play readability gate through T13. Baseline Morgan 7195122. These are intended cues, not completion claims. Run `node tools/check-event-coverage.js` after each sync. Compare the actual rules diff too, including placement, timing, option effects, save migration and targeting. Update this table and the renderer together. The numbers count choices. A dash means no choice.
 
 | ID | Kind | Choices | At default zoom |
 | --- | --- | --- | --- |
-| wildfire | decision | 3 | A drifting column of smoke first. Flames only on a burning tile. |
+| wildfire | decision | 2 | A drifting column of smoke first. Flames only on a burning tile. |
 | spill | decision | 3 | Broken iridescent sheen following the river through the marked reach. |
 | levee | decision | 3 | A wet fissure with a trickle down the actual wall face, distinct from overtopping. |
 | blight | decision | 3 | A wedge of grey, drooping rows on the affected plot. |
@@ -32,6 +32,14 @@ This extends the first-play readability gate through T13. Baseline Morgan d2c939
 
 - E1. Resolve the active decision from current simulation state, including restore. Start with smoke, river and wall. Reuse the existing decision beacon and its lifetime, including retirement on resolution. No new pin or notice. Never invent a location for an absent target. Show effects while deciding without implying a choice has already been made.
 - E2. Complete the farm, industry, mine and housing group, then coastal arrivals, wreck and whales. Check each option, expiry, invalid target and reload. Inspect overlap with docks, trains, cliffs and shore. Recheck all nine non-decision events against their affected area or global state.
-- E3. Follow Morgan's actual tending rule. Neater forest floors and fewer dead branches near eligible camps, denser dry litter elsewhere. Rebuild neighbours when tending changes. Controlled burns use low ground flames and little smoke. While t.ash > 0 show charcoal grey, pale flecks and black stumps, with faint smoke only at the start and shoots near expiry. Show saplings only on confirmed reseeding. Do not substitute pollution scars or infer controlled burning from duration. Pending rules remain separate from shipped coverage.
+- E3. Follow Morgan's actual tending rule. Neater forest floors and fewer dead branches near eligible camps, denser dry litter elsewhere. Rebuild neighbours when tending changes. Controlled burns use low ground flames and little smoke. While t.ash > 0 show charcoal grey, pale flecks and black stumps, with faint smoke only at the start and shoots near expiry. Show saplings only on confirmed reseeding. Do not substitute pollution scars or infer controlled burning from duration. Check the saved fields below across replay and reload.
 - E4. Await authoritative volcano location, phase, flow path and clocks. One crater and wisp per designated island peak from the start. Thicker steam and ground rings on waking. Follow the downhill course in order, cooling from glow to black crust with steam on water contact. Green over the black rock after ten simulation minutes and restore the warmer, dimmer sky after five. Check weather overlap, interrupted flows, reload and expiry. Never pick the peak or path in the renderer.
 - Acceptance. Apply roadmap gates on both maps and all tiers. A reviewer should locate the affected tile at the default camera without reading a notice. Check a still frame with reduced motion and without the beacon in a diagnostic capture only. Restore the real beacon for play checks. Confirm exact target picks, status and placement clarity, expiry, replacement, repeated reloads and no accumulating geometry or idle uploads. Keep images local. Record tested revisions and unimplemented states. Repeat clean transfer and affected final checks before T13 sign-off.
+
+## PR #129 · rules received at 7195122
+
+- One decision at a time. Read st.dilemma.id and ti, skip absent or negative targets. The inspector, journal and beacon countdown belong to Morgan. Preserve early closure via EVENTS[id].open and pin retirement on resolved. Do not recreate the marker or force the card open.
+- Wildfire now has two choices. The origin is already burning when the decision opens. Read every burning tile independently, including spread. Lead with smoke above six simulation seconds remaining, then emphasize flames. Only ctl without escaped is controlled. Treat escaped burns as wild. Never hold flames open for the decision or remove them just because the decision ends.
+- Read ash directly from unflooded meadow tiles. Use 1 − t.ash / S.ASH.secs for recovery. Smoke only just after burnout. No fresh smoke on mid-cycle reload. Check occupied ash, expiry with and without adjacent forest, and actual reseeding at S.ASH.seed. Use S.tended(st, t) even for unstaffed camps. Preserve burnOff and tape playback.
+- Check pasture beside river, pond and dry ground, including drought and restored water. Check ash under crops. Follow actual production and stock without duplicating modifier calculations.
+- Volcano #128 remains outside demo scope. The E4 sketches are provisional.

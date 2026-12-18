@@ -372,7 +372,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 .pips li.sum{color:var(--ink);font-family:var(--mono);font-size:12.500px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(241,228,200,.14)}.pips li.sum::before{content:''}.pips li.clu{color:var(--amber-hi)}.pips li.clu::before{content:'⬢ '}.pips li.hint{color:var(--ink-faint);font-style:italic}.pips li.hint::before{content:'⬡ '}
 .clab{position:absolute;left:0;top:0;font-family:var(--caps);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);background:rgba(16,13,11,.82);border:1px solid var(--c);padding:1px 7px;border-radius:9px;white-space:nowrap;pointer-events:none;transform-origin:center}
 #card .caps.trade{color:var(--amber-hi)}.tlab{margin:6px 0 3px;color:var(--ink-dim)}.tchips{display:flex;flex-wrap:wrap;gap:4px}.tchip{display:flex;gap:4px;align-items:baseline;padding:3px 7px;border:1px solid rgba(241,228,200,.16);border-left:3px solid var(--c);font-size:13.5px}.tchip small{color:var(--ink-dim);font:500 11px var(--mono)}.tchip:hover:not(.no){border-color:var(--amber)}.tchip.on{background:rgba(232,163,61,.14);border-color:var(--amber);border-left-color:var(--c)}.tchip.no{opacity:.35;cursor:not-allowed}.trow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0 6px;flex-wrap:wrap}.trate{color:var(--ink-dim);font-size:14px}.tqty{display:flex;align-items:center;gap:6px}.tqty .num{min-width:3ch;text-align:center}.thold{display:flex;align-items:center;gap:8px;margin:2px 0 8px}.thold .caps{color:var(--ink-dim);white-space:nowrap}.tbar{flex:1;height:6px;background:rgba(241,228,200,.09)}.tbar b{display:block;height:100%;background:var(--amber)}
-#card .caps.gift{color:var(--good)}#card .caps.blow{color:var(--bad)}
+:is(#card,.evt) .caps.gift{color:var(--good)}:is(#card,.evt) .caps.blow{color:var(--bad)}
 .guide{width:100%;border-collapse:collapse;font-size:15px}.guide td{padding:6px 10px 6px 0;border-bottom:1px solid rgba(241,228,200,.1);vertical-align:top}.guide td.have{color:var(--good)}.guide .caps{font-size:11px;color:var(--ink-faint)}.guide td.have .caps{color:var(--good)}
 .gi{display:inline-flex;align-items:center;gap:3px;margin-right:8px;white-space:nowrap;font-size:14px}.gi svg{width:15px;height:15px;stroke:var(--ink-dim);fill:none;stroke-width:1.6}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px;font-size:14.5px}@media(max-width:760px){.pairs{grid-template-columns:1fr}}
@@ -542,6 +542,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .beacon i::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#1a1006}
 .beacon::after{content:"";position:absolute;left:-5px;top:-3px;width:10px;height:5px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(1px)}
 .beacon b{display:none}
+.evt{margin:-2px 0 10px;padding-bottom:8px;border-bottom:1px solid rgba(241,228,200,.12)}.evt h3{margin:2px 0 2px;font-size:18px;font-weight:500}.evt p{margin:2px 0 8px;font-size:14px}
+.evt .opt{padding:8px 10px;margin-bottom:6px}.evt .opt b.t{font-size:15px}.evt .opt .pay span{font-size:16px}.evt .opt .live{font-size:13px}
+.evt .win{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-size:13px;color:var(--ink-dim)}.evt .win i{flex:1;height:4px;background:rgba(241,228,200,.09)}.evt .win i b{display:block;height:100%;background:var(--amber)}
+.beacon.act b{display:block;position:absolute;left:0;top:-52px;transform:translateX(-50%);white-space:nowrap;font:600 11px var(--caps);letter-spacing:.08em;text-transform:uppercase;color:var(--amber-hi);text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
+.beacon.act i::after{background:conic-gradient(from 45deg,#1a1006 calc(var(--left,1)*360deg),rgba(255,207,134,.9) 0)}
+.build .risk{display:block;font-size:12.5px;color:var(--amber-hi);margin-top:2px}.build .risk b{font-weight:500}
 .beacon.edge{pointer-events:auto;cursor:pointer}
 .beacon.edge::after{display:none}
 .beacon.edge i{left:-8px;top:-8px;width:16px;height:16px;border-radius:0;background:var(--amber-hi);clip-path:polygon(50% 0,100% 100%,50% 68%,0 100%);transform:rotate(var(--rot,0rad));box-shadow:none;filter:drop-shadow(0 0 6px rgba(232,163,61,.9))}
@@ -595,20 +601,20 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #techCanvas.focus .tnode.hov.wait{box-shadow:0 0 0 2px #8fd0ff,0 0 22px rgba(143,208,255,.45);outline:0}
 .tnode .tr{min-width:0}.tnode .ti{flex:none}.tnode .tcs{min-width:0;display:flex;justify-content:flex-end}.tneed{display:block;font:10.5px var(--caps);letter-spacing:.05em;text-transform:uppercase;color:#a89c84;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #card{width:min(560px,100%)}
-#card .opt{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:10px 12px;margin-bottom:8px;background:rgba(241,228,200,.03)}
-#card .opt b.t{font-weight:500;font-size:16.5px;grid-column:1}
-#card .opt .pay{grid-column:2;grid-row:1 / span 3;align-self:center;text-align:right;white-space:nowrap}
-#card .opt .pay small{display:block;font:10.5px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:0}
-#card .opt .pay span{display:block;font:500 19px var(--mono);color:var(--ink)}#card .opt .pay span .ri{width:17px;height:17px;margin-right:5px;vertical-align:-2px}
-#card .opt .pay span.short{color:#ff9a8a}#card .opt .pay.free span{font:14px var(--serif);color:var(--ink-faint)}
+:is(#card,.evt) .opt{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:10px 12px;margin-bottom:8px;background:rgba(241,228,200,.03)}
+:is(#card,.evt) .opt b.t{font-weight:500;font-size:16.5px;grid-column:1}
+:is(#card,.evt) .opt .pay{grid-column:2;grid-row:1 / span 3;align-self:center;text-align:right;white-space:nowrap}
+:is(#card,.evt) .opt .pay small{display:block;font:10.5px var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:0}
+:is(#card,.evt) .opt .pay span{display:block;font:500 19px var(--mono);color:var(--ink)}:is(#card,.evt) .opt .pay span .ri{width:17px;height:17px;margin-right:5px;vertical-align:-2px}
+:is(#card,.evt) .opt .pay span.short{color:#ff9a8a}:is(#card,.evt) .opt .pay.free span{font:14px var(--serif);color:var(--ink-faint)}
 .fxs{grid-column:1;display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:5px}
 .fx{display:inline-flex;align-items:baseline;gap:6px;padding:3px 9px 4px;border-radius:99px;border:1px solid rgba(241,228,200,.18);font-size:14px;color:var(--ink-dim)}
 .fx b{font:500 18px var(--mono);color:var(--ink)}.fx .ri{width:16px;height:16px;align-self:center}
 .fx.good{border-color:rgba(166,211,130,.5)}.fx.good b{color:var(--good)}.fx.bad{border-color:rgba(255,154,138,.5)}.fx.bad b{color:#ff9a8a}
 .fx i{font-style:normal;font:11px var(--caps);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
-#card .opt .live{grid-column:1;display:block;font-size:13.5px;color:var(--ink-dim);margin-top:4px}
-#card .opt .live b{font-weight:500;color:var(--ink)}#card .opt .live b.g{color:var(--good)}#card .opt .live b.r{color:#ff9a8a}
-#card .opt .risk{grid-column:1;display:block;font-size:13.5px;color:var(--amber-hi);margin-top:3px}#card .opt .risk b{font-weight:500}
+:is(#card,.evt) .opt .live{grid-column:1;display:block;font-size:13.5px;color:var(--ink-dim);margin-top:4px}
+:is(#card,.evt) .opt .live b{font-weight:500;color:var(--ink)}:is(#card,.evt) .opt .live b.g{color:var(--good)}:is(#card,.evt) .opt .live b.r{color:#ff9a8a}
+:is(#card,.evt) .opt .risk{grid-column:1;display:block;font-size:13.5px;color:var(--amber-hi);margin-top:3px}:is(#card,.evt) .opt .risk b{font-weight:500}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
 .toast.mile .tt{white-space:pre-line}
 .toast .ki{float:left;width:14px;height:14px;margin:3px 8px 0 0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.65}.toast.go .ki{float:none;flex:none;margin:0}
@@ -858,7 +864,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-7d3970d10f31","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-5836d9120c50","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -1013,7 +1019,7 @@ window.TIDEFALL_ERRORS = [];
       out: 'food',
       on: ['meadow'],
       blurb:
-        'Goes on a herd. Half as much food again as a farm, for as long as you keep the herd, and a farm beside a pasture never wears out its soil.',
+        'Goes on a herd. Half as much food again as a farm, for as long as you keep the herd, and more beside fresh water: a river gives it twice what a pond does. A farm beside a pasture never wears out its soil.',
     },
     dock: {
       name: 'Fishing dock',
@@ -1722,6 +1728,10 @@ window.TIDEFALL_ERRORS = [];
   // A forest that is worked thins, down to a floor, and grows back when it is left alone: a camp is endless, and gives
   // less the harder its forest is pressed. A working sawmill beside the camp wastes less of each tree.
   const THIN = { rate: 0.0008, floor: 0.5, sawmill: 0.5 };
+  // Fire as a cycle (#126). Forest beside a foresters camp is tended and never catches. Burnt forest is ash for `secs`: a
+  // farm or plantation on it makes `crop` times as much, and left unbuilt beside forest it seeds itself when the ash is
+  // spent. A wildfire tile warms the world `wild`, a controlled burn `ctl`, which gets away in a dry spell `escape` of the time.
+  const ASH = { secs: 300, crop: 2, wild: 0.5, ctl: 0.25, escape: 0.5, seed: 0.05 };
   // Soil under a farm wears while it is worked. A pasture beside the farm keeps it. Fresh water beside it brings it back:
   // a river twice as fast as a pond.
   const SOIL = { wear: 0.0012, river: 0.0008, pond: 0.0004 };
@@ -2522,7 +2532,7 @@ window.TIDEFALL_ERRORS = [];
       lead: 30,
       w: st => (st.warm > 25 ? st.warm / 14 : 0),
       end(st) {
-        if (st.list.filter(liveForest).length >= 3 && st.rnd() < 0.6) st.ev.then = 'wildfire'; // tinder
+        if (st.list.filter(liveForest).length >= 3 && st.list.some(t => tinder(st, t)) && st.rnd() < 0.6) st.ev.then = 'wildfire'; // tinder: forest nobody tends
       },
     },
     redtide: {
@@ -3152,44 +3162,37 @@ window.TIDEFALL_ERRORS = [];
       name: 'Wildfire',
       tone: 'blow',
       decision: true,
-      text: 'Smoke is rising from the marked forest. It is tinder dry and the fire will not stay where it is.',
+      text: 'Smoke is rising from the marked forest. Nobody tends it, the floor is tinder dry, and the fire will run into every untended stand beside it. Felling the forest around it by hand stops it; forest beside a foresters camp will not catch.',
+      waitSays: 'The fire takes its course. What burns turns to ash.',
       w: () => 0, // never on its own: it starts in a dry spell
-      setup: st => pickTile(st, t => liveForest(t) && !t.b && t.burn <= 0) || false,
+      // it is already burning when it is seen, in the untended stand furthest from any camp
+      setup: st => {
+        const c = st.list.filter(t => tinder(st, t));
+        if (!c.length) return false;
+        const camps = st.bld.filter(b => b.type === 'camp').map(b => b.tile),
+          far = t => (camps.length ? Math.min(...camps.map(k => hexDist(k, t))) : 0),
+          most = Math.max(...c.map(far)),
+          t = pickTile(st, t => c.includes(t) && far(t) === most);
+        ignite(st, t, 1);
+        return t;
+      },
+      // the window is the fire: once nothing burns, there is nothing left to choose
+      open: st => st.list.some(t => t.burn > 0),
       options: [
         {
-          label: 'Cut a firebreak',
-          say: 'Only the marked tile burns.',
-          note: 'You fell every forest tile beside the marked one and keep half the timber. Only the marked tile burns.',
-          run(st, t) {
-            for (const n of nbrs(st, t))
-              if (liveForest(n) && !n.b) {
-                give(st, 'timber', Math.round(WOOD * n.stand * 0.5));
-                n.terrain = 'meadow';
-                n.stand = 0;
-                st.stats.cleared++;
-                st.warm = Math.min(100, st.warm + 0.25);
-                st.events.push({ type: 'redraw', tile: n });
-              }
-            ignite(st, t, 7);
-          },
-        },
-        {
-          label: 'Fight it with every hand',
-          say: '',
-          risk: 'The fire may take one more forest tile.',
-          note: 'All work halves for 40 seconds. The fire may take one more forest tile.',
-          run(st, t) {
+          label: 'Send every hand',
+          say: 'The fire spreads no further.',
+          note: 'All work halves for 40 seconds. What is burning burns out; nothing more catches.',
+          run(st) {
             addBuff(st, 'Fighting the fire', 40, { all: 0.5 });
-            ignite(st, t, 6);
+            st.fire = FIRE_CAP;
           },
         },
         {
           label: 'Let it burn',
-          say: 'The fire jumps from forest to forest.',
-          note: 'Work goes on. The fire jumps from forest to forest.',
-          run(st, t) {
-            ignite(st, t, 1);
-          },
+          say: 'It runs through untended forest beside it.',
+          note: 'Work goes on. The fire runs through untended forest, and leaves ash.',
+          run() {},
         },
       ],
     },
@@ -4108,6 +4111,9 @@ window.TIDEFALL_ERRORS = [];
           ? t.feat
           : null;
   const liveForest = n => !!n && !n.flooded && n.terrain === 'forest';
+  // forest a foresters camp keeps: its floor is cleared, and a wildfire neither starts in it nor spreads into it (#126)
+  const tended = (st, t) => liveForest(t) && nbrs(st, t).some(n => n && n.b && !n.flooded && n.b.type === 'camp');
+  const tinder = (st, t) => liveForest(t) && !t.b && !(t.burn > 0) && !tended(st, t);
   // a red tide cuts the catch near where it blooms (everywhere, if it has no place)
   const redTideAt = (st, tile) => {
     const a = st.fx.redtide && st.ev.active;
@@ -4304,6 +4310,13 @@ window.TIDEFALL_ERRORS = [];
         text: `−${Math.round(p * 100)}% its crew works on polluted ground${FOULS[type] ? ' (Medicine ends this for sites that pollute their own)' : ''}`,
       });
     };
+    // ash from a fire: the richest ground on the island while it lasts, for a crop and nothing else (#126)
+    let ashX = 1;
+    const ashy = () => {
+      if (!(tile.ash > 0)) return;
+      ashX = ASH.crop; // applied to the whole sum, so it is a clean double whatever else is beside it
+      pips.push({ good: true, text: `×${ASH.crop} on fresh ash, for ${Math.ceil(tile.ash / 60)} more min` });
+    };
     const producer = !!DEFS[type].out;
     if (type === 'farm') {
       val = 0.27 * level;
@@ -4319,6 +4332,7 @@ window.TIDEFALL_ERRORS = [];
         pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% worn-out soil` });
       }
       dirt();
+      ashy();
       if (st.fx.rains) mult *= 1.3;
       if (dry) mult *= 0.75;
     } else if (type === 'pasture') {
@@ -4326,6 +4340,8 @@ window.TIDEFALL_ERRORS = [];
       pips.push(
         tile.feat === 'herd' ? { good: true, text: `herd at ${Math.round(tile.stock * 100)}%` } : { good: false, text: 'no herd here' },
       );
+      // a herd drinks: fresh water beside a pasture counts as it does for a farm, and dries up with it in a dry spell
+      watered(freshTiles(st, tile, !(st.fx.drought && tier < 1 && !has(st, 'lifesupport'))));
       dirt();
       if (st.fx.rains) mult *= 1.3;
     } else if (type === 'dock') {
@@ -4601,7 +4617,7 @@ window.TIDEFALL_ERRORS = [];
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : PLANTATION) * LEVELUP[level - 1];
-      if (type === 'plantation') watered(freshTiles(st, tile));
+      if (type === 'plantation') (watered(freshTiles(st, tile)), ashy());
       if (type === 'grove') {
         pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
         dirtied = true; // under glass: what is in the ground and the air outside does not reach it
@@ -4960,7 +4976,7 @@ window.TIDEFALL_ERRORS = [];
     }
     const fame = tile.b && tile.b.type === type ? tile.b.fame || 0 : 0;
     if (fame) pips.push({ good: true, text: `renowned${fame > 1 ? ` ×${fame}` : ''}: +${Math.round(RENOWN * 100 * fame)}%` });
-    const raw = val * mult * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
+    const raw = val * mult * ashX * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
       total = type === 'habitat' ? Math.round(raw) : raw;
     return {
       val: unplugged ? 0 : total,
@@ -7050,10 +7066,29 @@ window.TIDEFALL_ERRORS = [];
       st.events.push({ type: 'note', kind: 'bad', text: `The ${DEFS[b.type].name.toLowerCase()} is out of action for a while.` });
     }
   }
+  const FIRE_CAP = 7; // the most tiles one fire takes
   function ignite(st, t, already) {
     t.burn = 12;
+    t.ctl = false;
+    t.escaped = false;
     st.fire = already;
     st.events.push({ type: 'redraw', tile: t });
+  }
+  // A controlled burn (#126): forest a camp tends, burnt on purpose. It gives no timber and leaves ash, and it does not
+  // spread, unless it is lit in a dry spell, when it can get away into the forest about it.
+  function burnable(st, t) {
+    if (!liveForest(t) || t.b || t.burn > 0 || !tended(st, t)) return null;
+    return { warm: ASH.ctl, risk: !!st.fx.drought };
+  }
+  function burnOff(st, t) {
+    if (!burnable(st, t)) return false;
+    t.burn = 12;
+    t.ctl = true;
+    t.escaped = !!st.fx.drought && st.rnd() < ASH.escape;
+    if (t.escaped) st.fire = Math.min(st.fire || 0, FIRE_CAP - 2); // room for it to take a stand or two
+    st.events.push({ type: 'redraw', tile: t });
+    st.events.push({ type: 'log', text: 'A controlled burn is lit.' });
+    return true;
   }
   function slick(st, c, reach, amount) {
     st.stats.spills++;
@@ -7524,6 +7559,10 @@ window.TIDEFALL_ERRORS = [];
     recompute(st);
     return true;
   }
+  // Seconds left to answer the decision on the table: the window its tile shows draining.
+  function dilemmaLeft(st) {
+    return st.dilemma ? Math.max(0, st.dilemma.expires - st.t) : 0;
+  }
   // Start an event: a decision comes to the table at once, weather is forecast and arrives after its lead. False if it
   // cannot happen here now (it found nowhere to fall).
   function startEvent(st, id) {
@@ -7583,7 +7622,10 @@ window.TIDEFALL_ERRORS = [];
       for (const q of due) FOLLOW[q.fn](st, q.ti);
     }
     if (st.dilemma) {
-      if (st.t >= st.dilemma.expires) {
+      const E = EVENTS[st.dilemma.id];
+      if (E.open && !E.open(st))
+        resolveDilemma(st, E.options.length - 1); // its window has closed of itself: the fire is out
+      else if (st.t >= st.dilemma.expires) {
         st.events.push({ type: 'note', kind: 'warn', text: 'No decision made. Things took their own course.' });
         resolveDilemma(st, EVENTS[st.dilemma.id].options.length - 1);
       }
@@ -7779,21 +7821,42 @@ window.TIDEFALL_ERRORS = [];
       if (t.burn > 0) {
         const before = t.burn;
         t.burn -= dt;
-        if (before > 6 && t.burn <= 6)
+        // a fire runs into untended forest; a controlled burn stays put unless it got away, and then nothing stops it
+        if (before > 6 && t.burn <= 6 && (!t.ctl || t.escaped))
           for (const n of nbrs(st, t))
-            if (liveForest(n) && n.burn <= 0 && !n.b && st.fire < 7 && st.rnd() < 0.55) {
+            if (liveForest(n) && n.burn <= 0 && !n.b && (t.escaped || !tended(st, n)) && st.fire < FIRE_CAP && st.rnd() < 0.55) {
               n.burn = 12;
+              n.ctl = false;
+              n.escaped = false;
               st.fire++;
               st.events.push({ type: 'spread', tile: n });
             }
         if (t.burn <= 0) {
           t.burn = 0;
           if (!t.flooded && t.terrain === 'forest') {
-            t.terrain = 'barren';
-            st.warm = Math.min(100, st.warm + 0.5);
-            st.stats.burned++;
-            st.events.push({ type: 'burned', tile: t });
+            // it leaves ash, not dead ground: rich for a crop for a while, and it seeds itself if left
+            t.terrain = 'meadow';
+            t.stand = 0;
+            t.ash = ASH.secs;
+            t.soil = 1;
+            st.warm = Math.min(100, st.warm + (t.ctl ? ASH.ctl : ASH.wild));
+            if (!t.ctl) st.stats.burned++;
+            st.events.push({ type: 'burned', tile: t, ctl: !!t.ctl });
           }
+          t.ctl = false;
+          t.escaped = false;
+        }
+      }
+      if (t.ash > 0) {
+        t.ash -= dt;
+        if (t.ash <= 0) {
+          t.ash = 0;
+          // spent ash beside living forest takes the seed that falls on it
+          if (!t.b && !t.flooded && t.terrain === 'meadow' && nbrs(st, t).some(liveForest)) {
+            t.terrain = 'forest';
+            t.stand = ASH.seed;
+            st.events.push({ type: 'reseeded', tile: t });
+          } else st.events.push({ type: 'redraw', tile: t });
         }
       }
     }
@@ -8244,6 +8307,9 @@ window.TIDEFALL_ERRORS = [];
       flooded: t.flooded,
       sapling: t.sapling,
       burn: t.burn,
+      ctl: t.ctl,
+      escaped: t.escaped,
+      ash: t.ash,
       stand: t.stand,
       soil: t.soil,
       stock: t.stock,
@@ -8605,6 +8671,11 @@ window.TIDEFALL_ERRORS = [];
     dilemmaCost,
     whyNotDilemma,
     resolveDilemma,
+    burnable,
+    burnOff,
+    tended,
+    ASH,
+    dilemmaLeft,
     WORTH,
     MARKUP,
     tradeable,
@@ -8681,6 +8752,7 @@ window.TIDEFALL_ERRORS = [];
     'upgrade',
     'demolish',
     'consume',
+    'burnOff',
     'work',
     'buyMachine',
     'scrapPlatform',
@@ -9120,6 +9192,19 @@ const Ground = (() => {
         B.stones(12, 2, 5, '#98804f', '#b7a47c', '#d9c9a2');
         B.tufts(10, '#a89a58', 5, 1.5);
         for (let i = 0; i < 4; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 3, '#e6dcc0', 1.4, 1.2); // bleached twigs
+      },
+    },
+    // ash after a fire (#126): grey and black over the old ground, charred stumps, and the first green coming through
+    ash: {
+      top: 0x6f6a62,
+      soil: 0x5a4a3a,
+      lip: '#5f5a52',
+      paint(g, B) {
+        B.patches(12, 22, 52, ['#77716a', '#5e5953', '#857e74'], 0.6);
+        B.patches(8, 8, 18, ['#3b3632', '#2f2b28'], 0.55); // char
+        for (let i = 0; i < 60; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.6 + B.r(), '#c9c2b4'); // pale flecks of ash
+        B.stones(8, 2, 4, '#2a2623', '#4a443e', '#6c655c');
+        B.tufts(6, '#7fa255', 4, 1.2); // the first shoots
       },
     },
     peak: {
@@ -13336,6 +13421,7 @@ function stockFinish(piece, x, y, z) {
   function groundKind(t) {
     if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
     if (t.terrain === 'lake') return 'meadow'; // a pond is a pool in the grass, however many lie together
+    if (t.terrain === 'meadow' && !t.flooded && t.ash > 0) return 'ash'; // a fire's ash, until it is spent
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
@@ -19104,7 +19190,7 @@ function brokenSite(g, type) {
   // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
   const KIND_OF = {
     world:
-      'flood parched burned spread grown landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+      'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
     events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
   };
@@ -19222,6 +19308,11 @@ function brokenSite(g, type) {
     camGo = { x: t.x, z: t.z };
     pulse(t, 0xffcf86);
     pulse(t, 0xffcf86, 0.25);
+    // going to a decision's tile opens its card, where the choices are; a tool in hand is left alone
+    if (onTile(st.dilemma) && st.dilemma.ti === t.i && !tool) {
+      sel = t;
+      renderInsp();
+    }
   };
   // The director. When something happens at a place, make sure the place can be seen: if it is already on screen the
   // camera stays where it is and only the tile is marked; if not, it glides there. It never takes the camera from a
@@ -19617,9 +19708,12 @@ function brokenSite(g, type) {
         logLine('A meadow dries to dust.');
       } else if (e.type === 'burned') {
         decorate(e.tile);
-        logLine('A forest burns to ash.');
+        logLine(e.ctl ? 'A controlled burn leaves ash.' : 'A forest burns to ash.');
       } else if (e.type === 'spread') logLine('The fire jumps to the next forest.');
-      else if (e.type === 'grown') {
+      else if (e.type === 'reseeded') {
+        decorate(e.tile);
+        logLine('Seed has taken in the spent ash: saplings are coming up.');
+      } else if (e.type === 'grown') {
         decorate(e.tile);
         logLine('Saplings have grown into forest.');
       } else if (e.type === 'consumed') {
@@ -19825,7 +19919,9 @@ function brokenSite(g, type) {
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd(e.id);
-        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
+        if (e.tile && !EVENTS[e.id].trade)
+          note(`${EVENTS[e.id].name}. Its choices are on the marked tile.`, EVENTS[e.id].tone === 'gift' ? 'good' : 'warn');
+        else logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
         if (e.tile) {
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
@@ -22505,53 +22601,48 @@ function brokenSite(g, type) {
       openGuide('words', g.dataset.gl);
     });
   }
+  // A decision that happens somewhere waits on its tile (#125): its choices are on that tile's card, and the pin over it
+  // drains as its window closes. Only the trading ship, which opens only where it can trade, and a decision with no place
+  // still take the card at the top.
+  function onTile(d) {
+    return !!d && d.ti >= 0 && !EVENTS[d.id].trade;
+  }
+  function windowLeft(d) {
+    return Math.max(0, Math.min(1, S.dilemmaLeft(st) / (d.secs || S.DECISION_SECS)));
+  }
+  function markWaiting(d) {
+    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null;
+    for (const b of beacons) {
+      const on = b.t === live;
+      b.el.classList.toggle('act', on);
+      if (on) b.el.style.setProperty('--left', windowLeft(d).toFixed(3));
+    }
+  }
   function renderCard() {
     const el = $('card'),
       d = st.dilemma;
-    el.hidden = !d || !started || !!st.over;
+    markWaiting(d);
+    el.hidden = !d || !started || !!st.over || onTile(d);
     if (el.hidden) {
       sigCard = '';
       return;
     }
-    const E = EVENTS[d.id],
-      lock = o => (o.need ? o.need(st) : '');
+    const E = EVENTS[d.id];
     if (E.trade) return renderTrade(el, d, E);
     // Drawn again when what you can afford changes, and every few seconds so the figures follow the colony. It is
     // updated in place: a card rebuilt under the pointer would eat the click.
     const sig =
       d.id +
       '|' +
-      E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('') +
+      E.options.map((o, i) => (o.need && o.need(st) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('') +
       '|' +
       Math.floor(performance.now() / 4000);
     if (sig !== sigCard) {
       const fresh = !sigCard.startsWith(d.id + '|');
       sigCard = sig;
       const html =
-        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
-        E.options
-          .map((o, i) => {
-            const why = S.whyNotDilemma(st, i),
-              lk = lock(o),
-              last = i === E.options.length - 1,
-              cost = Object.entries(S.optCost(st, o)),
-              fx = S.optEffects(st, i),
-              say = S.optSay(st, o),
-              lines = fx.map(fxLine).filter(Boolean);
-            if (say) lines.push(esc(say));
-            if (!fx.length && !say && !o.risk) lines.push('Nothing changes.');
-            if (lk) lines.push(`<span class="bad">${esc(lk)}.</span>`);
-            if (last) lines.push('<span class="faint">This is what happens if you wait.</span>');
-            return (
-              `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b class="t">${esc(o.label)}</b>` +
-              `<span class="pay${cost.length ? '' : ' free'}">${cost.length ? `<small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}" title="${RES[r].name}: you have ${Math.floor(st.res[r])}">${rico(r)}${q}</span>`).join('')}` : '<span>free</span>'}</span>` +
-              (fx.length ? `<span class="fxs">${fx.map(fxChip).join('')}</span>` : '') +
-              (lines.length ? `<span class="live">${lines.join(' ')}</span>` : '') +
-              (o.risk ? `<span class="risk"><b>A gamble.</b> ${esc(o.risk)}</span>` : '') +
-              '</button>'
-            );
-          })
-          .join('') +
+        `<div class="caps ${E.tone || ''}">${toneWord(E)}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        optsHtml(E) +
         '<div id="cardBar"><i></i></div>';
       if (fresh) el.innerHTML = glossHtml(html);
       else {
@@ -22561,7 +22652,51 @@ function brokenSite(g, type) {
         morph(el, next);
       }
     }
-    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
+    el.querySelector('#cardBar i').style.width = `${windowLeft(d) * 100}%`;
+  }
+  const toneWord = E =>
+    E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision';
+  // The choices of the decision open now, each with what it costs and what it would do, in figures. The same buttons on
+  // the top card and on a tile's card.
+  function optsHtml(E) {
+    const lock = o => (o.need ? o.need(st) : '');
+    return E.options
+      .map((o, i) => {
+        const why = S.whyNotDilemma(st, i),
+          lk = lock(o),
+          last = i === E.options.length - 1,
+          cost = Object.entries(S.optCost(st, o)),
+          fx = S.optEffects(st, i),
+          say = S.optSay(st, o),
+          lines = fx.map(fxLine).filter(Boolean);
+        if (say) lines.push(esc(say));
+        if (!fx.length && !say && !o.risk) lines.push('Nothing changes.');
+        if (lk) lines.push(`<span class="bad">${esc(lk)}.</span>`);
+        if (last) lines.push(`<span class="faint">${E.waitSays ? esc(E.waitSays) : 'This is what happens if you wait.'}</span>`);
+        return (
+          `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b class="t">${esc(o.label)}</b>` +
+          `<span class="pay${cost.length ? '' : ' free'}">${cost.length ? `<small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}" title="${RES[r].name}: you have ${Math.floor(st.res[r])}">${rico(r)}${q}</span>`).join('')}` : '<span>free</span>'}</span>` +
+          (fx.length ? `<span class="fxs">${fx.map(fxChip).join('')}</span>` : '') +
+          (lines.length ? `<span class="live">${lines.join(' ')}</span>` : '') +
+          (o.risk ? `<span class="risk"><b>A gamble.</b> ${esc(o.risk)}</span>` : '') +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+  // The decision waiting on this tile, at the top of its card: what is happening, how long there is, and the choices.
+  function eventStrip(t) {
+    const d = st.dilemma;
+    if (!onTile(d) || d.ti !== t.i || st.over) return '';
+    const E = EVENTS[d.id],
+      left = S.dilemmaLeft(st),
+      pct = Math.round(windowLeft(d) * 100);
+    return (
+      `<div class="evt"><div class="caps ${E.tone || ''}">${toneWord(E)}</div><h3>${esc(E.name)}</h3><p>${esc(E.text)}</p>` +
+      `<div class="win"><span>${E.windowSays ? esc(E.windowSays) : `${Math.ceil(left)} s to choose`}</span><i><b style="width:${pct}%"></b></i></div>` +
+      optsHtml(E) +
+      '</div>'
+    );
   }
   // The trading ship: pick what you want, what you pay with and how much. Rarer goods cost more of commoner ones.
   let tWant = null,
@@ -22945,8 +23080,17 @@ function brokenSite(g, type) {
     return d.blurb;
   }
   function consumeRow(t) {
+    if (t.terrain === 'forest' && !t.flooded && t.burn > 0)
+      return t.ctl && !t.escaped
+        ? '<p class="dim">A controlled burn. It will not spread, and leaves ash.</p>'
+        : '<p class="bad">On fire. It spreads into untended forest beside it: fell that forest by hand to stop it.</p>';
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>`;
+      return (
+        `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>` +
+        (S.tended(st, t)
+          ? '<p class="good">Tended by the foresters camp beside it: a wildfire will not catch here.</p>'
+          : '<p class="dim">Nobody tends it. In a dry spell it can catch fire; a foresters camp beside it keeps it safe.</p>')
+      );
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
@@ -22956,6 +23100,16 @@ function brokenSite(g, type) {
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
       return `<p class="dim">Ore that a mine can dig for as long as it stands${kf === 'vein' ? ': richer here, and the only kind electronics can use' : ''}.</p>`;
     return '';
+  }
+  // A controlled burn (#126): forest a camp tends can be burnt on purpose, for ash and regrowth instead of timber.
+  function burnRow(t) {
+    const c = S.burnable(st, t);
+    if (!c) return '';
+    return (
+      `<button class="build" data-a="burn">Controlled burn <span class="num">ash</span><br><small class="faint">No timber. It leaves ash: a farm or plantation on it makes double for ${Math.round(S.ASH.secs / 60)} minutes, and left alone it seeds back into forest. Warms the world a little.</small>` +
+      (c.risk ? '<span class="risk"><b>A gamble.</b> In a dry spell it may get away into the forest around it.</span>' : '') +
+      '</button>'
+    );
   }
   function takeRow(t) {
     const c = S.consumable(st, t);
@@ -22968,7 +23122,7 @@ function brokenSite(g, type) {
       vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
       field: 'One last harvest. The farm is gone and the ground is left parched.',
     }[c.kind];
-    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
+    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>${burnRow(t)}`;
   }
   function landRow(t) {
     let h = '';
@@ -22988,6 +23142,8 @@ function brokenSite(g, type) {
     if (S.withering(t))
       h += `<p class="bad">Dying: at this rate it turns to bare ground in about ${fmtT(S.witherIn(t))}. Clear the pollution to save it.</p>`;
     else if (t.wither > 0.02 && !t.flooded) h += '<p class="good">Recovering: the pollution has eased and the ground is coming back.</p>';
+    if (t.ash > 0 && !t.flooded)
+      h += `<p class="good">Fresh ash from a fire: a farm or plantation here makes double for ${fmtT(t.ash)} more.${t.b ? '' : ' Left alone beside forest, it seeds itself back into forest when the ash is spent.'}</p>`;
     if (t.terrain === 'barren' && !t.flooded)
       h += `<p class="${t.scar ? 'bad' : 'dim'}">${
         t.scar
@@ -23106,7 +23262,8 @@ function brokenSite(g, type) {
       t.river && !t.flooded ? 'river' : '',
       t.levee && !t.flooded ? 'sea wall' : '',
       t.sapling ? 'saplings' : '',
-      t.burn > 0 ? 'burning' : '',
+      t.burn > 0 ? (t.ctl && !t.escaped ? 'controlled burn' : 'burning') : '',
+      t.ash > 0 ? 'ash' : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -23235,6 +23392,7 @@ function brokenSite(g, type) {
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
+    h = eventStrip(t) + h;
     if (el.dataset.h === h) return;
     if (soft && el.dataset.h) {
       // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
@@ -23290,6 +23448,15 @@ function brokenSite(g, type) {
   });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
+    const o = ev.target.closest('[data-o]');
+    if (o) {
+      if (!o.classList.contains('no') && S.resolveDilemma(st, +o.dataset.o)) {
+        drainEvents();
+        hud(true);
+        renderInsp();
+      }
+      return;
+    }
     const a = ev.target.closest('[data-a]');
     if (!a || !sel) return;
     const b = sel.b,
@@ -23316,6 +23483,11 @@ function brokenSite(g, type) {
         sel = null; // it is gone: there is nothing left here to look at
         return renderInsp();
       }
+    }
+    if (act === 'burn' && S.burnOff(st, sel)) {
+      snd('land');
+      drainEvents();
+      return renderInsp();
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
       snd('land');
