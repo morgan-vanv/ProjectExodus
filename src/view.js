@@ -2761,6 +2761,61 @@
     }
     dirtyRegions.clear();
   }
+  function offshoreDeck(g) {
+    for (const [x, z] of [
+      [-0.34, -0.34],
+      [0.34, -0.34],
+      [-0.34, 0.34],
+      [0.34, 0.34],
+    ])
+      part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
+    part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+  }
+  function waterSites(d, t, feat) {
+    if (t.platform && !t.b) {
+      // Empty decks use the same sea-relative origin as the installed turbine.
+      const deck = (t.v.deck = new THREE.Group());
+      offshoreDeck(deck);
+      bake(deck, []);
+      d.add(deck);
+    }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
+    if (feat === 'oil') {
+      // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
+      const g = new THREE.Group();
+      d.add(g);
+      t.v.seep = g;
+      g.userData.rings = [];
+      g.userData.born = time;
+      part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.257 + hash(t, 6) * 3;
+        part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
+      }
+      for (let i = 0; i < 2; i++) {
+        const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
+        r.castShadow = false;
+        r.renderOrder = 4;
+        g.add(r);
+        g.userData.rings.push(r);
+      }
+    }
+  }
+  // A new marsh can turn an original sea cell into land during play.
+  function landMasks(t) {
+    const v = t.v;
+    if (t.terrain === 'sea' || v.tide) return;
+    const r = (v.tide = new THREE.Mesh(RING, tideMat[0]));
+    r.position.set(t.x, topY(t) + 0.03, t.z);
+    r.renderOrder = 4;
+    r.visible = false;
+    const c = (v.cap = new THREE.Mesh(GEO.hex, capMat));
+    c.scale.set(1.04, 0.02, 1.04);
+    c.position.set(t.x, 0, t.z);
+    c.renderOrder = 1;
+    c.visible = false;
+    world.add(r, c);
+  }
   function decorate(t) {
     dirtyMargins.delete(t);
     if (t.b?.type === 'dock') t.v.dockDirty = true;
@@ -2811,6 +2866,12 @@
     ground.paint(t.v.gi, t.v.kind, t.v.kind === 'meadow' || t.v.kind === 'hill' ? (variant % 2) + (high ? 2 : 0) : variant);
     ground.shore(t.v.gi, t.x, t.z, topY(t), shoreOf(t));
     for (const n of S.nbrs(st, t)) if (n && n.v && n.v.gi != null) ground.shore(n.v.gi, n.x, n.z, topY(n), shoreOf(n)); // their beaches end, or run on, at the corners they share with this tile
+    landMasks(t);
+    t.v.deck = null;
+    if (!t.flooded) t.v.wet = 0;
+    // Flooded terrain keeps its original kind. Water construction and
+    // surveyed oil can still occupy it after all land decoration is gone.
+    if (t.flooded || t.terrain === 'sea') waterSites(d, t, feat);
     if (t.flooded && t.terrain !== 'sea') return;
     const plants = foliage(d);
     if (t.terrain === 'forest') {
@@ -3103,16 +3164,6 @@
         plants.tuft(Math.cos(a) * r, Math.sin(a) * r, a, 0.38 + hash(t, 209 + i) * 0.26, i % 3 ? 0x4f823b : 0x6c984b);
       }
     }
-    if (t.platform && t.flooded && !t.b) {
-      for (const [x, z] of [
-        [-0.34, -0.34],
-        [0.34, -0.34],
-        [-0.34, 0.34],
-        [0.34, 0.34],
-      ])
-        part(d, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
-      part(d, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
-    }
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       t.v.trackKey = [t.i, topY(t), ...ends.flatMap(e => [e.n.i, e.rise])].join(',');
@@ -3196,7 +3247,12 @@
               0.8,
             );
         }
-        block(0xc2bcae, 1.0, 0.035, 0.17, 0, hgt + 0.015, 0.8);
+        // Pale coping above a dark tide gauge. The exposed ticks disappear
+        // one by one as the water approaches the top of the wall.
+        block(0xd7cfb4, 1.0, 0.035, 0.17, 0, hgt + 0.015, 0.8);
+        block(0x214154, 0.096, hgt, 0.018, 0.28, hgt / 2, 0.871);
+        for (const f of [0.25, 0.5, 0.75, 0.95])
+          block(f > 0.9 ? 0xf7823d : 0xffe3ab, f === 0.5 ? 0.08 : 0.053, 0.022, 0.013, 0.266, f * hgt, 0.884);
         for (const sx of [-1, 1]) block(0x8a8479, 0.1, hgt + 0.07, 0.19, sx * 0.5, (hgt + 0.07) / 2, 0.8);
       }
     }
@@ -3249,49 +3305,27 @@
         part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
     }
-    if (feat === 'shoal') t.v.shoal = createSchool(t);
-    if (feat === 'oil') {
-      if (t.terrain === 'sea' || t.flooded) {
-        // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
-        const g = new THREE.Group();
-        d.add(g);
-        t.v.seep = g;
-        g.userData.rings = [];
-        g.userData.born = time;
-        part(g, 'cyl', seepMat, 0.2, 0.02, 0.2, 0, 0, 0).castShadow = false;
-        for (let i = 0; i < 5; i++) {
-          const a = i * 1.257 + hash(t, 6) * 3;
-          part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
-        }
-        for (let i = 0; i < 2; i++) {
-          const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
-          r.castShadow = false;
-          r.renderOrder = 4;
-          g.add(r);
-          g.userData.rings.push(r);
-        }
-      } else {
-        // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
-        const a0 = hash(t, 6) * 6.28,
-          R = t.b ? 0.66 : 0,
-          k = t.b ? 0.5 : 1,
-          ox = Math.cos(a0) * R,
-          oz = Math.sin(a0) * R,
-          pool = (x, z, r, seed, y, m) => {
-            const g = new THREE.Mesh(blob(t, seed, r), m);
-            g.position.set(x, y, z);
-            g.castShadow = false;
-            g.userData.baked = true;
-            d.add(g);
-          };
-        pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
-        pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
-        pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
-        for (let i = 0; i < 3; i++) {
-          const a = a0 + 0.8 + i * 0.5,
-            r = (0.44 + i * 0.07) * k;
-          pool(ox + Math.cos(a) * r, oz + Math.sin(a) * r, (0.07 - i * 0.018) * k, 80 + i, 0.012, oilMat);
-        }
+    if (feat === 'oil' && !t.flooded && t.terrain !== 'sea') {
+      // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
+      const a0 = hash(t, 6) * 6.28,
+        R = t.b ? 0.66 : 0,
+        k = t.b ? 0.5 : 1,
+        ox = Math.cos(a0) * R,
+        oz = Math.sin(a0) * R,
+        pool = (x, z, r, seed, y, m) => {
+          const g = new THREE.Mesh(blob(t, seed, r), m);
+          g.position.set(x, y, z);
+          g.castShadow = false;
+          g.userData.baked = true;
+          d.add(g);
+        };
+      pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
+      pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
+      pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
+      for (let i = 0; i < 3; i++) {
+        const a = a0 + 0.8 + i * 0.5,
+          r = (0.44 + i * 0.07) * k;
+        pool(ox + Math.cos(a) * r, oz + Math.sin(a) * r, (0.07 - i * 0.018) * k, 80 + i, 0.012, oilMat);
       }
     }
     if (feat === 'coal') {
@@ -5323,14 +5357,7 @@
     if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
       // standing on an offshore platform: lift the model onto a deck
       for (const c of g.children) c.position.y += 0.455;
-      for (const [x, z] of [
-        [-0.34, -0.34],
-        [0.34, -0.34],
-        [-0.34, 0.34],
-        [0.34, 0.34],
-      ])
-        part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
-      part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
+      offshoreDeck(g);
       v.afloat = true;
       v.fixed = true;
     }
@@ -5773,23 +5800,6 @@
         world.add(k);
         t.v.foul = k;
       }
-      if (t.terrain !== 'sea') {
-        const r = new THREE.Mesh(RING, tideMat[0]);
-        r.position.set(t.x, top + 0.03, t.z);
-        r.renderOrder = 4;
-        r.visible = false;
-        world.add(r);
-        t.v.tide = r;
-      }
-      if (t.terrain !== 'sea') {
-        const c = new THREE.Mesh(GEO.hex, capMat);
-        c.scale.set(1.04, 0.02, 1.04);
-        c.position.set(t.x, 0, t.z);
-        c.renderOrder = 1;
-        c.visible = false;
-        world.add(c);
-        t.v.cap = c;
-      }
       registerDecor(t);
       world.add(decor);
     }
@@ -5821,7 +5831,9 @@
     world.add(water);
     horizon = [mistRing(14.1 * WIDE), shelf()];
     world.add(...horizon);
-    seaVis = seaPrev = st.sea;
+    surgeFoam = null;
+    seaPrev = st.sea;
+    seaVis = st.sea + (st.surge || 0);
     seaSpeed = 0;
     sel = null;
     hover = null;
@@ -12680,6 +12692,7 @@
           )
             fits.add(t);
     }
+    let crestCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
@@ -12689,7 +12702,7 @@
         tone = 1 + (hash(t, 3) - 0.5) * 0.09, // no two tiles quite the same
         T = v.tint.setRGB(tone, tone, tone);
       if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
-      if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.6)); // drowned land goes dark; the sea floor keeps its own colour
+      if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.88)); // drowned land goes dark; the sea floor keeps its own colour
       if (dry > 0 && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
         tintToward(T, base, PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) {
@@ -12697,7 +12710,7 @@
         v.tide.visible = eta !== undefined && !t.flooded;
         if (v.tide.visible) {
           v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
-          v.tide.position.y = topY(t) + 0.03;
+          v.tide.position.y = Math.max(topY(t), wy) + 0.051;
         }
       }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) tintToward(T, base, TIRED, (1 - t.soil) * 0.55);
@@ -12754,6 +12767,7 @@
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
+      if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
         v.seep.position.y = wy - topY(t) + 0.02;
         // The rings are a signal, not scenery: they run for a short while after the field is found, and again
@@ -12776,7 +12790,8 @@
       let e = 0,
         flick = 1;
       const wash = S.awash(st, t),
-        near = !t.flooded && rising && S.floodLevel(t) - st.sea < 0.35;
+        near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
+      if (wash) drawCrest(t, crestCount++, wy);
       if (near || wash) {
         e = 0x0d3f5c;
         flick = 0.45 + 0.55 * pulse;
@@ -12825,6 +12840,11 @@
       ground.light(v.gi, T, GLOW);
     }
     ground.flush();
+    if (surgeFoam) {
+      surgeFoam.visible = crestCount > 0;
+      surgeFoam.count = crestCount;
+      if (crestCount) surgeFoam.instanceMatrix.needsUpdate = true;
+    }
 
     // buildings
     for (const b of st.bld) {

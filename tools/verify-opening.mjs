@@ -81,9 +81,14 @@ function clock(seed) {
     const T = window.__tidefall;
     T.drainEvents();
     T.hold();
+    // Finish each synthetic frame before a later camera or world can replace it.
+    const view = document.getElementById('view'),
+      gl = view.getContext('webgl2') || view.getContext('webgl'),
+      pixel = new Uint8Array(4);
     while (n--) {
       now += 100;
       queue.splice(0).forEach(fn => fn(now));
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     }
   };
   window.shot = () => {

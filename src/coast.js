@@ -1,3 +1,46 @@
+// The forecast ring names every tile at risk. Broken crests inside that
+// ring appear only while the simulation actually suspends work on a tile.
+const crestGeometry = (() => {
+  const positions = [];
+  for (let edge = 0; edge < 6; edge++) {
+    const a = edge * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
+    const point = (x, r) => [c * r - s * x, 0, s * r + c * x];
+    const crest = (offset, radius, width, depth) => {
+      let last;
+      for (let i = 0; i <= 6; i++) {
+        const u = i / 6, x = offset + width * (u - 0.5);
+        const r = radius + 0.032 * Math.sin(3 * Math.PI * u) - x * x * 0.35;
+        const pair = [point(x, r), point(x, r - depth * Math.sin(Math.PI * u))];
+        if (last) {
+          if (i > 1) positions.push(...last[0], ...last[1], ...pair[0]);
+          if (i < 6) positions.push(...pair[0], ...last[1], ...pair[1]);
+        }
+        last = pair;
+      }
+    };
+    crest(0, 0.69, 0.59, 0.067);
+    if (edge % 2) crest(-0.068, 0.55, 0.31, 0.039);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+})();
+let surgeFoam;
+const crestPose = new THREE.Matrix4();
+function drawCrest(t, index, y) {
+  if (!surgeFoam) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe1fffa, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    surgeFoam = new THREE.InstancedMesh(crestGeometry, mat, st.list.length);
+    surgeFoam.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    surgeFoam.frustumCulled = false;
+    surgeFoam.renderOrder = 3;
+    world.add(surgeFoam);
+  }
+  const scale = 0.97 + 0.053 * Math.sin(time * 2.6 + t.i);
+  crestPose.makeScale(scale, 1, scale).setPosition(t.x, Math.max(topY(t), y) + 0.038, t.z);
+  surgeFoam.setMatrixAt(index, crestPose);
+}
+
 function shoreWidth(u, reach, phase, mouth) {
   const scallop = 0.06 + 0.21 * reach + 0.075 * Math.sin(6 * u + phase) + 0.035 * Math.sin(13 * u + phase);
   return mouth ? 0.025 : Math.max(0.024, scallop + 0.06 * Math.sin(Math.PI * u));
