@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** Notices, step 3 (#119): the chronicle becomes the journal, a panel on J with the whole run, kinds, filters and Show me, saved with the run. Not a tab of the Colony drawer (Morgan didn't want it buried there).
 - **18 Dec** Notices, step 2 (#119): News is three notices of about ten seconds, not four of thirty (Charles's from PR 102), since the chronicle, and soon the journal, keeps everything; Morgan left the length to us. The guidance line is the opening's tutorial only, and the flash under it is gone. A cluster is news only the first time each kind forms at each size (Morgan: a new cluster must still be noticed and feel rewarding; the island's mark does that after the first).
 - **18 Dec** Notices and journal (Morgan, after an audit): each kind of message gets one home. Moments in the centre, News top right, Status bottom left, and a Journal in place of the chronicle; one event, one message. Built in four small steps on morgan-cooking: layout bugs, quieting, the journal, then the words. The ship's seats show only once the pad stands (Morgan).
 - **18 Dec** Playtests (Morgan): testers play the tray on the build first; tray B is an experiment, tried at the end only if there is time. Testing is one on one for now; group sessions later.

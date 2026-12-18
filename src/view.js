@@ -4666,8 +4666,7 @@
     notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = true;
     logLine('An untouched island. Nobody is here yet.');
     cat = 'Town';
@@ -4691,8 +4690,7 @@
     seed = st.seed;
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = st.stats.born === 0;
     logLine('You return to the island.');
     renderInsp();
@@ -4700,29 +4698,21 @@
     return true;
   }
 
-  // ---------- chronicle, toasts ----------
-  let lastLog = '',
-    lastN = 1;
-  $('chronBtn').onclick = () => {
-    const on = $('chron').classList.toggle('open');
-    $('chronBtn').setAttribute('aria-expanded', on);
-    if (on) $('log').scrollTop = $('log').scrollHeight;
+  /*JOURNAL*/
+  // ---------- the journal's lines, toasts ----------
+  // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
+  const KIND_OF = {
+    world:
+      'flood parched burned spread grown landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+    research: 'researched',
+    events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
   };
-  function logLine(text) {
-    const box = $('log');
-    if (text === lastLog && box.lastChild) {
-      lastN++;
-      box.lastChild.textContent = `${text} (×${lastN})`;
-      return;
-    }
-    lastLog = text;
-    lastN = 1;
-    const p = document.createElement('p');
-    p.innerHTML = `<time>${st && st.landed ? fmtT(st.t) : ''}</time>`;
-    p.appendChild(document.createTextNode(text));
-    box.appendChild(p);
-    while (box.children.length > 60) box.removeChild(box.firstChild);
-    if ($('chron').classList.contains('open')) box.scrollTop = box.scrollHeight;
+  const kindOf = {};
+  for (const k in KIND_OF) for (const ty of KIND_OF[k].split(' ')) kindOf[ty] = k;
+  let evKind = null, // what kind of event is being told, while the rules' events are read
+    evTone = '';
+  function logLine(text, kind, tone) {
+    journal(text, kind || evKind || 'colony', tone || evTone, evTile);
   }
   // an alert chip takes you to what it is about: a site, the colony drawer, research, or the right group in the tray
   $('alerts').onpointerdown = ev => {
@@ -4866,7 +4856,7 @@
     beacons.push({ t, el, until: time + secs, born: time, word: word || '', hold: !!hold });
   }
   const note = (text, kind) => {
-    logLine(text);
+    logLine(text, null, kind);
     toast(text, kind);
     if (evTile) {
       const el = $('toasts').firstElementChild,
@@ -4935,11 +4925,14 @@
     if (!moment) {
       const was = evTile;
       evTile = tile;
+      const k = evKind;
+      evKind = 'world';
       note(`${title}. ${text}`, kind === 'sea' ? 'warn' : kind);
       evTile = was;
+      evKind = k;
       return;
     }
-    logLine(`${title}. ${text}`);
+    logLine(`${title}. ${text}`, 'world', kind === 'sea' ? 'warn' : kind);
     if (climQ.some(c => c.title === title)) return;
     climQ.push({ kind, title, text, icon: icon || (kind === 'sea' ? SEA : HEAT) });
     if (climQ.length > 3) climQ.shift();
@@ -5133,7 +5126,7 @@
       notes.miles['sea-first'] = 1;
       const words = eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`;
       if (first || home) climate(null, home ? 'bad' : 'sea', 'The sea is coming', words, SEA, first, b.tile);
-      else logLine(`The sea is coming. ${words}`);
+      else logLine(`The sea is coming. ${words}`, 'world', 'warn');
     }
     let wet = false;
     reach.forEach((eta, t) => {
@@ -5147,6 +5140,7 @@
       drainEvents0();
     } finally {
       evTile = null;
+      evKind = null;
     }
   }
   function drainEvents0() {
@@ -5154,6 +5148,7 @@
     const lost = [];
     for (const e of st.events) {
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
+      evKind = kindOf[e.type] || 'colony';
       if (e.type === 'flood') {
         decorate(e.tile);
         for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
@@ -5414,7 +5409,7 @@
       } else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
-        logLine(`Research complete: ${TECH[e.id].name}.`);
+        logLine(`Research complete: ${TECH[e.id].name}.`, 'research', 'good');
         showDone(e.id);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
@@ -5442,7 +5437,7 @@
         climate(null, 'bad', `${T.name} passed`, T.desc); // a moment: the centre card, the edge, its chord
       } else if (e.type === 'log') {
         if (e.strike) snd(e.strike);
-        logLine(e.text);
+        if (!/^Research (begins|turns)/.test(e.text)) logLine(e.text, /^Research/.test(e.text) ? 'research' : null); // the research button says what is in hand
       } else if (e.type === 'over') {
         snd(st.over.win ? 'won' : 'lost');
         setTimeout(showEnd, st.over.win ? 600 : 900);
@@ -9921,8 +9916,7 @@
     sel = null;
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = st.stats.born === 0;
     logLine('You return to the island, from a file.');
     started = true;
@@ -9944,7 +9938,7 @@
     e.target.value = '';
     if (f) loadRunFile(await f.text());
   });
-  // the report: short enough for one Discord message (2,000 characters), the newest of the chronicle filling what is left
+  // the report: short enough for one Discord message (2,000 characters), the newest of the journal filling what is left
   function report() {
     const text = $('feedText').value.trim(),
       done = Object.keys(st.tech || {}).length,
@@ -9965,7 +9959,7 @@
               .join(' | ')
           : 'Errors: none',
       ].join('\n');
-    const lines = [...$('log').children].map(p => p.textContent.replace(/^(\d+:\d\d)/, '$1 ')),
+    const lines = jrnLines().map(e => `${e.t >= 0 ? fmtT(e.t) + ' ' : ''}${e.text}${e.n > 1 ? ` (×${e.n})` : ''}`),
       out = [];
     let room = 1900 - head.length - 40;
     for (let i = lines.length - 1; i >= 0 && out.length < 25; i--) {
@@ -9973,7 +9967,7 @@
       room -= lines[i].length + 1;
       out.unshift(lines[i]);
     }
-    return (head + (out.length ? '\n\nLast of the chronicle:\n' + out.join('\n') : '')).slice(0, 1990);
+    return (head + (out.length ? '\n\nLast of the journal:\n' + out.join('\n') : '')).slice(0, 1990);
   }
   let feedWasPaused = false;
   function feedShow(on) {
@@ -10381,6 +10375,7 @@
         syncCtl();
       }
     } else if (e.key === 'Escape') {
+      if (jrnOpen()) jrnToggle(false);
       setTool(null);
       unfold();
       sel = null;
@@ -10395,6 +10390,7 @@
       if ($('techVeil').classList.contains('show')) veil('techVeil', false);
       else $('techBtn').click();
     } else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if ((e.key === 'j' || e.key === 'J') && started && !document.querySelector('.veil.show')) jrnToggle();
     else if (e.key === '`') {
       $('scoreDebug').classList.toggle('show');
       scoreWindow(true);

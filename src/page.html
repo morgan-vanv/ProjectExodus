@@ -262,11 +262,16 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #alerts>.warn{border-left-color:var(--amber);color:#f6dfb0}
 #alerts button svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
 #alerts button:hover{background:#231c15}#alerts button:hover svg{opacity:1;transform:translateX(2px)}
-#chron{pointer-events:auto;display:flex;flex-direction:column;gap:2px}
-#chronBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-dim);background:var(--panel);padding:3px 8px;pointer-events:auto}#chronBtn:hover{color:var(--amber-hi)}
-#chronBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#chron.open #chronBtn svg{transform:rotate(180deg)}
-#chron:not(.open) #log p{display:none}
-#chron.open #log{max-height:240px;overflow-y:auto;background:var(--panel);padding:6px 9px;border:1px solid rgba(241,228,200,.12);pointer-events:auto}
+#jrnBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-dim);background:var(--panel);padding:3px 8px;pointer-events:auto}#jrnBtn:hover,#jrnBtn[aria-expanded=true]{color:var(--amber-hi)}
+#jrnBtn kbd{padding:0 4px;border:1px solid currentColor;border-radius:3px;font-size:.85em;opacity:.6}
+#jrnN{min-width:1.6em;padding:0 4px;border-radius:8px;background:var(--amber);color:#1b1712;font-size:10.5px;text-align:center;letter-spacing:0}
+#jrn{position:fixed;z-index:8;left:12px;bottom:52px;background:#1b1712;width:calc(400px*var(--ui,1));max-height:62vh;display:flex;flex-direction:column;padding:10px 12px;font-size:calc(14px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.55)}
+#jrn .ghead{display:flex;justify-content:space-between;align-items:center}#jrnX{color:var(--ink-dim);font-size:18px;padding:0 4px}
+#jrnTabs{display:flex;gap:4px;margin:6px 0 8px;flex-wrap:wrap}#jrnTabs button{font:11px var(--caps);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border:1px solid rgba(241,228,200,.18);color:var(--ink-dim)}#jrnTabs button.on{border-color:var(--amber);color:var(--amber-hi)}
+#jrnList{list-style:none;margin:0;padding:0;overflow-y:auto}
+#jrnList li{color:var(--ink);display:grid;grid-template-columns:3.2em 1fr auto;gap:8px;align-items:baseline;padding:4px 0 4px 8px;border-left:3px solid transparent;line-height:1.35}#jrnList li+li{border-top:1px solid rgba(241,228,200,.06)}
+#jrnList li.good{border-left-color:var(--good)}#jrnList li.warn{border-left-color:var(--amber)}#jrnList li.bad{border-left-color:var(--bad)}#jrnList li.none{display:block;color:var(--ink-dim)}
+#jrnList time{font:12px var(--mono);color:var(--ink-faint)}#jrnList i{font-style:normal;color:var(--ink-faint)}#jrnList .go{color:var(--amber-hi);padding:0 6px;font-size:16px}
 #log time{font:11.500px var(--mono);color:var(--ink-faint);margin-right:7px}
 #colony{position:absolute;right:12px;top:104px;bottom:12px;width:372px;overflow-y:auto;z-index:4;font-size:15px;border-top:3px solid var(--amber);padding-bottom:12px}
 #colony h2{margin:0 0 4px;font-size:26px;font-weight:500}#colony h2 span{font-size:16px;margin-left:8px}
@@ -744,12 +749,13 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   </nav>
   <div id="mid"><div id="event" class="panel" hidden><span class="caps" id="evName"></span><span id="evText"></span><span class="num dim" id="evTime"></span></div><div id="card" class="panel" hidden></div></div>
   <div id="toasts" aria-live="polite"><div id="done" class="panel" hidden role="status"></div></div>
-  <div id="left"><div id="alerts"></div><div id="advice"></div><div id="chron"><button id="chronBtn" class="caps" aria-expanded="false" title="Everything that has happened">Chronicle<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div id="log"></div></div></div>
+  <div id="left"><div id="alerts"></div><div id="advice"></div><button id="jrnBtn" class="caps" aria-expanded="false" aria-controls="jrn" title="Everything that has happened (J)">Journal<b id="jrnN" class="num" hidden></b><kbd>J</kbd></button></div>
   <div id="bar"><div id="toolCard" class="panel" hidden></div><div id="tools" class="panel"></div></div>
   <button id="cancelTool" class="key" hidden>Put the tool down</button>
   <aside id="insp" class="panel" hidden></aside>
 </div>
 <aside id="colony" class="panel" hidden></aside>
+<section id="jrn" class="panel" hidden aria-label="Journal"><div class="ghead"><span class="caps">Journal</span><button id="jrnX" aria-label="Close">×</button></div><div id="jrnTabs"></div><ol id="jrnList"></ol></section>
 <div id="coach" class="panel" hidden role="dialog" aria-label="Research is ready">
   <b>Research is ready</b>
   <p>Your lab can start a project. Research unlocks new buildings.</p>
