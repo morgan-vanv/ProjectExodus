@@ -95,7 +95,8 @@ try {
               st.list[fire].burn = 0.25;
               Object.assign(st.list[dying], { poll: 0.95, stand: 0.0005 });
               S.tick(st, 0.25);
-              if ([fire, dying].some(i => st.list[i].terrain !== 'barren')) throw Error('Expected two losses');
+              if (st.list[dying].terrain !== 'barren' || st.list[fire].terrain !== 'meadow' || !(st.list[fire].ash > 0))
+                throw Error('Expected pollution loss and a fire leaving ash');
             }
             if (stage === 'flooded') {
               st.sea = 1.32;

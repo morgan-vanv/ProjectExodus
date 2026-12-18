@@ -101,6 +101,8 @@ function studio() {
     if (name === 'dock') states.push('walled', 'rail', 'walled rail', 'offshore platform');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered', 'cleanup', 'treated scar');
+    if (name === 'forest') states.push('smoke', 'controlled', 'escaped', 'tended');
+    if (name === 'meadow' || name === 'farm' || name === 'plantation') states.push('fresh ash', 'cold ash', 'shoots');
     if (name === 'rail' || name === 'train') states.push('gate', 'bend', 'junction');
     if (name === 'station' || name === 'storehouse') states.push('no power', 'bend', 'terminus', 'junction');
     if (name === 'pub') states.push('no power', 'no fuel');
@@ -265,6 +267,17 @@ function studio() {
     if (state === 'cleanup') Object.assign(t, { poll: 0.65, heal: 12 });
     if (state === 'treated scar') Object.assign(t, { poll: S.POLLUTE.scarFloor, scar: true });
     if (state === 'fire') t.burn = 5;
+    if (state === 'smoke' || state === 'controlled' || state === 'escaped')
+      Object.assign(t, { burn: 12, ctl: state !== 'smoke', escaped: state === 'escaped' });
+    if (state === 'tended' || state === 'controlled') {
+      land(left);
+      left.b = { id: 2, type: 'camp', tile: left, level: 1, out: 0 };
+      st.bld.push(left.b);
+    }
+    if (state === 'fresh ash' || state === 'cold ash' || state === 'shoots') {
+      land(t);
+      t.ash = S.ASH.secs * (state === 'fresh ash' ? 1 : state === 'cold ash' ? 0.5 : 0.03);
+    }
     if (state === 'storm' || state === 'drought') st.fx[state] = true;
     if (state === 'flood') {
       t.flooded = true;

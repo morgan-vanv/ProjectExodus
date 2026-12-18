@@ -241,7 +241,7 @@ const Ground = (() => {
         for (let i = 0; i < 4; i++) B.line(B.r() * B.Z, B.r() * B.Z, B.r() * 6.3, 5, 3, '#e6dcc0', 1.4, 1.2); // bleached twigs
       },
     },
-    // ash after a fire (#126): grey and black over the old ground, charred stumps, and the first green coming through
+    // Ash after a fire (#126). The renderer adds stumps and shoots by age.
     ash: {
       top: 0x6f6a62,
       soil: 0x5a4a3a,
@@ -251,7 +251,6 @@ const Ground = (() => {
         B.patches(8, 8, 18, ['#3b3632', '#2f2b28'], 0.55); // char
         for (let i = 0; i < 60; i++) B.dot(B.r() * B.Z, B.r() * B.Z, 0.6 + B.r(), '#c9c2b4'); // pale flecks of ash
         B.stones(8, 2, 4, '#2a2623', '#4a443e', '#6c655c');
-        B.tufts(6, '#7fa255', 4, 1.2); // the first shoots
       },
     },
     peak: {

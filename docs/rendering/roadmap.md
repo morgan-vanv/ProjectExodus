@@ -1,6 +1,6 @@
 # Rendering delivery plan and transfer manifest
 
-T1–T12 and both island effects shipped on the preview. Morgan b1fbede is integrated. T13 remains blocked on real integrated laptop measurements. The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
+T1–T12 and both island effects shipped on the preview. Morgan 11df3a2 is integrated. See the [island event checks](events.md) for the T7+ extension. T13 remains blocked on real integrated laptop measurements. The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
 
 ## Gates for every stage, including T6 closeout
 
