@@ -45,7 +45,7 @@ try {
         };
       }, seed);
       await page.goto(pathToFileURL(file).href);
-      await page.evaluate(fixture => {
+      await page.evaluate(({ fixture, settled }) => {
         const T = window.__tidefall;
         document.getElementById('beginBtn').click();
         document.getElementById('mapGo').click();
@@ -92,8 +92,10 @@ try {
           } else throw Error('Unknown fixture ' + fixture);
           fill();
         }
-        window.step(24);
-      }, fixture);
+        // Keep the historic 1.2 s camera for comparisons during construction.
+        // At 3.2 s all simultaneous cluster lights have finished on either game.
+        window.step(settled ? 64 : 24);
+      }, { fixture, settled: process.env.SETTLED === '1' });
       for (const tier of (process.env.TIERS || 'balanced').split(',')) {
         for (const [zoom, distance] of [['normal', 56], ['close', 25], ...(fixture === 'settlement' ? [['detail', 9]] : [])]) {
           const { uri, ...meta } = await page.evaluate(

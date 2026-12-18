@@ -846,7 +846,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-329a0cf9396d","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-6591106c1b2c","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -18462,6 +18462,7 @@ function brokenSite(g, type) {
   function buildWorld() {
     clearSchools();
     if (world) {
+      for (const f of clusterLights) endClusterLight(f);
       scene.remove(world);
       disposeBaked(world);
       // Direct instance batches are map effects or people with private materials.
@@ -19280,9 +19281,8 @@ function brokenSite(g, type) {
         reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
         say(`${e.name}!`, 4);
         cluSig = '';
+        lightCluster(e);
         e.tiles.forEach((i, n) => {
-          pulse(st.list[i], 0xffcf86, n * 0.08);
-          pulse(st.list[i], 0xfff0c2, 0.3 + n * 0.08);
           if (n) floater(st.list[i], `×${S.CLUSTER_X[e.tier - 1]}`, 'good', 0.25 + n * 0.08);
         });
         floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
@@ -21494,7 +21494,166 @@ function brokenSite(g, type) {
   let fxList = [],
     lastNet = {};
   const ringGeo = new THREE.RingGeometry(0.82, 0.98, 6);
-  function pulse(t, color, delay) {
+  // One travelling light per real cluster milestone. Sweep across the long
+  // dimension, so neighbouring plots meet at the same instant and a distant
+  // warehouse link never paints intervening ground as part of the group.
+  const clusterLights = new Set();
+  function endClusterLight(f) {
+    world.remove(f.mesh);
+    f.mesh.geometry.dispose();
+    f.mesh.material.dispose();
+    clusterLights.delete(f);
+  }
+  function lightCluster({ fam, tier, tiles: ids }) {
+    const tiles = new Set(ids);
+    for (const f of clusterLights) {
+      if (!ids.some(i => f.tiles.has(i))) continue;
+      // A demolition and rebuild can legitimately form a new group in the
+      // same places before the next frame. Compare the actual sites too.
+      if (f.fam === fam && f.tier === tier && f.tiles.size === tiles.size &&
+          ids.every(i => f.anchors.get(st.list[i])?.site === st.list[i].b)) return;
+      endClusterLight(f); // a merge or a higher tier replaces the earlier contour
+    }
+    // A quick succession of placements can leave earlier build rings running.
+    fxList = fxList.filter(f => {
+      if (!f.placement || !tiles.has(f.placement.i)) return true;
+      world.remove(f.m);
+      f.m.material.dispose();
+      return false;
+    });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
+      travel = Math.min(1.2, 0.32 + tiles.size * 0.16),
+      members = ids.map(i => st.list[i]),
+      span = a => Math.max(...a) - Math.min(...a),
+      wide = span(members.map(t => t.x)) >= span(members.map(t => t.z)),
+      along = (x, z) => wide ? 0.95 * x + 0.31 * z : 0.95 * z - 0.31 * x,
+      centers = members.map(t => along(t.x, t.z)),
+      start = Math.min(...centers) - 1,
+      rate = reduced ? 0 : travel / (span(centers) + 2),
+      positions = [], delays = [], lights = [], glints = [], indices = [],
+      anchors = new Map(members.map(t => [t, { site: t.b, slots: [] }]));
+    function point(t, x, z, flash, rim, dx = 0, dy = 0) {
+      const i = delays.length;
+      anchors.get(t).slots.push(i);
+      positions.push(x, topY(t), z);
+      delays.push((along(x, z) - start) * rate);
+      lights.push(flash, rim);
+      glints.push(dx, dy);
+      return i;
+    }
+    const quad = (a, b, c, d) => indices.push(a, b, c, c, b, d);
+    // The bright core follows only exterior edges. The softer wash also
+    // crosses interior edges, then falls away to leave the group outlined.
+    const r = Math.sqrt(0.75),
+      corners = [[r, 0.5], [r, -0.5], [0, -1], [-r, -0.5], [-r, 0.5], [0, 1]],
+      outside = [[0.28, 0, 0], [0.72, 0.56, 0.08], [0.89, 1, 0.95], [0.99, 1, 1], [1, 0.4, 0.45]],
+      inside = [[0.28, 0, 0], [0.84, 0.69, 0.06], [1, 0.95, 0.15]];
+    for (const t of members) {
+      const ring = S.nbrs(st, t);
+      let gleam = tier > 1 && !reduced;
+      ring.forEach((n, k) => {
+        const [x, z] = corners[k], [u, v] = corners[(k + 1) % 6], shared = anchors.has(n);
+        let a, b;
+        for (const [radius, flash, rim] of shared ? inside : outside) {
+          const c = point(t, t.x + x * radius, t.z + z * radius, flash, rim),
+            d = point(t, t.x + u * radius, t.z + v * radius, flash, rim);
+          if (a !== undefined) quad(a, b, c, d);
+          a = c;
+          b = d;
+        }
+        if (shared && t.i < n.i) {
+          // Carry the contour down a step only at an exposed corner.
+          for (const [px, pz, side] of [[x, z, 5], [u, v, 1]]) {
+            if (anchors.has(ring[(k + side) % 6])) continue;
+            const at = (site, s) => point(site, t.x + px + (n.x - t.x) * s, t.z + pz + (n.z - t.z) * s, 1, 0.9);
+            quad(at(t, -0.033), at(t, 0.033), at(n, -0.033), at(n, 0.033));
+          }
+        } else if (!shared && gleam) {
+          // One small four-point glint catches the advancing edge at tier two.
+          gleam = false;
+          const star = (dx, dy) => point(t, t.x + 0.47 * (x + u), t.z + 0.47 * (z + v), 1, 0, dx, dy);
+          quad(star(-0.21, 0), star(0, -0.045), star(0, 0.045), star(0.21, 0));
+          quad(star(0, -0.14), star(-0.05, 0), star(0.05, 0), star(0, 0.34));
+        }
+      });
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('aDelay', new THREE.Float32BufferAttribute(delays, 1));
+    geometry.setAttribute('aLight', new THREE.Float32BufferAttribute(lights, 2));
+    geometry.setAttribute('aGlint', new THREE.Float32BufferAttribute(glints, 2));
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: {
+        uAge: { value: reduced ? 0.36 : 0 },
+        uTravel: { value: reduced ? 0 : travel },
+        uTint: { value: new THREE.Color(FAMCOL[fam]).lerp(new THREE.Color(0xffbc49), tier > 1 ? 0.72 : 0.4) },
+      },
+      vertexShader: `
+        attribute float aDelay;
+        attribute vec2 aLight, aGlint;
+        uniform float uAge;
+        varying vec3 vLight;
+        void main() {
+          float d = uAge + 0.12 - aDelay;
+          float hot = smoothstep(-0.06, 0.09, d) * (1.0 - smoothstep(0.14, 0.47, d));
+          vLight = vec3(aLight, d);
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          p.xy += aGlint * hot;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        uniform float uAge, uTravel;
+        uniform vec3 uTint;
+        varying vec3 vLight;
+        void main() {
+          float d = vLight.z;
+          float on = smoothstep(-0.06, 0.09, d);
+          float hot = on * (1.0 - smoothstep(0.14, 0.47, d));
+          // Keep the outside edge lit as the wave reaches the last plot.
+          // Interior lines fall away so the outline reads as one group.
+          float finish = smoothstep(-0.21, 0.09, uAge - uTravel);
+          float fade = 1.0 - smoothstep(0.46, 0.95, uAge - uTravel);
+          float edge = smoothstep(0.19, 0.9, vLight.y);
+          vec3 rim = mix(uTint, vec3(1.0, 0.97, 0.62), edge * (0.32 + 0.68 * finish));
+          float glow = mix(vLight.y * (0.91 + 0.09 * finish), vLight.x, hot);
+          gl_FragColor = vec4(mix(rim, vec3(1.0, 1.0, 0.91), hot), glow * on * fade);
+        }`,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'cluster light';
+    mesh.renderOrder = 4.5;
+    mesh.frustumCulled = false;
+    world.add(mesh);
+    clusterLights.add({ fam, tier, tiles, anchors, mesh, age: 0, reduced, life: reduced ? 1.2 : travel + 0.95 });
+  }
+  function animateClusterLights(live) {
+    for (const f of clusterLights) {
+      f.age += live;
+      if (f.age >= f.life) {
+        endClusterLight(f);
+        continue;
+      }
+      if (!f.reduced) f.mesh.material.uniforms.uAge.value = f.age;
+      const position = f.mesh.geometry.attributes.position;
+      let cid;
+      for (const [t, anchor] of f.anchors) {
+        if (t.b !== anchor.site || t.b?.fam !== f.fam || t.b.tier < f.tier || (cid !== undefined && t.b.cid !== cid)) {
+          endClusterLight(f);
+          break;
+        }
+        cid = t.b.cid;
+        const y = Math.max(t.v.clu.position.y, topY(t) + (t.levee ? S.WALL * H : 0)) + 0.075;
+        if (anchor.y === y) continue;
+        anchor.y = y;
+        for (const i of anchor.slots) position.setY(i, y);
+        position.needsUpdate = true;
+      }
+    }
+  }
+  function pulse(t, color, delay, placement) {
+    if (placement && clusterLights.size) for (const f of clusterLights) if (f.tiles.has(t.i)) return;
     const m = new THREE.Mesh(
       ringGeo,
       new THREE.MeshBasicMaterial({ color: color || 0xe8a33d, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
@@ -21504,7 +21663,7 @@ function brokenSite(g, type) {
     m.position.set(t.x, topY(t) + 0.06, t.z);
     m.renderOrder = 4;
     world.add(m);
-    fxList.push({ kind: 'ring', m, t: -(delay || 0), life: 0.8 });
+    fxList.push({ kind: 'ring', m, placement: placement && t, t: -(delay || 0), life: 0.8 });
   }
   function floater(t, text, cls, delay) {
     const el = document.createElement('div');
@@ -21519,8 +21678,8 @@ function brokenSite(g, type) {
       .filter(n => n && n.b && !n.flooded)
       .map(n => [n, S.effect(st, n.b.type, n, n.b.level).val]);
   function celebrate(t, before, big) {
-    pulse(t, big ? 0xffcf86 : 0xe8a33d);
-    if (big) pulse(t, 0xffcf86, 0.18);
+    pulse(t, big ? 0xffcf86 : 0xe8a33d, 0, true);
+    if (big) pulse(t, 0xffcf86, 0.18, true);
     let k = 0;
     for (const [n, was] of before) {
       if (!n.b) continue;
@@ -21528,7 +21687,7 @@ function brokenSite(g, type) {
       if (was > 0 && Math.abs(now - was) / was > 0.005) {
         const pct = Math.round((now / was - 1) * 100);
         k++;
-        pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05);
+        pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05, pct > 0);
         floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05);
         const v = views.get(n.b.id);
         if (v && pct > 0) v.born = 0.72;
@@ -21547,8 +21706,8 @@ function brokenSite(g, type) {
       if (big && t.b) {
         const now = yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential);
         if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good');
-        pulse(t, 0xfff0c2, 0.36);
-        pulse(t, 0xffcf86, 0.54);
+        pulse(t, 0xfff0c2, 0.36, true);
+        pulse(t, 0xffcf86, 0.54, true);
         const v = views.get(t.b.id);
         if (v) v.born = 0.55;
       }
@@ -25794,6 +25953,7 @@ function brokenSite(g, type) {
     animFolk(time);
     finishHazards('idle', idleCount);
     syncPips(wy, surgeY);
+    if (clusterLights.size) animateClusterLights(live);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
