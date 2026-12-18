@@ -846,7 +846,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-f8283ef354c8","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-61ed4ded708b","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -15418,7 +15418,7 @@ function stockFinish(piece, x, y, z) {
   // from the back as well, without a separate double-sided draw.
   GEO.canvasPanel = (() => {
     const points = [];
-    const point = (x, y) => [x * (1 - 0.18 * y), y, 0.18 * (1 - 4 * x * x) + 0.14 * (1 - 4 * y * y)];
+    const point = (x, y) => [x * (1 - 0.18 * y), y, 0.18 * (1 - 4 * x * x) * (0.5 - y) + 0.14 * (1 - 4 * y * y)];
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 2; j++) {
         const x = i / 4 - 0.5,
@@ -15442,20 +15442,36 @@ function stockFinish(piece, x, y, z) {
     });
     return stockFaces(faces);
   })();
+  // Four sails reef together as the brig comes to a stop. Only the cloth changes
+  // shape, the yards, rigging and cargo stay in the same draw as the hull.
+  const merchantPaint = PAINT.clone();
+  merchantPaint.morphTargets = true;
   function shipModel() {
     const g = new THREE.Group(),
-      P = DIORAMA;
+      P = DIORAMA,
+      canvas = [];
     hull(g, 0, 0.038, 0, 0.36, 0.16, 0.98, 0, P.clay);
     part(g, 'chamfer', P.patina, 0.22, 0.115, 0.19, 0, 0.199, -0.315);
     part(g, 'chamfer', P.slate, 0.255, 0.025, 0.21, 0, 0.266, -0.315);
     for (const x of [-0.075, 0, 0.075]) part(g, 'box', P.ember, 0.045, 0.042, 0.01, x, 0.21, -0.411);
     for (const sign of [-1, 1]) {
-      for (let k = 0; k < 3; k++)
-        part(g, 'chamfer', k === 1 ? P.signal : P.cedar, 0.095, 0.082, 0.11, sign * 0.085, 0.182, k * 0.128 - 0.103);
-      beam(g, P.tar, sign * 0.145, 0.14, -0.12, 0, 0.72, 0.11, 0.009);
+      for (const z of [-0.362, -0.28]) part(g, 'box', P.ember, 0.01, 0.042, 0.052, sign * 0.11, 0.21, z);
+      for (let k = 0; k < 3; k++) {
+        const x = sign * 0.085,
+          z = k * 0.128 - 0.103;
+        part(g, 'chamfer', k === 1 ? P.signal : P.cedar, 0.095, 0.082, 0.11, x, 0.182, z);
+        part(g, 'box', P.pine, 0.097, 0.085, 0.017, x, 0.182, z);
+      }
+      // Shrouds on the after side of each mast clear the bellying canvas.
+      beam(g, P.tar, sign * 0.154, 0.14, -0.212, 0, 0.64, -0.19, 0.008);
+      beam(g, P.tar, sign * 0.154, 0.14, -0.106, 0, 0.75, 0.11, 0.009);
+      for (const z of [-0.21, 0.054]) {
+        part(g, 'box', P.tar, 0.018, 0.089, 0.014, sign * 0.181, 0.119, z);
+        part(g, 'cyl', P.sandstone, 0.023, 0.074, 0.023, sign * 0.188, 0.082, z);
+      }
     }
     beam(g, P.pine, 0, 0.13, 0.29, 0, 0.23, 0.65, 0.026);
-    beam(g, P.linen, 0, 0.23, 0.65, 0, 0.78, 0.11, 0.009);
+    beam(g, P.linen, 0, 0.23, 0.65, 0, 0.91, 0.11, 0.009);
     for (const [z, h, w] of [
       [0.11, 0.77, 0.45],
       [-0.19, 0.64, 0.35],
@@ -15467,68 +15483,279 @@ function stockFinish(piece, x, y, z) {
       ]) {
         const y = 0.14 + h * k,
           tall = h * (k < 0.5 ? 0.385 : 0.27);
-        part(g, 'box', P.pine, wide * 1.06, 0.018, 0.022, 0, y + tall / 2, z + 0.02);
-        part(g, 'canvasPanel', z < 0 && k > 0.5 ? P.clay : P.chalk, wide, tall, 0.3, 0, y, z + 0.024);
+        part(g, 'box', P.pine, wide * 1.06, 0.018, 0.022, 0, y + tall / 2, z + 0.025);
+        canvas.push({ wide, tall, y, z: z + 0.025, color: z < 0 && k > 0.5 ? P.clay : P.chalk });
       }
       part(g, 'box', P.signal, 0.014, 0.052, 0.145, 0, h + 0.116, z - 0.07);
     }
+    // Append the four identical panels last. Bake preserves their vertex order.
+    for (const c of canvas) part(g, 'canvasPanel', c.color, c.wide, c.tall, 0.3, 0, c.y, c.z);
     bake(g, []);
+    const mesh = g.children[0],
+      furled = mesh.geometry.attributes.position.clone(),
+      count = GEO.canvasPanel.attributes.position.count;
+    let i = furled.count - canvas.length * count;
+    for (const c of canvas) {
+      const yard = c.y + c.tall / 2;
+      for (let j = 0; j < count; j++, i++)
+        furled.setXYZ(i, furled.getX(i) * 0.95, yard + (furled.getY(i) - yard) * 0.16, c.z + (furled.getZ(i) - c.z) * 0.32);
+    }
+    mesh.geometry.morphAttributes.position = [furled];
+    mesh.material = merchantPaint;
+    mesh.updateMorphTargets();
     g.scale.setScalar(1.25);
     return g;
   }
-  function shipSail(course, at) {
-    if (ship) {
-      disposeBaked(ship.g);
-      world.remove(ship.g);
+  // The course is a set of marks sorted by angle. In the lagoon, consecutive
+  // marks can be on opposite sides of a headland. Join them through free water
+  // once, preferring marked tiles, keeping the selected port as the waypoint.
+  function merchantPath(course, at) {
+    const marked = new Set(course),
+      open = t => t && t.flooded && !t.b && !t.platform;
+    // If a rig or fishing boat occupies the berth, prefer a neighbouring
+    // course mark over unmarked water the same distance away.
+    const nearest = t => {
+      if (open(t)) return t;
+      let best = t,
+        score = Infinity;
+      for (const n of st.list) {
+        if (!open(n)) continue;
+        const d = S.hexDist(t, n) + (marked.has(n) ? 0 : 0.5);
+        if (d < score) {
+          best = n;
+          score = d;
+        }
+      }
+      return best;
+    };
+    const leg = (a, b, avoid) => {
+      const q = [a],
+        cost = new Map([[a, 0]]),
+        prev = new Map();
+      let end = a;
+      while (q.length) {
+        q.sort((x, y) => cost.get(y) - cost.get(x));
+        const t = q.pop();
+        if (S.hexDist(t, b) < S.hexDist(end, b)) end = t;
+        if (end === b) break;
+        for (const n of S.nbrs(st, t)) {
+          if (!open(n)) continue;
+          const price = cost.get(t) + (n === avoid ? 12 : marked.has(n) ? 1 : 3);
+          if (price >= (cost.get(n) ?? Infinity)) continue;
+          if (!cost.has(n)) q.push(n);
+          cost.set(n, price);
+          prev.set(n, t);
+        }
+      }
+      const path = [];
+      for (let t = end; t; t = prev.get(t)) path.push(t);
+      return path;
+    };
+    const port = nearest(course[Math.max(0, at)]),
+      start = leg(port, course[0]),
+      finish = leg(port, course[course.length - 1], start[start.length - 2]).reverse(),
+      tiles = start.concat(finish.slice(1));
+    // Follow the tangent at both ends for two extra tiles. If this runs
+    // into a headland, take the nearest clear heading instead.
+    for (let side = 0; side < 2; side++) {
+      for (let k = 0; k < 2; k++) {
+        const a = tiles[0],
+          b = tiles[1] || { x: 0, z: 0 },
+          water = S.nbrs(st, a),
+          choices = S.DIRS.map(([dq, dr], i) => {
+            const q = a.q + dq,
+              r = a.r + dr;
+            return water[i] || { q, r, x: Math.sqrt(3) * (q + r / 2), z: 1.5 * r, flooded: true };
+          }).filter(open);
+        const score = t => (t.x - a.x) * (a.x - b.x) + (t.z - a.z) * (a.z - b.z);
+        tiles.unshift(choices.sort((x, y) => score(y) - score(x))[0] || a);
+      }
+      tiles.reverse();
     }
-    const tiles = course.map(i => st.list[i]);
-    ship = { g: shipModel(), course: tiles, at: at >= 0 ? course.indexOf(at) : -1, pos: -2, state: 'in' };
-    world.add(ship.g);
+    const points = tiles.map(t => new THREE.Vector3(t.x, 0, t.z));
+    return {
+      curve: new THREE.CatmullRomCurve3(points, false, 'catmullrom'),
+      stop: start.length + 1,
+      end: points.length - 1,
+    };
+  }
+  // The wake shares a single strip buffer between voyages. The bow curls move
+  // with the hull, but the two narrow arms astern follow its track through turns.
+  const washRows = [
+    // Distance behind the centre, spread, foam width, opacity
+    [-0.56, 0.046, 0.006, 0],
+    [-0.45, 0.117, 0.064, 0.96],
+    [-0.34, 0.181, 0.092, 0.85],
+    [-0.19, 0.245, 0.053, 0.65],
+    [0.03, 0.32, 0.004, 0],
+    [0.22, 0.218, 0.013, 0],
+    [0.45, 0.25, 0.047, 0.65],
+    [0.56, 0.25, 0.1, 0.88],
+    [0.74, 0.302, 0.087, 0.7],
+    [0.95, 0.37, 0.08, 0.55],
+    [1.14, 0.435, 0.012, 0.19],
+    [1.33, 0.49, 0.083, 0.43],
+    [1.58, 0.56, 0.026, 0.24],
+    [1.86, 0.66, 0.012, 0],
+    [0.49, 0.057, 0.09, 0],
+    [0.62, 0.085, 0.126, 0.49],
+    [0.78, 0.105, 0.108, 0.34],
+    [0.95, 0.123, 0.046, 0.17],
+    [1.4, 0.14, 0.007, 0],
+  ];
+  let wakeMesh;
+  function merchantWake() {
+    if (!wakeMesh) {
+      const geom = new THREE.BufferGeometry(),
+        colors = [],
+        indices = [];
+      for (let i = 0; i < washRows.length; i++)
+        for (let side = 0; side < 2; side++) {
+          const k = 4 * i + 2 * side;
+          // Leave the gaps between the bow wave, stern wake and centre froth open.
+          if (i && (washRows[i - 1][3] || washRows[i][3])) indices.push(k - 4, k - 3, k, k, k - 3, k + 1);
+          colors.push(0.58, 0.93, 0.91, washRows[i][3] * 0.26, 0.9, 1, 0.98, washRows[i][3]);
+        }
+      geom.setIndex(indices);
+      geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12 * washRows.length), 3).setUsage(THREE.DynamicDrawUsage));
+      geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+      wakeMesh = new THREE.Mesh(
+        geom,
+        new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
+      );
+      wakeMesh.frustumCulled = false;
+      wakeMesh.renderOrder = 3;
+    }
+    wakeMesh.visible = false;
+    return wakeMesh;
+  }
+  const heading = new THREE.Vector3(),
+    bow = new THREE.Vector3(),
+    stern = new THREE.Vector3();
+  function merchantPose(s, u, power) {
+    const { curve, end, g, wake } = s;
+    curve.getPoint(u / end, g.position);
+    curve.getPoint(Math.min(1, (u + 0.24) / end), bow);
+    curve.getPoint(Math.max(0, (u - 0.24) / end), stern);
+    heading.subVectors(bow, stern).normalize();
+    g.rotation.y = Math.atan2(heading.x, heading.z);
+    g.children[0].morphTargetInfluences[0] = 1 - power;
+    wake.visible = power > 0.01;
+    if (!wake.visible) return;
+    wake.material.opacity = power;
+    // A long hull straddles a corner. Following the channel at each individual
+    // foam sample folds the inside arm back over itself. Fit an arc behind the
+    // keel to the recent track and keep its radius wider than the spread.
+    const pos = wake.geometry.attributes.position,
+      { x: hx, z: hz } = heading;
+    curve.getPoint(Math.max(0, (u - 1.08) / end), stern);
+    stern.sub(g.position);
+    const bend = Math.max(-0.88, Math.min(0.88, (stern.x * hz - stern.z * hx) * 1.12));
+    for (let i = 0; i < washRows.length; i++) {
+      const [d, width, foam] = washRows[i],
+        angle = Math.max(0, d - 0.46) * bend,
+        sin = Math.sin(angle),
+        cos = Math.cos(angle),
+        back = angle ? 0.46 + sin / bend : d,
+        offset = angle ? (1 - cos) / bend : 0,
+        breakUp = 0.32 * Math.sin(14 * d - u * 8);
+      for (let j = 0; j < 4; j++) {
+        const x = (width + (j % 2 ? 0.5 : -0.5) * foam) * (j < 2 ? 1 : -1) + breakUp * foam,
+          right = offset + x * cos,
+          aft = back - x * sin;
+        pos.setXYZ(i * 4 + j, g.position.x - hx * aft + hz * right, 0, g.position.z - hz * aft - hx * right);
+      }
+    }
+    pos.needsUpdate = true;
+  }
+  function clearMerchant() {
+    disposeBaked(ship.g);
+    world.remove(ship.g, ship.wake);
+    ship = null;
+    setMarks('course', []);
+    setMarks('dock', []);
+  }
+  function shipSail(course, at) {
+    if (ship) clearMerchant();
+    const tiles = course.map(i => st.list[i]),
+      stop = at >= 0 ? course.indexOf(at) : -1;
+    ship = {
+      g: shipModel(),
+      wake: merchantWake(),
+      course: tiles,
+      at: stop,
+      pos: -2,
+      state: 'in',
+      ...merchantPath(tiles, stop),
+      distance: 0,
+      power: 1,
+    };
+    world.add(ship.g, ship.wake);
   }
   function shipLeave() {
     if (ship) ship.state = 'out';
   }
   function animShip(time, dt) {
     const d = st.dilemma && st.dilemma.id === 'traders' && st.dilemma.course ? st.dilemma : null;
+    if (ship && ship.g.parent !== world) {
+      ship = null;
+      delete marks.course;
+      delete marks.dock;
+    }
     if (!ship && d) {
-      shipSail(d.course, d.at); // a saved game with the ship already in
-      ship.pos = ship.at;
+      shipSail(d.course, d.at);
+      ship.distance = ship.stop;
+      ship.power = 0;
       ship.state = 'lying';
     }
-    if (!ship || ship.g.parent !== world) {
-      ship = null;
-      setMarks('course', []);
-      setMarks('dock', []);
+    if (!ship) return;
+    const s = ship;
+    if (s.state === 'lying' && !d) shipLeave();
+    if (!paused && s.state !== 'lying') {
+      const landing = s.state === 'in' && s.at >= 0;
+      // Slow to a stop over the last tile and fill the sails gradually when casting off.
+      s.power = landing ? Math.min(1, Math.sqrt(Math.max(0, s.stop - s.distance))) : Math.min(1, s.power + dt);
+      s.distance += dt * SHIP_SPEED * s.power;
+      if (landing && s.distance >= s.stop) {
+        s.distance = s.stop;
+        s.power = 0;
+        s.state = 'lying';
+      }
+    }
+    if (s.distance > s.end) {
+      clearMerchant();
       return;
     }
-    const c = ship.course,
-      n = c.length;
-    if (ship.state === 'in' && ship.at >= 0 && ship.pos >= ship.at) {
-      ship.pos = ship.at;
-      ship.state = 'lying';
+    if (s.lastDistance !== s.distance) {
+      // Preserve the rules' indices even where the ship uses an unmarked channel.
+      const index = Math.max(0, s.at);
+      s.pos =
+        s.distance <= s.stop
+          ? -2 + ((index + 2) * s.distance) / s.stop
+          : index + ((s.course.length + 1 - index) * (s.distance - s.stop)) / (s.end - s.stop);
+      merchantPose(s, s.distance, s.power);
+      s.lastDistance = s.distance;
     }
-    if (ship.state === 'lying' && !d) ship.state = 'out';
-    if (ship.state !== 'lying') ship.pos += dt * SHIP_SPEED;
-    if (ship.pos > n + 1) {
-      disposeBaked(ship.g);
-      world.remove(ship.g);
-      ship = null;
-      return;
+    const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
+    if (s.wake.visible) s.wake.position.y = wy + 0.006;
+    s.g.position.y = wy + 0.012 + Math.sin(time * 1.7) * 0.015;
+    s.g.rotation.z = Math.sin(time * 1.3) * 0.04;
+    // Keep the marker buffers in sync with tide and earthworks without
+    // rebuilding signatures every frame while the merchant waits.
+    if (d && !s.docks) s.docks = d.docks.map(i => st.list[i]);
+    const surface = Math.ceil(seaVis * H * 40);
+    if (s.surface !== surface || s.coast !== coastline || s.trade !== d) {
+      s.surface = surface;
+      s.coast = coastline;
+      s.trade = d;
+      setMarks('course', s.course);
+      setMarks('dock', d ? s.docks : []);
     }
-    // before the first tile and past the last it holds its heading, coming from and going to open sea
-    const f = Math.max(0, Math.min(n - 1.001, ship.pos)),
-      i0 = Math.floor(f),
-      a0 = c[i0],
-      a1 = c[i0 + 1] || a0,
-      over = ship.pos < 0 ? ship.pos : ship.pos > n - 1 ? ship.pos - (n - 1) : 0,
-      hx = a1.x - a0.x || 1e-3,
-      hz = a1.z - a0.z,
-      u = f - i0;
-    ship.g.position.set(a0.x + hx * (u + over), seaVis * H + Math.sin(time * 1.7) * 0.02, a0.z + hz * (u + over));
-    ship.g.rotation.y = Math.atan2(hx, hz);
-    ship.g.rotation.z = Math.sin(time * 1.3) * 0.04;
-    setMarks('course', c);
-    setMarks('dock', d ? d.docks.map(i => st.list[i]) : []);
   }
   // ---- storms ----
   // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks

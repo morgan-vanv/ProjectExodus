@@ -31,12 +31,12 @@ try {
       ([name, level, state, tier]) => {
         const s = window.studio;
         s.show(name, level, state, tier);
-        return { ...s.draw(0.08), subject: s.subject(), conditions: s.conditions() };
+        return { ...s.draw(0.08), subject: s.subject(), harbor: s.harbor(), conditions: s.conditions() };
       },
       [name, level, state, tier],
     );
     assert(sample.triangles > 0 && sample.calls > 0, name + ' draws');
-    if (Sim.DEFS[name]) assert.equal(sample.subject, name);
+    if (Sim.DEFS[name]) assert.equal(sample.subject, name === 'dock' && state === 'flood' ? undefined : name);
     if (errors.length) throw Error(name + ' ' + errors.join('\n'));
     return sample;
   };
@@ -92,6 +92,22 @@ try {
     );
     assert.equal(repair.triangles, lit.triangles, site + ' rebuilt lamps');
   }
+  // Laying track across a walled dock must keep the quay. Flooding removes
+  // the site, while the boat rides the higher sea with its sail up again.
+  const landing = await render('dock', 3, 'walled rail', 'balanced');
+  assert.deepEqual(landing.harbor, { rail: true, wall: true });
+  await render('dock', 3, 'flood', 'balanced');
+  const fleet = [];
+  for (const state of ['working', 'storm', 'wrecked', 'flood']) fleet.push(await render('boat', 3, state, 'balanced'));
+  const [fishing, storm, damaged, afloat] = fleet;
+  assert.equal(afloat.triangles, fishing.triangles, 'boat survives flood');
+  assert(damaged.triangles < fishing.triangles, 'boat lost its mast');
+  assert.equal(fishing.harbor.scale, 1, 'full size in stills');
+  assert.deepEqual(
+    [fishing, storm, afloat].map(({ harbor }) => harbor.reefed),
+    [0, 1, 0],
+    'boat sail follows storm',
+  );
   const repeated = [];
   for (let i = 0; i < 5; i++) {
     await render('habitat', 3, 'working', 'balanced');

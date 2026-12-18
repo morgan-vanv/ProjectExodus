@@ -342,3 +342,12 @@ The first crossing shipped in `4219526`. Morgan advanced to `b6651e34bf4a3ff7cb4
 ![The obstructed pier, rerouted jetty and closed channel, at the same camera and turbine level](tiles/t6-channel.webp)
 
 The expanded Balanced regression failed on all three turbine levels before the change. Afterward 37 views and 37 terrain picks passed on the two maps, including closure and reopening, and the dock, boat, turbine and tide mill gallery passed 10 stages and 33 variants.
+
+### The merchant call
+
+
+Morgan's event decides when a merchant calls, which docks can trade and where the course rings go. The renderer joins navigable cells on either side of the berth. A marked cell occupied by a fishing boat or a rig sends the brig to nearby water. The path is chosen on arrival or reload. The ship can leave the line of rings, and construction during a voyage does not replan its path. The two-masted ship carries slung cargo and a red topsail. The separate evacuation vehicle stays on its launch pad.
+
+- Recovered the unfinished merchant from `a6f0ae8`. In `a792256` the bow wave and stern foam share a reusable strip buffer. Bending the wake around an arc fixed a fold on the inside of a turn. An independent two-map sweep of 24 bearings per map found 4,122 folded or degenerate triangle samples on the draft and zero on the corrected geometry over 19,416 poses per version.
+- The integrated probe from `115361f` exercised 48 views, 24 picks and 6,234 motion samples on Lone Island 3645 and the Spine 505 across Low, Balanced and High. No sampled hull struck land or an occupied cell. The largest step was 0.149 in 50 ms. Pausing, a passing ship, an occupied berth, trade, save reload and departure all passed. The wake disappears and stops uploading at anchor. The same buffer returns on departure.
+- Gallery changes from `1182b7b` and `fb482e9` correct the tiny first-frame fishing boat, add walled and shared docks, and leave a working boat after the dock floods. Select `trader` at anchor to inspect the furled sails. The trader uses 11 draws and 12,994 triangles in either gallery pose. Four focused models passed 10 stages and 43 variants. Seven browser checks passed including trade, ship, events and reload.

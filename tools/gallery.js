@@ -95,6 +95,8 @@ function studio() {
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'pasture') states.push('thinned');
+    if (name === 'trader') states.push('at anchor');
+    if (name === 'dock') states.push('walled', 'rail', 'walled rail', 'offshore platform');
     if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered');
     if (name === 'rail' || name === 'train') states.push('gate', 'bend', 'junction');
@@ -156,7 +158,6 @@ function studio() {
         t.from = left.i;
         t.down = right.i;
       }
-      if (state === 'storm') st.surge = S.SURGE;
     }
     if (name === 'forest') {
       t.stand = (level - 1) / 8;
@@ -179,6 +180,17 @@ function studio() {
     if (['coal', 'vein', 'uranium', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
     if (name === 'pasture') t.feat = 'herd';
     if (name === 'boat') t.feat = 'shoal';
+    if (name === 'dock') {
+      // The quay serves a single inlet. Leave the high bank visible after flooding.
+      land(left).elev = state === 'flood' ? 3 : t.elev;
+      if (state === 'offshore platform') {
+        for (const n of S.nbrs(st, t)) if (n !== right && n !== left) land(n);
+        right.platform = true;
+      } else right.feat = 'shoal';
+      if (state === 'walled' || state === 'walled rail') t.levee = true;
+      if (state === 'rail' || state === 'walled rail') left.rail = t.rail = true;
+      if (state === 'storm') t.elev = 1;
+    }
     if (state === 'thinned' || (['herd', 'shoal'].includes(name) && level === 2)) t.stock = 0;
     if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
     if (name === 'kelp' || name === 'levee') t[name] = 1;
@@ -210,8 +222,10 @@ function studio() {
       t.down = right.i;
       if (name === 'river' && level === 2) left.elev++;
     }
-    if (DEFS[name]) {
-      const active = !['idle', 'wrecked', 'storm', 'flood'].includes(state);
+    // Permanent flooding removes the dock. An anchored boat survives and
+    // can work the shoal again as soon as the storm passes.
+    if (DEFS[name] && !(name === 'dock' && state === 'flood')) {
+      const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || name === 'boat');
       t.b = {
         id: 1,
         type: name,
@@ -246,8 +260,10 @@ function studio() {
       t.flooded = true;
       st.sea = t.elev + 0.7;
     }
+    const waterfront = name === 'coast' || name === 'dock' || name === 'boat';
+    if (waterfront && state === 'storm') st.surge = S.SURGE;
     buildWorld();
-    if (name === 'coast') seaVis = st.sea + st.surge;
+    if (waterfront) seaVis = st.sea + st.surge;
     // Continue the shallow seabed beyond the seven actual tiles. Otherwise
     // the unconnected horizon wall is visible through the transparent sea.
     part(world, 'hex', Ground.top('sea2'), 28, 0.02, 28, 0, Math.min(-0.032, topY(t) - 0.032), 0).castShadow = false;
@@ -262,6 +278,7 @@ function studio() {
     ship = null;
     if (name === 'trader') {
       const boat = shipModel();
+      if (state === 'at anchor') boat.children[0].morphTargetInfluences[0] = 1;
       boat.position.y = st.sea * H;
       world.add(boat);
     }
@@ -291,6 +308,10 @@ function studio() {
     if (t.b) {
       const v = model(t.b);
       v.kind = name;
+      // Start with a completed building. A fresh boat at level zero would
+      // otherwise refit on frame one and nearly vanish in a still portrait.
+      if (v.dock || v.reef) setPips(v);
+      if (v.dock) t.v.dockDirty = false;
       v.born = 1;
       views.set(t.b.id, v);
     }
@@ -377,6 +398,11 @@ function studio() {
     show,
     draw,
     subject: () => views.get(1)?.kind,
+    harbor: () => {
+      const v = views.get(1);
+      if (v?.dock) return { rail: v.dock.rail, wall: v.dock.wall };
+      if (v?.reef) return { reefed: v.reef[0], scale: v.g.scale.x };
+    },
     conditions: () => Array.from($('condition').options, o => o.value),
   };
   requestAnimationFrame(loop);
