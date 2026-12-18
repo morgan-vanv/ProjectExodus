@@ -31,11 +31,12 @@ try {
       ([name, level, state, tier]) => {
         const s = window.studio;
         s.show(name, level, state, tier);
-        return { ...s.draw(0.08), subject: s.subject(), harbor: s.harbor(), conditions: s.conditions() };
+        return { ...s.draw(0.08), subject: s.subject(), harbor: s.harbor(), conditions: s.conditions(), decision: s.decision() };
       },
       [name, level, state, tier],
     );
     assert(sample.triangles > 0 && sample.calls > 0, name + ' draws');
+    assert.equal(sample.decision, Sim.EVENTS[state]?.decision ? state : undefined, name + ' decision ' + state);
     if (Sim.DEFS[name]) assert.equal(sample.subject, name === 'dock' && state === 'flood' ? undefined : name);
     if (errors.length) throw Error(name + ' ' + errors.join('\n'));
     return sample;

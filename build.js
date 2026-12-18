@@ -25,6 +25,8 @@ const view = src('view.js')
   .replace('/*KIT*/', () => src('kit.js'))
   .replace('/*HABITATS*/', () => src('habitats.js'))
   .replace('/*HARBOR*/', () => src('harbor.js'))
+  .replace('/*SITE_EVENTS*/', () => src('site-events.js'))
+  .replace('/*ARRIVALS*/', () => src('arrivals.js'))
   .replace('/*WORKS*/', () => src('works.js'));
 const page = src('page.html')
   .replace('/*BUILD*/', () => `window.BUILD = ${JSON.stringify(BUILD)};`)

@@ -3926,15 +3926,35 @@
     const { group } = decisionView;
     world.remove(group);
     disposeBaked(group);
+    const owned = new Set();
     group.traverse(m => {
-      if (m.material?.userData.decision) m.material.dispose();
+      if (m.isInstancedMesh) m.dispose();
+      if (m.material?.userData.decision) owned.add(m.material);
     });
+    for (const material of owned) material.dispose();
     decisionView = null;
   }
-  function syncDecisionView(t, time) {
-    const id = st.dilemma?.id;
-    let anchor;
-    if (t && !t.flooded) {
+  /*SITE_EVENTS*/
+  /*ARRIVALS*/
+  function syncDecisionView(t, time, wy) {
+    if (!t) return clearDecisionView();
+    const id = st.dilemma.id;
+    let anchor, site, make = waterDecision;
+    if (decisionSites[id]?.includes(t.b?.type) && !t.b.wreck && (!t.flooded || id === 'blowout')) {
+      site = views.get(t.b.id);
+      anchor = site?.g;
+      make = siteDecision;
+    } else if (id === 'castaways' || id === 'scholars' || id === 'wreck' || id === 'whales') {
+      const ns = S.nbrs(st, t);
+      const landing = id === 'castaways' || id === 'scholars';
+      if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
+                  : t.terrain === 'sea' && t.flooded && !t.feat && (id !== 'whales' || !t.b)) {
+        // A newly occupied berth or raised shore changes the mooring.
+        anchor = [t.b?.id, t.rail, t.levee, t.platform, t.terrain, t.elev, t.feat, t.find,
+          t.river, ...ns.map(n => n?.flooded ? (n.b || n.platform ? 2 : 1) : 0)].join();
+        make = arrivalDecision;
+      }
+    } else if (!t.flooded) {
       if (id === 'spill' && t.river) anchor = t.v.fresh;
       if (id === 'levee' && t.levee) anchor = t.v.wallFace;
     }
@@ -3946,10 +3966,19 @@
       group.userData = { id, ti: t.i };
       group.position.set(t.x, topY(t), t.z);
       world.add(group);
-      const animate = waterDecision(id, t, group);
+      const animate = make(id, t, group);
+      group.traverse(m => {
+        m.castShadow = false;
+      });
       decisionView = { group, id, t, anchor, animate };
     }
-    decisionView.animate?.(eventMotion.matches ? 0 : time);
+    if (site) {
+      const { group } = decisionView;
+      group.position.copy(anchor.position);
+      group.quaternion.copy(anchor.quaternion);
+      group.scale.copy(anchor.scale);
+    }
+    decisionView.animate?.(eventMotion.matches ? 0 : time, wy);
   }
   const eventMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
@@ -4778,15 +4807,18 @@
       HABITATS.homeYard(g, b.tile);
     } else if (ty === 'farm') {
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
+      v.blight = blighted(b.tile);
       const { pine, signal } = DIORAMA;
       part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
       for (let i = 0; i < 5; i++) {
         const z = -0.166 + i * 0.172,
-          len = [1.18, 1.28, 1.23, 1.07, 0.78][i],
+          len = cropRows[i],
           grain = i === 1 || i === 2;
         part(g, 'box', grain ? 0xb78132 : 0x57762f, len, 0.045, 0.132, 0, 0.054, z);
         const count = Math.floor(len / 0.097);
         for (let k = 0; k < count; k++) {
+          const x = ((k + 0.5) / count - 0.5) * len;
+          if (v.blight && mouldAt(i, x)) continue;
           const r = hash(b.tile, 530 + i * 20 + k),
             h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
           const crop = part(
@@ -4796,7 +4828,7 @@
             grain ? 0.042 : 0.062,
             h,
             grain ? 0.049 : 0.067,
-            ((k + 0.5) / count - 0.5) * len,
+            x,
             0.073 + h / 2,
             z + 0.026 * (r - 0.5),
           );
@@ -13969,7 +14001,8 @@
       // Roof additions and silos are welded into the main model at upgrade time.
       const remodel = old?.level && old.level !== b.level && (old.kind === 'pub' || old.kind === 'farm' || old.kind === 'pasture');
       const refit = (old?.dock && b.tile.v.dockDirty) || ((old?.dock || old?.reef) && old.level !== b.level);
-      if (old && old.kind === b.type && !remodel && !refit) continue;
+      const replant = old?.kind === 'farm' && old.blight !== blighted(b.tile);
+      if (old && old.kind === b.type && !remodel && !refit && !replant) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
@@ -13978,6 +14011,7 @@
       }
       const v = model(b);
       if (remodel) v.born = 0.6;
+      if (replant) v.born = old.born;
       if (v.dock) {
         b.tile.v.dockDirty = false;
         v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
@@ -14141,7 +14175,7 @@
       }
     });
 
-    syncDecisionView(dm, time);
+    syncDecisionView(st.dilemma && !st.over ? st.list[st.dilemma.ti] : null, time, wy);
     animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);

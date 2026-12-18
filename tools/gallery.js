@@ -85,6 +85,13 @@ function studio() {
     habitat: S.HOME.names,
     pub: S.PUB_TIERS.map(t => t.name),
   };
+  const waterEvents = {
+    dock: ['castaways', 'scholars'],
+    coast: ['castaways', 'scholars'],
+    sea: ['whales', 'wreck'],
+    river: ['spill'],
+    levee: ['levee'],
+  };
   function choices(name) {
     options(
       'stage',
@@ -106,6 +113,8 @@ function studio() {
     if (name === 'rail' || name === 'train') states.push('gate', 'bend', 'junction');
     if (name === 'station' || name === 'storehouse') states.push('no power', 'bend', 'terminus', 'junction');
     if (name === 'pub') states.push('no power', 'no fuel');
+    states.push(...(waterEvents[name] || []));
+    for (const [id, types] of Object.entries(decisionSites)) if (types.includes(name)) states.push(id);
     states.push('pollution', 'storm', 'drought', 'fire', 'scar', 'flood');
     options(
       'condition',
@@ -267,6 +276,11 @@ function studio() {
     if (state === 'cleanup') Object.assign(t, { poll: 0.65, heal: 12 });
     if (state === 'treated scar') Object.assign(t, { poll: S.POLLUTE.scarFloor, scar: true });
     if (state === 'fire') t.burn = 5;
+    if (EVENTS[state]?.decision) {
+      if (state === 'richvein') t.ore = 500;
+      if (state === 'wreck') land(left);
+      st.dilemma = { id: state, ti: t.i, expires: st.t + 60, secs: 60 };
+    }
     if (state === 'smoke' || state === 'controlled' || state === 'escaped')
       Object.assign(t, { burn: 12, ctl: state !== 'smoke', escaped: state === 'escaped' });
     if (state === 'tended' || state === 'controlled') {
@@ -421,6 +435,7 @@ function studio() {
     catalog,
     show,
     draw,
+    decision: () => decisionView?.id,
     subject: () => views.get(1)?.kind,
     harbor: () => {
       const v = views.get(1);

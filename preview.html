@@ -864,7 +864,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-f665e90c8534","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-24a20e709b80","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -16091,15 +16091,432 @@ function stockFinish(piece, x, y, z) {
     const { group } = decisionView;
     world.remove(group);
     disposeBaked(group);
+    const owned = new Set();
     group.traverse(m => {
-      if (m.material?.userData.decision) m.material.dispose();
+      if (m.isInstancedMesh) m.dispose();
+      if (m.material?.userData.decision) owned.add(m.material);
     });
+    for (const material of owned) material.dispose();
     decisionView = null;
   }
-  function syncDecisionView(t, time) {
-    const id = st.dilemma?.id;
-    let anchor;
-    if (t && !t.flooded) {
+  // Local coordinates match each working model. None of these parts belong to
+// its production lights or wreckage. The site can keep working during a choice.
+const decisionSites = {
+  blight: ['farm'],
+  blowout: ['rig'],
+  core: ['reactor'],
+  landslide: ['mine', 'pit', 'quarry'],
+  richvein: ['mine'],
+  fever: ['habitat'],
+};
+
+function blighted(tile) {
+  const d = st.dilemma;
+  return !!(d && d.id === 'blight' && tile.i === d.ti && !tile.flooded && !tile.b?.wreck);
+}
+
+// Keep the row lengths, seed and head positions with the underlying field.
+const cropRows = [1.18, 1.28, 1.23, 1.07, 0.78];
+const mouldAt = (row, x) => Math.abs(x + 0.17 - 0.045 * row) < 0.105 + row * 0.118;
+function sickRows(g, t) {
+  for (let row = 0; row < cropRows.length; row++) {
+    const z = -0.166 + row * 0.172,
+      len = cropRows[row],
+      count = Math.floor(len / 0.097);
+    for (let k = 0; k < count; k++) {
+      const x = ((k + 0.5) / count - 0.5) * len;
+      if (!mouldAt(row, x)) continue;
+      const r = hash(t, 530 + row * 20 + k),
+        h = 0.129 + 0.066 * r;
+      part(g, 'box', 0x574c53, 0.106, 0.043, 0.14, x, 0.082, z);
+      // Bent stems with pale powder on the hanging heads.
+      beam(g, 0x716369, x, 0.083, z, x - 0.045, h + 0.045, z, 0.034);
+      part(g, 'puff', r > 0.43 ? 0xb6b0b7 : 0x928e99, 0.079, 0.045, 0.079, x, h, z).rotation.z = -0.58;
+      part(g, 'spray', 0xeee5db, 0.042, 0.107, 0.04, x + 0.04, h - 0.007, z).rotation.z = -2.61;
+    }
+  }
+  bake(g, []);
+}
+
+// A single pulse travelling along a seam. The shared glow material stays
+// constant. Only the fleck changes size, including on the Low tier.
+function vein(g) {
+  for (let i = 0; i < 8; i++) {
+    const x = -0.48 + 0.077 * i,
+      y = 0.355 + 0.12 * Math.sin(0.43 * i) + i * 0.014;
+    part(g, 'rock', 0x4b3431, 0.1, 0.095, 0.172, x, y, -0.107);
+    part(g, 'rock', i % 2 ? 0xf89b32 : 0xffc447, 0.089, 0.081, 0.151, x, y + 0.045, -0.088).rotation.z = 0.53;
+    part(g, 'chamfer', glow(0xfff18e), 0.099, 0.038, 0.235, x, y + 0.107, -0.076).rotation.z = 0.48 - i * 0.067;
+  }
+  bake(g, []);
+  const gem = part(g, 'puff', glow(0xffffef), 1, 1, 1, 0, 0, 0);
+  return time => {
+    const u = (time * 0.48 + 0.36) % 1;
+    gem.position.set(-0.48 + 0.54 * u, 0.49 + 0.12 * Math.sin(3 * u) + 0.098 * u, -0.057);
+    const r = 0.118 * Math.sin(Math.PI * u) ** 2;
+    gem.scale.set(r, r * 1.48, r);
+  };
+}
+
+function rockfall(g, t) {
+  const x = t.b.type === 'mine' ? -0.18 : 0.18;
+  // Leave the headframe and buildings standing. Split slabs climb the
+  // existing face and fan out into smaller fragments at its foot.
+  for (let i = 0; i < 3; i++) {
+    const cut = seat(g, x + (i - 1) * 0.151, -0.062 + i * 0.036, (i - 1) * 0.32);
+    const h = [0.53, 0.69, 0.49][i];
+    cut('chamfer', 0x543833, 0.145, h, 0.227, 0, h / 2, 0).rotateZ((1 - i) * 0.25);
+    cut('chamfer', 0xe09964, 0.134, 0.061, 0.215, 0, h + 0.014, 0).rotateZ((1 - i) * 0.25);
+  }
+  for (let i = 0; i < 18; i++) {
+    const u = i / 18,
+      r = 0.17 - 0.098 * u,
+      a = i * 2.4;
+    const stone = part(
+      g,
+      'chamfer',
+      [0xb36743, 0x874939, 0xe19665][i % 3],
+      2 * r,
+      1.47 * r,
+      1.89 * r,
+      x + (0.13 + 0.222 * u) * Math.cos(a),
+      0.398 - 0.31 * u + 0.052 * Math.sin(a),
+      0.052 + 0.52 * u,
+    );
+    stone.rotation.set(a, 0.42 * a, 0.67);
+  }
+  bake(g, []);
+}
+
+function feverLamp(g) {
+  // Hood, bail and glass above the paved path. The reflected pool has no
+  // light source in the world shader and cannot brighten neighbouring homes.
+  const put = seat(g, 0.103, 0.528, 0);
+  put('chamfer', 0x503330, 0.048, 0.843, 0.05, 0.04, 0.43, -0.204);
+  put('box', 0x503330, 0.051, 0.049, 0.265, 0.02, 0.842, -0.095).rotation.y = -0.194;
+  put('cyl', 0x252637, 0.098, 0.061, 0.098, 0, 0.478, 0);
+  put('cyl', glow(0xff9217), 0.117, 0.225, 0.117, 0, 0.614, 0);
+  put('cyl', glow(0xfff4a0), 0.122, 0.132, 0.122, 0, 0.603, 0);
+  put('roof', 0x803c26, 0.212, 0.129, 0.212, 0, 0.788, 0).rotation.y = Math.PI / 4;
+  bake(g, []);
+  const bloom = new THREE.MeshBasicMaterial({
+    color: 0xffab28,
+    transparent: true,
+    opacity: 0.29,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  bloom.userData.decision = true;
+  const halo = put('ball', bloom, 0.24, 0.26, 0.24, 0, 0.611, 0);
+  for (let i = 0; i < 3; i++) put('cyl', bloom, 0.36 - i * 0.08, 0.008, 0.266 - i * 0.052, 0, 0.033 + i * 0.006, 0.016);
+  return time => halo.scale.setScalar(0.26 + 0.037 * Math.sin(3 * time));
+}
+
+// Ballistic drops at the head of the derrick. Steam expands from the hot
+// containment seam instead of coming from the normal cooling tower outlet.
+function vent(g, oil) {
+  const x = oil ? 0.16 : -0.2,
+    z = 0.12;
+  if (oil) {
+    part(g, 'cyl', oilMat, 0.068, 1.31, 0.068, x, 1.136, z);
+    part(g, 'spray', oilMat, 0.178, 0.69, 0.178, x, 1.574, z).rotation.z = Math.PI;
+  } else {
+    for (const [y, r, h, c] of [
+      [0.392, 0.236, 0.092, 0xd12712],
+      [0.424, 0.239, 0.046, 0xff5d1a],
+      [0.476, 0.215, 0.027, 0xffd794],
+    ])
+      part(g, 'cyl', glow(c), r, h, r, x, y, z);
+  }
+  bake(g, []);
+  const drops = new THREE.InstancedMesh(oil ? GEO.puff : GEO.ball, oil ? oilMat : mat(0xe4f5f6), oil ? 12 : 8);
+  drops.frustumCulled = false;
+  g.add(drops);
+  const m = new THREE.Object3D();
+  let previous;
+  return time => {
+    if (previous === time) return;
+    previous = time;
+    for (let i = 0; i < drops.count; i++) {
+      const u = (time * (oil ? 1.06 : 0.67) + i * 0.618) % 1,
+        a = i * 2.4;
+      if (oil) {
+        const r = 0.105 * (1 - 0.51 * u),
+          spread = u * (0.39 + (i % 3) * 0.107);
+        m.position.set(x + spread * Math.cos(a), 1.69 + (1.57 + (i % 4) * 0.29) * u - 2.88 * u * u, z + spread * Math.sin(a));
+        m.scale.set(r, r * (1 + 3 * Math.abs(u - 0.37)), r);
+      } else {
+        const r = (0.092 + 0.28 * u) * Math.min(1, (1 - u) * 3.5);
+        m.position.set(x - 0.14 - 0.56 * u * u + 0.084 * Math.cos(a), 0.465 + 1.7 * u, z + 0.154 * Math.sin(a));
+        m.scale.set(r, r * 1.28, r);
+      }
+      m.updateMatrix();
+      drops.setMatrixAt(i, m.matrix);
+    }
+    drops.instanceMatrix.needsUpdate = true;
+  };
+}
+
+function siteDecision(id, t, g) {
+  switch (id) {
+    case 'blight':
+      return sickRows(g, t);
+    case 'landslide':
+      return rockfall(g, t);
+    case 'richvein':
+      return vein(g);
+    case 'fever':
+      return feverLamp(g);
+    case 'blowout':
+    case 'core':
+      return vent(g, id === 'blowout');
+  }
+}
+
+  // A decision belongs to a particular reach of coast. Stay on that tile or tie
+// directly to its lip, even if a boat or a platform already uses the channel.
+function arrivalWater(t) {
+  // Prefer the camera-facing shore over a cove hidden behind the tile.
+  return S.nbrs(st, t)
+    .filter(n => n?.flooded)
+    .sort((a, b) => (b.z - a.z) * 0.85 + (b.x - a.x) * 0.52);
+}
+
+function arrivalDecision(id, t, group) {
+  if (id === 'castaways' || id === 'scholars') return landSkiff(group, t, id === 'scholars');
+  if (id !== 'wreck' && id !== 'whales') return null;
+  const water = new THREE.Group();
+  group.add(water);
+  const busy = t.b || t.platform;
+  if (busy) {
+    // A wreck may fall on a working site. Fit it parallel to the outer
+    // edge of the same hex, away from the platform and any nearby shore.
+    const sea = arrivalWater(t);
+    const edge = sea.find(merchantWater) || sea[0];
+    const a = edge ? Math.atan2(t.z - edge.z, edge.x - t.x) : 0;
+    water.rotation.y = a;
+    water.position.set(0.75 * Math.cos(a), 0, -0.75 * Math.sin(a));
+    water.scale.set(0.397, 0.58, 0.62);
+  } else {
+    water.rotation.y = 1.35;
+    // Show the broad side beyond the cliff lip. Keep the keel in the
+    // marked hex and move back only if there is open water behind it.
+    if (id === 'wreck') {
+      const ns = S.nbrs(st, t);
+      const i = ns.findIndex(n => n && !n.flooded && n.z > t.z && n.x > t.x);
+      if (i >= 0 && merchantWater(ns[(i + 3) % 6])) {
+        water.rotation.y = 2 * Math.PI / 3;
+        water.position.set(-0.247, 0, -0.428);
+      }
+    }
+  }
+  const move = id === 'wreck' ? driftingHulk(water) : passingPod(water);
+  return (time, wy) => {
+    water.position.y = wy - topY(t);
+    move(time);
+  };
+}
+
+function landSkiff(group, t, scholars) {
+  const P = DIORAMA,
+    dock = t.b?.type === 'dock' ? dockPlan(t) : null;
+  const sea = arrivalWater(t);
+  const toward = n => Math.atan2(t.z - n.z, n.x - t.x);
+  const jetty = sea.find(n => dock && toward(n) === dock.turn);
+  const n = merchantWater(jetty) ? jetty : sea.find(merchantWater) || jetty || sea[0];
+  const pier = dock && n === jetty && !dock.dry;
+  const landing = new THREE.Group(),
+    boat = new THREE.Group();
+  group.add(landing);
+  landing.add(boat);
+  landing.rotation.y = n ? toward(n) : dock?.turn || 0;
+  // A clear shelf supports the keel on two hauling skids. Where the bank
+  // is steep, wooded or crossed by rail, lay alongside on a short painter.
+  const up = !n || (!t.b && !t.rail && !t.river && !t.levee && !t.find && !t.feat && t.terrain === 'meadow');
+  const tight = n && !merchantWater(n);
+  const x = up ? 0.718 : tight ? 1.115 : pier ? dock.end + 0.254 : 1.39;
+  const z = tight && !up ? 0.37 : 0;
+  boat.position.set(x, 0.071, z);
+  if (tight && !up) boat.scale.set(0.55, 0.77, 0.55);
+  if (up) {
+    for (const side of [-1, 1]) part(landing, 'box', P.pine, 0.362, 0.04, 0.066, x - 0.015, 0.02, side * 0.223);
+  }
+  hull(boat, 0, 0.052, 0, 0.334, 0.157, 0.862, 0, scholars ? 0x25468b : P.clay);
+  for (const k of [-1, 0, 1]) part(boat, 'box', P.pine, 0.298, 0.023, 0.06, 0, 0.163, k * 0.21);
+  part(boat, 'cyl', P.tar, 0.021, 0.821, 0.021, 0, 0.553, 0.107);
+  if (scholars) {
+    // Tarpaulin-covered chests, bound across the lid, and a violet streamer.
+    for (const z of [-0.278, -0.064, 0.231]) {
+      part(boat, 'chamfer', P.cedar, 0.22, 0.126, 0.157, 0, 0.233, z);
+      part(boat, 'chamfer', P.chalk, 0.245, 0.071, 0.174, 0, 0.291, z);
+      for (const side of [-1, 1]) part(boat, 'box', P.slate, 0.025, 0.143, 0.178, side * 0.066, 0.26, z);
+    }
+    beam(boat, P.pine, 0, 0.965, 0.11, 0, 0.92, -0.39, 0.025);
+    part(boat, 'canvasPanel', 0xfa5ded, 0.54, 0.28, 0.21, 0, 0.813, -0.132).rotation.y = Math.PI / 2;
+    part(boat, 'box', P.ember, 0.053, 0.23, 0.051, 0, 0.835, 0.062);
+    part(boat, 'puff', P.ember, 0.05, 0.05, 0.05, 0, 0.998, 0.107);
+  } else {
+    // Partly lowered canvas and a pair of oars lashed across the stern.
+    // Ease the boom out on reaches where the canvas would be edge-on.
+    const heading = landing.rotation.y + Math.PI / 2 - 0.55,
+      angle = Math.abs(Math.cos(heading - 0.27)) < 0.6 ? Math.PI / 2 + 0.72 : Math.PI / 2;
+    beam(boat, P.pine, 0, 0.342, 0.107, 0.523 * Math.cos(angle - 0.27), 0.357, 0.107 - 0.523 * Math.sin(angle - 0.27), 0.023);
+    part(boat, 'jib', 0xffedce, 0.486, 0.549, 0.29, 0, 0.348, 0.107).rotation.y = angle;
+    part(boat, 'box', P.clay, 0.026, 0.084, 0.21, 0, 0.932, 0.022);
+    for (const side of [-1, 1]) {
+      beam(boat, P.cedar, side * 0.26, 0.213, -0.343, -side * 0.1, 0.208, 0.026, 0.021);
+      part(boat, 'box', P.signal, 0.054, 0.021, 0.145, side * 0.265, 0.213, -0.349).rotation.y = side * 0.75;
+    }
+  }
+  bake(boat, []);
+
+  if (up) {
+    bake(landing, []);
+    return null;
+  }
+  const postX = pier ? dock.end - 0.05 : 0.825,
+    postY = pier ? dock.deck : t.levee ? S.WALL * H + 0.034 : 0,
+    postZ = pier ? 0.145 : 0.298;
+  part(landing, 'cyl', P.pine, 0.037, 0.153, 0.037, postX, postY + 0.076, postZ);
+  part(landing, 'cyl', P.linen, 0.041, 0.035, 0.041, postX, postY + 0.105, postZ);
+  bake(landing, []);
+  const painter = part(landing, 'box', P.chalk, 0.018, 1, 0.018, 0, 0, 0);
+  return (time, wy) => {
+    boat.position.y = wy - topY(t) + 0.019 * Math.sin(2.18 * time + t.i);
+    boat.rotation.z = 0.046 * Math.sin(1.73 * time + t.i);
+    _dir.set(x - postX, boat.position.y + 0.17 * boat.scale.y - postY - 0.106, z + 0.278 * boat.scale.z - postZ);
+    painter.scale.y = _dir.length();
+    painter.position.set(postX, postY + 0.106, postZ).addScaledVector(_dir, 0.5);
+    painter.quaternion.setFromUnitVectors(_up, _dir.normalize());
+  };
+}
+
+function driftingHulk(group) {
+  const P = DIORAMA,
+    wreck = new THREE.Group();
+  group.add(wreck);
+  hull(wreck, 0, 0, 0, 0.453, 0.284, 1.23, 0, 0x77332c);
+  part(wreck, 'chamfer', P.linen, 0.318, 0.215, 0.27, 0, 0.25, -0.402);
+  part(wreck, 'chamfer', P.tar, 0.358, 0.049, 0.302, 0, 0.374, -0.397).rotation.x = 0.113;
+  for (const x of [-0.085, 0, 0.085]) part(wreck, 'box', P.tar, 0.052, 0.068, 0.01, x, 0.275, -0.539);
+  for (const x of [-0.1, 0.087]) {
+    part(wreck, 'box', P.cedar, 0.157, 0.169, 0.202, x, 0.244, -0.118);
+    part(wreck, 'box', P.sandstone, 0.164, 0.177, 0.038, x, 0.244, -0.118);
+  }
+  beam(wreck, P.pine, 0, 0.144, 0.118, -0.19, 0.82, 0.123, 0.068);
+  beam(wreck, P.sandstone, -0.21, 0.804, 0.127, -0.248, 0.914, 0.141, 0.028);
+  beam(wreck, P.pine, -0.17, 0.78, 0.116, 0.389, -0.019, 0.412, 0.048);
+  beam(wreck, P.cedar, -0.19, 0.757, 0.114, -0.16, 0.702, -0.39, 0.032);
+  for (let i = 0; i < 4; i++) {
+    const h = [0.36, 0.25, 0.32, 0.16][i];
+    part(wreck, 'box', P.chalk, 0.024, h, 0.108, -0.181 + 0.27 * h, 0.72 - h * 0.42, 0.047 - 0.106 * i).rotation.z = 0.54;
+  }
+  beam(wreck, P.tar, -0.18, 0.163, -0.268, 0.027, 0.521, 0.104, 0.014);
+  beam(wreck, P.pine, 0.018, 0.191, 0.294, 0.436, 0.127, 0.222, 0.038);
+  part(wreck, 'jib', P.chalk, 0.38, 0.307, 0.273, 0.022, 0.195, 0.228).rotation.x = -0.32;
+  bake(wreck, []);
+  return time => {
+    wreck.position.y = -0.028 + 0.018 * Math.sin(time * 1.7);
+    wreck.rotation.set(0.363 + 0.039 * Math.sin(time * 1.4), 0, -0.669 + 0.049 * Math.sin(time * 1.9));
+  };
+}
+
+// A tapering peduncle rises to two swept flukes. The other back stays in
+// sight as the calf dips, and the spray follows the surfacing adult.
+function passingPod(group) {
+  const skin = 0x18294a,
+    silver = 0x8aacc2;
+  if (!GEO.whale) {
+    GEO.whale = circleStock(10, [
+      [-0.57, 0.038],
+      [-0.39, 0.081],
+      [-0.18, 0.135],
+      [0.13, 0.192],
+      [0.31, 0.168],
+      [0.43, 0.112],
+      [0.48, 0.04],
+    ]);
+    GEO.fluke = turnedStock(
+      [
+        [0, -0.047],
+        [0.274, -0.119],
+        [0.192, -0.019],
+        [0.063, 0.059],
+        [0, 0.046],
+      ],
+      [
+        [-0.023, 0.8],
+        [0, 1],
+        [0.023, 0.75],
+      ],
+    );
+  }
+  const backs = [-1, 1].map(side => {
+    const whale = new THREE.Group();
+    group.add(whale);
+    whale.position.set(side * 0.241, 0, -side * 0.12);
+    whale.scale.setScalar(side > 0 ? 0.73 : 1);
+    part(whale, 'whale', skin, 1, 1, 0.93, 0, 0, 0).rotation.x = Math.PI / 2;
+    part(whale, 'whale', silver, 0.96, 0.93, 0.71, 0, -0.083, 0.025).rotation.x = Math.PI / 2;
+    part(whale, 'cone', skin, 0.044, 0.148, 0.073, 0, 0.148, -0.101).rotation.x = -0.53;
+    for (const sign of [-1, 1]) {
+      part(whale, 'fluke', skin, 1, 1, 1, 0, 0.012, -0.56).rotation.z = sign < 0 ? Math.PI - 0.31 : 0.31;
+      part(whale, 'ball', 0x344a65, 0.055, 0.035, 0.18, sign * 0.164, -0.048, 0.025).rotation.y = -0.58 * sign;
+      part(whale, 'puff', 0xbcd3dc, 0.023, 0.013, 0.053, sign * 0.155, 0.058, 0.262);
+    }
+    bake(whale, []);
+    return whale;
+  });
+  const spout = new THREE.Group();
+  backs[0].add(spout);
+  spout.position.set(0, 0.164, 0.188);
+  for (let i = 0; i < 9; i++) {
+    const x = 0.23 * Math.sin(i * 2.4),
+      z = 0.184 * Math.cos(i * 2.4),
+      y = 0.37 + 0.17 * Math.sin(i * 4.4);
+    beam(spout, i % 2 ? 0xacdfef : 0xe6ffff, 0, 0, 0, x * 0.54, y * 0.8, z * 0.54, 0.027);
+    part(spout, 'puff', 0xe6ffff, 0.039, 0.076, 0.039, x * 0.65, y * 0.88, z * 0.65);
+    part(spout, 'puff', 0xb8ecf2, 0.027, 0.035, 0.027, x, y, z);
+  }
+  for (const m of spout.children) m.castShadow = false;
+  bake(spout, []);
+  const rings = backs.map(w => part(group, 'hoop', glow(0xafdee5), 1, 0.12, 1, w.position.x, 0.018, w.position.z));
+  for (const ring of rings) ring.castShadow = false;
+  return time => {
+    const phase = 1.22 * time;
+    for (let i = 0; i < 2; i++) {
+      const f = 0.5 + 0.5 * Math.sin(phase + i * Math.PI),
+        w = backs[i];
+      w.position.y = -0.099 + 0.096 * f;
+      w.rotation.x = 0.82 * f - 0.23;
+      const width = 0.217 + 0.044 * f;
+      rings[i].scale.set(width, 0.138, width * 1.63).multiplyScalar(w.scale.x);
+    }
+    const pulse = Math.max(0, -Math.sin(phase) * 1.41 - 0.42);
+    spout.visible = pulse > 0.035;
+    if (spout.visible) spout.scale.set(Math.sqrt(pulse), pulse, Math.sqrt(pulse));
+  };
+}
+
+  function syncDecisionView(t, time, wy) {
+    if (!t) return clearDecisionView();
+    const id = st.dilemma.id;
+    let anchor, site, make = waterDecision;
+    if (decisionSites[id]?.includes(t.b?.type) && !t.b.wreck && (!t.flooded || id === 'blowout')) {
+      site = views.get(t.b.id);
+      anchor = site?.g;
+      make = siteDecision;
+    } else if (id === 'castaways' || id === 'scholars' || id === 'wreck' || id === 'whales') {
+      const ns = S.nbrs(st, t);
+      const landing = id === 'castaways' || id === 'scholars';
+      if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
+                  : t.terrain === 'sea' && t.flooded && !t.feat && (id !== 'whales' || !t.b)) {
+        // A newly occupied berth or raised shore changes the mooring.
+        anchor = [t.b?.id, t.rail, t.levee, t.platform, t.terrain, t.elev, t.feat, t.find,
+          t.river, ...ns.map(n => n?.flooded ? (n.b || n.platform ? 2 : 1) : 0)].join();
+        make = arrivalDecision;
+      }
+    } else if (!t.flooded) {
       if (id === 'spill' && t.river) anchor = t.v.fresh;
       if (id === 'levee' && t.levee) anchor = t.v.wallFace;
     }
@@ -16111,10 +16528,19 @@ function stockFinish(piece, x, y, z) {
       group.userData = { id, ti: t.i };
       group.position.set(t.x, topY(t), t.z);
       world.add(group);
-      const animate = waterDecision(id, t, group);
+      const animate = make(id, t, group);
+      group.traverse(m => {
+        m.castShadow = false;
+      });
       decisionView = { group, id, t, anchor, animate };
     }
-    decisionView.animate?.(eventMotion.matches ? 0 : time);
+    if (site) {
+      const { group } = decisionView;
+      group.position.copy(anchor.position);
+      group.quaternion.copy(anchor.quaternion);
+      group.scale.copy(anchor.scale);
+    }
+    decisionView.animate?.(eventMotion.matches ? 0 : time, wy);
   }
   const eventMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
@@ -17681,15 +18107,18 @@ function brokenSite(g, type) {
       HABITATS.homeYard(g, b.tile);
     } else if (ty === 'farm') {
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
+      v.blight = blighted(b.tile);
       const { pine, signal } = DIORAMA;
       part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
       for (let i = 0; i < 5; i++) {
         const z = -0.166 + i * 0.172,
-          len = [1.18, 1.28, 1.23, 1.07, 0.78][i],
+          len = cropRows[i],
           grain = i === 1 || i === 2;
         part(g, 'box', grain ? 0xb78132 : 0x57762f, len, 0.045, 0.132, 0, 0.054, z);
         const count = Math.floor(len / 0.097);
         for (let k = 0; k < count; k++) {
+          const x = ((k + 0.5) / count - 0.5) * len;
+          if (v.blight && mouldAt(i, x)) continue;
           const r = hash(b.tile, 530 + i * 20 + k),
             h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
           const crop = part(
@@ -17699,7 +18128,7 @@ function brokenSite(g, type) {
             grain ? 0.042 : 0.062,
             h,
             grain ? 0.049 : 0.067,
-            ((k + 0.5) / count - 0.5) * len,
+            x,
             0.073 + h / 2,
             z + 0.026 * (r - 0.5),
           );
@@ -26967,7 +27396,8 @@ function brokenSite(g, type) {
       // Roof additions and silos are welded into the main model at upgrade time.
       const remodel = old?.level && old.level !== b.level && (old.kind === 'pub' || old.kind === 'farm' || old.kind === 'pasture');
       const refit = (old?.dock && b.tile.v.dockDirty) || ((old?.dock || old?.reef) && old.level !== b.level);
-      if (old && old.kind === b.type && !remodel && !refit) continue;
+      const replant = old?.kind === 'farm' && old.blight !== blighted(b.tile);
+      if (old && old.kind === b.type && !remodel && !refit && !replant) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
@@ -26976,6 +27406,7 @@ function brokenSite(g, type) {
       }
       const v = model(b);
       if (remodel) v.born = 0.6;
+      if (replant) v.born = old.born;
       if (v.dock) {
         b.tile.v.dockDirty = false;
         v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
@@ -27139,7 +27570,7 @@ function brokenSite(g, type) {
       }
     });
 
-    syncDecisionView(dm, time);
+    syncDecisionView(st.dilemma && !st.over ? st.list[st.dilemma.ti] : null, time, wy);
     animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);

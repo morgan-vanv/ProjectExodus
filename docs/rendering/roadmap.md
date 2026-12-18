@@ -257,3 +257,7 @@ Preview `preview-7d3970d10f31` passed rules, twelve updated fingerprints, all 55
 ## T7+ extension · [Tile events and fire](events.md)
 
 Morgan 7195122 supplies tile decisions, fire and pasture changes. Run node tools/check-event-coverage.js at each sync. Carry this checker together with the text event matrix in development. Neither is a runtime dependency. Reopen the relevant T13 checks as each visual pass lands.
+
+### T7+ transfer additions
+
+From `b14b7a9` carry view.js and ground.js with the fire and shore changes. Preserve Morgan #129 and #130 including tape, early closure, warming thresholds and the #119 interface. For the remaining decisions add src/site-events.js and src/arrivals.js plus their build.js insertions. The text [event ledger](events.md) covers the new checks. Optional verification uses tools/verify-fire-cycle.mjs, verify-decisions.mjs and the revised vegetation and transfer probes. Keep local captures out of both trees.

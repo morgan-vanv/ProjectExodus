@@ -17,7 +17,7 @@ const errors = [],
 async function boot(file, save, output) {
   const html = readFileSync(file, 'utf8');
   if (output) {
-    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works', 'journal', 'tape']) {
+    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works', 'site-events', 'arrivals', 'journal', 'tape']) {
       const src = readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8');
       assert(html.includes(src), output + ' missing or stale ' + name);
     }

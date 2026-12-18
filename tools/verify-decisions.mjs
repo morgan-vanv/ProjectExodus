@@ -7,7 +7,7 @@ import { launch } from './shot.mjs';
 const {
   PREVIEW = 'preview.html',
   OUT = 'dist/decisions',
-  EVENTS = 'spill,levee',
+  EVENTS = 'spill,levee,blight,blowout,core,landslide,richvein,fever,castaways,scholars,wreck,whales,traders',
   TIERS = 'balanced,low,high,reduced',
   SEEDS = '3645,505',
 } = process.env;
@@ -167,9 +167,19 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     cam.target.set(t.x, T.topY(t) + 0.25, t.z);
     Object.assign(cam, { dist, theta: 0.55, phi: dist === 56 ? 0.9 : 0.7 });
   }
-  function pick(t) {
+  function pick(t, turned = false) {
     const pos = new THREE.Vector3(t.x, T.topY(t), t.z).project(camera);
     const hit = T.rayPick({ clientX: ((1 + pos.x) * innerWidth) / 2, clientY: ((1 - pos.y) * innerHeight) / 2 });
+    // The near cliff hides the seabed center in both baseline wreck views. Verify the visible
+    // obstruction, then turn seaward and require a direct center hit at the same distance.
+    if (!turned && T.st.dilemma?.id === 'wreck' && hit && hit.i === { 62: 63, 34: 35 }[t.i]) {
+      cam.theta += Math.PI;
+      window.step(2);
+      pick(t, true);
+      cam.theta -= Math.PI;
+      window.step(2);
+      return;
+    }
     check(hit === t, 'pick ' + t.i + ' hit ' + hit?.i);
     picks++;
   }
@@ -222,6 +232,27 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     } else pixels();
     shots[name] = $('view').toDataURL('image/webp', 0.95);
   }
+  // A second call can supersede a decision before the earlier one expires. No pin or model should be duplicated.
+  function replace(id) {
+    const err = S.devEvent(T.st, id);
+    if (err) throw Error(id + ' ' + err);
+    T.drainEvents();
+    window.step(7);
+    const { ti } = T.st.dilemma;
+    const pins = T.pins().filter(b => b.el.matches('.beacon.act:not(.out)'));
+    check(pins.length === 1 && pins[0].t === T.st.list[ti], id + ' replacement pin');
+    effect(id, ti);
+    return T.st.list[ti];
+  }
+  function alternate(id, label) {
+    const t = replace(id);
+    for (const dist of [56, 8]) {
+      focus(t, dist);
+      window.step(2);
+      pick(t);
+      capture(id + '-' + label + '-' + dist + '-' + t.i, effect(id, t.i));
+    }
+  }
   for (const id of ids) {
     load(stock);
     const err = S.devEvent(T.st, id);
@@ -241,6 +272,7 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     capture(id + '-play-' + ti, effect(id, ti));
     if (tier === 'balanced') await window.withPin(id);
     focus(t, 8);
+    if (id === 'wreck') cam.theta += Math.PI;
     window.step(3);
     pick(t);
     capture(id + '-close-' + ti, effect(id, ti));
@@ -253,6 +285,29 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     }
     fund();
     const open = S.serialize(T.st);
+    if (tier === 'balanced') {
+      if (['blight', 'core', 'blowout', 'fever', 'richvein', 'landslide'].includes(id)) {
+        S.demolish(T.st, t.b);
+        T.drainEvents();
+        window.step(2);
+        check(T.st.dilemma?.id === id, id + ' unexpectedly closed after demolition');
+        effect(null);
+        if (id === 'landslide') {
+          for (const type of ['quarry', 'pit']) {
+            const next = T.st.list.filter(x => S.canPlace(T.st, type, x).ok).sort((a, b) => b.z - a.z)[0];
+            if (!S.place(T.st, type, next)) throw Error(type + ' fixture blocked');
+            alternate(id, type);
+            S.demolish(T.st, next.b);
+          }
+        }
+      }
+      if (id === 'castaways' || id === 'scholars') {
+        // The shore nearest the colony can be an occupied site. Both maps land beside a reactor here.
+        S.demolish(T.st, t.b);
+        alternate(id, 'shore');
+      }
+      replace(id === 'spill' ? 'levee' : 'spill');
+    }
     T.st.dilemma.ti = -1;
     window.step();
     effect(null);
@@ -264,7 +319,9 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
       check(d?.id === id && d.ti === ti, id + ' save did not restore the target');
       focus(T.st.list[ti]);
       window.step(4);
-      effect(id, ti);
+      const g = effect(id, ti);
+      if (E.trade) check(T.ship?.state === 'lying', 'no trader at anchor on restore');
+      if (i === 0 && tier === 'balanced') capture(id + '-restore-' + ti, g);
       pick(T.st.list[ti]);
       if (i < E.options.length) {
         check(S.resolveDilemma(T.st, i), id + ' option ' + i + ' ' + (T.st.dilemma ? S.whyNotDilemma(T.st, i) : ''));
@@ -275,6 +332,7 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
       }
       T.drainEvents();
       window.step(7);
+      if (E.trade) check(T.ship?.state === 'out', 'merchant still at anchor');
       check(!T.st.dilemma && !pin().length && !T.pins().some(b => b.t === T.st.list[ti] && b.hold), id + ' did not retire ' + i);
       effect(null);
     }
