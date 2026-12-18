@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-46fb4a9dfb7f","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-cada289fef58","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -12162,7 +12162,7 @@ const Ground = (() => {
   // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   // Scarred ground is cracked, and stays cracked: dark lines drawn once and laid flat on the tile.
-  const crackGeo = new THREE.PlaneGeometry(1.5, 1.5);
+  const tilePlane = new THREE.PlaneGeometry(1.5, 1.5);
   let scarInk = null;
   const crackMat = () => {
     if (!scarInk) {
@@ -12206,9 +12206,13 @@ const Ground = (() => {
       img = g.createImageData(size, size);
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        let v = 0;
-        for (const [kx, ky, ph, w] of terms) v += w * Math.sin(((kx * x + ky * y) / size) * 6.2832 + ph);
-        const k = shade(v),
+        let v = 0, slope = 0;
+        for (const [kx, ky, ph, w] of terms) {
+          const angle = ((kx * x + ky * y) / size) * Math.PI * 2 + ph;
+          v += w * Math.sin(angle);
+          slope += ky * w * Math.cos(angle);
+        }
+        const k = shade(v, slope),
           i = (y * size + x) * 4;
         img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
         img.data[i + 3] = 255;
@@ -12236,7 +12240,11 @@ const Ground = (() => {
           [-4, -4, 4.9, 0.6],
           [1, 12, 1.2, 0.28],
         ],
-        v => (Math.abs(v) < 0.24 ? SEA_TONE.crest : v < -1.25 ? SEA_TONE.trough : SEA_TONE.base),
+        // Light the windward slope only. Leave broad, quiet troughs
+        // so the seabed and fishing grounds stay readable at play distance.
+        (v, slope) => slope > 2 && Math.abs(v - 0.85) < 0.27
+          ? SEA_TONE.crest
+          : Math.max(SEA_TONE.trough, SEA_TONE.base + 5 * v),
       );
     return swellTex;
   }
@@ -12703,10 +12711,10 @@ function paintSea(t) {
       float wash = coast.r + 0.052 * pulse + 0.043 * swell;
       if (uDetail > 0) {
         float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
-        float glitter = smoothstep(0.89, 0.995, lace);
+        float glitter = smoothstep(0.91, 0.995, lace);
         float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
         wash += 0.55 * (lace - 0.86);
-        glitter *= smoothstep(0.15, 0.9, wave);
+        glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
         float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
       }
@@ -12841,6 +12849,38 @@ function circleStock(count, levels) {
   return turnedStock(ring, levels);
 }
 Object.assign(GEO, {
+  // A bunch of wheat tied near the base. The open foot sits inside its row.
+  wheat: (() => {
+    const rim = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+    const root = rim.map(([x, z]) => [x * 0.47, 0, z * 0.47]);
+    const ears = rim.map(([x, z]) => [x, 0.69 + 0.1 * z, z]);
+    const left = [-0.71, 0.93, 0.12], right = [0.52, 1, -0.19], fork = [0, 0.79, 0];
+    const faces = [ears[1], left, fork, ears[1], fork, right, ears[3], right, fork, ears[3], fork, left];
+    for (let i = 0; i < 4; i++) {
+      const n = (i + 1) % 4;
+      faces.push(root[i], ears[i], ears[n], root[i], ears[n], root[n], ears[i], i === 0 || i === 3 ? left : right, ears[n]);
+    }
+    return stockFaces(faces);
+  })(),
+  // A gently banked field with a broader yard behind the rows.
+  field: turnedStock(
+    [
+      [-0.33, -0.63],
+      [0.39, -0.65],
+      [0.66, -0.32],
+      [0.739, -0.025],
+      [0.656, 0.353],
+      [0.408, 0.668],
+      [-0.342, 0.68],
+      [-0.624, 0.386],
+      [-0.734, -0.009],
+      [-0.652, -0.34],
+    ],
+    [
+      [-0.5, 1],
+      [0.5, 0.945],
+    ],
+  ),
   chamfer: turnedStock(
     [
       [-0.43, -0.5],
@@ -12879,6 +12919,8 @@ Object.assign(GEO, {
 // at weld time. Coordinates are local so orbiting never changes the finish.
 function stockFinish(piece, x, y, z) {
   const g = piece.geometry;
+  if (g === GEO.wheat) return 0.51 + 0.78 * y;
+  if (g === GEO.field) return (y < 0 ? 0.62 : 1) + 0.165 * Math.sin(x * 13 + z * 9);
   if (g !== GEO.chamfer && g !== GEO.drum && g !== GEO.hip) return 1;
   const mottling = Math.sin(37 * x + 14 * y + 21 * z + 12 * piece.position.x + 17 * piece.position.z);
   return 0.96 + 0.045 * mottling + (y >= 0.41 ? 0.075 : 0);
@@ -13402,7 +13444,8 @@ function stockFinish(piece, x, y, z) {
       drop = below ? Math.min(2, t.elev - below.elev) * H : 0,
       // A line of slim aspens leaves room for trains even at junctions.
       scale = t.rail ? (t.levee ? 0.415 : 0.5) : clear ? 0.68 : 1,
-      count = Math.round((t.rail ? 2 : 4) * (1 + g)),
+      density = (t.rail ? 2 : 4) * (1 + g),
+      count = Math.round(density),
       pale = stage > 1 ? [0x744736, 0xb76534, 0xd89841] : stage ? [0x736533, 0xa89538, 0xcbae4a] : null;
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
       const [x, z] = groveRoot(t, i, turn, clear),
@@ -13414,7 +13457,10 @@ function stockFinish(piece, x, y, z) {
         if (!t.v.tended && !t.rail && g >= 0.25) plants.rosette(x, z, a, 0.135, stage ? 0xc09a41 : 0x8cb950, Math.min(2, stage));
         continue;
       }
-      const height = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale,
+      // The last tree in a thickening stand enters as a sapling. Keep
+      // the same root, species and final silhouette as the mature grove.
+      const growth = Math.min(1, density - i),
+        height = GROVE[i][2] * (0.36 + 0.64 * g) * (0.89 + 0.24 * hash(t, i + 20)) * scale * growth,
         sight = 1.16 + 0.78 * (0.5 * x + 0.866 * z) - drop,
         size = drop > 0 && Math.abs(0.866 * x - 0.5 * z) < 0.58 ? Math.min(height, Math.max(0.3, sight)) : height,
         pine = !t.rail && hash(t, i + 70) < pines,
@@ -14516,9 +14562,10 @@ function stockFinish(piece, x, y, z) {
     const leg = (x, z) => part(g, 'box', cow ? 0x4a3323 : 0x3d3936, 0.029 * k, 0.11 * k, 0.029 * k, x * k, 0.055 * k, z * k);
     if (cow) {
       part(g, 'box', 0x7a5236, 0.13 * k, 0.12 * k, 0.26 * k, 0, 0.17 * k, 0);
-      part(g, 'box', 0xf2ede2, 0.135 * k, 0.07 * k, 0.1 * k, 0, 0.19 * k, -0.03 * k); // a white patch over its back
+      part(g, 'box', 0xf2ede2, 0.137 * k, 0.076 * k, 0.1 * k, 0, 0.198 * k, -0.03 * k); // a white patch over its back
       (leg(-0.045, 0.09), leg(0.045, 0.09), leg(-0.045, -0.09), leg(0.045, -0.09));
-      part(g, 'cyl', 0x4a3323, 0.008 * k, 0.1 * k, 0.008 * k, 0, 0.15 * k, -0.14 * k); // tail
+      part(g, 'box', 0x4a3323, 0.016 * k, 0.11 * k, 0.018 * k, 0, 0.158 * k, -0.137 * k);
+      part(g, 'box', 0x382824, 0.029 * k, 0.041 * k, 0.03 * k, 0, 0.107 * k, -0.14 * k); // tail tuft
     } else {
       // wool: three soft lumps, not a box
       part(g, 'puff', 0xf4efe4, 0.105 * k, 0.095 * k, 0.11 * k, 0, 0.18 * k, 0.05 * k);
@@ -14553,8 +14600,11 @@ function stockFinish(piece, x, y, z) {
     const body = g.children.find(m => m.isMesh),
       stride = body.geometry.attributes.position.clone();
     for (let i = 0; i < stride.count; i++) {
-      if (stride.getY(i) > 0.001) continue;
       const z = stride.getZ(i);
+      // The tail and tuft share the existing stride, pivoting just below the rump.
+      if (cow && z < -0.12 * k && Math.abs(stride.getX(i)) < 0.02 * k)
+        stride.setX(i, stride.getX(i) + 0.32 * (0.213 * k - stride.getY(i)));
+      if (stride.getY(i) > 0.001) continue;
       stride.setZ(i, z + Math.sign(stride.getX(i) * z) * 0.038 * k);
     }
     body.geometry.morphAttributes.position = [stride];
@@ -14609,6 +14659,7 @@ function stockFinish(piece, x, y, z) {
       g.scale.setScalar(size);
       g.position.y = Math.abs(step) * 0.009 * size;
       g.userData.stride[0] = step;
+      g.userData.neck.rotation.y = joining * down * Math.sin(time * 1.6 + i) * 0.24;
       g.userData.neck.rotation.x = joining * down * (0.91 + Math.sin(time * 5 + i * 2) * 0.08);
     });
   }
@@ -15317,17 +15368,17 @@ function stockFinish(piece, x, y, z) {
       left = S.reefIn(st, t),
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
-    if (fade > 0) {
-      const m = wreck.children[0];
-      if (m.material === PAINT) {
-        m.material = PAINT.clone();
-        m.material.transparent = true;
-        m.material.depthWrite = false;
-        m.renderOrder = -1;
-        m.geometry.addEventListener('dispose', () => m.material.dispose());
-      }
-      m.material.opacity = 1 - fade;
+    const m = wreck.children[0];
+    if (fade > 0 && m.material === PAINT) {
+      m.material = PAINT.clone();
+      m.material.transparent = true;
+      m.material.depthWrite = false;
+      m.renderOrder = -1;
+      m.geometry.addEventListener('dispose', () => m.material.dispose());
     }
+    // A scheduled reef can lapse without replacing the hull. Use only
+    // the countdown, so the appearance never gives away a hidden seam.
+    if (m.material !== PAINT) m.material.opacity = 1 - fade;
   }
   // Keep finds available on their original tiles. Move their component
   // meshes together before the ordinary tile weld, clear of the loading gauge.
@@ -15456,6 +15507,11 @@ function stockFinish(piece, x, y, z) {
     }
     dirtyRegions.clear();
   }
+  const DECK_TOP = 0.455;
+  function mountOnDeck(g) {
+    for (const c of g.children) c.position.y += DECK_TOP;
+    offshoreDeck(g);
+  }
   function offshoreDeck(g) {
     for (const [x, z] of [
       [-0.34, -0.34],
@@ -15466,7 +15522,22 @@ function stockFinish(piece, x, y, z) {
       part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
     part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
   }
-  const starLight = sheet(0xb6f06a, 0.32);
+  // Soften the underwater light out to the edge of the deposit. The
+  // brighter core stays visible through the deep-water tint.
+  const starLight = (() => {
+    const m = sheet(0xb6f06a, 0.66);
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const ramp = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    ramp.addColorStop(0, '#fff');
+    ramp.addColorStop(0.43, '#ffffffa0');
+    ramp.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = ramp;
+    ctx.fillRect(0, 0, 64, 64);
+    m.map = new THREE.CanvasTexture(c);
+    return m;
+  })();
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -15591,7 +15662,11 @@ function stockFinish(piece, x, y, z) {
     if (t.flooded || t.terrain === 'sea') waterSites(d, t, feat);
     if (feat === 'uranium' && (t.flooded || t.terrain === 'sea')) {
       starStones(d, t, 0, 1.12, true);
-      part(d, 'dome', starLight, 0.53, 0.115, 0.53, 0, 0.022, 0).castShadow = false;
+      const halo = new THREE.Mesh(tilePlane, starLight);
+      d.add(halo);
+      halo.position.y = 0.052;
+      halo.rotation.x = -Math.PI / 2;
+      halo.castShadow = false;
     }
     if (t.flooded && t.terrain !== 'sea') return;
     const plants = foliage(d);
@@ -16057,7 +16132,7 @@ function stockFinish(piece, x, y, z) {
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
         k = R ? 0.7 : 1;
-      part(d, 'cyl', 0x2b2622, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
+      part(d, 'cyl', 0x423834, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
       for (let i = 0; i < 9; i++) {
         const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
           n = [5, 3, 1][tier],
@@ -16067,7 +16142,7 @@ function stockFinish(piece, x, y, z) {
         part(
           d,
           'rock',
-          i % 4 === 1 ? 0x3b3a48 : 0x17161c,
+          i === 8 || i === 2 ? 0x586176 : i % 3 === 0 ? 0x37394a : 0x212332,
           sz,
           sz * 0.85,
           sz,
@@ -17701,7 +17776,7 @@ function passingPod(group) {
     if (!splashMesh || splashMesh.parent !== world) {
       splashMesh = new THREE.InstancedMesh(
         new THREE.RingGeometry(0.91, 1, 14).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xe2faff, transparent: true, opacity: 0.67, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xe2faff, transparent: true, opacity: 0.48, depthWrite: false }),
         st.list.length,
       );
       splashMesh.userData.baked = true;
@@ -17716,8 +17791,9 @@ function passingPod(group) {
     for (const tile of st.list) {
       const lake = !tile.flooded && tile.terrain === 'lake';
       if (!lake && tile.terrain !== 'sea' && !tile.flooded) continue;
-      const k = (t * 0.95 + hash(tile, 274)) % 1,
-        a = hash(tile, 277) * 6.28,
+      const phase = t * 0.95 + hash(tile, 274),
+        k = phase % 1,
+        a = hash(tile, 277) * 6.28 + Math.floor(phase) * 2.4,
         y = lake ? topY(tile) + SHORE.surface + SHORE.swell : seaHeight(t);
       if (k >= 0.81) continue;
       _pm.compose(
@@ -17743,7 +17819,7 @@ function passingPod(group) {
     }
     if (!rainMesh || rainMesh.parent !== world) {
       rainMesh = new THREE.InstancedMesh(
-        GEO.box,
+        GEO.cone,
         new THREE.MeshBasicMaterial({ color: 0xcfe2ee, transparent: true, opacity: 0.5, depthWrite: false }),
         RAIN.drops,
       );
@@ -17753,7 +17829,10 @@ function passingPod(group) {
       world.add(rainMesh);
     }
     const count = shower ? Math.floor(0.69 * RAIN.drops) : RAIN.drops;
-    rainMesh.material.opacity = shower ? 0.68 : 0.5 * stormK;
+    // A close camera passes through the rain volume. Fade near drops
+    // before they can read as solid white rods over the settlement.
+    const near = Math.min(1, cam.dist / 42);
+    rainMesh.material.opacity = (shower ? 0.59 : 0.55 * stormK) * (0.55 + 0.45 * near);
     if (rainMesh.visible && rainMesh.userData.at === time && rainMesh.count === count) return;
     rainMesh.userData.at = time;
     _pq.setFromEuler(shower ? _rainLean : _stormLean);
@@ -17763,8 +17842,10 @@ function passingPod(group) {
         a = (h1 - Math.floor(h1)) * 6.2832,
         r = Math.sqrt(h2 - Math.floor(h2)) * RAIN.reach,
         y = RAIN.top - ((time * RAIN.fall + i * 0.37) % RAIN.top);
-      const lean = shower ? 0.086 : 0.18;
-      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * lean, y, Math.sin(a) * r), _pq, _ps.set(shower ? 0.023 : 0.012, shower ? 0.38 : 0.42, shower ? 0.023 : 0.012));
+      const lean = shower ? 0.086 : 0.18,
+        length = (shower ? 0.23 : 0.32) * (0.65 + 0.7 * (h2 - Math.floor(h2))),
+        width = shower ? 0.012 : 0.014;
+      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * lean, y, Math.sin(a) * r), _pq, _ps.set(width, length, width));
       rainMesh.setMatrixAt(i, _pm);
     }
     syncEffect(rainMesh, count);
@@ -17881,7 +17962,7 @@ function passingPod(group) {
       return m;
     };
   };
-  // Homes and agriculture. Opaque pieces are welded by the site or upgrade owner.
+  // Homes. Opaque pieces are welded by the site or upgrade owner.
 const HABITATS = (() => {
   // Small architectural parts use flat painted faces where the back is always
   // against the wall. They weld into the same batches as the volumes and lamps.
@@ -17891,12 +17972,23 @@ const HABITATS = (() => {
     brick: 0xa3533a,
     stone: 0x877b6c,
     blue: 0x367982,
-    barley: 0xe3ac52,
     terra: [0xb04630, 0xcf5738, 0xdf6843],
     russet: [0x893d32, 0xa94934, 0xbd523a],
-    slate: [0x293c4b, 0x365268, 0x486681],
+    fired: [0x953930, 0xb54635, 0xca5444],
+    clay: [0xb5572f, 0xd6703c, 0xe58a51],
   };
-  const { chalk, linen, pine, tar, slate, zinc, patina, enamel, ember, signal, iron } = DIORAMA;
+  const { chalk, linen, pine, tar, slate, patina, enamel, ember, signal } = DIORAMA;
+
+  // The same kiln and paint follow a plot through its upgrades. Roofs stay
+  // in the village's red family, so housing still reads at island scale.
+  const roofs = [HOUSE.terra, HOUSE.clay, HOUSE.fired],
+    paint = [HOUSE.blue, 0x568052, 0x487299, patina],
+    plaster = [chalk, 0xe9c395, 0xf0dcb4, 0xf3cc9e];
+  const finish = tile => ({
+    roof: roofs[Math.floor(hash(tile, 164) * roofs.length)],
+    trim: paint[Math.floor(hash(tile, 165) * paint.length)],
+    render: Math.floor(hash(tile, 166) * plaster.length),
+  });
 
   // The local +z side is the entrance. Turns are about the local vertical, so
   // the same painted pane fits the street front, gable or rear of a turned house.
@@ -17905,13 +17997,17 @@ const HABITATS = (() => {
     pane.rotateY((side * Math.PI) / 2);
     return pane;
   }
-  function windowAt(put, x, y, z, side, width, height, split = false) {
+  function windowAt(put, x, y, z, side, width, height, split = false, blind = false) {
     const dx = [0, 1, 0, -1][side],
-      dz = [1, 0, -1, 0][side];
+      dz = [1, 0, -1, 0][side],
+      drawn = blind ? height * 0.43 : 0;
     // Leave a dark recess when the lit insert switches off.
     wallPanel(put, tar, width + 0.022, height + 0.025, x + dx * 0.003, y, z + dz * 0.003, side);
-    wallPanel(put, glow(ember), width, height, x + dx * 0.007, y, z + dz * 0.007, side).castShadow = false;
-    if (split) wallPanel(put, HOUSE.timber, 0.011, height, x + dx * 0.01, y, z + dz * 0.01, side);
+    wallPanel(put, glow(ember), width, height - drawn, x + dx * 0.007, y - drawn / 2, z + dz * 0.007, side).castShadow = false;
+    if (split) wallPanel(put, HOUSE.timber, 0.011, height - drawn, x + dx * 0.01, y - drawn / 2, z + dz * 0.01, side);
+    // A partly drawn blind breaks up ranks of identical lamps while leaving
+    // the occupancy/power cue visible. The blind joins the opaque batch.
+    if (blind) wallPanel(put, linen, width, drawn, x + dx * 0.007, y + (height - drawn) / 2, z + dz * 0.007, side);
   }
 
   // Lay overlapping courses over a plaster gable. Each successive lip catches
@@ -17958,12 +18054,11 @@ const HABITATS = (() => {
   function homestead(g, tile) {
     const main = seat(g, -0.18, -0.135, 0),
       wing = seat(g, 0.263, -0.144, Math.PI / 2),
-      warm = hash(tile, 162) < 0.5,
-      shutters = warm ? HOUSE.blue : 0x488053;
+      { roof, trim: shutters, render } = finish(tile);
     main('chamfer', HOUSE.stone, 0.571, 0.073, 0.54, 0, 0.043, 0);
-    main('chamfer', chalk, 0.528, 0.301, 0.498, 0, 0.218, 0);
-    tiledRoof(main, 0.528, 0.498, 0.337, 0.255, HOUSE.terra);
-    chimney(main, -0.11, 0.682, -0.113);
+    main('chamfer', plaster[render], 0.528, 0.301, 0.498, 0, 0.218, 0);
+    tiledRoof(main, 0.528, 0.498, 0.337, 0.255, roof, plaster[render]);
+    chimney(main, -0.11, 0.682, hash(tile, 162) < 0.5 ? -0.113 : 0.12);
     // The lintel and projecting stoop shelter a painted front door.
     main('box', HOUSE.timber, 0.142, 0.215, 0.03, 0.094, 0.17, 0.249);
     main('box', shutters, 0.102, 0.187, 0.015, 0.094, 0.157, 0.267);
@@ -17974,7 +18069,8 @@ const HABITATS = (() => {
     for (const s of [-1, 1]) {
       main('box', shutters, 0.031, 0.134, 0.017, -0.124 + s * 0.073, 0.215, 0.255);
       windowAt(main, -0.264, 0.21, s * 0.104, 3, 0.085, 0.099, true);
-      windowAt(main, s * 0.125, 0.21, -0.249, 2, 0.092, 0.106, true);
+      windowAt(main, s * 0.125, 0.21, -0.249, 2, 0.092, 0.106, true, s === (render % 2 ? 1 : -1));
+      wallPanel(main, shutters, 0.044, 0.126, s * 0.212, 0.21, -0.254, 2);
     }
     windowAt(main, 0, 0.423, 0.249, 0, 0.061, 0.063);
     main('box', pine, 0.183, 0.031, 0.05, -0.124, 0.14, 0.268);
@@ -17984,24 +18080,28 @@ const HABITATS = (() => {
     wing('chamfer', 0xf1d8ab, 0.366, 0.229, 0.375, 0, 0.17, 0);
     tiledRoof(wing, 0.366, 0.375, 0.256, 0.152, HOUSE.russet, 0xf1d8ab);
     windowAt(wing, 0, 0.161, 0.1875, 0, 0.139, 0.09, true);
+    for (const s of [-1, 1]) wallPanel(wing, shutters, 0.053, 0.113, s * 0.112, 0.161, 0.193);
     for (const s of [-1, 1]) windowAt(wing, s * 0.183, 0.161, 0, s === 1 ? 1 : 3, 0.136, 0.088, true);
     // A rain barrel, cut herb beds, pickets, and fruit tree frame the lane.
     part(g, 'drum', pine, 0.069, 0.144, 0.069, 0.525, 0.081, 0.014);
     part(g, 'cyl', 0x52899b, 0.054, 0.009, 0.054, 0.525, 0.155, 0.014);
+    // One bed is in flower or fruit. Leave the other in leaf.
+    const blooms = hash(tile, 167) < 0.5 ? 0xe95c36 : 0xffdf92;
     for (const x of [0.22, 0.392]) {
       part(g, 'box', 0x6b4932, 0.139, 0.037, 0.345, x, 0.029, 0.283);
       for (let j = 0; j < 4; j++) {
         const plant = part(g, 'puff', (j + (x > 0.3)) % 2 ? 0x739d31 : 0x9fcf42, 0.073, 0.058, 0.059, x, 0.071, 0.159 + j * 0.081);
         plant.rotation.y = j * 1.2;
+        if (x > 0.3 && j !== render) part(g, 'puff', blooms, 0.029, 0.026, 0.029, x - 0.018, 0.122, 0.16 + j * 0.081);
       }
     }
     for (let i = 0; i <= 5; i++) part(g, 'box', 0xbf8b54, 0.034, 0.123, 0.03, 0.112 + i * 0.077, 0.069, 0.478);
     part(g, 'box', 0x93613e, 0.431, 0.024, 0.024, 0.306, 0.092, 0.465);
-    gardenTree(g, -0.411, 0.327, 1.08);
+    gardenTree(g, -0.411, 0.327, 0.86 + hash(tile, 168) * 0.41);
     for (let i = 0; i < 4; i++) part(g, 'puff', i % 2 ? 0x628c39 : 0x78a143, 0.086, 0.105, 0.081, -0.434 + i * 0.08, 0.074, 0.482);
   }
 
-  function terrace(g, x, z, yaw, count, roof) {
+  function terrace(g, x, z, yaw, count, roof, render) {
     const put = seat(g, x, z, yaw),
       w = 0.31,
       d = count * 0.273;
@@ -18009,15 +18109,22 @@ const HABITATS = (() => {
     // Slightly different renders and doors divide the party walls, even from
     // the rear where only a sliver of each house is visible between neighbours.
     for (let j = 0; j < count; j++) {
-      const z0 = 0.273 * (j - (count - 1) / 2);
-      put('box', [chalk, 0xe9c395, 0xf0dcb4, 0xf3cc9e][j], w, 0.378, 0.273, 0, 0.247, z0);
-      put('box', [HOUSE.blue, HOUSE.brick, 0x4d7252, pine][j], 0.024, 0.149, 0.082, w / 2, 0.143, z0 - 0.066);
+      const z0 = 0.273 * (j - (count - 1) / 2),
+        colour = (j + render) % plaster.length;
+      put('box', plaster[colour], w, 0.378, 0.273, 0, 0.247, z0);
+      put('box', [HOUSE.blue, HOUSE.brick, 0x4d7252, pine][colour], 0.024, 0.149, 0.082, w / 2, 0.143, z0 - 0.066);
       put('box', linen, 0.073, 0.032, 0.109, w / 2 + 0.025, 0.047, z0 - 0.066);
       windowAt(put, w / 2, 0.161, z0 + 0.055, 1, 0.075, 0.08);
       windowAt(put, w / 2, 0.334, z0, 1, 0.142, 0.09, true);
-      windowAt(put, -w / 2, 0.338, z0, 3, 0.109, 0.086, true);
-      windowAt(put, -w / 2, 0.161, z0, 3, 0.085, 0.08);
-      if (j % 2 === 0) chimney(put, -0.066, 0.668, z0 - 0.04);
+      windowAt(put, -w / 2, 0.338, z0, 3, 0.109, 0.086, true, colour === 1);
+      windowAt(put, -w / 2, 0.161, z0, 3, 0.085, 0.08, false, colour === 2);
+      if (colour % 2 === 0) chimney(put, -0.066, 0.668, z0 - 0.04);
+      else if (count === 4) {
+        // Paired dormers on the street side break up the long run of tile.
+        put('box', plaster[colour], 0.11, 0.106, 0.133, -0.116, 0.509, z0);
+        windowAt(put, -0.171, 0.516, z0, 3, 0.076, 0.052);
+        put('hip', roof[0], 0.166, 0.057, 0.179, -0.111, 0.557, z0).rotateY(Math.PI / 2);
+      }
     }
     put('box', HOUSE.timber, w + 0.027, 0.023, d + 0.014, 0, 0.242, 0);
     tiledRoof(put, w, d, 0.427, 0.169, roof);
@@ -18033,23 +18140,26 @@ const HABITATS = (() => {
     part(g, 'box', glow(ember), 0.046, 0.064, 0.046, x, 0.277, z).castShadow = false;
     part(g, 'roof', slate, 0.056, 0.038, 0.056, x, 0.315, z).rotation.y = Math.PI / 4;
   }
-  function block(g) {
-    terrace(g, -0.337, -0.006, 0, 4, HOUSE.terra);
-    terrace(g, 0.337, -0.103, Math.PI, 3, HOUSE.russet);
+  function block(g, tile) {
+    const { roof, trim, render } = finish(tile);
+    terrace(g, -0.337, -0.006, 0, 4, roof, render);
+    terrace(g, 0.337, -0.103, Math.PI, 3, HOUSE.russet, (render + 1) % plaster.length);
     // A communal well and laundry line in the passage.
     part(g, 'drum', HOUSE.stone, 0.09, 0.103, 0.09, 0.006, 0.069, 0.03);
     part(g, 'cyl', 0x467e92, 0.068, 0.01, 0.068, 0.006, 0.122, 0.03);
     for (const s of [-1, 1]) part(g, 'box', pine, 0.019, 0.171, 0.019, 0.006 + s * 0.075, 0.17, 0.03);
     part(g, 'hip', HOUSE.terra[1], 0.243, 0.08, 0.178, 0.006, 0.246, 0.03);
     beam(g, HOUSE.timber, -0.18, 0.283, -0.327, 0.18, 0.283, -0.327, 0.009);
-    [enamel, 0xda6241, 0x68a5b8, linen].forEach((c, i) => {
-      part(g, 'box', c, 0.062, i % 2 ? 0.078 : 0.105, 0.012, -0.122 + i * 0.082, i % 2 ? 0.245 : 0.231, -0.323).rotation.x = i * 0.08;
+    [enamel, trim, linen, roof[2]].forEach((c, i) => {
+      const height = 0.065 + hash(tile, 171 + i) * 0.055;
+      part(g, 'box', c, 0.064, height, 0.011, -0.122 + i * 0.082, 0.283 - height / 2, -0.322).rotation.x = -0.12;
     });
     gardenTree(g, 0.338, 0.448, 0.94);
     squareLamp(g, 0.102, 0.352);
   }
-  function tower(g) {
+  function tower(g, tile) {
     const put = seat(g, -0.127, -0.107, 0),
+      { roof, trim, render } = finish(tile),
       base = 0.184,
       floor = 0.164,
       top = base + 6 * floor;
@@ -18058,7 +18168,7 @@ const HABITATS = (() => {
     put('box', tar, 0.156, 0.134, 0.03, 0, 0.098, 0.296);
     windowAt(put, 0, 0.107, 0.311, 0, 0.113, 0.089, true);
     put('box', patina, 0.277, 0.021, 0.133, 0, 0.185, 0.34).rotateX(0.088);
-    put('chamfer', chalk, 0.53, 6 * floor + 0.027, 0.53, 0, base + 3 * floor, 0);
+    put('chamfer', plaster[render], 0.53, 6 * floor + 0.027, 0.53, 0, base + 3 * floor, 0);
     // Repeated inset bays above a stone lobby. Each balcony wraps the corner.
     for (let f = 0; f < 6; f++) {
       const y = base + floor * f;
@@ -18067,7 +18177,8 @@ const HABITATS = (() => {
         const dx = [0, 1, 0, -1][side],
           dz = [1, 0, -1, 0][side];
         for (const offset of [-0.108, 0.108]) {
-          windowAt(put, 0.265 * dx + dz * offset, y + 0.09, 0.265 * dz + dx * offset, side, 0.13, 0.08, true);
+          const blind = hash(tile, 184 + f * 8 + side * 2 + (offset > 0)) < 0.3;
+          windowAt(put, 0.265 * dx + dz * offset, y + 0.09, 0.265 * dz + dx * offset, side, 0.13, 0.08, true, blind);
         }
       }
       if (f % 2 === 0) {
@@ -18075,19 +18186,23 @@ const HABITATS = (() => {
         put('box', 0xbc623f, 0.492, 0.042, 0.016, 0.012, y + 0.052, 0.34);
         put('box', HOUSE.russet[1], 0.102, 0.026, 0.29, 0.291, y + 0.017, 0.201);
         put('box', 0xbc623f, 0.016, 0.042, 0.29, 0.333, y + 0.052, 0.201);
+        // Residents fill the balcony rail with planters, away from the lamps.
+        const x = hash(tile, 176 + f) < 0.5 ? -0.137 : 0.14;
+        put('box', trim, 0.158, 0.049, 0.066, x, y + 0.057, 0.36);
+        for (const s of [-1, 1]) put('puff', s < 0 ? 0x749d32 : 0xa0bc45, 0.05, 0.042, 0.042, x + s * 0.036, y + 0.095, 0.363);
       }
     }
     // Stepped parapet, recessed rooftop floor and a small copper cistern.
     put('chamfer', HOUSE.timber, 0.591, 0.05, 0.591, 0, top - 0.007, 0);
-    put('hip', HOUSE.terra[1], 0.625, 0.109, 0.626, 0, top + 0.016, 0);
+    put('hip', roof[1], 0.625, 0.109, 0.626, 0, top + 0.016, 0);
     put('chamfer', linen, 0.348, 0.141, 0.39, 0, top + 0.126, 0);
     windowAt(put, 0, top + 0.137, 0.195, 0, 0.157, 0.053, true);
     for (const s of [-1, 1]) windowAt(put, s * 0.174, top + 0.137, 0, s === 1 ? 1 : 3, 0.157, 0.053, true);
-    put('hip', HOUSE.terra[2], 0.427, 0.154, 0.484, 0, top + 0.19, 0);
+    put('hip', roof[2], 0.427, 0.154, 0.484, 0, top + 0.19, 0);
     put('box', 0xf79055, 0.048, 0.024, 0.282, 0, top + 0.338, 0);
     put('drum', patina, 0.062, 0.157, 0.062, 0.211, top + 0.146, -0.179);
     put('box', tar, 0.014, 0.233, 0.014, -0.2, top + 0.18, -0.19);
-    put('box', HOUSE.terra[2], 0.112, 0.049, 0.011, -0.147, top + 0.263, -0.19);
+    put('box', roof[2], 0.112, 0.049, 0.011, -0.147, top + 0.263, -0.19);
     // A small striped shop awning faces the square.
     const shop = seat(g, 0.423, 0.006, 0);
     shop('chamfer', 0xe6bd89, 0.267, 0.304, 0.547, 0, 0.177, 0);
@@ -18097,7 +18212,7 @@ const HABITATS = (() => {
       windowAt(shop, 0.1335, 0.162, 0.123 * s, 1, 0.146, 0.113, true);
       windowAt(shop, -0.1335, 0.162, 0.123 * s, 3, 0.146, 0.113, true);
     }
-    for (let i = 0; i < 5; i++) shop('box', i % 2 ? chalk : patina, 0.055, 0.021, 0.126, (i - 2) * 0.055, 0.25, 0.321).rotateX(0.24);
+    for (let i = 0; i < 5; i++) shop('box', i % 2 ? chalk : trim, 0.055, 0.021, 0.126, (i - 2) * 0.055, 0.25, 0.321).rotateX(0.24);
     transformer(g, -0.475, 0.345);
     gardenTree(g, 0.213, 0.441, 1);
     gardenTree(g, 0.343, -0.439, 0.91);
@@ -18131,6 +18246,11 @@ const HABITATS = (() => {
     part(g, 'drum', chalk, 0.115, h, 0.115, x, 0.012 + h / 2, z);
     for (const y of [0.079, h * 0.63, h - 0.013]) part(g, 'cyl', zinc, 0.119, 0.022, 0.119, x, y, z);
     part(g, 'cone', patina, 0.138, 0.117, 0.138, x, h + 0.06, z);
+  }
+  // Cut straw with a darker heart at either end of the roll.
+  function hayRoll(g, x, y, z, tint) {
+    part(g, 'hex', tint, 0.073, 0.113, 0.073, x, y, z).rotation.x = Math.PI / 2;
+    part(g, 'box', 0xbe8737, 0.064, 0.057, 0.118, x, y, z).rotation.z = 0.25;
   }
   function fieldCupola(g, x, y, z) {
     const { chalk, slate, patina, signal } = DIORAMA;
@@ -18605,14 +18725,18 @@ function hazardGeometry(kind) {
   } else if (kind === 'pollution') {
     for (const a of [0, Math.PI / 3, Math.PI]) {
       const put = seat(g, Math.cos(a) * 0.77, Math.sin(a) * 0.77, Math.PI / 2 - a);
-      put('box', 0x302834, 0.52, 0.019, 0.125, 0, 0, 0);
-      for (let i = -1; i <= 1; i++) put('box', 0xffbf48, 0.065, 0.01, 0.126, i * 0.146, 0.011, 0).rotateY(0.41);
+      put('box', 0x3a3037, 0.458, 0.019, 0.098, 0, 0, 0);
+      for (let i = -1; i <= 1; i++) put('box', 0xffbf48, 0.059, 0.01, 0.097, i * 0.128, 0.011, 0).rotateY(0.41);
     }
   } else if (kind === 'idle') {
-    // A closed gate with paired white slats. Its foot stays inside the plot.
+    // A shuttered gate, with two pale battens visible above the lintel at play zoom.
     const put = seat(g, -0.378, -0.655, 0.524);
-    put('box', DIORAMA.tar, 0.388, 0.194, 0.102, 0, 0.105, 0);
-    for (const x of [-0.075, 0.075]) put('box', DIORAMA.chalk, 0.071, 0.157, 0.122, x, 0.131, 0);
+    put('box', DIORAMA.tar, 0.337, 0.156, 0.082, 0, 0.109, 0);
+    put('box', DIORAMA.pine, 0.363, 0.031, 0.089, 0, 0.189, 0);
+    for (const side of [-1, 1]) {
+      put('box', DIORAMA.cedar, 0.039, 0.224, 0.094, side * 0.165, 0.087, 0);
+      put('box', DIORAMA.linen, 0.057, 0.158, 0.102, side * 0.064, 0.13, 0);
+    }
   } else if (kind === 'railCleanup') {
     // Keep warning boards flat in the two gaps between radial tracks.
     for (const side of [-1, 1]) {
@@ -18883,11 +19007,12 @@ function refreshDiscoveries(now) {
   }
 }
 
+  const plotTurn = tile => (Math.floor(hash(tile, 7) * 6) * Math.PI) / 3;
   function model(b) {
     const g = new THREE.Group(),
       v = { g, b, born: 0, level: 0 };
     const ty = b.type;
-    let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
+    let turn = plotTurn(b.tile);
     if (ty === 'habitat') {
       HABITATS.homeYard(g, b.tile);
       // Old footings flank the new lane, even after a block becomes a tower.
@@ -18902,7 +19027,20 @@ function refreshDiscoveries(now) {
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
       v.blight = blighted(b.tile);
       const { pine, signal } = DIORAMA;
-      part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
+      part(g, 'field', 0xae7847, 1, 0.036, 1, 0, 0.016, 0);
+      // Worn strips of lighter earth around the beds. Keep the west bay free for the second silo.
+      for (const side of [-1, 1]) {
+        part(g, 'box', 0xca9459, 0.037, 0.008, 0.229, side * 0.641, 0.032, 0.103).rotation.y = -side * 0.24;
+        part(g, 'box', 0xc58d57, 0.298, 0.009, 0.034, side * 0.157, 0.033, 0.608).rotation.y = side * 0.019;
+      }
+      for (const [x, z] of [[-0.553, -0.274], [0.504, -0.382], [0.464, 0.461], [-0.342, 0.597]]) {
+        for (const sign of [-1, 1])
+          part(g, 'spray', sign < 0 ? 0x668441 : 0x9fad49, 0.038, 0.136, 0.035, x + sign * 0.023, 0.077, z).rotation.z = -sign * 0.45;
+      }
+      if (b.level === 1) {
+        hayRoll(g, -0.447, 0.101, -0.389, 0xf2d06b);
+        hayRoll(g, -0.313, 0.101, -0.398, 0xd3ad4a);
+      }
       for (let i = 0; i < 5; i++) {
         const z = -0.166 + i * 0.172,
           len = cropRows[i],
@@ -18913,22 +19051,17 @@ function refreshDiscoveries(now) {
           const x = ((k + 0.5) / count - 0.5) * len;
           if (v.blight && mouldAt(i, x)) continue;
           const r = hash(b.tile, 530 + i * 20 + k),
-            h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
-          const crop = part(
-            g,
-            grain ? 'cyl' : 'spray',
-            grain ? (r > 0.5 ? 0xe9b345 : 0xffd771) : r > 0.5 ? 0x96c541 : 0x74aa38,
-            grain ? 0.042 : 0.062,
-            h,
-            grain ? 0.049 : 0.067,
-            x,
-            0.073 + h / 2,
-            z + 0.026 * (r - 0.5),
-          );
-          crop.rotation.z = (r - 0.27) * 0.28;
+            h = (grain ? 0.13 : 0.098) * (0.7 + r * 0.56),
+            lean = hash(b.tile, 660 + i * 20 + k) - 0.5,
+            dz = z + 0.038 * (r - 0.5);
           if (grain) {
-            const ear = part(g, 'spray', 0xffdb76, 0.039, 0.079, 0.046, crop.position.x, 0.089 + h, crop.position.z);
-            ear.rotation.z = crop.rotation.z;
+            part(g, 'wheat', r > 0.5 ? 0xffcf54 : 0xffdb71, 0.059, h + 0.085, 0.07, x, 0.067, dz)
+              .rotation.set(0.18 * lean, 0.5 + lean * 1.2, lean * 0.42);
+          } else {
+            // Paired leaves spread to either side of the drill.
+            for (const sign of [-1, 1])
+              part(g, 'spray', sign < 0 ? 0x7bac37 : 0xa0c946, 0.057, h, 0.041, x, 0.059 + h / 2, dz + sign * 0.023)
+                .rotation.set(sign * 0.42, lean, lean * 0.47);
           }
         }
       }
@@ -18969,30 +19102,22 @@ function refreshDiscoveries(now) {
         for (let k = 0; k < 3; k++)
           part(
             g,
-            'cone',
-            k === 1 ? 0x8eb746 : 0x679244,
-            0.032,
-            0.075 + 0.014 * k,
-            0.034,
-            Math.cos(a) * 0.692 + 0.032 * (k - 1),
+            'spray',
+            k === 1 ? 0x9aba47 : 0x679244,
+            0.035,
+            0.103 + 0.019 * k,
             0.036,
-            Math.sin(a) * 0.692,
-          ).rotation.z = 0.32 * (k - 1);
+            Math.cos(a) * 0.661 + 0.032 * (k - 1),
+            0.051,
+            Math.sin(a) * 0.661,
+          ).rotation.z = -0.39 * (k - 1);
       }
       part(g, 'box', 0x6b4a2e, 0.26, 0.05, 0.1, 0.36, 0.045, 0.1); // trough
       part(g, 'box', 0x49b4c6, 0.22, 0.01, 0.07, 0.36, 0.073, 0.1).castShadow = false;
-      for (let i = 0; i < 3; i++)
-        part(
-          g,
-          'cyl',
-          i ? 0xe2c95a : 0xd3b84e,
-          0.07,
-          0.11,
-          0.07,
-          -0.42 + (i === 2 ? 0.06 : i * 0.13),
-          i === 2 ? 0.17 : 0.07,
-          -0.3,
-        ).rotation.x = Math.PI / 2; // hay
+      for (const x of [0.269, 0.451]) part(g, 'box', DIORAMA.iron, 0.019, 0.062, 0.109, x, 0.044, 0.1);
+      hayRoll(g, -0.42, 0.07, -0.317, 0xd3ad4a);
+      hayRoll(g, -0.29, 0.07, -0.317, 0xf2d06b);
+      hayRoll(g, -0.36, 0.181, -0.317, 0xeec059);
     } else if (ty === 'dock') {
       fishingDock(v);
       turn = v.dock.turn;
@@ -19966,8 +20091,7 @@ function refreshDiscoveries(now) {
     }
     if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
       // standing on an offshore platform: lift the model onto a deck
-      for (const c of g.children) c.position.y += 0.455;
-      offshoreDeck(g);
+      mountOnDeck(g);
       v.afloat = true;
       v.fixed = true;
     }
@@ -20342,7 +20466,7 @@ function refreshDiscoveries(now) {
         part(v.extras, 'drum', DIORAMA.signal, 0.088, 0.046, 0.088, x, h - 0.033, z);
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
       }
-      v.extras.position.y = v.afloat ? 0.455 : v.b.tile.terrain === 'peak' ? 0.33 : 0;
+      if (!v.afloat && v.b.tile.terrain === 'peak') v.extras.position.y = 0.33;
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -20350,6 +20474,7 @@ function refreshDiscoveries(now) {
       if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
+    if (v.fixed) v.extras.position.y = DECK_TOP;
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
@@ -20411,7 +20536,8 @@ function refreshDiscoveries(now) {
       if (m.userData.baked) m.geometry.dispose();
     });
   }
-  let horizon = [];
+  let horizon = [],
+    restoredSites;
   function buildWorld() {
     refreshDiscoveries(null);
     clearSchools();
@@ -20452,6 +20578,9 @@ function refreshDiscoveries(now) {
       if (v.badge) v.badge.remove();
     });
     views = new Map();
+    // A returned colony is already built, including damage. A replay
+    // restored at a checkpoint must not re-enact every placement at once.
+    restoredSites = new Set(st.bld.map(b => b.id));
     pipMesh = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: 0xe8a33d }), st.list.length * S.MAXLVL);
     pipMesh.name = 'site levels';
     pipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -21169,7 +21298,10 @@ function refreshDiscoveries(now) {
         if (e.b) {
           lost.push(e.b);
           const v = views.get(e.b.id);
-          if (v) v.dying = 0.001;
+          if (v) {
+            v.sinking = true;
+            v.dying = 0.001;
+          }
         } else if (e.tile.river) logLine('Salt water pushes up the river.');
         else floods++;
         if (sel === e.tile) renderInsp();
@@ -21543,7 +21675,7 @@ function refreshDiscoveries(now) {
     const x = other.position.x - v.g.position.x, z = other.position.z - v.g.position.z,
       turn = v.g.rotation.y,
       side = x * Math.cos(turn) - z * Math.sin(turn) >= 0 ? 1 : -1;
-    out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? 0.455 : 0), 0).applyMatrix4(v.g.matrix);
+    out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? DECK_TOP : 0), 0).applyMatrix4(v.g.matrix);
     out.set(Math.fround(out.x), Math.fround(out.y), Math.fround(out.z));
   }
   const cablePoint = new THREE.Vector3();
@@ -21891,7 +22023,11 @@ function refreshDiscoveries(now) {
       ]),
       rest: piece([
         [GEO.puff, 0.034, 0.036, 0.034, 0, 0.2, 0, 0xe8c39e], // head
-        [GEO.box, 0.07, 0.014, 0.07, 0, 0.228, 0, 0x8a6238], // a hat brim
+        [GEO.cyl, 0.048, 0.01, 0.047, 0, 0.22, 0.004, 0xaf7440], // straw brim and crown
+        [GEO.puff, 0.037, 0.028, 0.037, 0, 0.223, 0, 0xdfaa64],
+        [GEO.box, 0.081, 0.017, 0.057, 0, 0.092, 0, 0x684235], // belt
+        [GEO.box, 0.021, 0.025, 0.028, -0.05, 0.072, 0.004, 0xe8c39e], // hands
+        [GEO.box, 0.021, 0.025, 0.028, 0.05, 0.072, 0.004, 0xe8c39e],
         [GEO.box, 0.028, 0.065, 0.032, -0.02, 0.033, 0, 0x4a3b2f], // legs
         [GEO.box, 0.028, 0.065, 0.032, 0.02, 0.033, 0, 0x4a3b2f],
       ]),
@@ -22067,22 +22203,30 @@ function refreshDiscoveries(now) {
     // people with nothing to do gather in twos and threes about the homes and the pub, facing one another
     const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.down && !b.tile.flooded && !b.tile.rail);
     let left = spots.length ? idle : 0;
+    // The lane and the middle of each wall are clear at all three levels.
+    // At most five groups (2+3+2+3+2) share a plot. Two pairs fit at the back.
+    const meeting = [Math.PI / 2, 0, -Math.PI / 2 - 0.21, Math.PI, -Math.PI / 2 + 0.21];
     for (let k = 0; left > 0; k++) {
-      const h = spots[k % spots.length].tile,
-        a = k * 2.4 + h.i,
-        cx = h.x + Math.cos(a) * 0.62,
-        cz = h.z + Math.sin(a) * 0.62,
+      const b = spots[k % spots.length],
+        h = b.tile,
+        a = b.type === 'habitat' ? meeting[Math.floor(k / spots.length)] - plotTurn(h) : k * 2.4 + h.i,
+        r = h.levee ? 0.62 : 0.726,
         n = Math.min(left, 2 + (k % 2));
       for (let j = 0; j < n; j++) {
-        const q = a + (j / n) * 6.2832;
+        // Gather along the verge. A circle around a point on it put the
+        // innermost neighbour inside the kitchen or the garden hedge.
+        const q = a + (j - (n - 1) / 2) * 0.208,
+          radius = r + (j === (n - 1) / 2 ? 0.036 : 0),
+          x = Math.cos(q) * radius,
+          z = Math.sin(q) * radius;
         folk.push({
           stand: true,
-          x: cx + Math.cos(q) * 0.09,
+          x: h.x + x,
           y: topY(h),
-          z: cz + Math.sin(q) * 0.09,
+          z: h.z + z,
           ph: k * 3 + j,
           tone: k + j * 2,
-          turn: Math.atan2(-Math.cos(q), -Math.sin(q)),
+          turn: Math.atan2(Math.cos(a) * (r - 0.035) - x, Math.sin(a) * (r - 0.035) - z),
           talk: true,
         });
       }
@@ -23959,8 +24103,6 @@ function refreshDiscoveries(now) {
         k++;
         pulse(n, pct > 0 ? 0xa6d382 : 0xe8705a, 0.12 + k * 0.05, pct > 0);
         floater(n, `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, pct > 0 ? 'good' : 'bad', 0.12 + k * 0.05);
-        const v = views.get(n.b.id);
-        if (v && pct > 0) v.born = 0.72;
       }
     }
   }
@@ -23978,8 +24120,6 @@ function refreshDiscoveries(now) {
         if (was && now && was !== now) floater(t, `${was} → ${now} ${yieldUnit(t.b.type)}`, 'good');
         pulse(t, 0xfff0c2, 0.36, true);
         pulse(t, 0xffcf86, 0.54, true);
-        const v = views.get(t.b.id);
-        if (v) v.born = 0.55;
       }
     }
     return ok;
@@ -28274,7 +28414,7 @@ function refreshDiscoveries(now) {
     const wy = seaHeight(time);
     const waves = st.fx.calm ? 0 : time;
     if (swellTex) {
-      swellTex.repeat.set(3.5, 3.5);
+      swellTex.repeat.set(4, 7.5);
       swellTex.offset.set(waves * 0.006, 0); // the whole sheet drifts along slowly
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
@@ -28378,7 +28518,7 @@ function refreshDiscoveries(now) {
         base = kindCol(v.kind),
         tone = 1 + (hash(t, 3) - 0.5) * 0.09, // no two tiles quite the same
         T = v.tint.setRGB(tone, tone, tone);
-      if (t.flooded && v.wet < 1) v.wet = Math.min(1, v.wet + dt * 0.8);
+      if (t.flooded && v.wet < 1) v.wet = eventMotion.matches ? 1 : Math.min(1, v.wet + live * 0.8);
       if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.88)); // drowned land goes dark; the sea floor keeps its own colour
       if (v.kind === 'ash') tintToward(T, base, kindCol('meadow'), 0.14 * v.ashStage);
       else if (v.tended) tintToward(T, base, kindCol('meadow'), 0.56);
@@ -28406,7 +28546,7 @@ function refreshDiscoveries(now) {
       }
       if ((t.scar || t.waste) && !t.flooded) {
         if (!v.crack) {
-          v.crack = new THREE.Mesh(crackGeo, crackMat());
+          v.crack = new THREE.Mesh(tilePlane, crackMat());
           v.crack.rotation.x = -Math.PI / 2;
           v.crack.rotation.z = hash(t, 9) * 6.28;
           v.crack.renderOrder = 3;
@@ -28547,8 +28687,8 @@ function refreshDiscoveries(now) {
         if (old.badge) old.badge.remove();
       }
       const v = model(b);
-      if (remodel) v.born = 0.6;
-      if (replant) v.born = old.born;
+      if (restoredSites.delete(b.id) || refit) v.born = 1;
+      else if (old) v.born = replant ? old.born : 0.75;
       if (v.dock) {
         b.tile.v.dockDirty = false;
         v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
@@ -28561,16 +28701,21 @@ function refreshDiscoveries(now) {
         g = v.g;
       if (v.dying) {
         if (v.lampEnds) v.lit[0].visible = false;
-        v.dying += dt;
-        if (b.tile.flooded) {
-          g.position.y -= dt * 0.25;
-          g.rotation.z += dt * 0.12;
+        // A flood runs on world time. A demolition is a direct response
+        // to a click and still clears the plot while play is paused.
+        v.dying += v.sinking ? live : dt;
+        if (v.sinking) {
+          const u = Math.min(1, v.dying / 2.2);
+          g.position.y -= live * (0.15 + 0.45 * u);
+          g.rotation.z += live * 0.12;
+          // Ease tall roofs beneath the surface before retiring the mesh.
+          if (u > 0.6) g.scale.y = g.scale.x * (1 - ((u - 0.6) / 0.4) ** 2);
         } else g.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
         if (v.badge) {
           v.badge.remove();
           v.badge = null;
         }
-        if (v.dying > 2.2) {
+        if (eventMotion.matches || v.dying > 2.2) {
           disposeBaked(g);
           world.remove(g);
           views.delete(id);
@@ -28582,8 +28727,9 @@ function refreshDiscoveries(now) {
         v.dying = 0.001;
         return;
       }
+      const standing = v.level > 0;
       if (v.level !== b.level) {
-        if (v.level) v.born = 0.6;
+        if (standing && !v.dock && !v.reef) v.born = 0.75;
         setPips(v);
       }
       if (!!b.wreck !== !!v.wrecked) {
@@ -28602,17 +28748,24 @@ function refreshDiscoveries(now) {
             buildingRubble(v.rubble);
             brokenSite(v.rubble, b.type);
           }
+          // The structure is lost, but the rock shelf or platform remains.
+          if (v.fixed) mountOnDeck(v.rubble);
+          else if (b.type === 'umine' && b.tile.terrain === 'peak') v.rubble.position.y = 0.33;
           bake(v.rubble, []);
           g.add(v.rubble);
         }
         for (const c of g.children) c.visible = c === v.rubble ? v.wrecked : !v.wrecked;
+        // Present the wreck immediately. Loosened beams on a standing
+        // building settle into the pile. Never replay a collapse on load.
+        if (v.wrecked && standing && !v.afloat && !v.dock && !b.tile.rail) v.rubble.scale.y = 1.8;
         if (!v.wrecked) {
           v.home = null; // the lights are worked out afresh
           v.on = undefined;
-          if (!v.dock) v.born = 0.6;
+          if (!v.dock) v.born = 0.38;
         }
         shadowDirty = true;
       }
+      if (v.wrecked && v.rubble.scale.y > 1) v.rubble.scale.y = eventMotion.matches ? 1 : Math.max(1, v.rubble.scale.y - live * 4);
       // Keep the platform the same distance from the running line at every level.
       const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'umine' || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
@@ -28620,12 +28773,14 @@ function refreshDiscoveries(now) {
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
         hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
+      // Establish the footprint first and lift the roof to its final
+      // height. Never shrink an upgraded site or its neighbours sideways.
       if (v.born < 1) {
-        v.born = Math.min(1, v.born + dt * 3.5);
-        const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
-        g.scale.setScalar(v.born * s * size);
-        if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
-      } else if (g.scale.x !== size) g.scale.setScalar(size);
+        v.born = eventMotion.matches || v.wrecked ? 1 : Math.min(1, v.born + dt * 3);
+        const lift = v.born * v.born * (3 - 2 * v.born);
+        g.scale.set(size, size * (0.09 + 0.91 * lift), size);
+        if (v.born === 1 && !live) shadowDirty = true;
+      } else if (g.scale.x !== size || g.scale.y !== size) g.scale.setScalar(size);
       if (v.afloat) {
         const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
