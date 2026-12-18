@@ -241,10 +241,15 @@ function visit({ seed, map, tier }) {
   check(W().sun.color.b < W().sun.color.r && byId('dark').style.display === 'none', 'eclipse cleanup');
   // A strike has no saved animation clock. It leaves real terrain and stock.
   const strike = id => {
-    if (!S.startEvent(st, id)) throw Error('No target for ' + id);
-    const target = st.events.find(e =>
-      id === 'meteor' ? e.type === 'meteor' : e.type === 'redraw' && e.pulse && e.tile.feat === 'herd',
-    ).tile;
+    let target;
+    if (id === 'meteor') {
+      // Falling stars now use their own schedule, not the weather queue.
+      target = st.list.find(t => !t.b && !t.flooded && t.terrain === 'meadow' && !t.star && S.starTile(st, t));
+      if (!target || !S.dropStar(st, target)) throw Error('No place for a crater');
+    } else {
+      if (!S.startEvent(st, id)) throw Error('No target for ' + id);
+      target = st.events.find(e => e.type === 'redraw' && e.pulse && e.tile.feat === 'herd').tile;
+    }
     T.drainEvents();
     T.hold();
     cam.target.set(target.x, T.topY(target), target.z);
@@ -265,11 +270,14 @@ function visit({ seed, map, tier }) {
   }
   step(6);
   capture('impact', impact);
-  check(!W().stars.length && impact.terrain === 'hill' && impact.feat === 'vein' && impact.v.kind === 'hill' && impact.v.worked?.id === 'meteor', 'impact');
+  check(!W().stars.length && impact.terrain === 'barren' && impact.star === 'crater' && S.knownFeat(st, impact) === 'uranium', 'impact');
   const herd = strike('herdcome');
   const radius = () => Math.max(...herd.v.herd.map(g => Math.hypot(g.position.x, g.position.z)));
   const incoming = radius();
   capture('arrival');
+  // Look down over the ridge behind the herd. The default viewpoint
+  // above is the player's arrival shot; the grazing study tests the pick.
+  cam.phi = 0.45;
   capture('herd', herd);
   step(25);
   check(herd.v.herd.length && herd.stock === 1 && (tier === 'low' || radius() < incoming), 'herd arrival');
@@ -277,7 +285,7 @@ function visit({ seed, map, tier }) {
   strike('meteor');
   reload();
   check(
-    !W().stars.length && st.list[impact.i].feat === 'vein' && st.list[herd.i].v.herd?.length && st.list[herd.i].v.herdArrival == null,
+    !W().stars.length && st.list[impact.i].star === 'crater' && S.knownFeat(st, st.list[impact.i]) === 'uranium' && st.list[herd.i].v.herd?.length && st.list[herd.i].v.herdArrival == null,
     'strike restart',
   );
   return { shots, failures, picks, reloads };

@@ -2359,19 +2359,6 @@
     const id = t.v.worked.id,
       k = WORKED_LEFT[(t.v.worked.step = workedStep(t))];
     if (!k) return;
-    if (id === 'meteor') {
-      // A fresh rim around the exposed rock. Only the strike leaves this
-      // temporary mark. A restored hill keeps its actual vein and neighbours.
-      if (t.terrain !== 'hill' || t.feat !== 'vein' || t.rail || t.levee) return;
-      for (let i = 0; i < 15; i++) {
-        const a = i * Math.PI * 2 / 15,
-          r = 0.45 + 0.11 * hash(t, 381 + i),
-          h = 0.07 + 0.1 * hash(t, 405 + i);
-        plants.slab(r * Math.sin(a), r * Math.cos(a), -a, 0.265 * k, 0.22 * k, h * k,
-          0x412e32, i % 3 === 1 ? 0xce7344 : 0x63423b);
-      }
-      return;
-    }
     if (id === 'felled') {
       // Pale crosscuts and split wood weather away at the old roots.
       const turn = hash(t, 125) * Math.PI * 2;
@@ -4192,7 +4179,6 @@
         pulse(m.t, 0xffcf86);
         pulse(m.t, 0xff8a4a, 0.15);
         pulse(m.t, 0xffcf86, 0.3);
-        if (!m.t.flooded && !m.t.b && m.t.feat === 'vein') markWorked(m.t, 'meteor');
         decorate(m.t);
         for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
         world.remove(m.mesh);
