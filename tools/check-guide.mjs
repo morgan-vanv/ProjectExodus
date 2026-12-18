@@ -1,4 +1,4 @@
-// Browser check: How to play is one window with four tabs, opened from the title screen, the menu and its own button.
+// Browser check: How to play is one window with five tabs, opened from the title screen, the menu and its own button.
 // It says what the rules now are, in the rules' own figures, and nothing the game no longer has. A tick means one thing
 // on every tab: you have this on your island now.
 import { hud, until } from './wait.mjs';
@@ -19,7 +19,7 @@ export default async function (p, expect) {
   // from the title screen, before there is a colony
   await p.click('#howBtn');
   await until(p, () => document.getElementById('guideVeil').classList.contains('show'));
-  expect((await tabs()) === 'Start here*,Placement,The world,Field guide', 'four tabs, opening on the first: ' + (await tabs()));
+  expect((await tabs()) === 'Start here*,Placement,The world,Field guide,Words', 'five tabs, opening on the first: ' + (await tabs()));
   expect(
     (await p.evaluate(() => document.querySelector('#guideVeil h2').textContent)) === 'How to play' &&
       !(await p.evaluate(() => !!document.getElementById('helpVeil'))),

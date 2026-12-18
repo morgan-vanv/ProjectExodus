@@ -11,7 +11,7 @@ export default async function (p, expect) {
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
   const tag = await p.evaluate(() => document.getElementById('buildTag').textContent);
-  expect(/^Build \S+/.test(tag) && !/local/.test(tag), `feedback: the menu names the build (${tag})`);
+  expect(/^Build \S+/.test(tag) && !/^Build local/.test(tag), `feedback: the menu names the build (${tag})`);
 
   // save to a file from the menu, play on, and load the file: the run comes back as it was
   const before = await p.evaluate(() => {
@@ -70,6 +70,9 @@ export default async function (p, expect) {
     'feedback: an error brings one toast',
   );
 
+  // the menu is solid, so a toast beneath it does not show through its words
+  const bg = await p.evaluate(() => getComputedStyle(document.getElementById('menu')).backgroundColor);
+  expect(/^rgb\(/.test(bg), `feedback: the menu's background is solid (${bg})`);
   // Send feedback: the game stops, typing goes into the box and not to the camera or the speed keys
   await p.click('#menuBtn');
   await p.click('#feedBtn');

@@ -5117,7 +5117,14 @@
         home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
-      climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
+      // the card stays up a while, so a countdown of a few seconds would soon be wrong: that close, it is just about to
+      climate(
+        null,
+        home ? 'bad' : 'sea',
+        'The sea is coming',
+        eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`,
+        SEA,
+      );
     }
     let wet = false;
     reach.forEach((eta, t) => {
@@ -6594,6 +6601,8 @@
         `${starved} site${starved > 1 ? 's are' : ' is'} short of power. The source beside ${starved > 1 ? 'them' : 'it'} is overloaded.`,
         site('nopower'),
       ]);
+    if (crewlessN() >= CREW_FOLD)
+      al.push(['', `${crewlessN()} sites have no crew. Build homes for more people, or choose in Colony which work comes first.`, 'c']);
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length && started && !notes.miles.fullTip) {
       notes.miles.fullTip = 1; // once a game
@@ -7891,7 +7900,58 @@
     ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
+    // the game's own words, besides the world's (#51)
+    [
+      'comfort',
+      /\bcomfort\b/i,
+      'How good a home is to live in. Forest, fresh water, the sea and a pub beside it help; industry at the door, polluted air and bare ground hurt. A good home fills as people come; a poor one half as fast; a bad one a quarter as fast.',
+    ],
+    [
+      'next',
+      /\bmade next door\b/i,
+      'A site that turns one stock into another makes a quarter more for each neighbour that makes what it uses: a smelter beside a mine, a kiln beside a camp.',
+    ],
+    [
+      'cluster',
+      /\bclusters?\b/i,
+      `Touching sites of one family (fields, homes, metal, power…): three work ×${S.CLUSTER_X[0]}, five ×${S.CLUSTER_X[1]}, and each family gives a gift at three and at five. Touching through a storehouse counts.`,
+    ],
+    [
+      'era',
+      /\beras?\b/i,
+      `A stage of research, from ${S.ERAS[0]} to ${S.ERAS[S.ERAS.length - 1]}. Each era's projects cost more knowledge.`,
+    ],
+    ['know', /\bknowledge\b/i, 'What labs make. Research is paid in it, a little at a time; what is not spent yet is stored.'],
+    [
+      'tip',
+      /\btipping point\b|\btipped\b/i,
+      `At ${S.TIP1} warming the planet starts warming itself, harder the further past it goes. Farms lose up to a quarter, and open meadow begins to dry out.`,
+    ],
+    [
+      'noreturn',
+      /\bno return\b/i,
+      `At ${S.TIP2} warming it builds on itself until it runs away, unless it is brought back under ${S.TIP2 - 5}.`,
+    ],
+    ['priority', /\bpriorit(?:y|ies)\b/i, 'Which work gets people first when there are not enough to go round. Set it in Colony.'],
+    ['keep', /\bkept back\b|\bkeep back\b/i, 'Stock that sites may not use up, held for building and research. Set it in Colony.'],
   ];
+  // what each word is called in How to play's list, where its key will not do
+  const GLOSS_NAME = {
+    coal: 'Coal seam',
+    vein: 'Ore vein',
+    oil: 'Oil seep',
+    wall: 'Sea wall',
+    drought: 'Dry spell',
+    tide: 'Storm surge',
+    renown: 'Renowned',
+    redtide: 'Red tide',
+    next: 'Made next door',
+    know: 'Knowledge',
+    tip: 'Tipping point',
+    noreturn: 'No return',
+    keep: 'Kept back',
+  };
+  const glossName = k => GLOSS_NAME[k] || k[0].toUpperCase() + k.slice(1);
   const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
   function glossHtml(html) {
     const used = new Set(),
@@ -7927,6 +7987,13 @@
         h = tip.offsetHeight;
       tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
       tip.style.top = `${r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6}px`;
+    });
+    // A word in a button belongs to the button (an answer on a card, say): there, it only shows its tip.
+    addEventListener('click', e => {
+      const g = e.target.closest && e.target.closest('.gl');
+      if (!g || g.closest('button')) return;
+      tip.hidden = true;
+      openGuide('words', g.dataset.gl);
     });
   }
   function renderCard() {
@@ -8664,13 +8731,13 @@
       // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
       // the press and the release never gets its click.
       const next = document.createElement('div');
-      next.innerHTML = h;
+      next.innerHTML = glossHtml(h);
       morph(el, next);
       el.dataset.h = h;
       return;
     }
     el.dataset.h = h;
-    el.innerHTML = h;
+    el.innerHTML = glossHtml(h);
   }
   let inspHover = false,
     groundOpen = false,
@@ -9267,12 +9334,13 @@
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
     const head = kind === 'known' ? 'It gave you' : un.length || parts.length ? 'You can build' : 'What changes';
-    el.innerHTML =
+    el.innerHTML = glossHtml(
       `<div class="td1"><span class="caps" style="color:${SIDE[t.side]}">${S.BRANCHES[t.side]} · ${S.ERAS[t.era]}${S.SHIP_TECH.includes(k) ? ' · the ship needs this' : ''}</span><h3 title="${t.blurb}">${t.name}</h3><div class="tstate ${state[0]}">${state[1]}</div>${state[2] ? `<small>${state[2]}</small>` : ''}</div>` +
-      `<div class="td2"><span class="caps">${head}</span><div class="gets${un.length + parts.length + (t.gives || []).length > 3 ? ' tight' : ''}">${rows}</div>${now ? `<small class="tnow">${now}</small>` : ''}</div>` +
-      `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}</div>${
-        next.length ? `<small>Leads to ${next.map(x => TECH[x].name).join(', ')}</small>` : ''
-      }</div>`;
+        `<div class="td2"><span class="caps">${head}</span><div class="gets${un.length + parts.length + (t.gives || []).length > 3 ? ' tight' : ''}">${rows}</div>${now ? `<small class="tnow">${now}</small>` : ''}</div>` +
+        `<div class="td3"><span class="caps">Costs</span><div class="tcosts">${costs}</div>${
+          next.length ? `<small>Leads to ${next.map(x => TECH[x].name).join(', ')}</small>` : ''
+        }</div>`,
+    );
   }
   {
     const sc = $('techScroll');
@@ -9409,7 +9477,7 @@
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
     const floor = Math.round(S.THIN.floor * 100);
-    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('world', 'The world')}${tab('guide', 'Field guide')}</div>`;
+    let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('world', 'The world')}${tab('guide', 'Field guide')}${tab('words', 'Words')}</div>`;
     // A tick means one thing everywhere in this window: you have this on your island now.
     const tick = (on, what) =>
       `<i class="gtick${on ? ' on' : ''}" title="${on ? 'You have this' : 'Not yet'}${what ? ': ' + what : ''}">${on ? '✓' : ''}</i>`;
@@ -9609,6 +9677,15 @@
       h +=
         '</table>' +
         `<p class="dim gnote"><b>Power is local.</b> It reaches only the sites beside its source, and a substation carries it further. A site with no power works as level 1. Only good things travel through a storehouse: smoke, crowding and power do not.</p>`;
+    } else if (guideTab === 'words') {
+      // every word a card underlines, in one list: a word clicked on a card opens here, at it
+      h +=
+        '<input id="wordQ" type="search" placeholder="Search the words: comfort, cluster, shoal…" aria-label="Search the words"><dl class="words">' +
+        GLOSS.slice()
+          .sort((a, b) => glossName(a[0]).localeCompare(glossName(b[0])))
+          .map(([k, , d]) => `<div class="word" id="gw-${k}"><dt>${glossName(k)}</dt><dd>${d}</dd></div>`)
+          .join('') +
+        '</dl>';
     } else if (guideTab === 'world') {
       // What you do to the island, what it does back, and the two ways to answer.
       const warm = st ? st.warm : 0,
@@ -9720,10 +9797,15 @@
     $('guideBody').innerHTML = h;
   }
   // open it on a tab: the one asked for, or the one it was last left on
-  function openGuide(to) {
+  function openGuide(to, word) {
     if (to) guideTab = to;
     renderGuide();
     veil('guideVeil', true);
+    const w = word && document.getElementById('gw-' + word);
+    if (w) {
+      w.classList.add('lit');
+      w.scrollIntoView({ block: 'center' });
+    }
   }
   $('guideBtn').onclick = () => openGuide();
   $('helpBtn').onclick = () => openGuide('start');
@@ -9755,6 +9837,11 @@
   const found = (word, words) =>
     words.some(w => w.includes(word) || (word.length >= 4 && (slip(word, w) || slip(word, w.slice(0, word.length)))));
   const wordsOf = text => text.toLowerCase().match(/[a-z0-9½%+×.]+/g) || [];
+  $('guideBody').addEventListener('input', ev => {
+    if (ev.target.id !== 'wordQ') return;
+    const q = wordsOf(ev.target.value);
+    for (const w of $('guideBody').querySelectorAll('.word')) w.hidden = !q.every(x => found(x, wordsOf(w.textContent)));
+  });
   $('guideBody').addEventListener('input', ev => {
     if (ev.target.id !== 'pairQ') return;
     const q = wordsOf(ev.target.value);
@@ -11140,7 +11227,19 @@
             ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
             : 'A pub, forest or fresh water beside it would help.';
   };
+  // A site with work to do and nobody doing it.
+  const noCrew = b =>
+    DEFS[b.type].jobs && !(b.workers > 0) && !(b.machines > 0) && b.status !== 'full' && b.status !== 'spent' && b.status !== 'nothing';
+  // With this many sites short of a crew, the trouble is the colony's, not each site's: one alert says so, and the sites
+  // stop wearing a badge each, which covered the island in red (#106). Their cards still say it.
+  const CREW_FOLD = 5;
+  let crewless = { at: -1, n: 0 };
+  const crewlessN = () => {
+    if (crewless.at !== st.t) crewless = { at: st.t, n: st.bld.filter(noCrew).length };
+    return crewless.n;
+  };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
+  // folded: said by the colony's alert instead of a badge over the site.
   function causesOf(b) {
     const d = DEFS[b.type],
       out = [],
@@ -11176,10 +11275,11 @@
         fix: dark ? 'Put a power source or a substation beside it.' : 'The sources in reach are spent: add power.',
         stop: dark && !d.hand,
       });
-    if (d.jobs && !(b.workers > 0) && !(b.machines > 0) && s0 !== 'full' && s0 !== 'spent' && s0 !== 'nothing')
+    if (noCrew(b))
       out.push({
         ico: rico('people', '#fff'),
         text: 'No crew',
+        folded: crewlessN() >= CREW_FOLD,
         fix:
           b.cap === 0
             ? 'Its crew is set to none. Change that in Colony.'
@@ -11780,7 +11880,7 @@
         v.czAt = time + (b.id % 10) * 0.01;
         v.cz = started ? causesOf(b) : [];
       }
-      const cz = powerView ? v.cz.filter(c => c.k !== 'power') : v.cz; // while power is being planned, every site already wears its power figure
+      const cz = v.cz.filter(c => !c.folded && !(powerView && c.k === 'power')); // while power is being planned, every site already wears its power figure
       if (cz.length) {
         if (!v.badge) {
           v.badge = document.createElement('div');
