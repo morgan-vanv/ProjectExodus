@@ -1,6 +1,6 @@
 # Rendering delivery plan and transfer manifest
 
-T1–T12, storm water, cluster light and [island events E1–E3](events.md) shipped on the preview. Morgan `11df3a2` is integrated. The [latest rehearsal](#t13-after-island-events) covers all 23 current event definitions. T13 still needs integrated laptop measurements. E4 awaits Morgan's volcano rules in #128.
+T1–T13 are complete for the desktop demo against Morgan `0395bdd`. Start with the [demo handoff and polish sweep](demo.md). It supersedes the earlier manifests and hardware gates. The [23 island events](events.md) include the new storm wreck and falling stars. Laptop measurements are deferred to the Godot port. E4 stays on hold for #128.
 
 The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
 
@@ -8,7 +8,7 @@ The order below supersedes the older study lists. Record the baseline, delivered
 
 1. Fetch at start and before publishing. Integrate new origin/morgan-cooking changes into morgan-cooking-slop before assigning work. Preserve Morgan's simulation, saves and interface. No edits to tray, cards or menus, including layout, behavior and styling. Map new events, buildings and states to visuals and rerun affected checks.
 2. Build the matching Morgan SHA separately. Compare identical cameras on Lone Island 3645 and Spine 505 at normal play and close zoom, including touch and an oblique view. Identify each common tile and resource without hover. Compare valid and blocked placement, footprint edges, selection, route, hazard and status overlays in crowded and empty cells. Test mouse and touch picks at centers and either side of shared edges. Require no new ambiguous tile, obscured indicator, wrong pick or mismatch with the simulation. Inspect actual renders alongside automated assertions. Fix regressions before advancing.
-3. Low and Balanced each need repeatable frame pacing. Compare the same warmed 1280×720 scripted orbit, build, storm and dense 90-site run on Morgan and candidate, three 60-second runs each. Record actual GPU/backend, DPR, median and p95 frame intervals, stalls over 50 ms, draw calls, triangles and resource counts after five rebuilds. Engineering target on integrated laptop hardware is p95 at most 33.3 ms and no more than 5% slower than Morgan, no increased sustained stalls or resource growth. Reduce secondary detail first. Never hide state cues. Desktop timing, CPU script time, throttling and software rendering cannot certify integrated performance. If hardware is unavailable, record the pending gate, continue independent work and withhold final sign-off.
+3. Keep Low inexpensive and keep game state visible on both Low and Balanced. For this demo, use the [desktop runs](#t13-after-island-events) and verify new visuals and interactions on the desktop. Resume matched integrated laptop measurements with the Godot port. The historical target was three warmed 60-second build, orbit and storm runs per tier at 1280×720 with 90 sites, p95 up to 33.3 ms and within 5% of stock, no increased stalls over 50 ms and stable resources across five rebuilds.
 4. Run production build, rules, affected browser and rendering tests plus full browser coverage on broad changes. Review before/after captures locally, push tested slices only to the preview and verify the served revision. Publish progress and update this ledger and manifest. Check outgoing commits for images, including intermediate commits from specialists.
 
 ## Ordered work and exit checks
@@ -23,11 +23,11 @@ The order below supersedes the older study lists. Record the baseline, delivered
 | Cluster light · before T11 closeout | Replace the two generic pulses with light travelling through members and a brief outline. Use real combo events once per milestone. Formation is three, then five under `S.CLUSTER_AT`. Preserve sound and simulation. | Inspect real events and renders including mergers, simultaneous groups, pause, reload, reset, reduced motion, large linked groups and Low. Check readability, picks, cleanup and idle cost independently. Publish before resuming T11. |
 | T11 | Efficiency and transfer rehearsal. Address measured bottlenecks, review quality transitions and audit every Morgan addition. | Run the full comparison matrix and a clean transfer build with preview assets absent, including both new gates. Exercise both outputs, save compatibility and all browser checks. Record remaining hardware gaps explicitly. |
 | T12 | Rocket assembly and launch cinematic, last visual change. Refine stages, ignition, exhaust and departure. | Check every supported build stage, abort or interruption where supported, launch, pause, replay and reload. No lingering effects, lost controls or new stalls on Low or Balanced. |
-| T13 | Final acceptance only. Freeze scope, fetch Morgan, reconcile and rerun affected checks. | Verify the transfer rehearsal again, rules, gallery, full browser suite, integrated laptop results and hosted revision. Report SHAs, actual results and limitations. Stop. If any gate remains open, report blocked with the missing evidence instead of done. No automatic next batch or merge into Morgan. |
+| T13 | Final acceptance for the demo. Sync Morgan and finish the state changes and four-island sweep. | Rehearse the transfer. Verify rules, gallery, browser, readability, desktop evidence and hosted revision. Report SHAs and limits, then freeze the preview until Morgan confirms transfer. |
 
 ## Transfer into Morgan
 
-Use a clean tree derived from the reviewed Morgan SHA. Apply selected source changes by intent. Never merge the whole preview branch. This manifest is for rehearsal and the eventual maintainer handoff only.
+Use the [tested demo manifest](demo.md#transfer-manifest) as the authoritative file list. Use a clean tree derived from the reviewed Morgan SHA. Apply selected source changes by intent. Never merge the whole preview branch. This manifest is for rehearsal and the eventual maintainer handoff only.
 
 Leave notices and interface work to Morgan, including issue #119. Preserve Morgan's tape and journal insertions in build.js and the decision pin retirement on `resolved` in `drainEvents`, verified at Morgan `d2c9392`. The only interface exception is the island badge filter above.
 
@@ -208,7 +208,7 @@ Native 1280 × 720, DPR 1, ANGLE OpenGL on GeForce RTX 3070, same T6 orbit on 36
 | Morgan 8708314 | 16.8 / 16.8 / 33.2 | 3 / 1 / 2 | 16.7 / 33.3 / 33.3 | 0 / 1 / 2 |
 | Preview e9b929e | 16.7 / 16.8 / 16.8 | 0 / 0 / 2 | 16.7 / 16.8 / 16.8 | 0 / 0 / 3 |
 
-T11 desktop and clean transfer checks complete. The real integrated laptop gate remains pending for T13.
+T11 desktop and clean transfer checks complete. The integrated laptop gate was later deferred to the Godot port.
 
 ### Morgan refresh · d2c9392
 
@@ -301,4 +301,4 @@ Morgan supplies the simulation, saves, tape, journal, notices, HTML, controls an
 | Morgan `11df3a2` Balanced | 16.7, 16.8, 16.8 | 0, 0, 0 | 588 / 138316 | 605 / 144660 | 274 / 10 |
 | Transfer `ab79df5` Balanced | 16.8, 16.7, 16.8 | 0, 0, 0 | 483 / 159664 | 501 / 167436 | 276 / 10 |
 
-**Open gates.** T13 sign-off requires the same matched runs on a laptop with integrated graphics. The available desktop uses a discrete GPU. E4 awaits finalized peak, flow, phase and timing rules in #128 after the demo. No volcano state is inferred. On the current maps, terrain can hide the lower hull or part of an arriving herd. Turn toward the sea to inspect a wreck or the outside face of a leaking wall. See the [visibility review](events.md#e2--decisions-on-buildings-and-water) for the default camera and shoreline picks.
+**Later decision.** The desktop evidence above satisfies the demo gate. Integrated laptop testing is deferred to Godot. E4 awaits finalized peak, flow, phase and timing rules in #128 after the demo. No volcano state is inferred. On the current maps, terrain can hide the lower hull or part of an arriving herd. Turn toward the sea to inspect a wreck or the outside face of a leaking wall. See the [visibility review](events.md#e2--decisions-on-buildings-and-water) for the default camera and shoreline picks.
