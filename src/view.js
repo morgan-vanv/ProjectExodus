@@ -1346,7 +1346,7 @@
     return { turn, gap };
   }
   function alignTrackside(v) {
-    if (!v) return;
+    if (!v || v.dock) return;
     const t = v.b.tile,
       { turn, gap } = trackSide(trackEnds(t));
     if (railStop(t)) {
@@ -2714,6 +2714,7 @@
   }
   function decorate(t) {
     dirtyMargins.delete(t);
+    if (t.b?.type === 'dock') t.v.dockDirty = true;
     // Construction, fire and pollution can change a stand outside the HUD
     // growth pass. Carry that change across the edge even if the tile is
     // no longer forest or has just gone under water.
@@ -3997,6 +3998,7 @@
       if (!byre) beam(g, chalk, x + sign * 0.09, 0.066, z + 0.173, x - sign * 0.09, h + 0.019, z + 0.173, 0.015);
     }
   }
+  /*HARBOR*/
   /*WORKS*/
   function model(b) {
     const g = new THREE.Group(),
@@ -4096,52 +4098,8 @@
           -0.3,
         ).rotation.x = Math.PI / 2; // hay
     } else if (ty === 'dock') {
-      const n = S.nbrs(st, b.tile)
-        .map((n, i) => ({ n, i }))
-        .filter(o => S.isWater(o.n))
-        .sort((a, c) => (c.n && c.n.feat === 'shoal' ? 1 : 0) - (a.n && a.n.feat === 'shoal' ? 1 : 0))[0];
-      const d = n ? S.DIRS[n.i] : [1, 0],
-        dx = Math.sqrt(3) * (d[0] + d[1] / 2),
-        dz = 1.5 * d[1];
-      turn = Math.atan2(-dz, dx);
-      // a boathouse, a pier of planks on piles running out over the water, and the gear of the trade about it
-      cottage(g, -0.3, -0.05, 0.3, 0.34, 0.2, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
-      for (let i = -2; i < 11; i++) part(g, 'box', i % 2 ? 0xa87440 : 0x9a6a3a, 0.11, 0.03, 0.24, 0.16 + i * 0.118, 0.055, 0); // planks
-      for (const z of [-0.1, 0.1]) part(g, 'cyl', 0x5d4129, 0.025, 0.56, 0.025, 0.45, -0.2, z); // piles
-      for (const x of [0.7, 1.3]) part(g, 'cyl', 0x5d4129, 0.03, 0.14, 0.03, x, 0.13, -0.11); // mooring posts
-      part(g, 'cyl', 0x4a433c, 0.012, 0.3, 0.012, 1.38, 0.2, 0.1); // a lamp at the end of the pier
-      part(g, 'box', glow(0xffe9a8), 0.04, 0.05, 0.04, 1.38, 0.36, 0.1).castShadow = false;
-      part(g, 'box', 0xc9a56a, 0.1, 0.09, 0.1, 0.02, 0.07, 0.3); // crates and a barrel
-      part(g, 'box', 0xb38f58, 0.08, 0.07, 0.08, 0.1, 0.06, 0.4);
-      part(g, 'cyl', 0x8a6238, 0.045, 0.1, 0.045, -0.06, 0.07, 0.42);
-      // a rack with the catch hung up to dry
-      beam(g, 0x6b4a2e, -0.1, 0.02, -0.42, -0.1, 0.26, -0.42, 0.02);
-      beam(g, 0x6b4a2e, 0.2, 0.02, -0.42, 0.2, 0.26, -0.42, 0.02);
-      beam(g, 0x6b4a2e, -0.12, 0.25, -0.42, 0.22, 0.25, -0.42, 0.016);
-      for (let i = 0; i < 4; i++) part(g, 'rock', 0xb9c4c9, 0.018, 0.05, 0.03, -0.05 + i * 0.07, 0.19, -0.42);
-      // A hauled-out tender at the slip, held in two chocks. Give the
-      // outer piles enough reach to meet the sea below a cliff-top dock.
-      for (const x of [0.53, 0.75]) part(g, 'box', DIORAMA.pine, 0.04, 0.072, 0.21, x, 0.04, 0.29);
-      hull(g, 0.64, 0.093, 0.29, 0.16, 0.082, 0.39, Math.PI / 2, DIORAMA.patina);
-      for (const x of [0.55, 0.65, 0.75]) part(g, 'box', DIORAMA.pine, 0.023, 0.012, 0.115, x, 0.15, 0.29);
-      for (const z of [-0.1, 0.1]) {
-        part(g, 'box', DIORAMA.pine, 1.16, 0.046, 0.039, 0.8, 0.018, z);
-        for (const x of [0.85, 1.25]) {
-          const h = Math.max(0.56, topY(b.tile) - BOT + 0.08);
-          part(g, 'cyl', 0x5d4129, 0.031, h, 0.031, x, 0.08 - h / 2, z);
-          part(g, 'drum', DIORAMA.linen, 0.033, 0.022, 0.033, x, 0.087, z);
-        }
-      }
-      // Timber davit, diagonal knee, block and a catch basket in slings.
-      const p = DIORAMA;
-      part(g, 'chamfer', p.pine, 0.063, 0.49, 0.064, 0.55, 0.31, -0.127);
-      beam(g, p.cedar, 0.47, 0.48, -0.127, 0.91, 0.59, -0.127, 0.043);
-      beam(g, p.pine, 0.55, 0.275, -0.127, 0.76, 0.55, -0.127, 0.029);
-      part(g, 'drum', p.iron, 0.042, 0.052, 0.042, 0.876, 0.58, -0.127).rotation.x = Math.PI / 2;
-      beam(g, p.tar, 0.896, 0.577, -0.127, 0.896, 0.305, -0.127, 0.011);
-      for (const z of [-0.19, -0.064]) beam(g, p.linen, 0.896, 0.305, -0.127, 0.896, 0.239, z, 0.012);
-      part(g, 'drum', p.copper, 0.067, 0.1, 0.067, 0.896, 0.193, -0.127);
-      part(g, 'cyl', p.pine, 0.071, 0.016, 0.071, 0.896, 0.236, -0.127);
+      fishingDock(v);
+      turn = v.dock.turn;
     } else if (ty === 'camp') {
       // a foresters' camp: a log cabin with a green roof, felled trunks stacked by it, a chopping block with the axe
       // left in it, and a bed of seedlings for replanting
@@ -5120,7 +5078,7 @@
   // the story (a farm, a pasture, a wheel), or that have nowhere to put it (a boat, a rig), are in none.
   const FAMILY = {};
   for (const [fam, types] of Object.entries({
-    food: ['mill', 'dock', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
+    food: ['mill', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
     industry: ['smelter', 'arc', 'refinery', 'kiln', 'quarry', 'mine', 'pit', 'drill', 'umine', 'factory', 'sawmill', 'crane', 'well'],
     power: ['burner', 'oilplant', 'reactor', 'fusion', 'dam', 'substation'],
     science: ['hole', 'lab', 'cryo', 'capture', 'treat', 'pump', 'bore'],
@@ -12433,7 +12391,8 @@
       const old = views.get(b.id);
       // The inn's dormers and lanterns are welded into its main model at upgrade time.
       const pubUpgrade = old && old.kind === 'pub' && old.level && old.level !== b.level;
-      if (old && old.kind === b.type && !pubUpgrade) continue;
+      const refit = old?.dock && (old.level !== b.level || b.tile.v.dockDirty);
+      if (old && old.kind === b.type && !pubUpgrade && !refit) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
@@ -12442,6 +12401,10 @@
       }
       const v = model(b);
       if (pubUpgrade) v.born = 0.6;
+      if (v.dock) {
+        b.tile.v.dockDirty = false;
+        v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
+      }
       v.kind = b.type;
       views.set(b.id, v);
     }
@@ -12483,6 +12446,9 @@
           if (railStop(b.tile)) {
             wreckedStop(v.rubble, b.type === 'storehouse');
             alignTrackside(v);
+          } else if (v.dock) {
+            jetty(v.rubble, v.dock, true);
+            if (!v.dock.rail) buildingRubble(v.rubble);
           } else buildingRubble(v.rubble);
           bake(v.rubble, []);
           g.add(v.rubble);
@@ -12491,7 +12457,7 @@
         if (!v.wrecked) {
           v.home = null; // the lights are worked out afresh
           v.on = undefined;
-          v.born = 0.6;
+          if (!v.dock) v.born = 0.6;
         }
         shadowDirty = true;
       }
@@ -12508,7 +12474,7 @@
         if (v.wrecked) v.star.visible = false;
       }
       // Keep the platform the same distance from the running line at every level.
-      const size = v.verge || (b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
+      const size = v.verge || (v.dock || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;

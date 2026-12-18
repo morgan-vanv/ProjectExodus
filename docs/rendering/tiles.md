@@ -308,3 +308,26 @@ The surviving platform and wreckage take the same scale and orientation as the s
 - The expanded rail diagnostic passed 105 views, 108 picks and 6,255 motion samples across both maps and all three tiers. No unsupported or obstructed samples. The new test checks the active route, clearance during damage, disappearance of the debris and clearance after repair. The flood gate closed correctly again.
 - After the menu fix, touch, feedback and sound passed. After the wreck fix, ten affected browser checks passed, including events, sea, network and markers. The full gallery again passed 174 stages and 572 variants. Five returns held at 25 geometries and 11 textures.
 - All seven Balanced camera pairs against `b141850` reproduced the counts above. The 90-site live run held at 479–483 draws and 174,470 triangles. Two full-resolution samples measured 8.05 and 7.29 ms of script per frame over 361 frames each, slower than the earlier 6.18 ms sample. The isolated second run included 4.68 ms for render submission and measured 7.06 ms of script with the farm tool selected. These short desktop runs cannot isolate the cost of individual changes.
+
+## T6 · Waterfront
+
+The synchronized preview started at `fc6721e81bb0c1b32af72cbc56d3c172e84cec22`. Morgan `d12ab30e5a15dba971d7395f7026d7c82356ac04` was already integrated. The incoming diff was empty. T5 closed with both hosted builds checked and the damaged through station transferred from a portable save, imported and reloaded on the hosted build.
+
+### Rechecking the T5 frame times
+
+Before changing geometry, three full-resolution runs per revision used the two portable previews in order A B B A A B. Same native Chromium, Balanced, 1440 × 900, Lone Island 3645, 90 sites at 4×. The current tools/shot.mjs driver and tools/perf.mjs fixture were unchanged between these revisions.
+
+| T5 preview | Script ms per frame in run order | Render submission ms per frame | Rules ms per tick |
+| --- | --- | --- | --- |
+| A · `b49697a` | 7.21, 7.13, 7.87 | 4.67, 4.57, 5.12 | 2.74, 2.70, 2.91 |
+| B · `fc6721e` | 6.85, 7.57, 7.78 | 4.36, 4.88, 5.03 | 2.65, 2.72, 2.97 |
+
+All six recorded 479–483 draws and 174,470 triangles in 359–361 frames. The faster and slower runs occurred on both builds. Submission time accounts for most of the spread, with some movement in tick time too. The earlier 6.18 ms sample did not repeat. These short CPU samples cannot establish a regression attributable to the T5 recovery.
+
+### Crossing the cap
+
+![T5 left and first T6 pier right. Lone Island cliff and wall above, Spine rail bend below](tiles/t6-crossing.webp)
+
+On Lone Island 3645, build a dock on 207 and a boat on 222. Add a sea wall to the dock. On the Spine 505 use 176 and 177, then place stations at 193 and 158 with track on the dock. The old decking ran straight through stone. A single track approaching from inland shrank the dock to a reach of 0.378. The new jetty keeps its coordinate frame through upgrades and track changes. A stair climbs over the wall. Beside the buffer a ladder fits behind it. Braced timber bents carry the apron and a second ladder reaches the sea. The outer span uses the same scallop profile as the shore.
+
+The regression in `tools/verify-harbor.mjs` from `8c5d905` failed before the change. On both Balanced fixtures the new structure reached 1.262 from the tile centre, with decking above all three wall samples and no obstruction at five offsets across the working route. Both maps passed 30 picks in total through upgrades, wreck, repair, reload, storm, recession and flooding. Rules and 12 fingerprints passed. The first gallery check covered 12 stages and 52 variants.

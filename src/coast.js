@@ -1,3 +1,8 @@
+function shoreWidth(u, reach, phase, mouth) {
+  const scallop = 0.06 + 0.21 * reach + 0.075 * Math.sin(6 * u + phase) + 0.035 * Math.sin(13 * u + phase);
+  return mouth ? 0.025 : Math.max(0.024, scallop + 0.06 * Math.sin(Math.PI * u));
+}
+
 // A single section through a shore runs from the lip of the turf to
 // low water. The two edges sharing a corner use the same bisector and
 // world-space hash. Tuck it in at a headland and fill out a sheltered bay.
@@ -31,9 +36,7 @@ function coastEdges() {
           high = Math.min(lip - 0.026, low + 0.195 + placeHash(a, b, 70) * 0.066),
           bay = turn !== side,
           tip = (bay ? 0.23 : 0.035) + placeHash(a, b, 93) * (bay ? 0.13 : 0.055),
-          bend = Math.sin(Math.PI * u),
-          scallop = 0.06 + 0.21 * reach + 0.075 * Math.sin(6 * u + phase) + 0.035 * Math.sin(13 * u + phase),
-          width = mouth ? 0.025 : Math.max(0.024, scallop + 0.06 * bend),
+          width = shoreWidth(u, reach, phase, mouth),
           across = width * (1 - corner) + tip * corner * Math.sqrt(0.75),
           along = 0.5 * tip * corner * turn;
         // Choose one section for both sides of a sand/rock junction.
