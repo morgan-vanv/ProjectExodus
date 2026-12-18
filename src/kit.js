@@ -52,6 +52,38 @@ function circleStock(count, levels) {
   return turnedStock(ring, levels);
 }
 Object.assign(GEO, {
+  // A bunch of wheat tied near the base. The open foot sits inside its row.
+  wheat: (() => {
+    const rim = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+    const root = rim.map(([x, z]) => [x * 0.47, 0, z * 0.47]);
+    const ears = rim.map(([x, z]) => [x, 0.69 + 0.1 * z, z]);
+    const left = [-0.71, 0.93, 0.12], right = [0.52, 1, -0.19], fork = [0, 0.79, 0];
+    const faces = [ears[1], left, fork, ears[1], fork, right, ears[3], right, fork, ears[3], fork, left];
+    for (let i = 0; i < 4; i++) {
+      const n = (i + 1) % 4;
+      faces.push(root[i], ears[i], ears[n], root[i], ears[n], root[n], ears[i], i === 0 || i === 3 ? left : right, ears[n]);
+    }
+    return stockFaces(faces);
+  })(),
+  // A gently banked field with a broader yard behind the rows.
+  field: turnedStock(
+    [
+      [-0.33, -0.63],
+      [0.39, -0.65],
+      [0.66, -0.32],
+      [0.739, -0.025],
+      [0.656, 0.353],
+      [0.408, 0.668],
+      [-0.342, 0.68],
+      [-0.624, 0.386],
+      [-0.734, -0.009],
+      [-0.652, -0.34],
+    ],
+    [
+      [-0.5, 1],
+      [0.5, 0.945],
+    ],
+  ),
   chamfer: turnedStock(
     [
       [-0.43, -0.5],
@@ -90,6 +122,8 @@ Object.assign(GEO, {
 // at weld time. Coordinates are local so orbiting never changes the finish.
 function stockFinish(piece, x, y, z) {
   const g = piece.geometry;
+  if (g === GEO.wheat) return 0.51 + 0.78 * y;
+  if (g === GEO.field) return (y < 0 ? 0.62 : 1) + 0.165 * Math.sin(x * 13 + z * 9);
   if (g !== GEO.chamfer && g !== GEO.drum && g !== GEO.hip) return 1;
   const mottling = Math.sin(37 * x + 14 * y + 21 * z + 12 * piece.position.x + 17 * piece.position.z);
   return 0.96 + 0.045 * mottling + (y >= 0.41 ? 0.075 : 0);

@@ -2120,9 +2120,10 @@
     const leg = (x, z) => part(g, 'box', cow ? 0x4a3323 : 0x3d3936, 0.029 * k, 0.11 * k, 0.029 * k, x * k, 0.055 * k, z * k);
     if (cow) {
       part(g, 'box', 0x7a5236, 0.13 * k, 0.12 * k, 0.26 * k, 0, 0.17 * k, 0);
-      part(g, 'box', 0xf2ede2, 0.135 * k, 0.07 * k, 0.1 * k, 0, 0.19 * k, -0.03 * k); // a white patch over its back
+      part(g, 'box', 0xf2ede2, 0.137 * k, 0.076 * k, 0.1 * k, 0, 0.198 * k, -0.03 * k); // a white patch over its back
       (leg(-0.045, 0.09), leg(0.045, 0.09), leg(-0.045, -0.09), leg(0.045, -0.09));
-      part(g, 'cyl', 0x4a3323, 0.008 * k, 0.1 * k, 0.008 * k, 0, 0.15 * k, -0.14 * k); // tail
+      part(g, 'box', 0x4a3323, 0.016 * k, 0.11 * k, 0.018 * k, 0, 0.158 * k, -0.137 * k);
+      part(g, 'box', 0x382824, 0.029 * k, 0.041 * k, 0.03 * k, 0, 0.107 * k, -0.14 * k); // tail tuft
     } else {
       // wool: three soft lumps, not a box
       part(g, 'puff', 0xf4efe4, 0.105 * k, 0.095 * k, 0.11 * k, 0, 0.18 * k, 0.05 * k);
@@ -2157,8 +2158,11 @@
     const body = g.children.find(m => m.isMesh),
       stride = body.geometry.attributes.position.clone();
     for (let i = 0; i < stride.count; i++) {
-      if (stride.getY(i) > 0.001) continue;
       const z = stride.getZ(i);
+      // The tail and tuft share the existing stride, pivoting just below the rump.
+      if (cow && z < -0.12 * k && Math.abs(stride.getX(i)) < 0.02 * k)
+        stride.setX(i, stride.getX(i) + 0.32 * (0.213 * k - stride.getY(i)));
+      if (stride.getY(i) > 0.001) continue;
       stride.setZ(i, z + Math.sign(stride.getX(i) * z) * 0.038 * k);
     }
     body.geometry.morphAttributes.position = [stride];
@@ -2213,6 +2217,7 @@
       g.scale.setScalar(size);
       g.position.y = Math.abs(step) * 0.009 * size;
       g.userData.stride[0] = step;
+      g.userData.neck.rotation.y = joining * down * Math.sin(time * 1.6 + i) * 0.24;
       g.userData.neck.rotation.x = joining * down * (0.91 + Math.sin(time * 5 + i * 2) * 0.08);
     });
   }
@@ -5181,6 +5186,11 @@
     for (const y of [0.079, h * 0.63, h - 0.013]) part(g, 'cyl', zinc, 0.119, 0.022, 0.119, x, y, z);
     part(g, 'cone', patina, 0.138, 0.117, 0.138, x, h + 0.06, z);
   }
+  // Cut straw with a darker heart at either end of the roll.
+  function hayRoll(g, x, y, z, tint) {
+    part(g, 'hex', tint, 0.073, 0.113, 0.073, x, y, z).rotation.x = Math.PI / 2;
+    part(g, 'box', 0xbe8737, 0.064, 0.057, 0.118, x, y, z).rotation.z = 0.25;
+  }
   function fieldCupola(g, x, y, z) {
     const { chalk, slate, patina, signal } = DIORAMA;
     part(g, 'box', chalk, 0.16, 0.18, 0.16, x, y, z);
@@ -5231,7 +5241,20 @@
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
       v.blight = blighted(b.tile);
       const { pine, signal } = DIORAMA;
-      part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
+      part(g, 'field', 0xae7847, 1, 0.036, 1, 0, 0.016, 0);
+      // Worn strips of lighter earth around the beds. Keep the west bay free for the second silo.
+      for (const side of [-1, 1]) {
+        part(g, 'box', 0xca9459, 0.037, 0.008, 0.229, side * 0.641, 0.032, 0.103).rotation.y = -side * 0.24;
+        part(g, 'box', 0xc58d57, 0.298, 0.009, 0.034, side * 0.157, 0.033, 0.608).rotation.y = side * 0.019;
+      }
+      for (const [x, z] of [[-0.553, -0.274], [0.504, -0.382], [0.464, 0.461], [-0.342, 0.597]]) {
+        for (const sign of [-1, 1])
+          part(g, 'spray', sign < 0 ? 0x668441 : 0x9fad49, 0.038, 0.136, 0.035, x + sign * 0.023, 0.077, z).rotation.z = -sign * 0.45;
+      }
+      if (b.level === 1) {
+        hayRoll(g, -0.447, 0.101, -0.389, 0xf2d06b);
+        hayRoll(g, -0.313, 0.101, -0.398, 0xd3ad4a);
+      }
       for (let i = 0; i < 5; i++) {
         const z = -0.166 + i * 0.172,
           len = cropRows[i],
@@ -5242,22 +5265,17 @@
           const x = ((k + 0.5) / count - 0.5) * len;
           if (v.blight && mouldAt(i, x)) continue;
           const r = hash(b.tile, 530 + i * 20 + k),
-            h = (grain ? 0.13 : 0.073) * (0.84 + r * 0.34);
-          const crop = part(
-            g,
-            grain ? 'cyl' : 'spray',
-            grain ? (r > 0.5 ? 0xe9b345 : 0xffd771) : r > 0.5 ? 0x96c541 : 0x74aa38,
-            grain ? 0.042 : 0.062,
-            h,
-            grain ? 0.049 : 0.067,
-            x,
-            0.073 + h / 2,
-            z + 0.026 * (r - 0.5),
-          );
-          crop.rotation.z = (r - 0.27) * 0.28;
+            h = (grain ? 0.13 : 0.098) * (0.7 + r * 0.56),
+            lean = hash(b.tile, 660 + i * 20 + k) - 0.5,
+            dz = z + 0.038 * (r - 0.5);
           if (grain) {
-            const ear = part(g, 'spray', 0xffdb76, 0.039, 0.079, 0.046, crop.position.x, 0.089 + h, crop.position.z);
-            ear.rotation.z = crop.rotation.z;
+            part(g, 'wheat', r > 0.5 ? 0xffcf54 : 0xffdb71, 0.059, h + 0.085, 0.07, x, 0.067, dz)
+              .rotation.set(0.18 * lean, 0.5 + lean * 1.2, lean * 0.42);
+          } else {
+            // Paired leaves spread to either side of the drill.
+            for (const sign of [-1, 1])
+              part(g, 'spray', sign < 0 ? 0x7bac37 : 0xa0c946, 0.057, h, 0.041, x, 0.059 + h / 2, dz + sign * 0.023)
+                .rotation.set(sign * 0.42, lean, lean * 0.47);
           }
         }
       }
@@ -5298,30 +5316,22 @@
         for (let k = 0; k < 3; k++)
           part(
             g,
-            'cone',
-            k === 1 ? 0x8eb746 : 0x679244,
-            0.032,
-            0.075 + 0.014 * k,
-            0.034,
-            Math.cos(a) * 0.692 + 0.032 * (k - 1),
+            'spray',
+            k === 1 ? 0x9aba47 : 0x679244,
+            0.035,
+            0.103 + 0.019 * k,
             0.036,
-            Math.sin(a) * 0.692,
-          ).rotation.z = 0.32 * (k - 1);
+            Math.cos(a) * 0.661 + 0.032 * (k - 1),
+            0.051,
+            Math.sin(a) * 0.661,
+          ).rotation.z = -0.39 * (k - 1);
       }
       part(g, 'box', 0x6b4a2e, 0.26, 0.05, 0.1, 0.36, 0.045, 0.1); // trough
       part(g, 'box', 0x49b4c6, 0.22, 0.01, 0.07, 0.36, 0.073, 0.1).castShadow = false;
-      for (let i = 0; i < 3; i++)
-        part(
-          g,
-          'cyl',
-          i ? 0xe2c95a : 0xd3b84e,
-          0.07,
-          0.11,
-          0.07,
-          -0.42 + (i === 2 ? 0.06 : i * 0.13),
-          i === 2 ? 0.17 : 0.07,
-          -0.3,
-        ).rotation.x = Math.PI / 2; // hay
+      for (const x of [0.269, 0.451]) part(g, 'box', DIORAMA.iron, 0.019, 0.062, 0.109, x, 0.044, 0.1);
+      hayRoll(g, -0.42, 0.07, -0.317, 0xd3ad4a);
+      hayRoll(g, -0.29, 0.07, -0.317, 0xf2d06b);
+      hayRoll(g, -0.36, 0.181, -0.317, 0xeec059);
     } else if (ty === 'dock') {
       fishingDock(v);
       turn = v.dock.turn;

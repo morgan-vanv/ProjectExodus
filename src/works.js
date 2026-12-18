@@ -209,14 +209,18 @@ function hazardGeometry(kind) {
   } else if (kind === 'pollution') {
     for (const a of [0, Math.PI / 3, Math.PI]) {
       const put = seat(g, Math.cos(a) * 0.77, Math.sin(a) * 0.77, Math.PI / 2 - a);
-      put('box', 0x302834, 0.52, 0.019, 0.125, 0, 0, 0);
-      for (let i = -1; i <= 1; i++) put('box', 0xffbf48, 0.065, 0.01, 0.126, i * 0.146, 0.011, 0).rotateY(0.41);
+      put('box', 0x3a3037, 0.458, 0.019, 0.098, 0, 0, 0);
+      for (let i = -1; i <= 1; i++) put('box', 0xffbf48, 0.059, 0.01, 0.097, i * 0.128, 0.011, 0).rotateY(0.41);
     }
   } else if (kind === 'idle') {
-    // A closed gate with paired white slats. Its foot stays inside the plot.
+    // A shuttered gate, with two pale battens visible above the lintel at play zoom.
     const put = seat(g, -0.378, -0.655, 0.524);
-    put('box', DIORAMA.tar, 0.388, 0.194, 0.102, 0, 0.105, 0);
-    for (const x of [-0.075, 0.075]) put('box', DIORAMA.chalk, 0.071, 0.157, 0.122, x, 0.131, 0);
+    put('box', DIORAMA.tar, 0.337, 0.156, 0.082, 0, 0.109, 0);
+    put('box', DIORAMA.pine, 0.363, 0.031, 0.089, 0, 0.189, 0);
+    for (const side of [-1, 1]) {
+      put('box', DIORAMA.cedar, 0.039, 0.224, 0.094, side * 0.165, 0.087, 0);
+      put('box', DIORAMA.linen, 0.057, 0.158, 0.102, side * 0.064, 0.13, 0);
+    }
   } else if (kind === 'railCleanup') {
     // Keep warning boards flat in the two gaps between radial tracks.
     for (const side of [-1, 1]) {
