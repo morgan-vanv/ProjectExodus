@@ -1,14 +1,13 @@
 // Browser check: typing "uganda" opens dev mode; building is free; the panel's buttons work.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
   const shown = () => p.evaluate(() => document.getElementById('devPanel').classList.contains('show'));
   expect(!(await shown()), 'dev: the panel starts hidden');
   await p.keyboard.type('uganda');
-  await p.waitForTimeout(200);
+  await until(p, () => document.getElementById('devPanel').classList.contains('show'));
   expect(await shown(), 'dev: typing uganda opens the panel');
   // dragging the grip out makes the panel, and its text, bigger
   const box = () =>
@@ -31,11 +30,11 @@ export default async function (p, expect) {
   const r0 = await at();
   await p.mouse.move(r0.x + 120, r0.y + 20);
   await p.mouse.down();
-  await p.mouse.move(r0.x - 400, r0.y - 40, { steps: 8 });
+  await p.mouse.move(r0.x - 400, r0.y + 30, { steps: 8 }); // a little way down: the panel is tall and starts at the top
   await p.mouse.up();
   const r1 = await at();
   expect(
-    Math.abs(r1.x - (r0.x - 520)) < 3 && Math.abs(r1.y - (r0.y - 60)) < 3,
+    Math.abs(r1.x - (r0.x - 520)) < 3 && Math.abs(r1.y - (r0.y + 10)) < 3,
     `dev: dragging the title moves the panel (${r0.x},${r0.y} to ${r1.x},${r1.y})`,
   );
   await p.mouse.move(r1.x + 120, r1.y + 20);
@@ -49,6 +48,7 @@ export default async function (p, expect) {
   const placed = await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 0;
+    for (const x of st.list) x.find = null; // nothing lying about to be picked up: an old wreck beside the camp would pay timber
     const t = st.list.find(t => t.terrain === 'meadow' && S.canPlace(st, 'camp', t).ok);
     if (!t || !S.place(st, 'camp', t)) return null;
     return { i: t.i, timber: st.res.timber };
@@ -88,6 +88,16 @@ export default async function (p, expect) {
   );
   await p.uncheck('[data-dev="big"]');
   await p.uncheck('[data-dev="full"]');
+  await p.evaluate(() => {
+    // a ship needs a dock to put in at
+    const { st, S } = window.__tidefall;
+    for (const k of Object.keys(st.res)) st.res[k] = Math.max(st.res[k], 500);
+    S.place(
+      st,
+      'dock',
+      st.list.find(t => S.canPlace(st, 'dock', t).ok),
+    );
+  });
   await p.selectOption('#devEvent', 'traders');
   await p.click('[data-dev="event"]');
   const ev = await p.evaluate(() => {
@@ -95,7 +105,7 @@ export default async function (p, expect) {
     return d && { id: d.id, secs: d.secs, form: !!document.getElementById('tWant') };
   });
   expect(ev && ev.id === 'traders' && ev.secs === 225, `dev: firing the trading ship brings it, for 225 seconds (${JSON.stringify(ev)})`);
-  await p.waitForTimeout(500);
+  await frames(p, 3);
   await p.screenshot({ path: 'dev-2.png' });
   await p.evaluate(() => (window.__tidefall.st.dilemma = null));
   // named saves: two of them, a third that overwrites the first, then load the first back
@@ -131,7 +141,7 @@ export default async function (p, expect) {
   const rows = await p.evaluate(() => [...document.querySelectorAll('.devSaveName')].map(x => x.firstChild.textContent));
   expect(rows.join() === 'later,start', `dev: two saves listed, the newest first, one name once (${rows.join()})`);
   await p.click('.devSave:nth-child(2) [data-dev="load"]');
-  await p.waitForTimeout(300);
+  await until(p, t0 => Math.abs(window.__tidefall.st.t - t0) < 2, t0);
   const t2 = await p.evaluate(() => window.__tidefall.st.t);
   expect(Math.abs(t2 - t0) < 2, `dev: loading “start” goes back to it (${t0}, now ${t2})`);
   p.once('dialog', d => d.accept());
@@ -141,7 +151,7 @@ export default async function (p, expect) {
   await p.screenshot({ path: 'dev-saves.png' });
   await p.screenshot({ path: 'dev-1.png' });
   await p.keyboard.type('uganda');
-  await p.waitForTimeout(200);
+  await until(p, () => !document.getElementById('devPanel').classList.contains('show'));
   expect(!(await shown()), 'dev: typing it again closes the panel');
   expect(await p.evaluate(() => !window.__tidefall.st.dev), 'dev: and building costs again');
 }

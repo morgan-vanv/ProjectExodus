@@ -1,17 +1,16 @@
 // Browser check: the three pub tiers draw, name themselves and describe themselves without errors.
+import { frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const out = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
     const fill = () => {
       for (const k of Object.keys(st.res)) st.res[k] = 3000;
     };
-    for (const id of ['commons', 'apartments', 'arcology', 'construction', 'steam', 'charcoal']) st.tech[id] = true;
+    for (const id of ['commons', 'masonry', 'guilds', 'apartments', 'construction', 'steam', 'charcoal']) st.tech[id] = true;
     st.pop = 60;
     fill();
     const r = [];
@@ -32,7 +31,7 @@ export default async function (p, expect) {
     }
     return r.join(', ');
   });
-  await p.waitForTimeout(1500);
+  await frames(p, 3); // for the picture
   console.log(out);
   expect(out === 'Pub L1, Tavern L2, Festival hall L3', 'the three tiers build and name themselves: ' + out);
   await p.screenshot({ path: 'pub-1.png' });

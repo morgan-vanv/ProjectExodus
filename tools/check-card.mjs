@@ -1,10 +1,9 @@
 // Browser check: a site's card shows one big number, opens its sum on hover and its ground on a click, and has no priority control.
+import { frames, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const made = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -19,7 +18,6 @@ export default async function (p, expect) {
     return t.i;
   });
   expect(made !== null, 'a farm could be placed beside a home');
-  await p.waitForTimeout(500);
   const card = await p.evaluate(() => {
     const el = document.getElementById('insp');
     return {
@@ -35,7 +33,7 @@ export default async function (p, expect) {
   expect(!/Priority|Staff first|Take it down|veteran/i.test(card.text), 'no priority, no old wording on the card');
   expect(!/Height \d/.test(card.text), 'the ground is not on the card until asked for');
   await p.hover('#insp .out');
-  await p.waitForTimeout(200);
+  await until(p, () => getComputedStyle(document.getElementById('sumtip')).display !== 'none');
   const sum = await p.evaluate(() => {
     const el = document.getElementById('sumtip');
     return { on: getComputedStyle(el).display !== 'none', text: el.innerText };
@@ -43,16 +41,22 @@ export default async function (p, expect) {
   expect(sum.on && /a minute/.test(sum.text), 'pointing at the number shows how it adds up: ' + sum.text.slice(0, 80));
   await p.screenshot({ path: 'card-1.png' });
   await p.click('#insp [data-a=ground]');
-  await p.waitForTimeout(200);
+  await until(p, () => /Height \d/.test(document.getElementById('insp').innerText));
   const g = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/Height \d/.test(g), 'clicking Ground opens the tile under the site');
   // with the pointer resting on the card, the upgrade button still follows what the colony can afford
-  await p.evaluate(() => (window.__tidefall.st.res.timber = 0));
+  await p.evaluate(() => {
+    // a second level needs Masonry and is built in stone: have both, so that timber is all that is wanting
+    const { st } = window.__tidefall;
+    st.tech.masonry = true;
+    st.res.stone = 400;
+    st.res.timber = 0;
+  });
   await p.hover('#insp h2');
-  await p.waitForTimeout(700);
+  await until(p, () => document.querySelector('#insp .build.up.no'));
   const poor = await p.evaluate(() => document.querySelector('#insp .build.up').classList.contains('no'));
   await p.evaluate(() => (window.__tidefall.st.res.timber = 400));
-  await p.waitForTimeout(700);
+  await until(p, () => !document.querySelector('#insp .build.up.no'));
   const rich = await p.evaluate(() => document.querySelector('#insp .build.up').classList.contains('no'));
   expect(poor && !rich, `the upgrade button unlocks the moment it can be paid for, pointer on the card or not (${poor}, ${rich})`);
   const store = await p.evaluate(() => {
@@ -66,10 +70,10 @@ export default async function (p, expect) {
     return document.querySelector('#insp .out .big').textContent;
   });
   expect(+store > 0, 'a new storehouse says how much room it adds: ' + store);
-  await p.waitForTimeout(300);
+  await frames(p, 2);
   await p.screenshot({ path: 'card-3.png' });
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
-  await p.waitForTimeout(900);
+  await until(p, () => !document.getElementById('done').hidden);
   expect(
     await p.evaluate(() => !document.getElementById('done').hidden && /Pub/.test(document.getElementById('done').innerText)),
     'finishing research shows a card saying what it gave',

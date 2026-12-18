@@ -1,18 +1,16 @@
 // Browser check for the sea build: every map draws, boats/wells/rigs place and work, a spill shows, the score screen adds up.
+import { clock, frames } from './wait.mjs';
 export default async function (p) {
   const shot = n => p.screenshot({ path: `sea-${n}.png` });
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   for (const m of ['archipelago', 'crescent', 'ridge', 'island']) {
     await p.click(`#mapCards [data-m="${m}"]`);
     await p.click('#mapGo');
     await p.evaluate(() => window.__tidefall.settle());
-    await p.waitForTimeout(700);
     await shot(m);
     if (m !== 'island') {
       await p.click('#menuBtn');
       await p.click('#newBtn');
-      await p.waitForTimeout(300);
     }
   }
   console.log(
@@ -48,7 +46,7 @@ export default async function (p) {
       return out.join(' | ');
     }),
   );
-  await p.waitForTimeout(3000);
+  await clock(p, 1.5); // the new sites work for a moment
   console.log(
     await p.evaluate(() => {
       const { st, S } = window.__tidefall;
@@ -64,10 +62,10 @@ export default async function (p) {
       );
     }),
   );
-  await p.waitForTimeout(1500);
+  await frames(p, 3);
   await shot('built');
   await p.evaluate(() => window.__tidefall.setTool('boat'));
-  await p.waitForTimeout(500);
+  await frames(p, 3);
   await shot('boat-tool');
   console.log(
     await p.evaluate(() => {
@@ -81,7 +79,7 @@ export default async function (p) {
       return 'score ' + r.score + ' in ' + r.parts.length + ' parts, graph ' + !!document.querySelector('#endScore svg.graph');
     }),
   );
-  await p.waitForTimeout(800);
+  await frames(p, 3);
   await shot('end');
   console.log(
     await p.evaluate(() => {
@@ -92,6 +90,6 @@ export default async function (p) {
       return 'loss shown';
     }),
   );
-  await p.waitForTimeout(500);
+  await frames(p, 3);
   await shot('loss');
 }

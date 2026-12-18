@@ -22,8 +22,9 @@ const Ground = (() => {
 
   // Push a colour away from its own grey. The paintings are made in soft colours and then all of them are pushed by the
   // same amount, so the palette can be turned up or down in one place.
+  const grey = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
   const vivid = (r, g, b) => {
-    const l = 0.299 * r + 0.587 * g + 0.114 * b,
+    const l = grey(r, g, b),
       f = c => Math.max(0, Math.min(255, l + (c - l) * VIVID));
     return [f(r), f(g), f(b)];
   };
@@ -55,8 +56,8 @@ const Ground = (() => {
         g.fill();
         g.globalAlpha = 1;
       },
-      patches(n, lo, hi, cols, a) {
-        for (let i = 0; i < n; i++) B.blob(r() * Z, r() * Z, lo + r() * (hi - lo), cols[i % cols.length], a);
+      patches(n, lo, hi, cols, a, pts) {
+        for (let i = 0; i < n; i++) B.blob(r() * Z, r() * Z, lo + r() * (hi - lo), cols[i % cols.length], a, pts);
       },
       dot(x, y, rad, col) {
         g.fillStyle = col;
@@ -289,7 +290,7 @@ const Ground = (() => {
     if (sheet) return sheet;
     const c = document.createElement('canvas');
     c.width = c.height = CELL * GRID;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });
     ORDER.forEach((name, k) => {
       const K = KINDS[name];
       for (let n = 0; n < VARIANTS; n++) {
@@ -304,6 +305,15 @@ const Ground = (() => {
         g.fillStyle = '#' + K.top.toString(16).padStart(6, '0');
         g.fillRect(0, 0, CELL, CELL);
         K.paint(g, brush(g, 7919 * (k + 1) + 104729 * (n + 1)));
+        // Broken washes of pigment tie the small marks together at map scale.
+        const wash = brush(g, 371 * i + 2311);
+        for (let j = 0; j < 18; j++) {
+          const x = wash.r() * CELL,
+            y = wash.r() * CELL;
+          const warm = wash.r() > 0.5;
+          for (let m = 0; m < 4; m++)
+            wash.blob(x + wash.r() * 35, y + wash.r() * 16, 9 + wash.r() * 22, warm ? '#ffe8a0' : '#19354a', 0.055, 6);
+        }
         // the strip along the bottom is never under the hexagon: the side of the lid takes its colour from here
         g.fillStyle = K.lip;
         g.fillRect(0, CELL - 14, CELL, 14);
@@ -311,10 +321,12 @@ const Ground = (() => {
         const img = g.getImageData(x, y, CELL, CELL),
           d = img.data;
         for (let q = 0; q < d.length; q += 4) {
-          const [r, gg, b] = vivid(d[q], d[q + 1], d[q + 2]);
-          d[q] = r;
-          d[q + 1] = gg;
-          d[q + 2] = b;
+          // Same mix as vivid. ImageData already clamps to a byte, so avoid
+          // allocating an RGB array and a channel function per painted texel.
+          const l = grey(d[q], d[q + 1], d[q + 2]);
+          d[q] = l + (d[q] - l) * VIVID;
+          d[q + 1] = l + (d[q + 1] - l) * VIVID;
+          d[q + 2] = l + (d[q + 2] - l) * VIVID;
         }
         g.putImageData(img, x, y);
       }
@@ -334,11 +346,21 @@ const Ground = (() => {
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 6; i++) {
-      const y = 8 + i * 21 + B.r() * 6;
-      g.fillStyle = i % 2 ? '#d6d6d6' : '#e6e6e6';
-      g.fillRect(0, y, 128, 7 + B.r() * 6);
-      g.fillStyle = '#bdbdbd';
-      g.fillRect(0, y, 128, 1.5);
+      // Wind-cut ledges. Periodic contours meet at the corners of each cliff.
+      const y = 7 + i * 21 + B.r() * 5,
+        phase = B.r() * Math.PI * 2;
+      g.fillStyle = i % 2 ? '#c7c3c4' : '#e5dbd0';
+      g.beginPath();
+      for (let x = 0; x <= 128; x += 8) {
+        const p = (x * Math.PI) / 64;
+        g.lineTo(x, y + 3 * Math.sin(p + phase) + 1.6 * Math.cos(3 * p - phase));
+      }
+      g.strokeStyle = '#a59e9c';
+      g.lineWidth = 2;
+      g.stroke();
+      g.lineTo(128, y + 10);
+      g.lineTo(0, y + 10);
+      g.fill();
     }
     for (let i = 0; i < 16; i++) {
       const x = B.r() * 128,
@@ -367,16 +389,14 @@ const Ground = (() => {
   // that where a beach carries on from one tile to the next the two meet along the edge they share and not at a point.
   const SAND_ENDS = [0, 1, 2, 3, 4, 5], // 4: a wrap at the u = 0 end; 5: a wrap at the u = 1 end
     SAND_TAPER = 0.5; // how much of the strip's length a taper or a wrap takes
-  const sand = [];
-  function sandTex(THREE, ends) {
-    if (sand[ends]) return sand[ends];
+  function sandCut(ends) {
     const c = document.createElement('canvas'),
       W = 256,
       Hh = 128;
     c.width = W;
     c.height = Hh;
     const g = c.getContext('2d'),
-      B = brush(g, 9091),
+      B = brush(g, 9091 + ends),
       img = g.createImageData(W, Hh),
       d = img.data,
       S1 = vivid(217, 197, 143),
@@ -391,16 +411,18 @@ const Ground = (() => {
             : ends === 5
               ? ease(1 - (1 - u) / SAND_TAPER)
               : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
+        wrack = 0.15 + 0.035 * Math.sin(2 * Math.PI * u) + 0.014 * Math.sin(10 * Math.PI * u),
         edge =
           (0.66 + 0.11 * Math.sin(u * 6.2832 * 2 + 0.6) + 0.07 * Math.sin(u * 6.2832 * 5 + 2.1) + 0.04 * Math.sin(u * 6.2832 * 9)) * taper; // where the sand stops
       for (let y = 0; y < Hh; y++) {
         const v = y / Hh, // 0 at the water, 1 toward the middle of the tile
           i = (y * W + x) * 4,
           a = (v < edge - 0.12 ? 1 : v < edge ? 0.55 : v < edge + 0.1 ? 0.22 : 0) * Math.min(1, taper * 4), // sand, then two thinner bands where it scatters into the grass
-          col = v < 0.1 ? S2 : v < 0.16 ? S3 : S1; // wet at the water's edge, then a pale line the last wave left
-        d[i] = col[0];
-        d[i + 1] = col[1];
-        d[i + 2] = col[2];
+          grain = (B.r() - 0.5) * 15,
+          col = v < wrack - 0.04 ? S2 : v < wrack + 0.015 ? S3 : S1; // wet at the water's edge, then a pale line the last wave left
+        d[i] = col[0] + grain;
+        d[i + 1] = col[1] + grain;
+        d[i + 2] = col[2] + grain;
         d[i + 3] = a * 255;
       }
     }
@@ -414,29 +436,85 @@ const Ground = (() => {
       g.ellipse(x, y, 1.5 + B.r() * 2, 1.2 + B.r(), 0, 0, 6.2832);
       g.fill();
     }
-    const t = new THREE.CanvasTexture(c);
-    t.flipY = false; // row 0 of the picture is the water's edge
-    return (sand[ends] = t);
+    return c;
+  }
+
+  // One sheet for all six profiles. Extrude the border texels into the
+  // gutters to prevent neighbouring cuts bleeding together in the mip chain.
+  let sand = null;
+  function sandMaterial(THREE) {
+    if (!sand) {
+      const atlas = document.createElement('canvas');
+      atlas.width = 1024;
+      atlas.height = 512;
+      const g = atlas.getContext('2d');
+      for (const ends of SAND_ENDS) {
+        const cut = sandCut(ends),
+          x = (ends % 3) * 320 + 32,
+          y = Math.floor(ends / 3) * 192 + 32;
+        g.drawImage(cut, x, y);
+        g.drawImage(cut, 0, 0, 1, 128, x - 32, y, 32, 128);
+        g.drawImage(cut, 255, 0, 1, 128, x + 256, y, 32, 128);
+        g.drawImage(atlas, x - 32, y, 320, 1, x - 32, y - 32, 320, 32);
+        g.drawImage(atlas, x - 32, y + 127, 320, 1, x - 32, y + 128, 320, 32);
+      }
+      sand = new THREE.CanvasTexture(atlas);
+      sand.flipY = false;
+    }
+    const m = new THREE.MeshStandardMaterial({ map: sand, transparent: true, depthWrite: false, roughness: 0.95 });
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', 'attribute vec2 aSand; varying float vDry; void main() {')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n vDry=uv.y; vUv = aSand + uv * 0.25;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'varying float vDry; void main() {')
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\n roughnessFactor *= mix(0.44,1.0,smoothstep(0.02,0.23,vDry));',
+        );
+    };
+    return m;
   }
 
   // A standard material that also reads, for each tile, a glow and (for lids) which painted top to show.
   function material(THREE, map, lid) {
+    // Project the rotated corner on three hex axes. At a rim vertex exactly
+    // two neighbours meet it, while the centre of every triangle stays open.
+    const ambient = lid
+      ? `
+      vec2 p = ( mat3(instanceMatrix) * position ).xz;
+      vec3 axes = vec3(p.x, dot(p,vec2(0.5,0.8660254)), dot(p,vec2(-0.5,0.8660254)));
+      vShelter = min(1.0, dot(step(vec3(0.7),axes),aRise) + dot(step(vec3(0.7),-axes),aFall));
+    `
+      : `
+      vShelter = 1.0-uv.y;
+    `;
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, flatShading: true });
     // three.js shares a compiled program between materials whose settings match, and cannot see that the two
     // changes below differ: without a key of its own, the lids would be drawn with the bodies' program
     m.customProgramCacheKey = () => (lid ? 'ground-lid' : 'ground-body');
     m.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader
-        .replace('void main() {', `attribute vec3 aGlow;\nvarying vec3 vGlow;\n${lid ? 'attribute vec2 aCell;\n' : ''}void main() {`)
+        .replace(
+          'void main() {',
+          `attribute vec3 aGlow;\nvarying vec3 vGlow; varying float vShelter;\n${lid ? 'attribute vec2 aCell; attribute vec3 aRise, aFall;\n' : ''}void main() {`,
+        )
         .replace(
           '#include <uv_vertex>',
           '#include <uv_vertex>\n\tvGlow = aGlow;\n\t' +
+            ambient +
             (lid
               ? `vUv = (vUv * ${(1 - 2 * PAD).toFixed(3)} + ${PAD.toFixed(3)}) * ${(1 / GRID).toFixed(6)} + aCell;`
               : 'vUv.y *= length(vec3(instanceMatrix[1])) * 0.55;'), // a tall body shows more layers, not stretched ones
         );
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying vec3 vGlow;\nvoid main() {')
+        .replace('void main() {', 'varying vec3 vGlow; varying float vShelter;\nvoid main() {')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          diffuseColor.rgb *= vec3(1.0) - vec3(0.36,0.30,0.21)*vShelter*vShelter;
+        `,
+        )
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vGlow;');
     };
     return m;
@@ -458,9 +536,28 @@ const Ground = (() => {
       geo.setAttribute(name, a);
       return a;
     };
-    const glowB = attr(bodyGeo, 'aGlow', 3),
-      glowL = attr(lidGeo, 'aGlow', 3),
+    // A tile glows as a unit. Both meshes live and retire together, so they
+    // can bind the same instance buffer and upload selection pulses only once.
+    const glowAttr = attr(bodyGeo, 'aGlow', 3),
       cell = attr(lidGeo, 'aCell', 2);
+    lidGeo.setAttribute('aGlow', glowAttr);
+    // Tile centres lie on a staggered half-hex lattice. Cache heights only
+    // when geometry moves, independent of day, weather and the shadow map.
+    const rise = attr(lidGeo, 'aRise', 3),
+      fall = attr(lidGeo, 'aFall', 3);
+    const heights = new Map(),
+      keys = new Int32Array(n);
+    const stride = 65536;
+    function updateShelter() {
+      for (let i = 0; i < n; i++) {
+        const key = keys[i],
+          h = heights.get(key);
+        const shade = delta => Math.min(0.8, Math.max(0, ((heights.get(key + delta) ?? h) - h) * 1.65));
+        rise.setXYZ(i, shade(2), shade(stride + 1), shade(stride - 1));
+        fall.setXYZ(i, shade(-2), shade(-stride - 1), shade(-stride + 1));
+      }
+      rise.needsUpdate = fall.needsUpdate = true;
+    }
     const bodies = new THREE.InstancedMesh(bodyGeo, material(THREE, strata(THREE), false), n),
       lids = new THREE.InstancedMesh(lidGeo, material(THREE, atlas(THREE), true), n);
     for (const m of [bodies, lids]) {
@@ -483,22 +580,18 @@ const Ground = (() => {
       shoreGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       shoreGeo.setIndex([0, 1, 2, 0, 2, 3]);
     }
-    // one mesh for each cut of sand: six draw calls for every beach on the island
-    const shores = SAND_ENDS.map(ends => {
-      const m = new THREE.InstancedMesh(
-        shoreGeo,
-        new THREE.MeshStandardMaterial({ map: sandTex(THREE, ends), transparent: true, depthWrite: false, roughness: 0.95, metalness: 0 }),
-        n * 6,
-      );
-      m.count = 0;
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      m.renderOrder = 1;
-      return m;
-    });
+    // Each dry edge can carry two wraps, one from each neighbouring beach.
+    // Across a tile, at most six wraps plus three alternating beach strips.
+    const shores = new THREE.InstancedMesh(shoreGeo, sandMaterial(THREE), n * 9);
+    const sandCell = new THREE.InstancedBufferAttribute(new Float32Array(n * 9 * 2), 2);
+    shoreGeo.setAttribute('aSand', sandCell);
+    shores.count = 0;
+    shores.receiveShadow = true;
+    shores.frustumCulled = false;
+    shores.renderOrder = 1;
     const shoreOf = new Array(n).fill(null); // for each tile: where it is and which ways its sand faces
     const group = new THREE.Group();
-    group.add(bodies, lids, ...shores);
+    group.add(bodies, lids, shores);
     const M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
       P = new THREE.Vector3(),
@@ -508,6 +601,21 @@ const Ground = (() => {
       soil = new Float32Array(n * 3), // the colour of each body before any tint
       seen = new Float32Array(n * 6), // the last tint and glow sent for each tile
       dirty = { matrix: false, color: false, glow: false, cell: false, shore: false };
+    // Three r128 accepts a single contiguous update range and resets its
+    // count to -1 after upload. Accumulate until then, even across flushes.
+    function markTile(attribute, i) {
+      const range = attribute.updateRange,
+        size = attribute.itemSize,
+        start = i * size;
+      if (range.count === -1) {
+        range.offset = start;
+        range.count = size;
+      } else {
+        const end = Math.max(range.offset + range.count, start + size);
+        range.offset = Math.min(range.offset, start);
+        range.count = end - range.offset;
+      }
+    }
     seen.fill(-1);
     const white = new THREE.Color(1, 1, 1);
     for (let i = 0; i < n; i++) {
@@ -519,6 +627,8 @@ const Ground = (() => {
       meshes: [lids, bodies],
       // where a tile stands: its centre, the height of its top and of its foot, and which of six ways its top is turned
       place(i, x, z, top, bot, turn) {
+        keys[i] = Math.round((x * 2) / Math.sqrt(3)) + stride * Math.round(z / 1.5);
+        heights.set(keys[i], top);
         const h = Math.max(0.02, top - LID - bot);
         Q.setFromAxisAngle(UP, 0);
         M.compose(P.set(x, bot + h / 2, z), Q, SC.set(BODY_R, h, BODY_R));
@@ -538,6 +648,7 @@ const Ground = (() => {
         soil[i * 3 + 1] = C.g;
         soil[i * 3 + 2] = C.b;
         seen[i * 6] = -1; // its tint must be sent again
+        markTile(cell, i);
         dirty.cell = true;
       },
       // how a tile is lit: a colour its top is multiplied by, and a glow added over it. Nothing is sent if neither changed.
@@ -549,14 +660,16 @@ const Ground = (() => {
           seen[o + 2] = tint.b;
           lids.setColorAt(i, tint);
           bodies.setColorAt(i, C.setRGB(soil[i * 3] * tint.r, soil[i * 3 + 1] * tint.g, soil[i * 3 + 2] * tint.b));
+          markTile(bodies.instanceColor, i);
+          markTile(lids.instanceColor, i);
           dirty.color = true;
         }
         if (Math.abs(seen[o + 3] - glow.r) + Math.abs(seen[o + 4] - glow.g) + Math.abs(seen[o + 5] - glow.b) > 0.002) {
           seen[o + 3] = glow.r;
           seen[o + 4] = glow.g;
           seen[o + 5] = glow.b;
-          glowB.setXYZ(i, glow.r, glow.g, glow.b);
-          glowL.setXYZ(i, glow.r, glow.g, glow.b);
+          glowAttr.setXYZ(i, glow.r, glow.g, glow.b);
+          markTile(glowAttr, i);
           dirty.glow = true;
         }
       },
@@ -572,22 +685,28 @@ const Ground = (() => {
       },
       flush() {
         if (dirty.shore) {
-          const k = SAND_ENDS.map(() => 0);
+          let k = 0;
           SC.set(1, 1, 1);
           for (const sh of shoreOf)
             if (sh)
               for (const e of sh.edges) {
                 Q.setFromAxisAngle(UP, e.yaw);
-                shores[e.ends].setMatrixAt(k[e.ends]++, M.compose(P.set(sh.x, sh.top + 0.006, sh.z), Q, SC));
+                sandCell.setXY(k, ((e.ends % 3) * 320 + 32) / 1024, (Math.floor(e.ends / 3) * 192 + 32) / 512);
+                shores.setMatrixAt(k++, M.compose(P.set(sh.x, sh.top + 0.006, sh.z), Q, SC));
               }
-          shores.forEach((m, e) => {
-            m.count = k[e];
-            m.instanceMatrix.needsUpdate = true;
-          });
+          shores.count = k;
+          if (k) {
+            shores.instanceMatrix.updateRange.count = k * 16;
+            sandCell.updateRange.count = k * 2;
+            shores.instanceMatrix.needsUpdate = sandCell.needsUpdate = true;
+          }
         }
-        if (dirty.matrix) bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
+        if (dirty.matrix) {
+          updateShelter();
+          bodies.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true;
+        }
         if (dirty.color) bodies.instanceColor.needsUpdate = lids.instanceColor.needsUpdate = true;
-        if (dirty.glow) glowB.needsUpdate = glowL.needsUpdate = true;
+        if (dirty.glow) glowAttr.needsUpdate = true;
         if (dirty.cell) cell.needsUpdate = true;
         dirty.matrix = dirty.color = dirty.glow = dirty.cell = dirty.shore = false;
       },
@@ -602,7 +721,8 @@ const Ground = (() => {
         shoreGeo.dispose();
         bodies.material.dispose();
         lids.material.dispose();
-        for (const m of shores) m.material.dispose();
+        shores.material.dispose();
+        for (const m of [bodies, lids, shores]) m.dispose();
       },
     };
   }

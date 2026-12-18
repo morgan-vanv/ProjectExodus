@@ -1,17 +1,17 @@
 // Browser check: the research tree is a few staggered rows that scroll sideways, and nothing in it moves or is rebuilt when you point at a project.
+import { frames, hud, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   await p.evaluate(() => {
     const { st } = window.__tidefall;
     for (const id of ['carpentry', 'mining', 'masonry', 'charcoal']) st.tech[id] = true;
     st.res.know = 60;
   });
   await p.keyboard.press('r');
-  await p.waitForTimeout(700);
+  await until(p, () => document.querySelector('#techNodes .tnode'));
+  await frames(p, 2);
   const measure = () =>
     p.evaluate(() => {
       const sc = document.getElementById('techScroll'),
@@ -77,7 +77,7 @@ export default async function (p, expect) {
       sc.scrollLeft = Math.max(0, n.offsetLeft - 300);
     }, k);
     await p.hover(`.tnode[data-k="${k}"]`);
-    await p.waitForTimeout(250);
+    await frames(p, 2);
     const m = await measure();
     sizes.push(`${m.scrollH}/${m.cardH}/${m.detailH}`);
   }
@@ -86,7 +86,8 @@ export default async function (p, expect) {
     st.res.know = 5000;
     st.res.timber = 5000;
   });
-  await p.waitForTimeout(900);
+  await until(p, () => document.querySelector('#techNodes .tnode.can'));
+  await hud(p);
   const same = await p.evaluate(() => ({
     kept: window.__first === document.querySelector('#techNodes .tnode'),
     rebuilt: window.__built,
@@ -103,6 +104,6 @@ export default async function (p, expect) {
     document.getElementById('techScroll').scrollLeft = 99999;
   });
   await p.mouse.move(700, 80);
-  await p.waitForTimeout(400);
+  await frames(p, 2);
   await p.screenshot({ path: 'tree-3.png' });
 }

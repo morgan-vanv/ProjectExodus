@@ -1,6 +1,7 @@
 // Browser check: How to play is one window with four tabs, opened from the title screen, the menu and its own button.
 // It says what the rules now are, in the rules' own figures, and nothing the game no longer has. A tick means one thing
 // on every tab: you have this on your island now.
+import { hud, until } from './wait.mjs';
 export default async function (p, expect) {
   const S = await p.evaluate(() => {
     const { S } = window.__tidefall;
@@ -12,13 +13,12 @@ export default async function (p, expect) {
       [...document.querySelectorAll('#guideBody .gtab')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(),
     );
   const go = async t => {
-    await p.click(`#guideBody .gtab[data-tab="${t}"]`);
-    await p.waitForTimeout(150);
+    await p.click(`#guideBody .gtab[data-tab="${t}"]`); // the tab is drawn in the click's own handler
   };
   const count = sel => p.evaluate(sel => document.querySelectorAll(sel).length, sel);
   // from the title screen, before there is a colony
   await p.click('#howBtn');
-  await p.waitForTimeout(200);
+  await until(p, () => document.getElementById('guideVeil').classList.contains('show'));
   expect((await tabs()) === 'Start here*,Placement,The world,Field guide', 'four tabs, opening on the first: ' + (await tabs()));
   expect(
     (await p.evaluate(() => document.querySelector('#guideVeil h2').textContent)) === 'How to play' &&
@@ -37,7 +37,6 @@ export default async function (p, expect) {
     "its picture carries the rules' own figure, and nothing is folded away",
   );
   await p.click('#guideBody .gstart [data-tab="world"]');
-  await p.waitForTimeout(150);
   expect(/The world\*/.test(await tabs()), 'a step on Start here leads to its tab');
   await go('place');
   const place = await body();
@@ -62,8 +61,7 @@ export default async function (p, expect) {
   await go('guide');
   const rows = () => p.evaluate(() => [...document.querySelectorAll('#guideBody .gent')].filter(r => !r.hidden).length);
   const all = await rows();
-  await p.fill('#pairQ', 'river');
-  await p.waitForTimeout(150);
+  await p.fill('#pairQ', 'river'); // and the filter runs in the input's own handler
   const river = await rows(),
     guide = await body();
   expect(
@@ -72,7 +70,6 @@ export default async function (p, expect) {
   );
   const hits = async q => {
     await p.fill('#pairQ', q);
-    await p.waitForTimeout(120);
     return p.evaluate(() =>
       [...document.querySelectorAll('#guideBody .gent')]
         .filter(r => !r.hidden)
@@ -100,10 +97,8 @@ export default async function (p, expect) {
   await p.click('#guideClose');
   // in a game: build a farm by a river and a sea wall, and the ticks follow
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   await p.evaluate(() => {
     const { st, S } = window.__tidefall,
       nb = t => S.nbrs(st, t).filter(Boolean);
@@ -117,9 +112,9 @@ export default async function (p, expect) {
     const w = st.list.find(t => S.canWork(st, 'levee', t).ok);
     if (w) S.work(st, 'levee', w);
   });
-  await p.waitForTimeout(500);
+  await hud(p);
   await p.click('#guideBtn');
-  await p.waitForTimeout(200);
+  await until(p, () => document.getElementById('guideVeil').classList.contains('show'));
   expect(
     (await p.evaluate(() => document.getElementById('guideBtn').textContent.trim())) === 'How to play' &&
       /Field guide\*/.test(await tabs()),

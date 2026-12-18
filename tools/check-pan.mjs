@@ -1,10 +1,9 @@
 // Browser check: dragging with the left or middle button slides the view, the right turns it, and a middle click selects nothing.
+import { frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const at = () => p.evaluate(() => window.__tidefall.view);
   const a = await at();
   await p.mouse.move(720, 450);
@@ -33,6 +32,6 @@ export default async function (p, expect) {
   const e = await at();
   expect(e.theta !== c.theta && Math.hypot(e.x - c.x, e.z - c.z) < 0.01, 'a right drag turns the view and does not move it');
   await p.mouse.click(720, 450, { button: 'middle' });
-  await p.waitForTimeout(200);
+  await frames(p, 2);
   expect(await p.evaluate(() => document.getElementById('insp').hidden), 'a middle click selects nothing');
 }

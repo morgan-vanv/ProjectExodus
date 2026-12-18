@@ -1,12 +1,11 @@
 // Browser check: the pacing gauge, the grouped controls, the ship tracker and interface scaling.
-export default async function (p) {
+import { clock, frames, shows, until } from './wait.mjs';
+export default async function (p, expect) {
   const size = p.viewportSize();
   const tag = process.env.TAG || `${size.width}`;
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 280;
@@ -18,7 +17,7 @@ export default async function (p) {
     st.warm = 22;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(4000);
+  await clock(p, 4); // a few seconds of the colony's smoke, so the gauge has a rate to show
   await p.screenshot({ path: `gauge-${tag}-1.png` });
   const read = () =>
     p.evaluate(() => {
@@ -40,18 +39,19 @@ export default async function (p) {
         cls: document.getElementById('tide').className,
       };
     });
-  console.log('early:', JSON.stringify(await read()));
+  const early = await read();
+  console.log('early:', JSON.stringify(early));
+  expect(early.name && early.rate && early.lit > 0, `the gauge names the trend and lights its notches (${JSON.stringify(early)})`);
   const chip = await p.$('#heatChips button');
   if (chip) {
     await p.hover('#tide');
     await chip.click();
-    await p.waitForTimeout(400);
+    await frames(p, 3);
     await p.screenshot({ path: `gauge-${tag}-chip.png` });
   }
   await p.click('#menuBtn');
-  await p.waitForTimeout(200);
+  expect(await until(p, () => !document.getElementById('menu').hidden), 'the menu opens');
   await p.screenshot({ path: `gauge-${tag}-menu.png` });
-  console.log('menu open:', await p.evaluate(() => !document.getElementById('menu').hidden));
   await p.click('#sizeBtn');
   console.log(
     'size:',
@@ -63,17 +63,26 @@ export default async function (p) {
   await p.click('#sizeBtn');
   await p.click('#sizeBtn');
   await p.mouse.click(size.width / 2, size.height / 2);
-  console.log('menu shut:', await p.evaluate(() => document.getElementById('menu').hidden));
+  expect(await until(p, () => document.getElementById('menu').hidden), 'a click elsewhere shuts the menu');
+  expect(
+    (await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ui').trim())) === '1',
+    'four turns of the size button come back round to the first size',
+  );
   await p.click('#pauseBtn');
-  await p.waitForTimeout(200);
-  console.log('paused:', await p.evaluate(() => document.getElementById('pauseBtn').className));
+  expect(await until(p, () => /\bon\b/.test(document.getElementById('pauseBtn').className)), 'the pause button shows it is on');
   await p.click('#pauseBtn');
   await p.evaluate(() => {
     const { st } = window.__tidefall;
     st.warm = 66;
     (st.done || st.tech || {}).rocketry = true;
   });
-  await p.waitForTimeout(5000);
+  await shows(p, '#tideName', /Runaway/);
+  await frames(p, 3);
   await p.screenshot({ path: `gauge-${tag}-2.png` });
-  console.log('late:', JSON.stringify(await read()));
+  const late = await read();
+  console.log('late:', JSON.stringify(late));
+  expect(
+    /Runaway/.test(late.name) && late.lit > early.lit,
+    `past tipping the gauge says runaway and lights more notches (${JSON.stringify(late)})`,
+  );
 }

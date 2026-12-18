@@ -1,10 +1,9 @@
 // Browser check: the climate tools. The tech tree with its three new projects, a capture plant and a pump on the island, the cooling chips and the seeding button.
+import { clock, frames, hud, until } from './wait.mjs';
 export default async function (p) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(500);
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 280;
@@ -28,7 +27,7 @@ export default async function (p) {
     st.warm = 24;
   });
   await p.click('.spd[data-s="4"]');
-  await p.waitForTimeout(3500);
+  await clock(p, 7); // a few seconds at speed, so the works have run and the gauge has a rate
   console.log(
     'gauge:',
     await p.evaluate(() =>
@@ -47,9 +46,8 @@ export default async function (p) {
     ),
   );
   await p.click('#warmBtn'); // seeding lives in the warming panel
-  await p.waitForTimeout(200);
   await p.click('#seedBtn');
-  await p.waitForTimeout(600);
+  await hud(p);
   console.log(
     'seeded:',
     await p.evaluate(
@@ -63,26 +61,23 @@ export default async function (p) {
   );
   await p.screenshot({ path: 'tools-1.png' });
   await p.keyboard.press('e');
-  await p.evaluate(ty => window.__tidefall.showTool(ty), 'capture');
-  await p.waitForTimeout(150);
+  await p.evaluate(() => window.__tidefall.showTool('capture'));
   await p.hover('.tool[data-t="capture"]');
-  await p.waitForTimeout(300);
+  await until(p, () => document.getElementById('toolCard').innerText.trim());
   console.log('capture card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));
   await p.keyboard.press('Escape');
   await p.keyboard.press('r');
-  await p.waitForTimeout(600);
+  await until(p, () => document.querySelector('#techNodes .tnode'));
   await p.evaluate(() => {
     const sc = document.getElementById('techScroll');
     sc.scrollLeft = sc.scrollWidth;
   });
-  await p.waitForTimeout(400);
+  await frames(p, 2);
   await p.screenshot({ path: 'tools-2.png' });
   console.log(
     'tech nodes:',
     await p.evaluate(() =>
-      ['pumps', 'capture', 'seeding']
-        .map(id => id + ':' + !!document.querySelector(`#techNodes [data-id="${id}"], #techNodes [data-t="${id}"]`))
-        .join(' '),
+      ['pumps', 'capture', 'seeding'].map(id => id + ':' + !!document.querySelector(`#techNodes [data-k="${id}"]`)).join(' '),
     ),
   );
 }

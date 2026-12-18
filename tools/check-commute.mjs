@@ -1,10 +1,9 @@
 // Browser check: the placement overlay shows where a crew would have to travel, and a station draws and reports its line.
+import { shows, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(400);
   const made = await p.evaluate(() => {
     const T = window.__tidefall,
       { st, S } = T;
@@ -53,7 +52,7 @@ export default async function (p, expect) {
     T.setTool('farm');
     return { stations: !!(sa && sb), laid, line: S.lineOf(st, sa).length };
   });
-  await p.waitForTimeout(700);
+  await shows(p, '#labels .floatf', /Rail line open: 2 stations/);
   const fx = await p.evaluate(() => [...document.querySelectorAll('#labels .floatf')].map(e => e.textContent));
   console.log('floaters:', fx.join(' | '));
   expect(
@@ -61,7 +60,7 @@ export default async function (p, expect) {
     'opening a line is announced on the map: ' + fx.join(' | '),
   );
   await p.screenshot({ path: 'commute-0.png' });
-  await p.waitForTimeout(900);
+  await p.waitForFunction(() => document.querySelectorAll('#labels .lab .mw').length > 0, null, { timeout: 8000 }).catch(() => {});
   const chips = await p.evaluate(() => ({
     away: document.querySelectorAll('#labels .lab .mw').length, // tiles where the crew could live within reach: a bonus, marked on the tile
     all: document.querySelectorAll('#labels .lab').length,
@@ -78,7 +77,6 @@ export default async function (p, expect) {
     T.setTool(null);
     T.select(T.st.bld.find(b => b.type === 'station').tile);
   });
-  await p.waitForTimeout(600);
   const card = await p.evaluate(() => document.getElementById('insp').innerText);
   expect(/line of 2 stations/i.test(card), 'the station card reports its line: ' + card.slice(0, 160).replace(/\n+/g, ' / '));
   await p.screenshot({ path: 'commute-2.png' });
@@ -92,7 +90,12 @@ export default async function (p, expect) {
     S.place(st, 'lab', spot);
     T.select(spot);
   });
-  await p.waitForTimeout(1200);
+  await until(
+    p,
+    () =>
+      [...document.querySelectorAll('#badges .badge.bad svg')].some(x => /power/.test(x.getAttribute('aria-label'))) &&
+      /No power source beside it/.test(document.getElementById('insp').innerText),
+  );
   const badge = await p.evaluate(() => ({
     off: [...document.querySelectorAll('#badges .badge.bad')].map(e =>
       [...e.querySelectorAll('svg')].map(x => x.getAttribute('aria-label')).join('+'),
@@ -106,8 +109,9 @@ export default async function (p, expect) {
   );
   await p.screenshot({ path: 'commute-3.png' });
   await p.keyboard.press('Escape');
-  await p.evaluate(ty => window.__tidefall.showTool(ty), 'lab');
-  await p.waitForTimeout(400);
+  await p.keyboard.press('t');
+  await p.evaluate(() => window.__tidefall.showTool('lab'));
+  await until(p, () => document.querySelector('#tools .tool .pw'));
   expect(
     (await p.evaluate(() => document.querySelectorAll('#tools .tool .pw').length)) >= 1,
     'tools that need power are marked in the tray',

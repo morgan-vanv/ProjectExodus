@@ -159,7 +159,8 @@
   ];
   // The browser checks draw in software, where pixels are dear: they ask for a sketch (a quarter of the pixels each way, no
   // shadows). Everything else, the layout and what is clicked included, is as the player has it.
-  const SKETCH = !!window.TIDEFALL_SKETCH;
+  const SKETCH = !!window.TIDEFALL_SKETCH,
+    CALM = !!window.TIDEFALL_CALM; // the browser checks: no events of the game's own choosing, only what a check brings on
   let gfxAt = 1;
   try {
     const k = localStorage.getItem('tidefall-gfx');
@@ -189,19 +190,41 @@
     );
     camera.lookAt(cam.target);
   }
-  const hemi = new THREE.HemisphereLight(0xfff0d8, 0x2a3a55, 0.5);
-  scene.add(hemi);
-  const HEMI0 = new THREE.Color(0xfff0d8),
-    HEMI1 = new THREE.Color(0xffb27a);
-  const sun = new THREE.DirectionalLight(0xffdfae, 0.6);
-  sun.position.set(11, 18, 8);
+  // The key grazes the ridges from screen right in the opening view. The sky fills their
+  // shaded faces and the sea bounces blue-green light up under the trees.
+  const daylight = { sky: 0.53, key: 0.76 };
+  const hemi = new THREE.HemisphereLight(0xdaefff, 0x506a7d, daylight.sky);
+  const sun = new THREE.DirectionalLight(0xffe4bb, daylight.key);
+  sun.position.set(22, 24, -7);
+  scene.add(hemi, sun);
+  // Keep the texel grid fixed in world space through orbit, pan and zoom. Cover the
+  // outermost hex plus its corners, and leave room for high ground in light space.
+  const extent = Math.ceil(Math.sqrt(3) * NN + 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 60 });
-  sun.shadow.bias = -0.0015;
-  scene.add(sun);
-  const SUN0 = new THREE.Color(0xffdfae),
-    SUN1 = new THREE.Color(0xff8a5c);
+  Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 9, far: 54 });
+  sun.shadow.camera.updateProjectionMatrix();
+  // A small normal offset keeps steep faces clean without floating buildings above the ground.
+  sun.shadow.bias = -0.00032;
+  sun.shadow.normalBias = 0.012;
+
+  // Fog is evaluated by the existing materials, in the main pass. Anchor its start to
+  // the focal plane so pulling the camera out never washes out the whole island.
+  scene.fog = new THREE.Fog(0xa7cfdb);
+  const fair = { sky: new THREE.Color(0xdaefff), key: new THREE.Color(0xffe4bb), air: new THREE.Color(0xa7cfdb) },
+    hot = { sky: new THREE.Color(0xffbb92), key: new THREE.Color(0xff925f), air: new THREE.Color(0xf1ad84) },
+    rain = { sky: new THREE.Color(0xb1caff), key: new THREE.Color(0xc5dcff), air: new THREE.Color(0x7794aa) };
+  let heat = 0;
+  function lightIsland(storm, flash) {
+    hemi.color.copy(fair.sky).lerp(hot.sky, heat).lerp(rain.sky, storm);
+    sun.color.copy(fair.key).lerp(hot.key, heat).lerp(rain.key, storm);
+    // Cloud cover diffuses the key more strongly than the ambient skylight.
+    hemi.intensity = daylight.sky * (1 - 0.2 * storm) + flash;
+    sun.intensity = daylight.key * (1 - 0.78 * storm);
+    scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
+    scene.fog.near = Math.max(0, cam.dist - 2);
+    scene.fog.far = cam.dist + 57 - 11 * heat - 17 * storm;
+  }
 
   const mats = new Map();
   const mat = c => {
@@ -284,69 +307,130 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  // The sea's surface, drawn like a painted game tile: the water's own colour, darker pools, and a pale web of light over them.
-  // Three flat tones and nothing in between. Both layers are sums of whole-number sine waves, long from side to side,
-  // so the picture tiles with no seam; it multiplies the sea's colour, so it warms and fouls with it and never glares.
+  // One mipmapped painting shared by the water maps. Interference between two
+  // moving scales makes crests break up without repainting and uploading four
+  // canvases every eighth of a second.
   let swellTex = null,
     seaMats = [];
-  const SEA_TONE = { base: 220, trough: 203, crest: 252 }; // gentle: a tenth lighter for the web, a tenth darker for the pools
-  // It is repainted a few times a second with every wave a little further along, so the crests form, travel and break up
-  // like frames of a film. Each wave keeps a whole number of turns across the picture, so every frame still tiles.
-  const SEA_N = 128,
-    SEA_WAVES = {
-      // [turns across, turns down, where it starts, weight, how fast it moves]
-      // low, slow patches: the darker pools inside the web
-      trough: [
-        [2, 3, 0.4, 1, 0.3],
-        [-3, 2, 2.2, 0.8, -0.22],
-        [1, -4, 4.1, 0.7, 0.4],
-        [4, 1, 5.3, 0.5, -0.28],
-      ],
-      // The web: waves running every which way, none longer than another. Where their sum crosses zero is a closed, wandering
-      // line, and those lines join up into a net, the way light does on the floor of shallow water.
-      crest: [
-        [3, 5, 1.1, 1, 0.5],
-        [-5, 3, 3.3, 0.9, -0.38],
-        [6, -2, 0.2, 0.8, 0.62],
-        [2, -6, 2.6, 0.7, -0.45],
-        [-4, -4, 4.9, 0.6, 0.3],
-      ],
-    };
-  let seaCtx = null,
-    seaImg = null,
-    seaAt = -9;
-  function paintSea(t) {
-    const N = SEA_N,
-      d = seaImg.data,
-      wave = (terms, x, y) => terms.reduce((a, [kx, ky, ph, w, sp]) => a + w * Math.sin(((kx * x + ky * y) / N) * 6.2832 + ph + sp * t), 0);
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        // the web is where its waves cross zero; a pool is a low patch of the slower ones
-        const web = Math.abs(wave(SEA_WAVES.crest, x, y)) < 0.26,
-          k = web ? SEA_TONE.crest : wave(SEA_WAVES.trough, x, y) < -0.9 ? SEA_TONE.trough : SEA_TONE.base,
-          i = (y * N + x) * 4;
-        d[i] = d[i + 1] = d[i + 2] = k;
-        d[i + 3] = 255;
-      }
-    seaCtx.putImageData(seaImg, 0, 0);
-    swellTex.needsUpdate = true;
-    for (const k in waterTex) waterTex[k].needsUpdate = true; // the ponds and rivers show the same picture
-  }
+  const SEA_TONE = { base: 220, trough: 196, crest: 255 };
   function swell() {
-    if (swellTex) return swellTex;
-    const c = document.createElement('canvas');
-    c.width = c.height = SEA_N;
-    seaCtx = c.getContext('2d');
-    seaImg = seaCtx.createImageData(SEA_N, SEA_N);
-    swellTex = new THREE.CanvasTexture(c);
-    swellTex.wrapS = swellTex.wrapT = THREE.RepeatWrapping;
-    paintSea(0);
+    if (!swellTex)
+      swellTex = ripple(
+        256,
+        [
+          [3, 5, 1.1, 1],
+          [-5, 3, 3.3, 0.9],
+          [6, -2, 0.2, 0.8],
+          [2, -6, 2.6, 0.7],
+          [-4, -4, 4.9, 0.6],
+          [1, 12, 1.2, 0.28],
+        ],
+        v => (Math.abs(v) < 0.24 ? SEA_TONE.crest : v < -1.25 ? SEA_TONE.trough : SEA_TONE.base),
+      );
     return swellTex;
   }
-  // Fresh water wears the sea's own moving web of light, so sea, pond and river are plainly the same stuff. Each is its
-  // own texture over the one picture the sea repaints, because each is drawn at its own scale: a pond at the sea's, and a
-  // river drawn out along its length and run the way the water goes (one copy toward the middle of a tile, one away).
+
+  // A narrow distance field along the coast. Draw all edges in one path per
+  // contour, so the foam wraps around corners without bright double blends.
+  const coastCanvas = document.createElement('canvas');
+  coastCanvas.width = coastCanvas.height = 512;
+  const coast = new THREE.CanvasTexture(coastCanvas),
+    coastSpan = 2 * (Math.sqrt(3) * NN + 2),
+    surfClock = { value: 0 },
+    surfDetail = { value: 1 };
+  coast.flipY = false;
+  let coastDirty = true;
+  function paintCoast() {
+    const g = coastCanvas.getContext('2d'),
+      n = coastCanvas.width;
+    g.setTransform(n / coastSpan, 0, 0, n / coastSpan, n / 2, n / 2);
+    g.fillStyle = 'black';
+    g.fillRect(-coastSpan / 2, -coastSpan / 2, coastSpan, coastSpan);
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const t of st.list) {
+      if (t.v.atSea) continue;
+      for (const other of S.nbrs(st, t)) {
+        if (!other || !other.v.atSea) continue;
+        const { x, z, ux, uz } = edgeOf(t, other);
+        g.moveTo(t.x + x - uz / 2, t.z + z + ux / 2);
+        g.lineTo(t.x + x + uz / 2, t.z + z - ux / 2);
+      }
+    }
+    for (let i = 1; i <= 12; i++) {
+      g.lineWidth = (13 - i) * 0.12;
+      g.strokeStyle = 'rgb(' + i * 21 + ',0,0)';
+      g.stroke();
+    }
+    coast.needsUpdate = true;
+    coastDirty = false;
+  }
+  function paintSea(t) {
+    surfClock.value = t;
+    surfDetail.value = gfxAt;
+    if (coastDirty) paintCoast();
+  }
+  // Extend Phong only on the upward ocean face. Keep the existing lighting,
+  // fog, warming and transparent overlay order, including pollution above surf.
+  function oceanSurface(shader) {
+    shader.uniforms.uCoast = { value: coast };
+    shader.uniforms.uTime = surfClock;
+    shader.uniforms.uDetail = surfDetail;
+    shader.vertexShader =
+      'varying vec2 vSea;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSea = (modelMatrix * vec4(position, 1.0)).xz;');
+    // High uses the analytic gradient of three crossed waves for sun reflections.
+    // Only the normal changes. The water line, pick surface and shore stay fixed.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      if (uDetail == 2) {
+        vec3 phase = vec3(dot(vSea,vec2(2.7,4.9)),dot(vSea,vec2(-5.3,2.2)),dot(vSea,vec2(7.4,9.1)))
+          + vec3(1.65,-1.19,2.36)*uTime;
+        vec3 slope = cos(phase)*vec3(0.014,0.009,0.003);
+        vec2 tilt = vec2(dot(slope,vec3(2.7,-5.3,7.4)),dot(slope,vec3(4.9,2.2,9.1)));
+        normal = normalize(mat3(viewMatrix)*vec3(-tilt.x,1.0,-tilt.y));
+      }`,
+    );
+    shader.fragmentShader =
+      `
+      varying vec2 vSea;
+      uniform sampler2D uCoast;
+      uniform float uTime;
+      uniform int uDetail;
+    ` +
+      shader.fragmentShader.replace(
+        '#include <envmap_fragment>',
+        `
+      #include <envmap_fragment>
+      float shore = texture2D(uCoast, vSea / ${coastSpan.toFixed(6)} + 0.5).r;
+      // In Phong, the two diffuse terms already include the material colour.
+      // Recover incident light so the white water cools and dims in a storm.
+      vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
+        / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
+      float wash = shore;
+      if (uDetail > 0) {
+        float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+        float glitter = smoothstep(0.89, 0.995, lace);
+        float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
+        wash += shore * (0.085 * wave + 0.5 * (lace - 0.86));
+        glitter *= smoothstep(0.15, 0.9, wave);
+        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+      }
+      float foam = smoothstep(0.81, 0.97, wash)
+        + 0.38 * (1.0 - smoothstep(0.015, 0.075, abs(wash - 0.63)));
+      outgoingLight += lightTint * vec3(0.13, 0.23, 0.19) * shore;
+      outgoingLight = mix(outgoingLight, lightTint * vec3(0.85, 0.98, 0.94), foam * 0.78);
+      diffuseColor.a += foam * 0.22;
+    `,
+      );
+  }
+  // Each freshwater map has its own UV transform for pond, stream or waterfall.
   const waterTex = {};
+  // Surface and waterfall materials belong to one tile. Their textures and
+  // the marsh material live across maps and must survive a tile rebuild.
+  const freshMaterials = new Set();
   const SEA_SPAN = 26.2 / 3.5; // how far across the island one copy of the sea's picture reaches
   const waterOf = key => {
     if (!waterTex[key]) {
@@ -420,6 +504,9 @@
   let world,
     water,
     st,
+    // The interface's own notes on this game, kept beside the rules' state and saved with it: notices already shown (miles),
+    // and whether its score went into the best runs (scored). The rules never read them.
+    notes = { miles: {}, scored: false },
     ground = null, // every tile's body and painted top: see ground.js
     views = new Map(),
     seaVis = 0.5,
@@ -488,7 +575,7 @@
       return el;
     });
   }
-  let seed = (Date.now() % 100000) | 0,
+  let seed = Number.isInteger(window.TIDEFALL_SEED) ? window.TIDEFALL_SEED : (Date.now() % 100000) | 0,
     mapId = 'island';
   try {
     const m = localStorage.getItem(MAP_KEY);
@@ -557,6 +644,7 @@
     paused = false;
     syncCtl();
     snd('tick');
+    Sound.startMusic();
   };
   $('mapBack').onclick = () => {
     veil('mapVeil', false);
@@ -599,7 +687,7 @@
     if (!store || !st || !started) return;
     try {
       if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st));
+      else store.setItem(SAVE_KEY, S.serialize(st, notes));
     } catch (e) {
       /* saving is a convenience only */
     }
@@ -693,7 +781,49 @@
     }
     return f;
   }
-  function bake(group, keep) {
+  // The model palette already distinguishes steel from plaster, timber and earth.
+  // Carry its finish through the weld in one byte per vertex, keeping a single draw.
+  const STEEL = new Set([0x8f979b, 0x6f7a80, 0xaab0b3, 0xb7c0c5, 0x3f4448, 0x6c7378, 0xcfd6d8]);
+  const BUILDING_PAINT = PAINT.clone();
+  BUILDING_PAINT.onBeforeCompile = shader => {
+    shader.vertexShader =
+      'attribute float aSteel; varying float vSteel;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSteel = aSteel;');
+    shader.fragmentShader =
+      'varying float vSteel;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.47, vSteel);',
+      );
+  };
+
+  // Only broad static parts shelter their neighbours. Measure in each part's
+  // own axes so a rotated terrace casts no tint beyond its eaves.
+  function buildingShelter(parts) {
+    const blocks = [];
+    for (const part of parts) {
+      const { x, y, z } = part.scale;
+      if ((part.geometry !== GEO.box && part.geometry !== GEO.gable) || x * z < 0.045 || y < 0.035) continue;
+      part.updateMatrix();
+      blocks.push({ part, inverse: part.matrix.clone().invert() });
+    }
+    const q = new THREE.Vector3();
+    return (part, p, normal) => {
+      // Fade cool contact colour up from the footing. Offset along the face
+      // normal so the outside of a flush join stays bright.
+      let shade = Math.max(0, 1 - Math.max(0, p.y) / 0.22) * 0.24 * (1 - Math.max(0, normal.y));
+      for (const b of blocks) {
+        if (part === b.part) continue;
+        q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
+        const size = b.part.scale;
+        const dy = b.part.geometry === GEO.gable ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
+        shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
+      }
+      return shade;
+    };
+  }
+  function bake(group, keep, building = false) {
     const by = new Map();
     for (const c of group.children)
       if (c.isMesh && c.visible && !keep.includes(c) && !c.material.transparent && c.children.length === 0 && !c.userData.baked) {
@@ -710,13 +840,17 @@
       for (const c of list) total += flatGeo(c.geometry).pos.length;
       const pos = new Float32Array(total),
         nor = new Float32Array(total),
-        col = material === PAINT ? new Float32Array(total) : null;
+        col = material === PAINT ? new Float32Array(total) : null,
+        steel = building && col ? new Uint8Array(total / 3) : null,
+        shelter = steel ? buildingShelter(list) : null,
+        point = steel ? new THREE.Vector3() : null;
       let o = 0;
       for (const c of list) {
         c.updateMatrix();
         _m4.copy(c.matrix);
         _n3.getNormalMatrix(_m4);
         const f = flatGeo(c.geometry);
+        if (steel && STEEL.has(c.material.color.getHex())) steel.fill(255, o / 3, (o + f.pos.length) / 3);
         for (let k = 0; k < f.pos.length; k += 3) {
           _v.set(f.pos[k], f.pos[k + 1], f.pos[k + 2]).applyMatrix4(_m4);
           pos[o + k] = _v.x;
@@ -730,9 +864,10 @@
           nor[o + k + 2] = _v.z;
           if (col) {
             const cc = c.material.color;
-            col[o + k] = cc.r;
-            col[o + k + 1] = cc.g;
-            col[o + k + 2] = cc.b;
+            const shade = shelter ? shelter(c, point.fromArray(pos, o + k), _v) : 0;
+            col[o + k] = cc.r * (1 - shade);
+            col[o + k + 1] = cc.g * (1 - 0.84 * shade);
+            col[o + k + 2] = cc.b * (1 - 0.6 * shade);
           }
         }
         o += f.pos.length;
@@ -742,7 +877,8 @@
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(g, material);
+      if (steel) g.setAttribute('aSteel', new THREE.BufferAttribute(steel, 1, true));
+      const m = new THREE.Mesh(g, steel ? BUILDING_PAINT : material);
       m.castShadow = cast;
       m.receiveShadow = true;
       m.userData.baked = true;
@@ -1376,14 +1512,43 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  function school(t, g, time, y) {
+  // Keep each school under its own tile so fog, flooding and tile redraws
+  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  const schools = new Set(),
+    fishPose = new THREE.Object3D(),
+    tailPose = new THREE.Object3D(),
+    fishMatrix = new THREE.Matrix4();
+  function createSchool(t) {
+    const g = new THREE.Group(),
+      bodies = new THREE.InstancedMesh(GEO.rock, FISH, SCHOOL.most),
+      tails = new THREE.InstancedMesh(GEO.cone, FISH, SCHOOL.most);
+    for (const mesh of [bodies, tails]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      g.add(mesh);
+    }
+    const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
+    const shoal = { g, bodies, tails, sizes };
+    schools.add(shoal);
+    t.v.decor.add(g);
+    return shoal;
+  }
+  function disposeSchool(shoal) {
+    if (!schools.delete(shoal)) return;
+    shoal.bodies.dispose();
+    shoal.tails.dispose();
+  }
+  function clearSchools() {
+    for (const shoal of schools) disposeSchool(shoal);
+  }
+  function school(t, { g, bodies, tails, sizes }, time, y) {
     const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
       dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
       s0 = time * SCHOOL.pace + dart;
     g.position.y = y;
-    g.children.forEach((f, i) => {
-      f.visible = i < n;
-      if (!f.visible) return;
+    bodies.count = tails.count = n;
+    for (let i = 0; i < n; i++) {
+      const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
       schoolAt(t, s, _f0);
@@ -1391,10 +1556,20 @@
       const dx = _f1.x - _f0.x,
         dz = _f1.z - _f0.z,
         L = Math.hypot(dx, dz) || 1;
-      f.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
-      f.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12; // the way it is going, with a wriggle
-      f.userData.tail.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
-    });
+      fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.updateMatrix();
+      fishMatrix.makeScale(0.045 * sz, 0.03 * sz, 0.125 * sz).premultiply(fishPose.matrix);
+      bodies.setMatrixAt(i, fishMatrix);
+
+      // Apply the tail motion around its own pivot before following the body.
+      tailPose.position.z = -0.16 * sz;
+      tailPose.rotation.set(Math.PI / 2, Math.sin(time * 9 + i * 1.3) * 0.5, 0);
+      tailPose.scale.set(0.055 * sz, 0.08 * sz, 0.012);
+      tailPose.updateMatrix();
+      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+    }
+    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -1628,7 +1803,7 @@
     g.fillRect(0, 0, 512, 512);
     const m = new THREE.Mesh(
       new THREE.CircleGeometry(R * OUT, 72),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), // hidden by whatever stands in front of it
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }), // hidden by whatever stands in front of it
     );
     m.rotation.x = -Math.PI / 2;
     m.position.y = MIST_Y;
@@ -1640,8 +1815,7 @@
   // is built to the very edge of its tile. The points along an edge are shared with the tile across it: where that
   // tile is a peak too they stand high, as a saddle, and the ridge runs on; where it is anything else they come down
   // to the ground. A point's height depends only on where it is in the world, so the two tiles always agree.
-  const RANGE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }),
-    SUN = { x: 0.81, z: 0.59 }, // where the light comes from, along the ground
+  const SUN = new THREE.Vector3(sun.position.x, 0, sun.position.z).normalize(), // where the light comes from, along the ground
     RANGE = {
       tall: 1.2, // a summit above its tile
       saddle: 0.58, // the middle of an edge shared with another peak, as a share of the summit
@@ -1762,7 +1936,7 @@
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, RANGE_MAT);
+    const m = new THREE.Mesh(geo, PAINT);
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
@@ -1779,16 +1953,121 @@
     for (const n of S.nbrs(st, t)) if (n && n.v && freshAt(n)) decorate(n);
   };
   let marshWater = null; // made on first use: the water pictures are not painted until the sea is
+  // What a find looks like where it lies: broken columns, the ribs of a hull, a stack of sealed crates.
+  const FOUND = {
+    ruin(g, y) {
+      part(g, 'cyl', 0xb9b2a2, 0.3, 0.03, 0.3, 0, y + 0.015, 0).castShadow = false;
+      [
+        [-0.16, -0.1, 0.34],
+        [0.14, -0.14, 0.2],
+        [0.02, 0.16, 0.12],
+      ].forEach(([x, z, h]) => {
+        part(g, 'cyl', 0xcfc8b8, 0.05, h, 0.05, x, y + h / 2, z);
+        part(g, 'box', 0xb9b2a2, 0.13, 0.03, 0.13, x, y + h + 0.015, z);
+      });
+      part(g, 'cyl', 0xcfc8b8, 0.05, 0.26, 0.05, 0.18, y + 0.05, 0.12).rotation.z = Math.PI / 2; // one has fallen
+      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.1, 0).castShadow = false;
+    },
+    wreck(g, y) {
+      part(g, 'box', 0x6b4a2e, 0.14, 0.05, 0.6, 0, y + 0.03, 0).rotation.y = 0.5; // the keel
+      for (let i = -2; i <= 2; i++)
+        for (const sd of [-1, 1]) {
+          const m = part(g, 'box', 0x7a5a3a, 0.025, 0.22 - Math.abs(i) * 0.035, 0.025, sd * 0.11, y + 0.1, i * 0.11);
+          m.position.set(
+            Math.cos(0.5) * sd * 0.11 + Math.sin(0.5) * i * 0.11,
+            y + 0.1,
+            -Math.sin(0.5) * sd * 0.11 + Math.cos(0.5) * i * 0.11,
+          );
+          m.rotation.set(0, 0.5, -sd * 0.35);
+        }
+      part(g, 'cyl', 0x6b4a2e, 0.02, 0.34, 0.02, 0.1, y + 0.12, 0.14).rotation.z = 1.1; // a mast, down
+      part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.12, 0).castShadow = false;
+    },
+    cache(g, y) {
+      part(g, 'box', 0x8a6238, 0.16, 0.12, 0.14, -0.06, y + 0.06, 0);
+      part(g, 'box', 0x7a5632, 0.13, 0.1, 0.13, 0.1, y + 0.05, 0.05).rotation.y = 0.4;
+      part(g, 'box', 0x9a7040, 0.12, 0.1, 0.12, -0.02, y + 0.17, 0.01).rotation.y = 0.2;
+      part(g, 'box', 0x4a4640, 0.17, 0.02, 0.03, -0.06, y + 0.08, 0.072);
+      part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
+    },
+  };
+  // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
+  // small regions. Animals, water, lights and anything animated stay independent.
+  const regions = new Map(),
+    dirtyRegions = new Set();
+  function registerDecor(t) {
+    const key = Math.floor(t.q / 4) + ',' + Math.floor(t.r / 4);
+    let region = regions.get(key);
+    if (!region) regions.set(key, (region = { groups: [], meshes: [] }));
+    region.groups.push(t.v.decor);
+    t.v.region = region;
+  }
+  function flushDecor() {
+    for (const region of dirtyRegions) {
+      for (const mesh of region.meshes) {
+        world.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      region.meshes.length = 0;
+      for (const cast of [false, true]) {
+        const pieces = [];
+        let size = 0;
+        for (const group of region.groups)
+          for (const m of group.children) {
+            if (!m.userData.baked || m.material !== PAINT || m.castShadow !== cast) continue;
+            m.visible = false;
+            pieces.push(m);
+            size += m.geometry.attributes.position.array.length;
+          }
+        if (!size) continue;
+        const geo = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          const data = new Float32Array(size);
+          let offset = 0;
+          for (const m of pieces) {
+            const src = m.geometry.attributes[name].array;
+            data.set(src, offset);
+            if (name === 'position') {
+              const p = m.parent.position;
+              for (let i = offset; i < offset + src.length; i += 3) {
+                data[i] += p.x;
+                data[i + 1] += p.y;
+                data[i + 2] += p.z;
+              }
+            }
+            offset += src.length;
+          }
+          geo.setAttribute(name, new THREE.BufferAttribute(data, 3));
+        }
+        const mesh = new THREE.Mesh(geo, PAINT);
+        mesh.receiveShadow = true;
+        mesh.castShadow = cast;
+        mesh.userData.baked = true;
+        mesh.userData.region = true;
+        region.meshes.push(mesh);
+        world.add(mesh);
+      }
+    }
+    dirtyRegions.clear();
+  }
   function decorate(t) {
+    dirtyRegions.add(t.v.region);
+    shadowDirty = true;
     const d = t.v.decor;
     while (d.children.length) {
       const c = d.children[0];
-      if (c.userData.baked) c.geometry.dispose();
+      disposeBaked(c);
       d.remove(c);
     }
+    if (t.v.shoal) disposeSchool(t.v.shoal);
     t.v.shoal = null;
     t.v.herd = null;
     t.v.flow = null;
+    if (t.v.fresh)
+      for (const m of t.v.fresh.m) {
+        m.dispose();
+        freshMaterials.delete(m);
+      }
     t.v.fresh = null;
     t.v.seep = null;
     const feat = S.knownFeat(st, t),
@@ -1898,6 +2177,7 @@
         flatShading: true,
         depthWrite: false,
       });
+      freshMaterials.add(wm);
       t.v.fresh = { m: [wm], lake, mesh: null };
       const loose = (geo, m, sx, sy, sz, x, y, z, yaw) => {
         const k = part(d, geo, m, sx, sy, sz, x, y, z);
@@ -1987,6 +2267,7 @@
         fm.vertexColors = false;
         fm.emissive.setHex(FRESH.water).multiplyScalar(0.3); // a falling sheet catches the light whichever way it faces
         fm.userData.fall = true;
+        freshMaterials.add(fm);
         t.v.fresh.m.push(fm);
         const f = part(
           d,
@@ -2189,22 +2470,7 @@
         part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
       }
     }
-    if (feat === 'shoal') {
-      // Fish, seen through the water as dark shapes just under it. They are moved every frame (see school).
-      const g = new THREE.Group();
-      d.add(g);
-      t.v.shoal = g;
-      for (let i = 0; i < SCHOOL.most; i++) {
-        const sz = 0.8 + hash(t, i + 90) * 0.5,
-          f = new THREE.Group();
-        g.add(f);
-        const body = part(f, 'rock', FISH, 0.045 * sz, 0.03 * sz, 0.125 * sz, 0, 0, 0),
-          tail = part(f, 'cone', FISH, 0.055 * sz, 0.08 * sz, 0.012, 0, 0, -0.16 * sz);
-        tail.rotation.x = Math.PI / 2;
-        body.castShadow = tail.castShadow = false;
-        f.userData.tail = tail;
-      }
-    }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       if (t.terrain === 'sea' || t.flooded) {
         // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
@@ -2277,6 +2543,7 @@
       }
     }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
+    if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
     if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
@@ -2299,159 +2566,78 @@
     for (const n of S.nbrs(st, t)) if (n && n.v) decorate(n);
   }
 
-  // ---------- sound: a few soft synthesized cues, and the sea ----------
-  let AC = null,
-    master = null,
-    noiseBuf = null,
-    muted = !!store && store.getItem('tidefall-mute') === '1',
-    sndAt = {},
-    hush = 0;
-  function audio() {
-    if (AC) return AC;
-    try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
-      return null;
+  // ---------- sound: the cues and the levels live in src/audio.js; the page only says when ----------
+  // The living island: how much of each kind of sound-making thing is near the middle of the view, and on which side.
+  // Nearer the middle counts for more; zoomed in, the circle is small and everything in it loud; zoomed out, the circle
+  // takes in most of the island and all of it is quieter, as if heard from the air.
+  function nearSounds() {
+    const SRC = Sound.SOURCES,
+      R = cam.dist * 0.25,
+      close = 1 - (0.75 * (cam.dist - ZOOM.near)) / (ZOOM.far - ZOOM.near),
+      rx = Math.cos(cam.theta),
+      rz = -Math.sin(cam.theta),
+      sum = {},
+      side = {};
+    const add = (k, w, dx) => {
+      sum[k] = (sum[k] || 0) + w;
+      side[k] = (side[k] || 0) + w * dx;
+    };
+    for (const t of st.list) {
+      const ox = t.x - cam.target.x,
+        oz = t.z - cam.target.z,
+        d = Math.hypot(ox, oz);
+      if (d > R || t.flooded) continue;
+      const w = (1 - d / R) * (1 - d / R),
+        dx = (ox * rx + oz * rz) / R;
+      if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
+      else if (SRC.ground[t.terrain] && !(t.poll > 0.5)) add(SRC.ground[t.terrain], w, dx);
+      if (t.terrain === 'sea') continue;
+      if (t.river) add('river', w, dx);
+      if (t.feat === 'herd' && t.stock > 0) add('herd', w, dx);
+      if (S.nbrs(st, t).some(n => !n || n.terrain === 'sea' || n.flooded)) add('surf', w, dx);
     }
-    master = AC.createGain();
-    master.gain.value = muted ? 0 : 0.5;
-    master.connect(AC.destination);
-    const len = AC.sampleRate * 2;
-    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = AC.createBufferSource();
-    src.buffer = noiseBuf;
-    src.loop = true;
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 480;
-    const g = AC.createGain();
-    g.gain.value = 0.05;
-    const lfo = AC.createOscillator(),
-      lg = AC.createGain();
-    lfo.frequency.value = 0.11;
-    lg.gain.value = 0.035;
-    lfo.connect(lg);
-    lg.connect(g.gain);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(master);
-    src.start();
-    lfo.start();
-    return AC;
+    const out = {};
+    for (const k in sum) out[k] = [Math.min(1, sum[k] / Sound.NEAR[k].full) * close, Math.max(-1, Math.min(1, side[k] / sum[k]))];
+    return out;
   }
-  function tone(f, at, dur, type, vol, f2) {
-    const t0 = AC.currentTime + at,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f, t0);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    g.connect(master);
-    o.start(t0);
-    o.stop(t0 + dur + 0.05);
-  }
-  function hiss(at, dur, freq, vol) {
-    const t0 = AC.currentTime + at,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = noiseBuf;
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    f.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.05, dur / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f);
-    f.connect(g);
-    g.connect(master);
-    s.start(t0, Math.random());
-    s.stop(t0 + dur + 0.05);
-  }
-  const CUES = {
-    place() {
-      tone(150, 0, 0.16, 'sine', 0.5, 90);
-      hiss(0, 0.09, 1100, 0.2);
-    },
-    up() {
-      tone(523, 0, 0.2, 'triangle', 0.25);
-      tone(659, 0.08, 0.2, 'triangle', 0.25);
-      tone(784, 0.16, 0.34, 'triangle', 0.25);
-    },
-    combo() {
-      for (const [i, f] of [392, 494, 587, 784].entries()) tone(f, i * 0.06, 0.5, 'triangle', 0.2);
-    },
-    research() {
-      for (const [i, f] of [392, 523, 659, 784, 1047].entries()) tone(f, i * 0.1, 0.45, 'sine', 0.22);
-    },
-    decision() {
-      tone(660, 0, 0.7, 'sine', 0.3);
-      tone(1320, 0, 0.5, 'sine', 0.08);
-      tone(495, 0.28, 0.8, 'sine', 0.26);
-    },
-    good() {
-      tone(587, 0, 0.22, 'triangle', 0.18);
-      tone(880, 0.09, 0.3, 'triangle', 0.16);
-    },
-    warn() {
-      tone(330, 0, 0.32, 'triangle', 0.2);
-    },
-    bad() {
-      tone(196, 0, 0.55, 'triangle', 0.26);
-      tone(185, 0.02, 0.55, 'triangle', 0.2);
-    },
-    flood() {
-      hiss(0, 1.1, 240, 0.55);
-      tone(70, 0, 0.9, 'sine', 0.3, 45);
-    },
-    land() {
-      hiss(0, 0.3, 500, 0.4);
-      tone(110, 0, 0.22, 'sine', 0.4, 70);
-    },
-    launch() {
-      hiss(0, 4, 260, 0.7);
-      tone(60, 0, 4, 'sawtooth', 0.12, 240);
-    },
-    tick() {
-      tone(1200, 0, 0.04, 'sine', 0.06);
-    },
-  };
   function snd(name, soft) {
-    if (!name || muted || !started) return;
-    const now = performance.now();
-    if (soft && now < hush) return;
-    if (!soft) hush = now + 450;
-    if (now - (sndAt[name] || 0) < 150) return;
-    sndAt[name] = now;
-    if (!audio()) return;
-    if (AC.state === 'suspended') AC.resume();
-    try {
-      CUES[name]();
-    } catch (e) {
-      /* sound is a nicety */
-    }
+    if (started) Sound.play(name, soft);
+  }
+  // Music begins on the title screen, a quiet Garden while the island is chosen. A browser plays nothing until the
+  // player has touched the page, so it waits for the first touch or key.
+  const music = () => Sound.startMusic();
+  addEventListener('pointerdown', music);
+  addEventListener('keydown', music);
+  // The menu's sound row: on or off, and a slider for each bus. Moving a slider plays a tick on the bus it moves, so the
+  // level can be heard while it is set.
+  const SND_NAMES = { fx: 'Effects and UI', music: 'Music', amb: 'Ambience' };
+  $('sndLevels').innerHTML =
+    Sound.BUSES.map(
+      b =>
+        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+    ).join('') +
+    `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
+  // the vibe: one music sketch or another, for playtests to compare (#80)
+  const syncVibe = () => ($('vibeBtn').textContent = Sound.vibeName());
+  $('vibeBtn').onclick = () => {
+    const V = Sound.VIBES;
+    Sound.setVibe(V[(V.indexOf(Sound.vibe()) + 1) % V.length]);
+    syncVibe();
+  };
+  syncVibe();
+  for (const r of $('sndLevels').querySelectorAll('input')) {
+    r.value = Math.round(Sound.level(r.dataset.bus) * 100);
+    r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
+    r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
   }
   function syncMute() {
-    const b = $('muteBtn');
-    b.textContent = muted ? 'Sound off' : 'Sound on';
-    if (master) master.gain.value = muted ? 0 : 0.5;
+    $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
+    $('sndLevels').classList.toggle('off', Sound.muted());
   }
   $('muteBtn').onclick = () => {
-    muted = !muted;
-    if (store)
-      try {
-        store.setItem('tidefall-mute', muted ? '1' : '0');
-      } catch (e) {
-        /* fine */
-      }
+    Sound.setMuted(!Sound.muted());
     syncMute();
-    if (!muted) snd('tick');
+    snd('tick');
   };
   syncMute();
 
@@ -2599,19 +2785,240 @@
     fireMesh.instanceMatrix.needsUpdate = true;
     fireMesh.instanceColor.needsUpdate = true;
   }
+  // ---- events on the map ----
+  // Marks: rings on the tiles an event will reach or has to do with. One instanced mesh a colour, rebuilt only when the
+  // list changes.
+  const MARK = { surge: 0x6ec3ff, cyclone: 0xe2664a, bloom: 0xb5533a, course: 0xe8e2cf, dock: 0xffcf86 };
+  const marks = {};
+  function setMarks(kind, tiles) {
+    const sig = tiles.map(t => t.i).join();
+    let m = marks[kind];
+    if (m && m.sig === sig && m.mesh.parent === world) return;
+    if (!m || m.mesh.parent !== world) {
+      const mesh = new THREE.InstancedMesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: MARK[kind], transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+        96,
+      );
+      mesh.renderOrder = 4;
+      mesh.frustumCulled = false;
+      world.add(mesh);
+      m = marks[kind] = { mesh };
+    }
+    m.sig = sig;
+    const M = new THREE.Matrix4(),
+      q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 6)),
+      k = kind === 'course' ? 0.35 : 1;
+    tiles
+      .slice(0, 96)
+      .forEach((t, i) =>
+        m.mesh.setMatrixAt(
+          i,
+          M.compose(new THREE.Vector3(t.x, Math.max(topY(t), t.flooded ? seaVis * H : -9) + 0.07, t.z), q, new THREE.Vector3(k, k, k)),
+        ),
+      );
+    m.mesh.count = Math.min(96, tiles.length);
+    m.mesh.instanceMatrix.needsUpdate = true;
+  }
+  let frontG = null,
+    funnel = null,
+    darkK = 0;
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0x59626d, transparent: true, opacity: 0.34, depthWrite: false }),
+    funnelMat = new THREE.MeshLambertMaterial({ color: 0x4a515a, transparent: true, opacity: 0.8 });
+  function animEvents(time, dt) {
+    const ev = st.ev || {},
+      a = ev.active,
+      p = ev.pending && ev.pending.fore ? ev.pending : null, // seen coming only with Climate science
+      cur = a || p,
+      id = cur ? cur.id : '';
+    // a storm: a bank of cloud that comes over the island from one side and goes off the other, and the ground its surge reaches
+    const storm = id === 'storm' ? cur : null;
+    if (storm && storm.data) {
+      if (!frontG || frontG.parent !== world) {
+        frontG = new THREE.Group();
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.Mesh(GEO.ball, cloudMat);
+          m.scale.set(2.6 + (i % 3) * 0.7, 1 + (i % 2) * 0.4, 2.2 + (i % 4) * 0.4);
+          m.position.set(((i % 4) - 1.5) * 1.6 + (i % 3) * 0.3, (i % 3) * 0.5, (Math.floor(i / 4) - 1.5) * 6.5 + (i % 2) * 1.4);
+          m.castShadow = false;
+          frontG.add(m);
+        }
+        world.add(frontG);
+      }
+      const R = 13 * WIDE,
+        k = a ? 1 - a.t / EVENTS.storm.dur : 0,
+        d = -R - 5 + k * (2 * R + 10),
+        ang = storm.data.ang;
+      frontG.visible = true;
+      frontG.position.set(Math.cos(ang) * d, 5.2, Math.sin(ang) * d);
+      frontG.rotation.y = -ang;
+      const sk = Math.floor(st.sea * 20) + '|' + st.bld.length;
+      if (animEvents.surgeKey !== sk) {
+        animEvents.surgeKey = sk;
+        animEvents.surge = S.surgeTiles(st);
+      }
+      setMarks('surge', animEvents.surge);
+    } else {
+      if (frontG) frontG.visible = false;
+      setMarks('surge', []);
+    }
+    // a cyclone: a turning funnel on its line, and the line
+    const cy = id === 'cyclone' && cur.data ? cur : null;
+    if (cy) {
+      if (!funnel || funnel.parent !== world) {
+        funnel = new THREE.Group();
+        for (let i = 0; i < 6; i++) {
+          const m = new THREE.Mesh(GEO.cyl, funnelMat);
+          m.scale.set(0.1 + i * 0.09, 0.5, 0.1 + i * 0.09);
+          m.position.set(Math.sin(i * 1.3) * 0.05 * i, 0.25 + i * 0.48, Math.cos(i * 1.7) * 0.05 * i);
+          m.castShadow = false;
+          funnel.add(m);
+        }
+        world.add(funnel);
+      }
+      const path = cy.data.path.map(i => st.list[i]),
+        f = a ? Math.min(path.length - 1, (1 - a.t / EVENTS.cyclone.dur) * path.length) : -1.5,
+        i0 = Math.max(0, Math.floor(f)),
+        i1 = Math.min(path.length - 1, i0 + 1),
+        u = Math.max(0, f - i0),
+        dx = path[1].x - path[0].x,
+        dz = path[1].z - path[0].z;
+      funnel.visible = true;
+      if (f < 0)
+        funnel.position.set(path[0].x + dx * f, 0.2, path[0].z + dz * f); // standing off the coast
+      else funnel.position.set(path[i0].x + (path[i1].x - path[i0].x) * u, topY(path[i0]), path[i0].z + (path[i1].z - path[i0].z) * u);
+      funnel.rotation.y = time * 7;
+      setMarks('cyclone', path);
+    } else {
+      if (funnel) funnel.visible = false;
+      setMarks('cyclone', []);
+    }
+    // a red tide: the water it has taken
+    const bloom = a && a.id === 'redtide' && a.ti >= 0 ? st.list[a.ti] : null;
+    if (animEvents.bloomAt !== bloom) {
+      animEvents.bloomAt = bloom;
+      animEvents.bloom = bloom ? st.list.filter(t => t.terrain === 'sea' && S.hexDist(t, bloom) <= 2) : [];
+    }
+    setMarks('bloom', animEvents.bloom || []);
+    // an eclipse: the light goes
+    darkK += ((a && a.id === 'eclipse' ? 1 : 0) - darkK) * Math.min(1, dt * 0.8);
+    {
+      const op = darkK < 0.004 ? '' : (darkK * 0.62).toFixed(2),
+        el = $('dark');
+      if (el._op !== op) {
+        el._op = op;
+        el.style.display = op ? 'block' : 'none'; // off the page altogether when there is no eclipse: a full-screen layer is not free
+        el.style.opacity = op || '0';
+      }
+    }
+    animShip(time, dt);
+    for (const m of stars) {
+      m.k += dt / 1.1;
+      const k = Math.min(1, m.k);
+      m.mesh.position.set(m.t.x + (1 - k) * 7, topY(m.t) + 0.2 + (1 - k) * (1 - k) * 16, m.t.z - (1 - k) * 5);
+      if (m.k >= 1 && !m.hit) {
+        m.hit = true;
+        snd('bad');
+        pulse(m.t, 0xffcf86);
+        pulse(m.t, 0xff8a4a, 0.15);
+        pulse(m.t, 0xffcf86, 0.3);
+        decorate(m.t);
+        for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
+        world.remove(m.mesh);
+      }
+    }
+    stars = stars.filter(m => !m.hit);
+  }
+  // a falling star: a light that comes down out of the sky onto its tile
+  let stars = [];
+  function meteorFx(t) {
+    const mesh = new THREE.Mesh(GEO.ball, glow(0xffd9a0));
+    mesh.scale.setScalar(0.22);
+    world.add(mesh);
+    stars.push({ t, mesh, k: 0 });
+  }
+  // The trading ship: a hull and two sails that follow their course over the water. With a dock to call at it puts in
+  // abreast of it and lies there while the trade is open; with none it sails by.
+  const SHIP_SPEED = 1.5; // tiles a second
+  let ship = null; // { g, course:[tiles], at: index it stops at or -1, pos, state: 'in'|'lying'|'out' }
+  function shipModel() {
+    const g = new THREE.Group();
+    part(g, 'box', 0x6b4a2e, 0.26, 0.12, 0.74, 0, 0.06, 0);
+    part(g, 'box', 0x7a5a3a, 0.2, 0.08, 0.2, 0, 0.14, -0.26);
+    part(g, 'roof', 0x6b4a2e, 0.13, 0.2, 0.13, 0, 0.06, 0.44).rotation.x = Math.PI / 2;
+    for (const [z, h] of [
+      [0.12, 0.62],
+      [-0.14, 0.5],
+    ]) {
+      part(g, 'cyl', 0x4a3a2a, 0.014, h, 0.014, 0, 0.12 + h / 2, z);
+      part(g, 'box', 0xf2e6cc, 0.36, h * 0.6, 0.02, 0, 0.2 + h * 0.5, z + 0.03);
+    }
+    part(g, 'box', 0xb5533a, 0.1, 0.05, 0.01, 0.05, 0.78, 0.12);
+    g.scale.setScalar(1.25);
+    return g;
+  }
+  function shipSail(course, at) {
+    if (ship) world.remove(ship.g);
+    const tiles = course.map(i => st.list[i]);
+    ship = { g: shipModel(), course: tiles, at: at >= 0 ? course.indexOf(at) : -1, pos: -2, state: 'in' };
+    world.add(ship.g);
+  }
+  function shipLeave() {
+    if (ship) ship.state = 'out';
+  }
+  function animShip(time, dt) {
+    const d = st.dilemma && st.dilemma.id === 'traders' && st.dilemma.course ? st.dilemma : null;
+    if (!ship && d) {
+      shipSail(d.course, d.at); // a saved game with the ship already in
+      ship.pos = ship.at;
+      ship.state = 'lying';
+    }
+    if (!ship || ship.g.parent !== world) {
+      ship = null;
+      setMarks('course', []);
+      setMarks('dock', []);
+      return;
+    }
+    const c = ship.course,
+      n = c.length;
+    if (ship.state === 'in' && ship.at >= 0 && ship.pos >= ship.at) {
+      ship.pos = ship.at;
+      ship.state = 'lying';
+    }
+    if (ship.state === 'lying' && !d) ship.state = 'out';
+    if (ship.state !== 'lying') ship.pos += dt * SHIP_SPEED;
+    if (ship.pos > n + 1) {
+      world.remove(ship.g);
+      ship = null;
+      return;
+    }
+    // before the first tile and past the last it holds its heading, coming from and going to open sea
+    const f = Math.max(0, Math.min(n - 1.001, ship.pos)),
+      i0 = Math.floor(f),
+      a0 = c[i0],
+      a1 = c[i0 + 1] || a0,
+      over = ship.pos < 0 ? ship.pos : ship.pos > n - 1 ? ship.pos - (n - 1) : 0,
+      hx = a1.x - a0.x || 1e-3,
+      hz = a1.z - a0.z,
+      u = f - i0;
+    ship.g.position.set(a0.x + hx * (u + over), seaVis * H + Math.sin(time * 1.7) * 0.02, a0.z + hz * (u + over));
+    ship.g.rotation.y = Math.atan2(hx, hz);
+    ship.g.rotation.z = Math.sin(time * 1.3) * 0.04;
+    setMarks('course', c);
+    setMarks('dock', d ? d.docks.map(i => st.list[i]) : []);
+  }
   // ---- storms ----
-  // While a storm is on the island (a king tide, or any building knocked out by weather) it rains: slanting streaks
+  // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks
   // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
   // the storm has put out of action has its own dark cloud over it.
-  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, dim: 0.55, flashEvery: 6.5 };
+  const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, flashEvery: 6.5 };
   let rainMesh = null,
     stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
-  const stormOn = () => !!(st.fx && st.fx.kingtide) || st.bld.some(b => b.storm > 0);
+  const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
-    const flash = stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
-    hemi.intensity = 0.5 * (1 - RAIN.dim * stormK) + flash;
-    sun.intensity = 0.6 * (1 - RAIN.dim * stormK);
+    const flash = !paused && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    lightIsland(stormK, flash);
     if (stormK < 0.02) {
       if (rainMesh) rainMesh.visible = false;
       return;
@@ -3971,7 +4378,7 @@
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
-      bake(g, keep);
+      bake(g, keep, true);
       v.lit = g.children.filter(c => c.isMesh && glowMats.get(c.material.color.getHex()) === c.material); // what goes dark when it stops
       shadowDirty = true;
     } // weld the parts of the model that never move
@@ -4105,7 +4512,7 @@
       p.rotation.y = -a;
       v.pips.add(p);
     }
-    bake(v.extras, []);
+    bake(v.extras, [], true);
     bake(v.pips, []);
     // a home's windows: lit when somebody lives there, and dark in a tower with no power
     v.windows =
@@ -4114,8 +4521,40 @@
     shadowDirty = true;
   }
 
+  function disposeBaked(root) {
+    root.traverse(m => {
+      if (m.userData.baked) m.geometry.dispose();
+    });
+  }
+  let horizon = [];
   function buildWorld() {
-    if (world) scene.remove(world);
+    clearSchools();
+    if (world) {
+      scene.remove(world);
+      disposeBaked(world);
+      // Direct instance batches are map effects or people with private materials.
+      // Ground, shoals and the horizon are nested and have their own owners.
+      for (const m of world.children)
+        if (m.isInstancedMesh) {
+          m.dispose();
+          m.material.dispose();
+          if (m === slickMesh?.oil || m === slickMesh?.sheen) m.geometry.dispose();
+        }
+      // These objects own their materials. The shelf shares the hex geometry.
+      for (const root of horizon)
+        root.traverse(m => {
+          if (!m.isMesh) return;
+          if (m.geometry !== GEO.hex) m.geometry.dispose();
+          if (m.isInstancedMesh) m.dispose();
+          if (m.material.map) m.material.map.dispose();
+          m.material.dispose();
+        });
+      world.clear();
+    }
+    regions.clear();
+    dirtyRegions.clear();
+    for (const m of freshMaterials) m.dispose();
+    freshMaterials.clear();
     world = new THREE.Group();
     scene.add(world);
     views.forEach(v => {
@@ -4159,11 +4598,13 @@
         world.add(c);
         t.v.cap = c;
       }
+      registerDecor(t);
       world.add(decor);
     }
     for (const t of st.list) {
       decorate(t);
     }
+    for (const material of seaMats) material.dispose();
     water = new THREE.Mesh(
       GEO.hex,
       // the swell is on the surface only: the sides of the sea are plain, or the pattern would be dragged down them in stripes
@@ -4181,11 +4622,13 @@
           }),
       )),
     );
+    seaMats[1].onBeforeCompile = oceanSurface;
+    water.receiveShadow = true;
     water.rotation.y = Math.PI / 6;
     water.renderOrder = 2;
     world.add(water);
-    world.add(mistRing(14.1 * WIDE));
-    world.add(shelf());
+    horizon = [mistRing(14.1 * WIDE), shelf()];
+    world.add(...horizon);
     seaVis = seaPrev = st.sea;
     seaSpeed = 0;
     sel = null;
@@ -4221,6 +4664,7 @@
         /* fine */
       }
     st = S.create(seed, mapId);
+    notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
     $('log').innerHTML = '';
@@ -4244,6 +4688,7 @@
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
     buildWorld();
@@ -4333,6 +4778,14 @@
     el.appendChild(x);
     run();
   }
+  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
+  function trimToasts(box) {
+    while (box.children.length > 4) {
+      const old = [...box.children].slice(1).reverse();
+      (old.find(e => !e.classList.contains('go')) || old[0]).remove();
+    }
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
@@ -4343,7 +4796,7 @@
     el.appendChild(tt);
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
-    while (box.children.length > 5) box.lastChild.remove();
+    trimToasts(box);
     linger(el);
   }
   // A notice about a place: the toast can be clicked to go there, and the tile wears a beacon for a while.
@@ -4355,18 +4808,60 @@
     pulse(t, 0xffcf86);
     pulse(t, 0xffcf86, 0.25);
   };
-  function beacon(t, secs) {
+  // The director. When something happens at a place, make sure the place can be seen: if it is already on screen the
+  // camera stays where it is and only the tile is marked; if not, it glides there. It never takes the camera from a
+  // hand that is using it (a tool held, a drag, the fastest speeds), it gives way the moment the player moves, and when
+  // a decision is settled it goes back to exactly where the player had it, unless they have moved since.
+  const DIRECT = { edge: 0.72, top: 0.62, hold: 7 }; // how near the screen's edge still counts as in view; seconds before going home with no card
+  let directed = null; // { home: {x,z}, set: {x,z}, until, card }
+  const inView = t => {
+    proj.set(t.x, topY(t) + 0.3, t.z).project(camera);
+    return proj.z < 1 && Math.abs(proj.x) < DIRECT.edge && proj.y < DIRECT.top && proj.y > -0.45;
+  };
+  const camMoved = () => !!directed && !camGo && Math.hypot(cam.target.x - directed.set.x, cam.target.z - directed.set.z) > 0.2;
+  function direct(t, card, word) {
+    if (!t || !started) return;
+    beacon(t, card ? 20 : 10, word);
+    pulse(t, 0xffcf86);
+    if (tool || down || pinch || speed > 4 || inView(t)) return;
+    if (!directed) directed = { home: { x: cam.target.x, z: cam.target.z } };
+    else if (camMoved()) directed.home = { x: cam.target.x, z: cam.target.z }; // the player took it: this is home now
+    directed.set = { x: t.x, z: t.z };
+    directed.until = time + DIRECT.hold;
+    directed.card = !!card || !!directed.card;
+    camGo = { x: t.x, z: t.z };
+  }
+  function directHome() {
+    if (!directed) return;
+    if (!camMoved()) camGo = directed.home;
+    directed = null;
+  }
+  function animDirect() {
+    if (!directed) return;
+    if (camMoved())
+      directed = null; // the player has it
+    else if (!directed.card && time > directed.until) directHome();
+  }
+  // The pointer: one at a time, to where something has happened. Over the tile it is a slim pin that drops in and
+  // settles; when the tile is off screen it is a small chevron at the edge of the view with a word or two on it, which
+  // can be clicked to go there. A new one takes the place of the old; pointing at the tile, or selecting it, lets it go.
+  function beacon(t, secs, word, hold) {
     if (!t) return;
     const old = beacons.find(b => b.t === t);
     if (old) {
       old.until = Math.max(old.until, time + secs);
+      old.hold = !!hold;
+      if (word) old.el.querySelector('b').textContent = old.word = word;
       return;
     }
+    for (const b of beacons) if (!b.hold) b.until = Math.min(b.until, time + 0.25); // the old one bows out
     const el = document.createElement('div');
-    el.className = 'beacon';
-    el.innerHTML = '<i></i>';
+    el.className = 'beacon in';
+    el.innerHTML = '<i></i><b></b>';
+    el.querySelector('b').textContent = word || '';
+    el.onclick = () => fly(t);
     $('labels').appendChild(el);
-    beacons.push({ t, el, until: time + secs });
+    beacons.push({ t, el, until: time + secs, born: time, word: word || '', hold: !!hold });
   }
   const note = (text, kind) => {
     logLine(text);
@@ -4388,7 +4883,7 @@
     el.className = 'toast won';
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
-    while (box.children.length > 5) box.lastChild.remove();
+    trimToasts(box);
     linger(el);
   }
   // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
@@ -4436,8 +4931,8 @@
   // key: warn once (kept in the save); kind: bad, warn or sea
   function climate(key, kind, title, text, icon) {
     if (key) {
-      if (st.miles[key]) return;
-      st.miles[key] = 1;
+      if (notes.miles[key]) return;
+      notes.miles[key] = 1;
     }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
@@ -4586,7 +5081,7 @@
     S.THRESHOLDS.forEach((T, n) => {
       const k = 'cw-near' + n;
       if (W >= T.at) return;
-      if (st.miles[k] && W < T.at - 10) delete st.miles[k];
+      if (notes.miles[k] && W < T.at - 10) delete notes.miles[k];
       const eta = rate > 0.15 ? ((T.at - W) / rate) * 60 : Infinity;
       if (eta < 120) hot = true;
       if (eta < 120 || T.at - W < 4)
@@ -4598,7 +5093,7 @@
         );
     });
     // warming fast, and what is doing it
-    if (st.miles['cw-fast'] && rate < 2) delete st.miles['cw-fast'];
+    if (notes.miles['cw-fast'] && rate < 2) delete notes.miles['cw-fast'];
     if (rate > 4 && W < S.TIP2) {
       const c = heatCauses(w);
       climate(
@@ -4611,8 +5106,8 @@
     // buildings the sea will reach soon
     const soon = [];
     reach.forEach((eta, t) => {
-      if (t.b && eta < 75 && !st.miles['cw-sea' + t.b.id]) {
-        st.miles['cw-sea' + t.b.id] = 1;
+      if (t.b && eta < 75 && !notes.miles['cw-sea' + t.b.id]) {
+        notes.miles['cw-sea' + t.b.id] = 1;
         soon.push([t.b, eta]);
       }
     });
@@ -4733,6 +5228,8 @@
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
+        directHome();
+        if (e.id === 'traders') shipLeave();
       } else if (e.type === 'cleared') {
         if (e.wood) floater(e.tile, `+${e.wood} timber`, 'good');
       } else if (e.type === 'built') {
@@ -4747,6 +5244,7 @@
       } else if (e.type === 'early') {
         const E = S.EARLY[e.i];
         if (e.up) {
+          snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
         } else note(`${E.name} have passed as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
@@ -4760,7 +5258,7 @@
           if ((n.slick || 0) > SLICK.show && Math.hypot(n.x - e.tile.x, n.z - e.tile.z) < 6)
             pulse(n, 0x2a2030, Math.hypot(n.x - e.tile.x, n.z - e.tile.z) * 0.12);
         beacon(e.tile, 8);
-        snd('bad');
+        snd('spill');
         note(e.text, 'bad');
       } else if (e.type === 'meltdown') {
         for (const n of [e.tile].concat(S.nbrs(st, e.tile)))
@@ -4770,7 +5268,7 @@
           }
         const mv = views.get(e.b.id);
         if (mv) mv.dying = 1;
-        snd('bad');
+        snd('meltdown');
         note('Meltdown. The reactor is gone, and the ground around it is poisoned for good.', 'bad');
       } else if (e.type === 'hot') {
         note(`A reactor has lost its water. It melts down in ${S.REACTOR.grace} seconds unless the water comes back.`, 'bad');
@@ -4849,17 +5347,49 @@
           if (n) floater(st.list[i], `×${S.CLUSTER_X[e.tier - 1]}`, 'good', 0.25 + n * 0.08);
         });
         floater(st.list[e.tiles[0]], `×${S.CLUSTER_X[e.tier - 1]} ${e.name}`, 'slam');
-      } else if (e.type === 'forecast') note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
-      else if (e.type === 'decision') {
-        snd('decision');
+      } else if (e.type === 'forecast') {
+        note(`${EVENTS[e.id].name}: ${EVENTS[e.id].warn}`, EVENTS[e.id].good ? 'good' : 'warn');
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
+      } else if (e.type === 'weather') {
+        snd(e.id); // each event its own sound, as it arrives
+        if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
+      } else if (e.type === 'meteor') {
+        meteorFx(e.tile);
+        direct(e.tile, false, EVENTS.meteor.name);
+      } else if (e.type === 'wrecked') {
+        if (e.b) {
+          snd('bad');
+          floater(e.tile, 'Wrecked', 'bad');
+        }
+        pulse(e.tile, 0xe2664a);
+      } else if (e.type === 'rebuilt') {
+        floater(e.tile, 'Rebuilt', 'good');
+        pulse(e.tile, 0x8fd16a);
+      } else if (e.type === 'found') {
+        snd('good');
+        floater(e.tile, FIND[e.kind][0], 'slam');
+        pulse(e.tile, 0xffcf86);
+        pulse(e.tile, 0xffcf86, 0.3);
+        decorate(e.tile);
+      } else if (e.type === 'renown') {
+        floater(e.tile, '★ Renowned', 'slam');
+        pulse(e.tile, 0xffcf86);
+      } else if (e.type === 'sail') {
+        shipSail(e.course, -1);
+      } else if (e.type === 'decision') {
+        if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
+        if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
+        snd(e.id);
         logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
         toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
         if (e.tile) {
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
         }
-      } else if (e.type === 'note') note(e.text, e.kind);
-      else if (e.type === 'researched') {
+      } else if (e.type === 'note') {
+        note(e.text, e.kind);
+        if (e.tile && e.kind !== 'warn') direct(e.tile);
+      } else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
         logLine(`Research complete: ${TECH[e.id].name}.`);
@@ -4887,6 +5417,7 @@
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
+        snd('threshold');
         climate(null, 'bad', `${T.name} passed`, T.desc);
         say(
           e.n === 1
@@ -4896,8 +5427,13 @@
               : 'Collapse. The land is failing.',
           10,
         );
-      } else if (e.type === 'log') logLine(e.text);
-      else if (e.type === 'over') setTimeout(showEnd, st.over.win ? 600 : 900);
+      } else if (e.type === 'log') {
+        if (e.strike) snd(e.strike);
+        logLine(e.text);
+      } else if (e.type === 'over') {
+        snd(st.over.win ? 'won' : 'lost');
+        setTimeout(showEnd, st.over.win ? 600 : 900);
+      }
     }
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad');
@@ -4914,7 +5450,7 @@
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
-    st.events.length = 0;
+    S.eventsSeen(st);
   }
 
   // ---------- HUD ----------
@@ -5580,7 +6116,7 @@
       if (st.res.food <= need) why.push(`less than ${Math.ceil(need)} food in store`);
     }
     const births = why.length ? 0 : 60 / every,
-      storm = st.fx.kingtide || st.bld.some(b => b.storm > 0),
+      storm = st.fx.storm || st.bld.some(b => b.storm > 0),
       out = [];
     if (st.hunger > 0.35) out.push(['Starving', 60 / (6 / (0.5 + st.hunger)), 'not enough food']);
     if (st.pop > st.house * S.CROWD || (storm && st.pop > st.house))
@@ -5662,6 +6198,23 @@
     flowFor = null;
     syncFlow();
   });
+  // A place to write HTML that only writes when the HTML has changed. The HUD is rebuilt four times a second and most of
+  // it is the same each time; an unchanged write still costs the browser a restyle.
+  const puts = new WeakMap();
+  const put = el => {
+    if (typeof el === 'string') el = $(el);
+    let p = puts.get(el);
+    if (!p) {
+      p = {
+        last: null,
+        set innerHTML(v) {
+          if (v !== this.last) el.innerHTML = this.last = v;
+        },
+      };
+      puts.set(el, p);
+    }
+    return p;
+  };
   function hud(force) {
     if (flowFor) syncFlow();
     document.body.classList.toggle('paused', paused && started && !st.over);
@@ -5678,7 +6231,7 @@
     const sig = known.join();
     if (force || sig !== sigStores) {
       sigStores = sig;
-      $('stores').innerHTML =
+      put('stores').innerHTML =
         `<div class="store" id="stPop" style="--c:#f1e4c8">${rico('people', '#f1e4c8')}<span class="caps">Colonists</span><span class="v num" id="sPop"></span></div>` +
         known
           .map(
@@ -5690,14 +6243,14 @@
       $('techBtn').onclick = openTech;
     }
     const mw = moodWord(st.mood);
-    $('sPop').innerHTML =
+    put('sPop').innerHTML =
       `<span class="${st.pop > st.house || st.hunger > 0 ? 'bad' : ''}">${pop}</span><small>/${st.house} · <span class="${st.mood < 0.4 ? 'bad' : st.mood > 0.7 ? 'good' : ''}">${mw}</span></small>`;
     $('stPop').removeAttribute('title'); // the panel under it says more
     for (const r of known) {
       const el = $('s_' + r),
         cap = S.capOf(st, r),
         full = st.res[r] >= cap - 0.01;
-      el.innerHTML = `<span class="${r === 'food' && st.res.food < 1 ? 'bad' : ''}">${Math.floor(st.res[r])}</span> ${trend(net(r))}`;
+      put(el).innerHTML = `<span class="${r === 'food' && st.res.food < 1 ? 'bad' : ''}">${Math.floor(st.res[r])}</span> ${trend(net(r))}`;
       el.classList.toggle('fullv', full);
       const nn = net(r),
         ln = lastNet[r];
@@ -5715,7 +6268,7 @@
     }
     const unplug = st.bld.filter(b => b.status === 'unplugged').length,
       starved = st.bld.filter(b => b.status === 'nopower').length;
-    $('sPow').innerHTML =
+    put('sPow').innerHTML =
       `<span class="${unplug || starved ? 'bad' : ''}">${Math.round(p.used)}</span><small>/${Math.round(p.supply)}</small>`;
     $('stPow').title =
       `${Math.round(p.used)} of ${Math.round(p.supply)} power used.\n` +
@@ -5791,7 +6344,7 @@
     else if (W >= S.TIP1) words = rate < -0.15 ? 'Past the tipping point, but cooling.' : 'Past the tipping point, and holding.';
     else if (W > 0.5 && rate < -0.15) words = 'The forest is taking back what you put out.';
     else words = 'Your footprint is within what the forest can take.';
-    $('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT(((nextT.at - W) / rate) * 60)}</b> at this rate` : words;
+    put('tideLead').innerHTML = rate > 0.15 && nextT ? `${nextT.name} in <b>${fmtT(((nextT.at - W) / rate) * 60)}</b> at this rate` : words;
     $('tideWords').textContent =
       `${w.forests} forest${w.forests === 1 ? '' : 's'} standing.` +
       (S.has(st, 'climate') && Math.abs(rate) > 0.15
@@ -5806,7 +6359,7 @@
         .join('');
     if ($('heatChips').dataset.sig !== chips) {
       $('heatChips').dataset.sig = chips;
-      $('heatChips').innerHTML = chips;
+      put('heatChips').innerHTML = chips;
     }
     const cool = [
         ['Forest', w.green, 'plant'],
@@ -5819,7 +6372,7 @@
       .join('');
     if ($('coolChips').dataset.sig !== cchips) {
       $('coolChips').dataset.sig = cchips;
-      $('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : '';
+      put('coolChips').innerHTML = cchips ? '<i>cooling</i>' + cchips : '';
     }
     const sb = $('seedBtn'),
       cs = S.canSeed(st),
@@ -5871,7 +6424,7 @@
       (st.pad && st.pad !== low ? mk(st.pad, 'The launch pad') : '');
     if ($('marks').dataset.sig !== marks) {
       $('marks').dataset.sig = marks;
-      $('marks').innerHTML = marks;
+      put('marks').innerHTML = marks;
     }
     const rising = seaSpeed > 0.0005;
     const fh = S.fishHealth(st),
@@ -5890,7 +6443,7 @@
       $('seaBtn').title = rising && low ? `The sea takes your ${DEFS[low.type].name.toLowerCase()} in ${fmtT(left)}` : 'The sea is holding';
       climMark('seaBtn', String(half));
     }
-    $('seaLead').innerHTML =
+    put('seaLead').innerHTML =
       rising && low
         ? `Takes your <b style="font-family:inherit">${DEFS[low.type].name.toLowerCase()}</b> in <b>${fmtT((S.floodLevel(low.tile) - st.sea) / seaSpeed)}</b>`
         : low
@@ -5926,7 +6479,7 @@
         `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`;
       if ($('shipGoal').dataset.sig !== html) {
         $('shipGoal').dataset.sig = html;
-        $('shipGoal').innerHTML = html;
+        put('shipGoal').innerHTML = html;
       }
     }
     if (showShip) {
@@ -5955,7 +6508,7 @@
           : '');
       if ($('shipList').dataset.sig !== rows) {
         $('shipList').dataset.sig = rows;
-        $('shipList').innerHTML = rows;
+        put('shipList').innerHTML = rows;
       }
       $('shipWords').textContent = !st.pad
         ? ''
@@ -6042,8 +6595,8 @@
         site('nopower'),
       ]);
     const fullR = known.filter(r => st.full[r]);
-    if (fullR.length && started && !st.miles.fullTip) {
-      st.miles.fullTip = 1; // once a game
+    if (fullR.length && started && !notes.miles.fullTip) {
+      notes.miles.fullTip = 1; // once a game
       note(
         `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
         'warn',
@@ -6094,7 +6647,7 @@
       const c = b.querySelector('.c'),
         h = costHtml(cost);
       if (c._h !== h) {
-        c.innerHTML = h;
+        put(c).innerHTML = h;
         c._h = h;
       }
     }
@@ -6142,8 +6695,7 @@
     if (drawer) renderColony();
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
-    sun.color.copy(SUN0).lerp(SUN1, k);
-    hemi.color.copy(HEMI0).lerp(HEMI1, k * 0.85);
+    heat = k;
     for (const m of seaMats)
       m.color
         .copy(SEA0)
@@ -6169,7 +6721,7 @@
   const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
-  let cat = 'Food',
+  let cat = 'Food', // the tab the tool in hand is from
     cardFor = null,
     sigTCard = '';
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
@@ -6598,11 +7150,14 @@
   }
   // The placement overlay. Every tile a tool may go on shows what the site would make there, and why:
   // ×n for a storehouse, ◆ for a cluster, and ▲ / ▼ for neighbours it would lift or hurt.
-  // Tiles are ranked by what the whole colony gains, not only by what the new site makes.
+  // Tiles are ranked by one thing: what the colony would make a minute if the site were built there (`S.siteGain`).
   const BEST_PLACES = 3;
+  // an amount a minute, as it is written on a tile: whole above ten, one place below
+  const amount = n => `${n > 0 ? '+' : '−'}${Math.abs(n) >= 9.95 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
+  const OV_STALE = 8000; // how long the build preview's figures stand when nothing it depends on has changed
   function overlayData() {
     const sig =
         tool +
@@ -6613,9 +7168,16 @@
         '|' +
         Object.keys(st.tech).length +
         '|' +
-        Math.floor(st.sea * 4),
+        Math.floor(st.sea * 4) +
+        '|' +
+        st.bld.reduce((a, b) => a + (b.status === 'ok' ? 0 : 1) + (b.wreck ? 3 : 0), 0) + // what has stopped
+        '|' +
+        Object.keys(st.fx || {}).join() + // the weather
+        '|' +
+        st.list.reduce((a, t) => a + (t.terrain === 'forest' ? 1 : 0) + (t.river ? 3 : 0) + (t.levee ? 5 : 0) + (t.flooded ? 7 : 0), 0), // the ground
       now = performance.now();
-    if (sig === ovSig && now - ovAt < 2000) {
+    // nothing it depends on has changed: keep the figures, and look again only now and then, for what drifts (soil, thinning)
+    if (sig === ovSig && now - ovAt < OV_STALE) {
       for (const d of ovCache) {
         const same = d.t.b && d.t.b.type === S.siteFor(tool, d.t);
         d.ok = (same ? S.canUpgrade(st, d.t) : S.canPlace(st, tool, d.t)).ok;
@@ -6624,6 +7186,7 @@
     }
     ovSig = sig;
     ovAt = now;
+    PERF.overlays = (PERF.overlays || 0) + 1;
     const out = [],
       isSrc = S.SOURCES.includes(tool);
     for (const t of st.list) {
@@ -6632,59 +7195,65 @@
       const ok = same ? S.canUpgrade(st, t) : S.canPlace(st, tool, t);
       if (!ok.ok && !/^Need (\d|room)/.test(ok.why || '')) continue;
       const lvl = same ? t.b.level + 1 : 1,
-        ef = S.effect(st, tool, t, lvl);
-      const busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b)));
-      const rip = busy ? S.ripple(st, tool, t, lvl) : [];
-      const up = rip.filter(r => r.pct > 0),
-        down = rip.filter(r => r.pct < 0),
-        lift = rip.reduce((a, r) => a + r.pct, 0);
+        busy = S.nbrs(st, t).some(n => n && (n.b || S.nbrs(st, n).some(m => m && m.b))),
+        g = S.siteGain(st, tool, t, lvl, !busy), // with nothing near, there is nothing for it to change
+        ef = g.ef;
       const x = Object.assign({ neighbours: 1, hub: 1, cluster: 1, commute: 1, housed: 0 }, ef.x);
-      const own = tool === 'storehouse' ? ef.links.length : isSrc ? ef.val : ef.unplugged ? -1 : ef.val;
+      const home = S.siteFor(tool, t) === 'habitat',
+        mine = r => (home ? r.unit !== 'rooms' : r.unit === g.unit),
+        lifts = g.rows.filter(mine).reduce((a, r) => a + Math.max(0, r.n - r.lost), 0), // what it adds, before anything it takes
+        takes = g.rows.filter(mine).reduce((a, r) => a + Math.min(0, r.n - r.lost) + r.lost, 0); // what it takes, the felled forest with it
       out.push({
         t,
         same,
         ok: ok.ok,
-        own,
+        g,
         ef,
         x,
-        up: up.length,
-        staffs: tool === 'habitat' ? up.filter(r => S.commutes(st.list[r.i].b.type)).length : 0, // the sites its people could work at
-        down: down.length,
-        lift,
+        lifts,
+        takes,
+        unplugged: !!ef.unplugged,
         text: same
           ? '▲'
-          : own === -1
+          : ef.unplugged
             ? 'ϟ'
-            : isSrc
-              ? `${Math.round(ef.val)}`
-              : tool === 'storehouse'
-                ? own
-                  ? `+${own}`
-                  : '·'
-                : yieldText(S.siteFor(tool, t), own) || '·',
+            : tool === 'storehouse'
+              ? ef.links.length
+                ? `+${ef.links.length}`
+                : '·'
+              : home || isSrc
+                ? `${Math.round(g.own.n)}`
+                : g.unit && Math.abs(g.net) > 0.04
+                  ? amount(g.net)
+                  : '·',
       });
     }
-    // rank: what the site makes, as a share of the best, plus what it does for the others
-    const top = Math.max(0.0001, ...out.filter(d => !d.same).map(d => Math.max(0, d.own)));
-    for (const d of out)
-      d.score = (d.own <= 0 ? 0 : d.own / top) + (d.lift / 100) * 0.6 + (isSrc || tool === 'storehouse' ? d.ef.links.length * 0.15 : 0);
+    // Rank by what the colony would make: the change in the site's own unit. A home is counted twice over, in rooms and
+    // in what its people add to the sites they can reach, each as a share of the best on offer, though its tile shows
+    // only its rooms; a storehouse by all it adds to the sites it joins.
+    const fresh = out.filter(d => !d.same && !d.unplugged),
+      top = k => Math.max(0.0001, ...fresh.map(k));
+    const topRooms = top(d => d.g.own.n),
+      topGoods = top(d => d.g.goods);
+    for (const d of out) {
+      const g = d.g,
+        ty = S.siteFor(tool, d.t);
+      d.score = d.unplugged
+        ? 0
+        : ty === 'habitat'
+          ? g.own.n / topRooms + Math.max(0, g.goods) / topGoods
+          : tool === 'storehouse'
+            ? g.goods
+            : g.net;
+    }
     const best = Math.max(0, ...out.filter(d => !d.same).map(d => d.score));
-    // the three best places wear a star: enough to give a choice, few enough to read at a glance
+    // the three that make the most say so: enough to give a choice, few enough to read at a glance
     const top3 = new Set(
       out
         .filter(d => !d.same && d.ok && d.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, BEST_PLACES),
     );
-    for (const d of out) {
-      d.why = [
-        d.x.hub > 1.004 && 'a storehouse in reach',
-        d.x.cluster > 1.004 && 'its cluster',
-        d.x.housed > 0.001 && S.commutes(tool) && 'its crew living near',
-        d.staffs && `${d.staffs} site${d.staffs > 1 ? 's' : ''} its people can work at`,
-        d.up - d.staffs && `${d.up - d.staffs} neighbour${d.up - d.staffs > 1 ? 's' : ''} it lifts`,
-      ].filter(Boolean);
-    }
     for (const d of out)
       d.rank = d.same ? 'up' : top3.has(d) ? 'best' : best > 0 && d.score >= best * 0.72 ? 'good' : d.score <= 0 ? 'nil' : '';
     return (ovCache = out);
@@ -6709,17 +7278,25 @@
         o = { t, el };
       } else have.delete(t.i);
       const marks = [];
-      if (!d.same && d.own > 0) {
-        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="storehouse">×${+d.x.hub.toFixed(2)}</i>`);
-        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
+      if (!d.same && !d.unplugged) {
+        if (d.x.hub > 1.004) marks.push(`<i class="mh" title="a storehouse in reach">×${+d.x.hub.toFixed(2)}</i>`);
+        if (d.x.cluster > 1.004) marks.push(`<i class="mc" title="its cluster">◆×${+d.x.cluster.toFixed(2)}</i>`);
         if (d.x.housed > 0.001 && S.commutes(tool))
           marks.push(`<i class="mw" title="its crew can live within reach">⌂+${Math.round(S.WALK.bonus * d.x.housed)}%</i>`);
+        // what it adds to the sites it touches, and what it takes from them: already in the number, shown so it can be seen.
+        // A home shows one number, its rooms: what its people add is in the ranking and on the hover card, not on the tile.
+        if (d.lifts > 0.04 && S.siteFor(tool, t) !== 'habitat')
+          marks.push(`<i class="mu" title="what it adds to other sites, a minute">▲${amount(d.lifts).slice(1)}</i>`);
+        if (d.takes < -0.04) marks.push(`<i class="md" title="what it takes from other sites, a minute">▼${amount(d.takes).slice(1)}</i>`);
       }
-      if (d.staffs) marks.push(`<i class="mu" title="sites its people could walk to work at">staffs ${d.staffs}</i>`);
-      if (d.up - d.staffs) marks.push(`<i class="mu" title="neighbours it would lift">▲${d.up - d.staffs}</i>`);
-      if (d.down) marks.push(`<i class="md" title="neighbours it would hurt">▼${d.down}</i>`);
-      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>★ best</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
-      const cls = 'lab ' + d.rank + (d.ok ? '' : ' poor') + (marks.length ? ' rich' : '') + (hover === t ? ' hov' : '');
+      const html = `<b>${d.text}</b>${d.rank === 'best' && d.ok && !d.same ? '<u>most</u>' : ''}${marks.length ? `<span>${marks.join('')}</span>` : ''}`;
+      const cls =
+        'lab ' +
+        d.rank +
+        (!d.same && d.g.net < -0.04 ? ' neg' : '') +
+        (d.ok ? '' : ' poor') +
+        (marks.length ? ' rich' : '') +
+        (hover === t ? ' hov' : '');
       if (o.html !== html) {
         o.el.innerHTML = html;
         o.html = html;
@@ -6731,8 +7308,7 @@
     overlay = next;
     markBest();
   }
-  // The best tiles for the tool in hand, counting neighbours, storehouse, cluster and what the new site does for the others,
-  // wear a gold ring on the ground that breathes; the next best wear a fainter one.
+  // The tiles that make the most for the tool in hand wear a gold ring on the ground that breathes; the next wear a fainter one.
   let bestRings = [];
   const bestMat = {
     best: new THREE.MeshBasicMaterial({ color: 0xffcf86, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -6895,6 +7471,7 @@
     const before = snapshot(t),
       was = big && t.b ? yieldText(t.b.type, S.effect(st, t.b.type, t, t.b.level).potential) : '';
     const ok = fn();
+    if (!ok) snd('nope');
     if (ok) {
       snd(big ? 'up' : 'place');
       drainEvents();
@@ -6922,12 +7499,14 @@
   ];
   function milestones() {
     if (!started) return;
+    const got = [];
     for (const [k, test, text] of MILES)
-      if (!st.miles[k] && test(st)) {
-        st.miles[k] = 1;
-        toast(text, 'mile');
+      if (!notes.miles[k] && test(st)) {
+        notes.miles[k] = 1;
+        got.push(text);
         logLine(text);
       }
+    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
@@ -7012,6 +7591,8 @@
           : '.')
       );
     }
+    if (f.k === 'tech') return `You learn <b class="g">${esc(TECH[f.id].name)}</b>, whole and free.`;
+    if (f.k === 'renown') return `One site makes <b class="g">${f.pct}% more</b>, for good.`;
     if (f.k === 'people' && f.n > 0)
       return (
         (f.rooms >= f.n
@@ -7078,10 +7659,28 @@
     ['wall', /\bsea walls?\b|\bwalls?\b/i, 'A sea wall round a tile, built from Land. The sea must rise further to take what it guards.'],
     ['crew', /\bcrews?\b/i, 'The colonists working a site. A site without its full crew makes less.'],
     ['drought', /\bdry spells?\b|\bdroughts?\b/i, 'Weather. Rivers run low: water wheels stop and farms by the river lose their water.'],
-    ['storm', /\bstorms?\b/i, 'Weather. Sites are knocked out for a while, forest can be flattened, and sea walls may break.'],
-    ['tide', /\bking tides?\b|\bsurges?\b/i, 'The sea rises for a while above its level. Low ground near the shore can flood.'],
-    ['fishrun', /\bfish runs?\b/i, 'Fish crowd the shallows for a while: docks and boats catch twice as much.'],
-    ['redtide', /\bred tides?\b/i, 'A bloom poisons the shallows for a while: shoals near the shore catch half as much.'],
+    [
+      'storm',
+      /\bstorms?\b/i,
+      'Weather that crosses the island. While it passes the sea stands half a step higher, so low ground by the water is awash; boats stay in port and turbines turn harder.',
+    ],
+    [
+      'tide',
+      /\bsurges?\b/i,
+      'A storm lifts the sea half a step while it passes. Buildings on ground that low stand idle until it falls back.',
+    ],
+    [
+      'cyclone',
+      /\bcyclones?\b/i,
+      'Follows a storm once the world has tipped. It comes off the sea in a straight line, wrecks what it crosses and stops at high ground. A wreck is rebuilt for half its cost.',
+    ],
+    [
+      'renown',
+      /\brenowned\b/i,
+      'A mark a site keeps for good: a quarter more of what it makes, or of its rooms. A site can earn more than one.',
+    ],
+    ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
+    ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
   ];
   const GLOSS_BY = Object.fromEntries(GLOSS.map(([k, , d]) => [k, d]));
   function glossHtml(html) {
@@ -7404,7 +8003,9 @@
       case 'storm':
         return 'Out of action. Repairs take a little while.';
       case 'awash':
-        return 'Awash in the king tide. It will work again when the water falls back.';
+        return 'Awash. It will work again when the water falls back.';
+      case 'wreck':
+        return 'Wrecked by the cyclone. It keeps its level, and stands idle until it is rebuilt.';
       case 'off':
         return 'Switched off in Colony. No one is sent here.';
       case 'unplugged':
@@ -7455,27 +8056,31 @@
               : `Gives ${Math.round(b.pcap || 0)} power to the sites beside it`) +
               `, on ${Math.round(st.res.uranium)} uranium. It must keep its water.`;
       case 'pub': {
-        const P = S.pubT(b.level),
-          where = P.reach > 1 ? 'within two tiles' : 'beside it';
+        const at = S.pubAt(b),
+          P = S.pubT(at),
+          where = P.reach > 1 ? 'within two tiles' : 'beside it',
+          // working below its level: say as what, and why
+          low =
+            at < b.level
+              ? ` It is working as a ${P.name.toLowerCase()}: ${at < 2 ? 'a tavern needs 1 power' : 'a festival hall needs fuel'}.`
+              : '';
         return b.out > 0
-          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.`
+          ? `Open. The crews ${where} work ${P.lift}% better and the homes ${where} are happier, for ${Math.round(P.food * 60)} food a minute${P.fuel ? ` and ${Math.round(P.fuel * 60)} fuel` : ''}. A site takes only its best one.${serves(b)}${low}`
           : st.res.food <= 1
             ? 'Nothing to serve. It does no good until there is food.'
-            : P.fuel && st.res.fuel <= 0.5
-              ? 'No fuel to light the hall. It does no good until there is some.'
-              : `Shut.${short}`;
+            : `Shut.${short}`;
       }
       case 'crane':
         return b.out > 0
-          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${100 * b.level}%.`
+          ? `Hoisting${pct}. Mines, quarries and drills in its reach make +${S.CATALYST.crane.pct * b.level}%.${serves(b)}`
           : `Standing idle. It boosts nothing without a crew.${short}`;
       case 'mill':
         return b.out > 0
-          ? `Milling${pct}. Farms and pastures in its reach make +${50 * b.level}%.`
+          ? `Milling${pct}. Farms and pastures in its reach make +${S.CATALYST.mill.pct * b.level}%.${serves(b)}`
           : `Not milling. It boosts nothing without a crew.${short}`;
       case 'sawmill':
         return b.out > 0
-          ? `Sawing${pct}. Timber sites in its reach make +${100 * b.level}%.`
+          ? `Sawing${pct}. Timber sites in its reach make +${S.CATALYST.sawmill.pct * b.level}%.${serves(b)}`
           : `Not sawing. It boosts nothing without a crew.${short}`;
       case 'station': {
         const n = S.lineOf(st, b).length,
@@ -7614,6 +8219,7 @@
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
+    if (t.find) h += `<p class="good">${FIND[t.find][0]}. ${FIND[t.find][1]} Build on it or beside it to claim it.</p>`;
     if (t.spring && !t.flooded)
       h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.techNeeds(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
@@ -7705,7 +8311,7 @@
         : t.flooded
           ? 'Under water.'
           : S.awash(st, t)
-            ? 'Awash in the king tide.'
+            ? 'Awash in the surge.'
             : `Height ${t.elev}${t.river ? ', in the river bed' : ''}.` +
               (seaSpeed > 0.0005 ? ` The sea reaches it in about ${fmtT((lvl - st.sea) / seaSpeed)}.` : '');
     const tag = [
@@ -7772,7 +8378,13 @@
       }</div>`;
       if (chipList.length) h += `<div class="chips">${chipList.map(c => `<span class="chip ${c[0]}">${c[1]}</span>`).join('')}</div>`;
       h += `<p>${describe(b)}</p>`;
-      if (b.type === 'habitat') h += homeHtml(b.band || 'good', b.why || [], b);
+      if (b.wreck) {
+        const can = S.canRebuild(st, t);
+        h += `<div class="row"><button class="build up" data-a="rebuild" ${can.ok ? '' : 'disabled'} title="${can.ok ? 'Half of what it cost at this level' : esc(can.why)}">Rebuild <small>${S.costText(S.rebuildCost(b))}</small></button></div>`;
+      }
+      if (b.fame)
+        h += `<p class="good">★ Renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(S.RENOWN * 100 * b.fame)}% more, for good.</p>`;
+      if (b.type === 'habitat' && !b.wreck) h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
       if (d.jobs)
@@ -7926,11 +8538,13 @@
     if (b) {
       const d = DEFS[b.type];
       if (act === 'up') act2(sel, () => S.upgrade(st, sel), true);
+      if (act === 'rebuild' && S.rebuild(st, sel)) snd('place');
       if (act === 'mach') S.buyMachine(st, b);
       if (act === 'less') b.cap = Math.max(0, b.cap - 1);
       if (act === 'more') b.cap = Math.min(S.crewOf(st, b), b.cap + 1);
       if (act === 'raze') {
         S.demolish(st, b);
+        snd('raze');
         logLine(`You remove the ${d.name.toLowerCase()}.`);
       }
     }
@@ -7941,7 +8555,7 @@
   };
 
   // ---------- research ----------
-  const SIDE = { industry: '#d0a079', ecology: '#a6d382', society: '#c9a3f5', space: '#6fc3e0' };
+  const SIDE = { society: '#c9a3f5', hold: '#6fa8e8', cool: '#a6d382', industry: '#d0a079', space: '#f0c35a' };
   const veil = (id, on) => $(id).classList.toggle('show', on);
   // ---- the first research: a big arrow to the button, once ever ----
   const COACH_KEY = 'tidefall-coach-research';
@@ -8008,12 +8622,14 @@
   const LANE_ICON = {
     society:
       'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.300 2.700-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
-    ecology: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5',
+    cool: 'M12 21V10M12 10c0-4 3-7 8-7 0 5-3 8-8 7ZM12 14c0-3-2-5-7-5 0 4 3 6 7 5',
+    hold: 'M2 9c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M2 15c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M4 20h16',
     industry: 'M3 20h18M5 20V10l5 3V10l5 3V5h4v15',
     space: 'M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11ZM8 15l-3 4 4-1M16 15l3 4-4-1M12 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z',
   };
   let techSig = '',
     techHover = null,
+    techPicked = null, // the project a finger has tapped once: a second tap takes it up
     techPos = null,
     techEls = null;
   // Laid out after Civilization. The tree is a few rows tall and as wide as it needs to be: it only ever scrolls sideways.
@@ -8463,7 +9079,8 @@
         techDetail();
       }
     });
-    sc.addEventListener('pointerleave', () => {
+    sc.addEventListener('pointerleave', ev => {
+      if (ev.pointerType === 'touch') return; // a lifted finger leaves too: the project it showed stays shown
       if (techHover) {
         techHover = null;
         techHighlight();
@@ -8473,6 +9090,14 @@
     sc.addEventListener('click', ev => {
       const b = ev.target.closest('.tnode');
       if (!b || dragged) return;
+      // A finger's first tap on a project shows it beside the tree, as pointing does; a second tap on it takes it up (#73)
+      if (byFinger && techPicked !== b.dataset.k) {
+        techPicked = techHover = b.dataset.k;
+        techHighlight();
+        techDetail();
+        return;
+      }
+      techPicked = null;
       // a project that could start now is taken up at once; anything else is queued, with what it stands on
       if (S.takeUp(st, b.dataset.k) || S.queueResearch(st, b.dataset.k)) {
         snd('tick');
@@ -8483,8 +9108,10 @@
     });
     // drag the canvas, or turn the wheel, to move along it
     let grab = null,
-      dragged = false;
+      dragged = false,
+      byFinger = false; // the press now ending was a finger's
     sc.addEventListener('pointerdown', ev => {
+      byFinger = ev.pointerType === 'touch';
       grab = { x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop };
       dragged = false;
     });
@@ -8528,7 +9155,7 @@
         'beforeend',
         S.LANES.map(l => `<span class="lgl" style="--side:${SIDE[l]}">${S.BRANCHES[l]}</span>`).join(''),
       );
-    techHover = null;
+    techHover = techPicked = null;
     veil('techVeil', true);
     renderTech();
     techHighlight();
@@ -8628,7 +9255,10 @@
           'Placement matters',
           'A building alone is weak. What stands beside it decides what it makes.',
           [
-            fact('cursor', 'Pick a building: every tile shows what it would make there, and the best glow.'),
+            fact(
+              'cursor',
+              'Pick a building: every tile shows what the colony would make if you built there, and the three that make the most say so.',
+            ),
             fact('hexes', 'Neighbours, a storehouse and a cluster multiply each other.'),
             fact('people', 'A site wants its crew housed within reach, and power from a source beside it.'),
           ],
@@ -8794,6 +9424,16 @@
           t => `<li>${tick(warm >= t.at, t.name)}<b>${t.name}, from ${t.at}.</b> ${t.desc}</li>`,
         ).join('')}</ul></section>` +
         '</div>' +
+        `<div class="caps" style="margin-top:16px">Things that happen</div><p class="dim gnote">Everything that happens, happens somewhere on the island, and the camera will show you where.</p><ul class="gfacts">` +
+        `<li><b>Storms</b> cross the island. While one passes the sea stands half a step higher, so the lowest ground is awash; boats stay in port and turbines turn harder. Build homes a step up, or wall them.</li>` +
+        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
+        `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
+        `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
+        `<li>${tick(!!(st && st.stats.finds), 'a find')}<b>Finds</b> lie on wild ground: a ruin teaches a project whole, an old wreck is timber and iron, a cache makes a site renowned. Build on one or beside it to claim it.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renowned</b> sites make a quarter more, for good, and can earn the mark more than once.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
+        `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
+        '</ul>' +
         `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Ecology tab of the build tray. Ticked once you have used it.</p>` +
         LANDS.map(([name, list]) =>
           list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
@@ -9091,7 +9731,9 @@
     menuShow($('menu').hidden);
   };
   $('menu').addEventListener('click', ev => {
-    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn') menuShow(false);
+    // the settings that cycle, and the sound sliders, leave the menu open so they can be set in one visit
+    if (ev.target.id !== 'sizeBtn' && ev.target.id !== 'muteBtn' && ev.target.id !== 'gfxBtn' && !ev.target.closest('#sndLevels'))
+      menuShow(false);
   });
   addEventListener('pointerdown', ev => {
     if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false);
@@ -9106,12 +9748,14 @@
   }
   $('pauseBtn').onclick = () => {
     paused = !paused;
+    snd(paused ? 'pause' : 'resume');
     syncCtl();
   };
   document.querySelectorAll('.spd').forEach(b => {
     b.onclick = () => {
       speed = +b.dataset.s;
       paused = false;
+      snd('tick');
       syncCtl();
     };
   });
@@ -9164,15 +9808,16 @@
   }
   function devSave(name) {
     name = (name || '').trim() || `Save ${devIndex().length + 1}`;
-    const r = devPut(name, S.serialize(st), st.t, S.MAPS[st.map].name);
+    const r = devPut(name, S.serialize(st, notes), st.t, S.MAPS[st.map].name);
     devNote(
       r ? `${r === 'over' ? 'Overwrote' : 'Saved'} “${name}” at ${fmtT(st.t)}.` : 'Could not save: storage is full. Delete a save or two.',
     );
     $('devName').value = '';
     devList();
   }
-  function devAdopt(s, name) {
+  function devAdopt(s, name, data) {
     st = s;
+    notes = S.savedNotes(data);
     seed = st.seed;
     sel = null;
     buildWorld();
@@ -9188,7 +9833,7 @@
       s = null;
     }
     if (!row || !s) return devNote('That save will not load: it may be from an older version of the game.');
-    devAdopt(s, row.name);
+    devAdopt(s, row.name, store.getItem(devKey(id)));
   }
   function devDelete(id) {
     const row = devIndex().find(x => x.id === id);
@@ -9236,7 +9881,7 @@
       const name = (o && o.name) || f.name.replace(/\.json$/, '');
       devPut(name, data, s.t, S.MAPS[s.map] ? S.MAPS[s.map].name : '');
       devList();
-      devAdopt(s, name);
+      devAdopt(s, name, data);
       hud(true);
       renderInsp();
     } catch (err) {
@@ -9382,14 +10027,14 @@
     } else if (a === 'skip') {
       // skipped time never ends the run: hunger and cold take nobody while it runs
       let n = 0;
-      st.dev = { ...(st.dev || {}), safe: true };
+      S.devSafe(st, true);
       try {
         for (; n < 1200 && !st.dilemma && !st.over; n++) {
           S.tick(st, 0.25);
           if (n % 40 === 39) drainEvents();
         }
       } finally {
-        delete st.dev.safe;
+        S.devSafe(st, false);
       }
       drainEvents();
       devNote(
@@ -9413,12 +10058,11 @@
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
-    st.dev = {
+    S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
       big: $('devPanel').querySelector('[data-dev="big"]').checked,
-    };
-    st.devRun = true;
+    });
     if (st.dev.full) S.devFill(st);
   }
   $('devPanel').addEventListener('change', e => {
@@ -9449,6 +10093,7 @@
       e.preventDefault();
       if (started) {
         paused = !paused;
+        snd(paused ? 'pause' : 'resume');
         syncCtl();
       }
     } else if (e.key === '/' && started && !document.querySelector('.veil.show')) {
@@ -9547,7 +10192,7 @@
   $('launchBtn').onclick = () => {
     const pad = st.pad;
     if (!S.launch(st, manifest)) return;
-    st.events.length = 0;
+    S.eventsSeen(st);
     veil('boardVeil', false);
     setTool(null);
     sel = null;
@@ -9588,8 +10233,8 @@
     } catch (e) {
       best = [];
     }
-    if (!st.scored && !st.devRun) {
-      st.scored = true;
+    if (!notes.scored && !st.devRun) {
+      notes.scored = true;
       best.push({ s: rt.score, m: fmtT(st.t), p: rt.people, w: !!o.win, map: S.MAPS[st.map].name });
       best.sort((a, b) => b.s - a.s);
       best = best.slice(0, 5);
@@ -9741,7 +10386,7 @@
     );
   }
   // The rest of what a place means, in plain lines under the sum: who would work there, what it does to the sites around it,
-  // what it would foul, and whether it is one of the best places for the tool in hand.
+  // what it would foul, and whether it is one of the places that make the most for the tool in hand.
   function tipContext(type, t) {
     if (type === 'habitat') {
       const c = S.homeComfort(st, t, null, 1);
@@ -9752,7 +10397,6 @@
   function tipContextRest(type, t) {
     const out = [],
       cm = S.commute(st, type, t, 1),
-      rip = S.ripple(st, type, t, 1),
       d = ovCache.find(x => x.t === t);
     if (cm.crew) {
       const housed = Math.min(cm.crew, Math.floor(cm.rooms)),
@@ -9763,23 +10407,39 @@
         }${housed < cm.crew ? `. Homes nearby would add ${S.WALK.bonus - pct}%` : ''}</div>`,
       );
     }
-    const say = r =>
-        `${DEFS[st.list[r.i].b.type].name} <span class="${r.pct > 0 ? 'good' : 'bad'}">${r.pct > 0 ? '+' : '−'}${Math.abs(r.pct)}%</span>`,
-      line = (head, list) =>
+    // What the colony would make: the site's own output, each site it changes and how it reaches it, and what it takes away.
+    const g = S.siteGain(st, type, t, 1),
+      word = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : `${S.RES[u] ? S.RES[u].name.toLowerCase() : u} a minute`),
+      VIA = {
+        beside: '',
+        storehouse: ' through a storehouse',
+        cluster: ' in its cluster',
+        reach: type === 'habitat' ? ' its people can walk to' : ' in reach',
+      },
+      say = r =>
+        `${S.nameOf(st.list[r.i].b)}${VIA[r.via]} <span class="${r.n > 0 ? 'good' : 'bad'}">${amount(r.n)} ${word(r.unit).replace(' a minute', '')}</span>`,
+      line = (head, list, tail) =>
         list.length &&
         out.push(
           `<div class="cx"><b>${head}</b> ${list
-            .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+            .sort((a, b) => Math.abs(b.n) - Math.abs(a.n))
             .slice(0, 4)
             .map(say)
-            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}</div>`,
-        ),
-      staffed = r => type === 'habitat' && r.pct > 0 && S.commutes(st.list[r.i].b.type);
-    line('Staffs', rip.filter(staffed));
-    line(
-      'Around it',
-      rip.filter(r => !staffed(r)),
-    );
+            .join(' · ')}${list.length > 4 ? ` · and ${list.length - 4} more` : ''}${tail || ''}</div>`,
+        );
+    if (g.own.unit && g.own.n > 0.04) out.push(`<div class="cx good"><b>Makes</b> ${amount(g.own.n).slice(1)} ${word(g.own.unit)}</div>`);
+    // a site may gain from the new one and lose the forest under it at once: the two are said apart
+    const adds = g.rows.map(r => ({ ...r, n: Math.max(0, r.n - r.lost) })).filter(r => r.n > 0.04),
+      takes = g.rows.map(r => ({ ...r, n: Math.min(0, r.n - r.lost) + r.lost })).filter(r => r.n < -0.04);
+    line(type === 'habitat' ? 'Staffs' : 'Adds', adds);
+    // the figure a home is ranked on besides its rooms, which its tile does not show
+    if (type === 'habitat' && g.goods > 0.04)
+      out.push(`<div class="cx good"><b>Its people</b> add ${amount(g.goods).slice(1)} goods a minute to the sites they can walk to</div>`);
+    line('Takes', takes, takes.some(r => r.fells) ? '. Building here fells this forest' : '');
+    if (g.unit && (g.rows.length || !g.own.unit) && Math.abs(g.net) > 0.04)
+      out.push(
+        `<div class="cx"><b>In all</b> <span class="${g.net > 0 ? 'good' : 'bad'}">${amount(g.net)} ${word(g.unit)}</span> for the colony</div>`,
+      );
     const plume = S.plumeOf(st, type, t, 1).filter(o => o.c >= FOUL_TINT.least && o.t !== t);
     if (plume.length) {
       const hit = [
@@ -9800,10 +10460,10 @@
         }${water ? `; ${water}` : ''}</div>`,
       );
     }
-    if (rip.length || S.effect(st, type, t, 1).links.length)
+    if (g.rows.length || g.ef.links.length)
       out.push('<div class="cx key"><i class="good">━</i> helps <i class="bad">━</i> hurts: the links drawn on the map</div>');
-    if (d && d.rank === 'best' && d.ok)
-      out.push(`<div class="cx star">★ One of the ${BEST_PLACES} best places${d.why.length ? `: ${d.why.join(', ')}` : ''}</div>`);
+    if (d && d.rank === 'best' && d.ok) out.push(`<div class="cx star">One of the ${BEST_PLACES} places this makes the most</div>`);
+    out.push('<div class="cx dim scope">Output only, with a full crew and power. Not pollution, and not what comes later.</div>');
     return out.join('');
   }
   let tipEv = null;
@@ -9888,6 +10548,7 @@
   // Slide the view across the map: fwd is away from you on screen, side is to the right. The keys and a left- or
   // middle-button drag both use it.
   function slide(fwd, side) {
+    camGo = null; // the player has the camera
     const sn = Math.sin(cam.theta),
       cs = Math.cos(cam.theta);
     let x = cam.target.x + (-sn * fwd + cs * side),
@@ -9905,7 +10566,8 @@
   // Two fingers on the map: pinching them zooms, and dragging them together pulls the ground. One finger turns the island,
   // as the left button does.
   const fingers = new Map();
-  let pinch = null;
+  let pinch = null,
+    armed = null; // the tile a finger has tapped once with a tool in hand: its card is up, and a second tap builds
   const ZOOM = { near: 18, far: 92 };
   const twoFingers = () => {
     const [a, b] = [...fingers.values()];
@@ -9998,11 +10660,25 @@
     }
     const t = pick(ev);
     if (!t) {
+      armed = null; // a tap off the island lets the waiting tile go
+      $('tip').style.display = 'none';
       sel = null;
       renderInsp();
       return;
     }
     if (tool) {
+      // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
+      // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
+      // the finger, not the device, so a touch screen on a laptop or a Steam Deck works the same way.
+      if (d.finger && (armed !== t || $('tip').style.display === 'none')) {
+        armed = t;
+        hover = t;
+        showTip(ev);
+        showLinks(t);
+        if ($('tip').style.display === 'none') armed = null; // nothing to show (no tile under it, say): nothing waits
+        return;
+      }
+      armed = null;
       const up = t.b && t.b.type === S.siteFor(tool, t);
       const done = LW[tool] ? S.work(st, tool, t) : act(t, () => (up ? S.upgrade(st, t) : S.place(st, tool, t)), up);
       if (done) {
@@ -10022,7 +10698,8 @@
     sel = sel === t ? null : t;
     renderInsp();
   });
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', ev => {
+    if (ev.pointerType === 'touch') return; // a lifted finger leaves too, and the card it opened has to stay up for the second tap
     hover = null;
     $('tip').style.display = 'none';
     clearLinks();
@@ -10050,6 +10727,7 @@
     idle: ['no crew', 'No crew', 'bad'],
     storm: ['out of action', 'Out of action', 'bad'],
     awash: ['awash', 'Awash', 'bad'],
+    wreck: ['wrecked', 'Wrecked', 'bad'],
     nofuel: ['needs', 'Out of fuel', 'bad'],
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
@@ -10058,6 +10736,27 @@
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
+  // Finds: what each is called, and what claiming it gives.
+  const FIND = {
+    ruin: ['A ruin', 'Whoever built it knew things: it teaches a project whole.'],
+    wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
+    cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
+  };
+  // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
+  const served = new WeakMap(); // b -> { at, sig, text }: worked out when the colony changes, and at most every few seconds
+  const serves = b => {
+    const sig = st.bld.length + '|' + st.bld.reduce((a, x) => a + x.level + (x.status === 'ok' ? 0 : 7), 0),
+      now = performance.now(),
+      had = served.get(b);
+    if (had && had.sig === sig && now - had.at < 4000) return had.text;
+    PERF.serveds = (PERF.serveds || 0) + 1;
+    const n = S.servedBy(st, b),
+      text = n.all
+        ? ` Serving ${n.all} site${n.all > 1 ? 's' : ''} now${n.through ? (n.beside ? `: ${n.beside} beside it and ${n.through} through a store or station` : ', all through a store or station') : ''}.`
+        : ' Nothing in its reach to serve yet.';
+    served.set(b, { at: now, sig, text });
+    return text;
+  };
   // How a home is to live in, said the same way on its card, over it on the map, and before it is built.
   const BAND = {
     good: ['A good home', 'People move in as they come.'],
@@ -10083,7 +10782,7 @@
       : /polluted/.test(t)
         ? 'Move what fouls the ground, or plant forest to clean it.'
         : /industry/.test(t)
-          ? `Move the industry away, or research ${S.TECH.sanitation.name}.`
+          ? `Move the industry away, or research ${S.TECH.medicine.name}.`
           : /bare/.test(t)
             ? 'Bare ground is no place to live. Restore it, or build elsewhere.'
             : 'A pub, forest or fresh water beside it would help.';
@@ -10094,12 +10793,17 @@
       out = [],
       s0 = b.status,
       need = S.powerNeed(b.type, b.level, st);
-    if (s0 === 'storm' || s0 === 'awash')
+    if (s0 === 'storm' || s0 === 'awash' || s0 === 'wreck')
       return [
         {
           word: BADGE[s0][0],
           text: BADGE[s0][1],
-          fix: s0 === 'awash' ? 'The sea is over it. Raise the ground, wall it, or move.' : 'It comes back when the weather passes.',
+          fix:
+            s0 === 'wreck'
+              ? `A cyclone wrecked it. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
+              : s0 === 'awash'
+                ? 'The sea is over it. Raise the ground, wall it, or move.'
+                : 'It comes back when the weather passes.',
           stop: true,
         },
       ];
@@ -10180,8 +10884,16 @@
     SCORCH = new THREE.Color(0xb8763a),
     TIRED = new THREE.Color(0xcdbb8c),
     proj = new THREE.Vector3();
-  const W2 = () => canvas.clientWidth,
-    H2 = () => canvas.clientHeight;
+  // The canvas's size on the page. Asking the page for it forces a layout if anything has been written since, and it is
+  // asked for once per label per frame: so it is read once a frame and kept.
+  let viewW = 0,
+    viewH = 0;
+  const W2 = () => viewW || (viewW = canvas.clientWidth),
+    H2 = () => viewH || (viewH = canvas.clientHeight);
+  // put an element somewhere on the page, and touch the page only if it has moved
+  const move = (el, tf) => {
+    if (el._tf !== tf) el.style.transform = el._tf = tf;
+  };
   function placeInsp() {
     const el = $('insp');
     if (!sel || el.hidden) return;
@@ -10202,26 +10914,36 @@
     el.classList.toggle('lft', left < x);
   }
   // Put a marker over a tile. If the tile is off the screen the marker waits at the edge nearest it and points the way.
-  function placeAt(el, t, lift) {
+  // `clear`: keep an edge mark inside the open part of the view, clear of the top bar, the left column and the tray
+  function placeAt(el, t, lift, clear) {
     proj.set(t.x, Math.max(topY(t), t.flooded ? st.sea * H : -9) + lift, t.z).project(camera);
-    const off = proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.9,
-      m = off ? Math.max(Math.abs(proj.x) / 0.92, Math.abs(proj.y) / 0.84, 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
+    // the open part of the view, as shares of the half-width and half-height: all of it for an ordinary mark; for a
+    // pointer, inside the left column, the top bar and the tray
+    const R = clear ? { l: 0.5, r: 0.9, t: 0.7, b: 0.76 } : { l: 0.92, r: 0.92, t: 0.84, b: 0.84 },
+      pad = clear ? 0.04 : 0.05,
+      off = proj.z > 1 || proj.x > R.r + pad || proj.x < -R.l - pad || proj.y > R.t + pad || proj.y < -R.b - pad,
+      m = off ? Math.max(proj.x / (proj.x > 0 ? R.r : -R.l), proj.y / (proj.y > 0 ? R.t : -R.b), 1e-6) * (proj.z > 1 ? -1 : 1) : 1,
       x = off ? proj.x / m : proj.x,
       y = off ? proj.y / m : proj.y;
     el.classList.toggle('edge', off);
-    el.style.transform = `translate(${(((x + 1) / 2) * W2()) / UI}px,${(((1 - y) / 2) * H2()) / UI}px) translate(-50%,-50%)${off ? ` rotate(${Math.atan2(-y, x) + Math.PI / 2}rad)` : ''}`;
+    const rot = off ? Math.atan2(-y, x) + Math.PI / 2 : 0;
+    if (clear && el._rot !== (el._rot = rot.toFixed(2))) el.style.setProperty('--rot', `${el._rot}rad`); // only its arrow turns: the word on it stays level
+    move(
+      el,
+      `translate(${((((x + 1) / 2) * W2()) / UI).toFixed(1)}px,${((((1 - y) / 2) * H2()) / UI).toFixed(1)}px) translate(-50%,-50%)${off && !clear ? ` rotate(${rot.toFixed(3)}rad)` : ''}`,
+    );
   }
   function place2d(el, x, y, z) {
     proj.set(x, y, z).project(camera);
-    el.style.transform = `translate(${(((proj.x + 1) / 2) * W2()) / UI}px,${(((1 - proj.y) / 2) * H2()) / UI}px) translate(-50%,-50%)`;
+    move(
+      el,
+      `translate(${((((proj.x + 1) / 2) * W2()) / UI).toFixed(1)}px,${((((1 - proj.y) / 2) * H2()) / UI).toFixed(1)}px) translate(-50%,-50%)`,
+    );
   }
   let last = performance.now(),
     hudT = 0,
     time = 0,
     droughtOn = null;
-  const markEl = document.createElement('div');
-  markEl.className = 'mark';
-  markEl.textContent = '◆';
   function resize() {
     const want = pixelRatio();
     if (Math.abs(want - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(want);
@@ -10253,7 +10975,9 @@
     }
   }
   addEventListener('error', ev => reportError(ev.error || ev.message));
-  let shadowTick = 0,
+  let wasMoving = false,
+    shadowAt = 0,
+    shadowTick = 0,
     fitsFor = null,
     fitsAt = -1;
   const fits = new Set();
@@ -10267,6 +10991,7 @@
     requestAnimationFrame(frame);
   }
   function frameBody(now) {
+    viewW = viewH = 0; // read afresh, once, the first time this frame asks
     const pf0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000),
       // While the game is paused the world holds still: water, wheels, sails, trains, animals and smoke all stop.
@@ -10283,6 +11008,7 @@
         acc -= 0.25;
         {
           const p0 = performance.now();
+          if (CALM && st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9; // nothing of the game's own choosing
           S.tick(st, 0.25);
           PERF.tick += performance.now() - p0;
           PERF.ticks++;
@@ -10303,6 +11029,8 @@
       hudT = 0;
       const p0 = performance.now();
       hud();
+      Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
+      if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
@@ -10323,11 +11051,6 @@
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
       swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
-      if (gfxAt > 0 && time - seaAt > 0.12) {
-        // about eight frames a second: enough to read as moving water, and cheap. On low graphics the picture is still.
-        seaAt = time;
-        paintSea(time);
-      }
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
@@ -10345,16 +11068,20 @@
       tm.opacity = [0.28, 0.5, 0.8][i] * breathe;
     });
     const dm = st.dilemma && st.dilemma.ti >= 0 && started && !st.over ? st.list[st.dilemma.ti] : null;
-    if (!markEl.isConnected) $('labels').appendChild(markEl);
-    markEl.style.display = dm ? '' : 'none';
     placeInsp();
-    if (dm) placeAt(markEl, dm, 1.5 + Math.sin(time * 3) * 0.08);
+    if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
     beacons = beacons.filter(b => {
+      if (!b.hold && (hover === b.t || sel === b.t) && time - b.born > 0.6) b.until = Math.min(b.until, time + 0.25); // seen
       if (time > b.until || !b.el.isConnected) {
         b.el.remove();
         return false;
       }
-      placeAt(b.el, b.t, 1.35 + Math.abs(Math.sin(time * 4)) * 0.18);
+      // it drops in over a third of a second, then rides a slow, small swell
+      const drop = Math.max(0, 1 - (time - b.born) / 0.35);
+      // over its tile it rides a slow, small swell; at the edge it holds still, so it can be clicked
+      placeAt(b.el, b.t, 1.25 + (b.el.classList.contains('edge') ? 0 : drop * drop * 1.4 + Math.sin(time * 2.2) * 0.05), true);
+      b.el.classList.toggle('in', time - b.born < 0.05);
+      b.el.classList.toggle('out', b.until - time < 0.25);
       return true;
     });
     if (camGo) {
@@ -10364,12 +11091,14 @@
       cam.target.z += (camGo.z - cam.target.z) * k;
       if (Math.hypot(camGo.x - cam.target.x, camGo.z - cam.target.z) < 0.05) camGo = null;
     }
+    animDirect();
     syncClusters();
     animRail(time);
     animCables(time);
     animSlick(time, seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012);
     animFire(time);
     animStorm(time, dt);
+    animEvents(time, dt);
     animPlumes(time);
     bestMat.best.opacity = 0.6 + 0.4 * Math.sin(time * 3.2) ** 2;
     syncFolk(now);
@@ -10449,6 +11178,10 @@
         const wet = t.flooded || t.terrain === 'sea',
           lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
+        if (v.atSea !== wet) {
+          v.atSea = wet;
+          coastDirty = true;
+        }
         f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
@@ -10545,6 +11278,8 @@
       if (old && old.kind === b.type) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
+        disposeBaked(old.g);
+        disposeBaked(old.pips);
         world.remove(old.g);
         if (old.badge) old.badge.remove();
         if (old.pips.parent) world.remove(old.pips);
@@ -10566,10 +11301,15 @@
           v.badge.remove();
           v.badge = null;
         }
-        if (v.pips.parent) world.remove(v.pips);
+        if (v.pips.parent) {
+          disposeBaked(v.pips);
+          world.remove(v.pips);
+        }
         if (v.dying > 2.2) {
+          disposeBaked(g);
           world.remove(g);
           views.delete(id);
+          shadowDirty = true;
         }
         return;
       }
@@ -10581,11 +11321,69 @@
         if (v.level) v.born = 0.6;
         setPips(v);
       }
+      if (!!b.wreck !== !!v.wrecked) {
+        // a wreck: what stood here is a heap of its own stone and timber, until it is rebuilt
+        v.wrecked = !!b.wreck;
+        if (v.wrecked && !v.rubble) {
+          v.rubble = new THREE.Group();
+          for (let i = 0; i < 9; i++) {
+            const a = i * 2.4,
+              r = 0.12 + (i % 4) * 0.11;
+            part(
+              v.rubble,
+              'rock',
+              i % 2 ? 0x8f8674 : 0x6f675c,
+              0.1 + (i % 3) * 0.04,
+              0.07 + (i % 2) * 0.05,
+              0.1,
+              Math.cos(a) * r,
+              0.05,
+              Math.sin(a) * r,
+            ).rotation.y = a;
+          }
+          for (let i = 0; i < 5; i++) {
+            const m = part(
+              v.rubble,
+              'box',
+              i % 2 ? 0x6b4a2e : 0xb5533a,
+              0.34,
+              0.03,
+              0.05,
+              Math.cos(i * 1.9) * 0.2,
+              0.1 + i * 0.012,
+              Math.sin(i * 1.9) * 0.2,
+            );
+            m.rotation.set(0.2 * (i % 3), i * 1.3, 0.25 - 0.12 * i);
+          }
+          bake(v.rubble, []);
+          g.add(v.rubble);
+        }
+        for (const c of g.children) c.visible = c === v.rubble ? v.wrecked : !v.wrecked;
+        if (!v.wrecked) {
+          v.home = null; // the lights are worked out afresh
+          v.on = undefined;
+          v.born = 0.6;
+        }
+        shadowDirty = true;
+      }
+      if ((b.fame || 0) !== (v.fame || 0)) {
+        // renown: a gold band on the ground about it, one for each mark
+        v.fame = b.fame || 0;
+        if (v.star) g.remove(v.star);
+        v.star = new THREE.Group();
+        for (let i = 0; i < Math.min(3, v.fame); i++) {
+          const m = part(v.star, 'hoop', glow(0xffcf86), 0.78 + i * 0.07, 1, 0.78 + i * 0.07, 0, 0.03, 0);
+          m.castShadow = false;
+        }
+        g.add(v.star);
+        if (v.wrecked) v.star.visible = false;
+      }
       const size = b.type === 'habitat' ? 1 : 1 + 0.15 * (b.level - 1); // a home's size is in its model
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
         g.scale.setScalar(v.born * s * size);
+        if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
       } else if (g.scale.x !== size) g.scale.setScalar(size);
       if (v.afloat) {
         const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
@@ -10693,13 +11491,22 @@
     }
 
     placeCam();
-    if (shadowDirty || ++shadowTick >= 6) {
+    // The camera never changes the light projection. Refresh moving casters on
+    // simulation time, and always redraw immediately after a structural change.
+    // Also cap the fraction of frames spent on shadows on slower devices.
+    flushDecor();
+    if (wasMoving && !live) shadowDirty = true;
+    wasMoving = !!live;
+    const shadowStride = gfxAt === 2 ? 3 : 6;
+    if (sun.castShadow && (shadowDirty || (++shadowTick >= shadowStride && time >= shadowAt))) {
       renderer.shadowMap.needsUpdate = true;
       shadowDirty = false;
       shadowTick = 0;
+      shadowAt = time + shadowStride / 60;
     }
     {
       const p0 = performance.now();
+      paintSea(time);
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
@@ -10709,6 +11516,27 @@
       PERF.tris = renderer.info.render.triangles;
       PERF.frame += performance.now() - pf0;
     }
+    devPerf(now);
+  }
+  // Dev mode: what a frame costs on this machine, said once a second. Frames a second and the longest wait between two
+  // frames are the two that are felt; the rest say where the time went.
+  const DP = { at: 0, last: 0, worst: 0, snap: null };
+  function devPerf(now) {
+    if (DP.last) DP.worst = Math.max(DP.worst, now - DP.last);
+    DP.last = now;
+    if (now - DP.at < 1000) return;
+    const el = $('devPerf'),
+      a = DP.snap,
+      b = { ...PERF },
+      secs = (now - DP.at) / 1000;
+    DP.snap = b;
+    DP.at = now;
+    if (el && el.offsetParent && a && b.frames > a.frames) {
+      const n = b.frames - a.frames,
+        per = (k, c) => (b[c] > a[c] ? ((b[k] - a[k]) / (b[c] - a[c])).toFixed(1) : '–');
+      el.textContent = `${Math.round(n / secs)} frames a second · longest wait ${Math.round(DP.worst)} ms · script ${per('frame', 'frames')} ms a frame (draw ${per('render', 'frames')}) · rules ${per('tick', 'ticks')} ms a tick · HUD ${per('hud', 'huds')} ms a pass · ${b.calls} draw calls`;
+    }
+    DP.worst = 0;
   }
 
   $('ladder').innerHTML = '<i></i>'.repeat(16);
@@ -10728,6 +11556,26 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
+    get tray() {
+      return { cat, tool };
+    },
+    get ship() {
+      return (
+        ship && {
+          state: ship.state,
+          pos: ship.pos,
+          at: ship.at,
+          n: ship.course.length,
+          x: ship.g.position.x,
+          y: ship.g.position.y,
+          z: ship.g.position.z,
+        }
+      );
+    },
+    get marks() {
+      return Object.fromEntries(Object.entries(marks).map(([k, m]) => [k, m.mesh.count]));
+    },
+    inView: t => inView(t),
     get st() {
       return st;
     },
@@ -10741,6 +11589,9 @@
       sel = t;
       renderInsp();
       hud(true);
+    },
+    get notes() {
+      return notes;
     },
     S,
     shore: t => shoreOf(t), // a tile's sandy edges and which ends taper, for the checks
@@ -10756,6 +11607,10 @@
     get frames() {
       return PERF.frames;
     },
+    // HUD passes so far: a check that changes the rules waits for the next pass to see the HUD say so
+    get huds() {
+      return PERF.huds;
+    },
     census() {
       const o = {};
       const viewRoots = new Map();
@@ -10766,7 +11621,7 @@
       scene.traverse(x => {
         if (!x.isMesh) return;
         for (let y = x; y; y = y.parent) if (!y.visible) return;
-        let kind = 'other';
+        let kind = x.userData.region ? 'region' : 'other';
         if (ground && ground.meshes.includes(x)) kind = 'tile';
         else
           for (let y = x; y; y = y.parent) {
@@ -10784,7 +11639,7 @@
       return o;
     },
     perf(reset) {
-      const o = { ...PERF, meshes: 0, geometries: renderer.info.memory.geometries };
+      const o = { ...PERF, meshes: 0, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries };
       o.seen = 0;
       o.tiles = st.list.length;
       o.casters = 0;

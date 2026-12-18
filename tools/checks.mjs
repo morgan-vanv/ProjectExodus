@@ -1,23 +1,32 @@
-// Runs every browser check in one headless Chrome, a few at a time, and exits non-zero if any fails.
+// Runs every browser check, a few at a time, and exits non-zero if any fails. Each lane has its own headless Chrome: Chrome
+// draws in software through one graphics process per browser, so lanes sharing one browser took turns to draw.
 //   npm run check                  all of them
 //   npm run check -- tree card     only the checks whose names contain one of these words
+//   npm run check:quick            the rules test and the eight checks of the quick tier: about a minute on four cores
 //   LANES=3 npm run check          how many run side by side (default: one per processor core)
 //   VERBOSE=1 npm run check        also print what each check reports as it goes
 import fs from 'fs';
 import os from 'os';
 import { launch, run } from './shot.mjs';
-const words = process.argv.slice(2),
+// The quick tier: the checks that hold the parts of the game most often worked on, for running while working. The whole
+// suite is for before a push.
+const QUICK = ['budget', 'card', 'events', 'homes', 'most', 'tech', 'touch', 'tray3'];
+// The slow ones go first, so the last lane is not left running one long check alone.
+const SLOW = ['events', 'dev', 'sea', 'hover', 'walls'];
+const args = process.argv.slice(2),
+  quick = args.includes('--quick'),
+  words = args.filter(a => !a.startsWith('--')),
+  name = f => f.replace(/^check-|\.mjs$/g, ''),
   all = fs
     .readdirSync(new URL('.', import.meta.url))
-    .filter(f => /^check-.*\.mjs$/.test(f) && (!words.length || words.some(w => f.includes(w))))
-    .sort(),
+    .filter(f => /^check-.*\.mjs$/.test(f) && (!words.length || words.some(w => f.includes(w))) && (!quick || QUICK.includes(name(f))))
+    .sort((a, b) => SLOW.includes(name(b)) - SLOW.includes(name(a)) || a.localeCompare(b)),
   todo = all.slice(),
   bad = [],
   began = Date.now();
 const say = console.log;
 if (!process.env.VERBOSE) console.log = () => {}; // the checks narrate; that is for running one alone
-const browser = await launch();
-const one = async f => {
+const one = async (f, browser) => {
   const t = Date.now();
   let failed;
   try {
@@ -30,18 +39,23 @@ const one = async f => {
   return failed.length === 0;
 };
 const lane = async () => {
+  const browser = await launch();
   while (todo.length) {
     const f = todo.shift();
-    if (!(await one(f))) bad.push(f);
+    if (!(await one(f, browser))) bad.push(f);
   }
+  await browser.close();
 };
 await Promise.all(Array.from({ length: +(process.env.LANES || os.cpus().length) }, lane));
 // a busy machine can make a check time out: a failure gets one more go, alone
-for (const f of bad.splice(0)) {
-  say(`again, alone: ${f}`);
-  if (!(await one(f))) bad.push(f);
+if (bad.length) {
+  const browser = await launch();
+  for (const f of bad.splice(0)) {
+    say(`again, alone: ${f}`);
+    if (!(await one(f, browser))) bad.push(f);
+  }
+  await browser.close();
 }
-await browser.close();
 say(
   `${bad.length ? `${bad.length} of ${all.length} checks failed` : `all ${all.length} checks passed`} in ${((Date.now() - began) / 1000).toFixed(0)}s`,
 );
