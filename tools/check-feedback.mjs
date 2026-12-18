@@ -31,6 +31,14 @@ export default async function (p, expect) {
     /^tidefall-.*-\d+m-.*\.json$/.test(dl.suggestedFilename()),
     `feedback: the file is named for the map, the time and the build (${dl.suggestedFilename()})`,
   );
+  // the game runs on while the file is made, so what to expect back is what the file holds
+  Object.assign(
+    before,
+    await p.evaluate(data => {
+      const s = window.__tidefall.S.deserialize(data);
+      return { t: s.t, timber: s.res.timber };
+    }, body.data),
+  );
   await p.evaluate(() => {
     const { st } = window.__tidefall;
     st.res.timber = 3;
@@ -40,7 +48,7 @@ export default async function (p, expect) {
   await until(p, b => Math.abs(window.__tidefall.st.t - b.t) < 1, before);
   const after = await p.evaluate(() => ({ t: window.__tidefall.st.t, timber: window.__tidefall.st.res.timber }));
   expect(
-    Math.abs(after.t - before.t) < 1 && Math.round(after.timber) === 77,
+    Math.abs(after.t - before.t) < 1 && Math.abs(after.timber - before.timber) < 0.5 && before.timber > 50,
     `feedback: loading the file brings the run back (${JSON.stringify(before)} to ${JSON.stringify(after)})`,
   );
   await p.setInputFiles('#runFile', { name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('{"not":"a run"}') });
