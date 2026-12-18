@@ -70,6 +70,9 @@ export default async function (p, expect) {
     'feedback: an error brings one toast',
   );
 
+  // the menu is solid, so a toast beneath it does not show through its words
+  const bg = await p.evaluate(() => getComputedStyle(document.getElementById('menu')).backgroundColor);
+  expect(/^rgb\(/.test(bg), `feedback: the menu's background is solid (${bg})`);
   // Send feedback: the game stops, typing goes into the box and not to the camera or the speed keys
   await p.click('#menuBtn');
   await p.click('#feedBtn');
