@@ -855,7 +855,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-2285002e6a29","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-080b64838b6f","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -18035,6 +18035,20 @@ function brokenSite(g, type) {
         part(arms, 'box', p.iron, 0.027, 0.074, 0.095, -0.224, y, 0);
       }
       bake(arms, [], true);
+      // The assembly lift follows delivered work. A paused job leaves it
+      // parked at its last height, even if the rest of the island is running.
+      for (const x of [0.425, 0.597]) beam(g, p.zinc, x, 0.087, 0.139, x, 1.58, 0.139, 0.023);
+      const carriage = (v.carriage = new THREE.Group());
+      g.add(carriage);
+      part(carriage, 'box', p.signal, 0.235, 0.105, 0.092, 0.511, 0, 0.186);
+      for (const x of [0.45, 0.51, 0.57])
+        part(carriage, 'box', p.tar, 0.025, 0.091, 0.01, x, 0, 0.234).rotation.z = -0.38;
+      bake(carriage, [], true);
+      // A cradle supports unfinished hulls even when propulsion comes last.
+      for (const s of [-1, 1]) {
+        beam(g, p.zinc, s * 0.285, 0.096, 0, s * 0.147, 0.291, 0, 0.028);
+        part(g, 'box', p.signal, 0.092, 0.039, 0.11, s * 0.158, 0.281, 0);
+      }
       // Every completed project owns a distinct welded subassembly. Components
       // can arrive in any order, so keep a narrow structural spine underneath.
       const r = (v.rocket = new THREE.Group());
@@ -18052,6 +18066,10 @@ function brokenSite(g, type) {
       for (const y of [0.044, 0.45, 0.906]) part(spine, 'cyl', p.zinc, 0.144, 0.048, 0.144, 0, y, 0);
       part(hull, 'drum', p.enamel, 0.171, 1, 0.171, 0, 0.5, 0);
       for (const y of [0.075, 0.61]) part(hull, 'drum', p.clay, 0.177, 0.051, 0.177, 0, y, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        part(hull, 'box', p.slate, 0.045, 0.103, 0.015, 0.17 * Math.sin(a), 0.531, 0.17 * Math.cos(a)).rotation.y = a;
+      }
       for (const sign of [-1, 1]) {
         const z = sign * 0.205;
         part(fuel, 'drum', p.copper, 0.069, 0.56, 0.069, 0, 0.29, z);
@@ -18071,9 +18089,24 @@ function brokenSite(g, type) {
       }
       // The nose retains its profile as additional seats extend the cabin.
       part(nav, 'drum', p.slate, 0.17, 0.059, 0.17, 0, 0.022, 0);
+      part(nav, 'drum', p.chalk, 0.175, 0.034, 0.175, 0, 0.059, 0);
       part(nav, 'cone', p.clay, 0.173, 0.357, 0.173, 0, 0.225, 0);
       part(nav, 'cone', p.enamel, 0.074, 0.152, 0.074, 0, 0.334, 0);
       for (const group of [spine, ...Object.values(modules)]) bake(group, [], true);
+      // Eight seats to a ring. Keep the engine bells, windows and nose at
+      // their original proportions as each new cabin goes in under the nose.
+      v.cabins = [];
+      for (let n = S.SHIP.baseSeats; n < S.SHIP.maxSeats; n += S.SHIP.seatStep) {
+        const cabin = module(r);
+        part(cabin, 'drum', p.chalk, 0.172, 0.083, 0.172, 0, 0.041, 0);
+        part(cabin, 'drum', p.slate, 0.177, 0.058, 0.177, 0, 0.041, 0);
+        for (let i = 0; i < S.SHIP.seatStep; i++) {
+          const a = (i * 2 * Math.PI) / S.SHIP.seatStep;
+          part(cabin, 'box', p.ice, 0.056, 0.032, 0.015, 0.175 * Math.sin(a), 0.041, 0.175 * Math.cos(a)).rotation.y = a;
+        }
+        bake(cabin, [], true);
+        v.cabins.push(cabin);
+      }
       const jet = (v.rflame = module(r));
       jet.position.y = 0.149;
       for (const [color, w, h] of [
@@ -18084,6 +18117,11 @@ function brokenSite(g, type) {
         const cone = part(jet, 'cone', glow(color), w, h, w, 0, -h / 2, 0);
         cone.rotation.x = Math.PI;
         cone.castShadow = cone.receiveShadow = false;
+      }
+      for (const sign of [-1, 1]) {
+        const nozzle = part(jet, 'cone', glow(0xffbe64), 0.056, 0.43, 0.056, 0, -0.19, 0.205 * sign);
+        nozzle.rotation.x = Math.PI;
+        nozzle.castShadow = nozzle.receiveShadow = false;
       }
       jet.visible = false;
     }
@@ -18112,6 +18150,39 @@ function brokenSite(g, type) {
     world.add(g);
     return v;
   }
+  // The tower lift travels with the material and labour the pad has actually
+  // received. A stalled job, a pause and a reload all keep the same pose.
+  function assembleRocket(v) {
+    const ship = st.ship,
+      work = S.readiness(st),
+      rings = (ship.seats - S.SHIP.baseSeats) / S.SHIP.seatStep,
+      pitch = 0.082;
+    let installed = false;
+    for (const key of COMP_ORDER) {
+      const done = ship.comp[key].done;
+      if (v.modules[key].visible !== done) shadowDirty = true;
+      v.modules[key].visible = done;
+      if (done) installed = true;
+    }
+    // Only the bare frame telescopes. Once a project is fitted, even if
+    // navigation comes first, the frame supports its full finished profile.
+    v.rocket.visible = !v.wrecked && (work > 0 || installed);
+    v.body.position.y = 0.3;
+    v.body.scale.y = installed ? 0.84 : 0.14 + 0.7 * Math.min(1, work * COMP_ORDER.length);
+    const top = v.body.position.y + v.body.scale.y;
+    for (let i = 0; i < v.cabins.length; i++) {
+      const cabin = v.cabins[i];
+      if (cabin.visible !== (i < rings)) shadowDirty = true;
+      cabin.visible = i < rings;
+      cabin.position.y = top + pitch * i;
+    }
+    v.modules.nav.position.y = top + pitch * rings;
+    // Each delivery cycle lifts a load and returns for the next one.
+    const delivered = rings + ship.ring / S.SHIP.seatCost,
+      stroke = 0.5 - 0.5 * Math.cos(2 * Math.PI * (work * 40 + delivered));
+    v.carriage.position.y = 0.17 + 0.91 * work + pitch * delivered + 0.38 * (1 - work) * stroke;
+  }
+
   // ---- upgrades ----
   // Which family a building belongs to. A family shares what it gains at levels 2 and 3. Buildings whose own size tells
   // the story (a wheel), with custom upgrades (farms), or without room (a boat, a rig), are in none.
@@ -18405,6 +18476,22 @@ function brokenSite(g, type) {
         full = lampEnd(v.extras, glow(0xffcf86));
       v.lampTier = v.b.type === 'station' ? S.stnTier : S.tierOfStore;
       v.lampEnds = [0, n === 1 ? full : base, full, full];
+    } else if (v.b.type === 'pad') {
+      // Upgrades add pressurised service tanks beside the approach. The
+      // launch deck and the diameter of the vehicle stay fixed.
+      const p = DIORAMA;
+      for (let i = 0; i < n - 1; i++) {
+        const s = i ? -1 : 1,
+          x = 0.36 * s,
+          z = 0.45 * s,
+          h = i ? 0.42 : 0.29;
+        part(v.extras, 'drum', p.iron, 0.142, 0.047, 0.142, x, 0.108, z);
+        part(v.extras, 'drum', p.patina, 0.121, h, 0.121, x, 0.128 + h / 2, z);
+        part(v.extras, 'dome', p.enamel, 0.118, 0.076, 0.118, x, 0.125 + h, z);
+        for (const y of [0.17, 0.082 + h]) part(v.extras, 'cyl', p.signal, 0.124, 0.034, 0.124, x, y, z);
+        beam(v.extras, p.copper, x, 0.22, z, x, 0.22, s * 0.265, 0.028);
+        beam(v.extras, p.copper, x, 0.22, s * 0.265, x, 0.087, s * 0.265, 0.028);
+      }
     } else if (v.b.type === 'habitat') {
       HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
     } else {
@@ -24785,11 +24872,152 @@ function brokenSite(g, type) {
     sel = null;
     renderInsp();
     toggleColony(false);
-    launching = { t: 0, v: pad && views.get(pad.id) };
+    // Boarding holds the simulation. The outcome is now final, so let the
+    // existing pause controls hold and resume the flight itself.
+    paused = false;
+    syncCtl();
+    startLaunch(pad);
     snd('launch');
     logLine('Ignition.');
     save();
   };
+  // The flight is visual only. Boarding has already committed the result.
+  // Each pose follows elapsed flight time, including the individual exhaust
+  // parcels. A pause, a slow frame or a quality change never adds an impulse.
+  const liftAt = time => {
+    const burn = Math.max(0, time - 0.8);
+    return burn * burn * (0.95 + 0.65 * burn);
+  };
+  function startLaunch(pad) {
+    launching = {
+      t: 0, pad, v: pad && views.get(pad.id),
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      target: new THREE.Vector3(), eye: new THREE.Vector3(), pose: new THREE.Matrix4(), tint: new THREE.Color(),
+    };
+    if (launching.v) ignite(launching);
+  }
+  function ignite(f) {
+    const v = f.v;
+    assembleRocket(v);
+    // A completed vehicle can leave a damaged launch site under the rules.
+    v.rocket.visible = true;
+    v.born = 1;
+    f.origin = v.g.position.clone();
+    f.lift = v.rocket.position.y;
+    // Find an open approach to the pad. Prefer a three-quarter view of
+    // the nose and tower, avoiding a neighbouring cliff in the foreground.
+    let best = Infinity;
+    for (const theta of [-0.61, 0.61, -2.53, 2.53]) {
+      let cost = theta < -2 || theta > 2 ? 0.2 : 0;
+      const c = Math.cos(theta), s = Math.sin(theta);
+      for (const t of st.list) {
+        const x = t.x - f.origin.x, z = t.z - f.origin.z, d = x * s + z * c;
+        if (d < 0.5 || d > 6 || Math.abs(x * c - z * s) > 1.35) continue;
+        const height = topY(t) + (t.b ? 1.45 : t.terrain === 'peak' ? 1 : t.terrain === 'forest' ? 0.8 : 0);
+        cost += Math.max(0, height - f.origin.y - 0.48 * d);
+      }
+      if (cost < best) {
+        best = cost;
+        f.theta = theta;
+      }
+    }
+    // Feather the steam at grazing angles. A solid silhouette reads as
+    // ejecta against the cliffs, especially when the game is paused.
+    const material = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec4 vSteam;
+        void main() {
+          vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vec3 n = normalMatrix * normal;
+          float facing = max(0.0, dot(n, normalize(-p.xyz)));
+          vSteam = vec4(instanceColor * (0.92 + 0.08 * n.y), facing);
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        varying vec4 vSteam;
+        void main() {
+          gl_FragColor = vec4(vSteam.rgb, 0.68 * smoothstep(0.1, 0.97, vSteam.a));
+        }`,
+    });
+    const plume = (f.plume = new THREE.InstancedMesh(GEO.ball, material, 112));
+    // r128 sizes the first colour allocation from count. Reserve all slots
+    // before the cold first frame sets the live count to zero.
+    plume.setColorAt(0, f.tint);
+    plume.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    plume.frustumCulled = false;
+    plume.visible = false;
+    plume.position.copy(f.origin);
+    plume.position.y += f.lift;
+    // Direct world batches are also released on an interrupted run by buildWorld.
+    world.add(plume);
+  }
+  function launchExhaust(f) {
+    const { t, plume, pose, tint } = f;
+    let count = 0;
+    for (let i = 0; i < plume.instanceMatrix.count; i++) {
+      const born = 0.36 + i * 0.03, age = t - born;
+      if (age < 0) break;
+      const y = liftAt(born), ground = y < 0.6, life = ground ? 1.65 : 1.1;
+      if (age >= life) continue;
+      // Deflect the low jet outwards. Higher up its wake broadens and
+      // lags behind the accelerating ship, drifting with the wind.
+      const k = age / life, a = i * 2.39996, spread = Math.sin(i * 31.7),
+        radius = (0.13 + (ground ? 0.49 : 0.64) * Math.sqrt(k)) * (1 - k ** 3) * (1 + 0.18 * spread),
+        lateral = ground ? 0.16 + (1.05 + 0.26 * spread) * (1 - (1 - k) ** 3) : 0.04 + k * 0.32,
+        h = ground ? 0.1 + 0.59 * k * k : y - 0.53 - Math.min(y - 0.64, 1.1 * age) + 0.26 * k * k;
+      pose.makeScale(radius, radius * (ground ? 0.8 : 1.6), radius);
+      pose.setPosition(lateral * Math.cos(a) + 0.35 * k * k, h, lateral * Math.sin(a));
+      plume.setMatrixAt(count, pose);
+      tint.setRGB(1, 0.56 + 0.44 * Math.min(1, k * 4), 0.2 + 0.8 * Math.min(1, k * 4));
+      plume.setColorAt(count++, tint.multiplyScalar(0.97 + 0.05 * spread));
+    }
+    syncEffect(plume, count);
+  }
+  function flyRocket(f, live) {
+    if (!f.v && f.pad && (f.v = views.get(f.pad.id))) ignite(f);
+    if (!live) return;
+    const t = (f.t += live), v = f.v;
+    if (v) {
+      const height = liftAt(t), throttle = THREE.MathUtils.smoothstep(t, 0.34, 0.78);
+      v.umbilical.rotation.y = -Math.PI * 0.5 * THREE.MathUtils.smoothstep(t, 0.07, 0.57);
+      v.rocket.position.y = f.lift + height;
+      v.rflame.visible = throttle > 0;
+      v.rflame.scale.set(0.7 + 0.3 * throttle, throttle * (1.35 + 0.12 * Math.sin(t * 42)), 0.7 + 0.3 * throttle);
+      launchExhaust(f);
+    }
+    if (t < 4.6) return;
+    if (v) {
+      v.rocket.visible = v.rflame.visible = false;
+      world.remove(f.plume);
+      f.plume.dispose();
+      f.plume.material.dispose();
+      f.plume = null;
+      shadowDirty = true;
+    }
+    f.done = true;
+    showEnd();
+  }
+  function launchCamera(f) {
+    const { t, target, origin, reduced } = f,
+      open = THREE.MathUtils.smoothstep(t, 1.36, 4.35),
+      back = reduced ? 0 : THREE.MathUtils.smoothstep(t, 3.48, 4.6),
+      height = liftAt(t),
+      yaw = f.theta + (reduced ? 0 : 0.37 * THREE.MathUtils.smoothstep(t, 0, 3.8)),
+      dist = (reduced ? 12 : 7.1 + 32 * open) * Math.max(1, 0.82 / camera.aspect),
+      pitch = 0.99 + (reduced ? 0 : 0.15 * Math.sin(t * 1.3));
+    // Follow the vehicle until it outruns the camera. Blend back to the
+    // player's own view without writing flight coordinates into cam or saves.
+    target.copy(origin);
+    target.y += 0.97 + (reduced ? 0.6 : height / (1 + height / 22));
+    placeCam();
+    const r = dist * Math.sin(pitch);
+    f.eye.set(target.x + r * Math.sin(yaw), target.y + dist * Math.cos(pitch), target.z + r * Math.cos(yaw));
+    camera.position.lerp(f.eye, 1 - back);
+    camera.lookAt(target.lerp(cam.target, back));
+  }
   function showEnd() {
     if (!st.over) return; // a dev restore can bring back a live run before the end card shows
     const o = st.over,
@@ -25599,7 +25827,7 @@ function brokenSite(g, type) {
     const dt = Math.min(0.1, (now - last) / 1000),
       // While the game is paused the world holds still: water, wheels, sails, trains, animals and smoke all stop.
       // The camera, the panels and whatever answers a click still move, so they go by `dt`.
-      live = paused && started && !launching ? 0 : dt;
+      live = paused && started ? 0 : dt;
     last = now;
     time += live;
     resize();
@@ -25992,7 +26220,7 @@ function brokenSite(g, type) {
         if (v.wrecked) v.star.visible = false;
       }
       // Keep the platform the same distance from the running line at every level.
-      const fixedPlot = v.dock || v.reef || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
+      const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
       const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
       if (v.born < 1) {
@@ -26047,15 +26275,7 @@ function brokenSite(g, type) {
         v.flame.visible = active;
         if (active && live) v.flame.scale.y = 0.21 + 0.05 * Math.sin(time * 24 + b.id);
       }
-      if (v.rocket && !launching) {
-        const p = S.readiness(st),
-          hb = 0.12 + 0.72 * p + ((st.ship.seats - S.SHIP.baseSeats) / 40) * 0.4;
-        v.rocket.visible = !v.wrecked && p > 0.01;
-        v.body.scale.y = hb;
-        v.body.position.y = 0.3;
-        for (const key of COMP_ORDER) v.modules[key].visible = st.ship.comp[key].done;
-        v.modules.nav.position.y = 0.3 + hb;
-      }
+      if (v.rocket && !launching) assembleRocket(v);
       // A repair or outage can change status while visual time is frozen.
       // Recompute replaces the power snapshot even if a flooded site's status
       // stays the same after a repair, a new supply or a change in crew cap.
@@ -26119,19 +26339,7 @@ function brokenSite(g, type) {
     });
 
     if (launching) {
-      launching.t += dt;
-      const v = launching.v;
-      if (v) {
-        v.rflame.visible = true;
-        v.umbilical.rotation.y = -Math.min(1, launching.t * 2.5) * Math.PI * 0.5;
-        v.rflame.scale.y = 0.86 + 0.14 * Math.sin(launching.t * 51);
-        v.rocket.position.y += dt * (0.2 + launching.t * launching.t * 1.6);
-        v.rocket.position.x = (Math.random() - 0.5) * 0.02;
-      }
-      if (launching.t > 3.6 && !launching.done) {
-        launching.done = true;
-        showEnd();
-      }
+      if (!launching.done) flyRocket(launching, live);
     } else if (!started) cam.theta += dt * 0.04;
     if (held.size && !document.querySelector('.veil.show')) {
       const fwd = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0),
@@ -26139,7 +26347,8 @@ function brokenSite(g, type) {
       slide(fwd * dt * cam.dist * 0.16, side * dt * cam.dist * 0.16);
     }
 
-    placeCam();
+    if (launching && !launching.done && started && launching.v) launchCamera(launching);
+    else placeCam();
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.

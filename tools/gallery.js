@@ -358,7 +358,7 @@ function studio() {
     fixture(name, +level, $('condition').value);
     phase = 0;
     const sample = draw(0);
-    if (name === 'pad' && state === 'launch') launching = { t: 0, v: views.get(1) };
+    if (name === 'pad' && state === 'launch') startLaunch(st.pad);
     return sample;
   }
   function update() {
