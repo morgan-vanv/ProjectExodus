@@ -613,6 +613,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .tool.nofit>svg,.tool.nofit .n,.tool.nofit .c,.tool.nofit .pw{opacity:.3}
 .trows{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.trowb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14)}.trowb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}.trowb.new{border-color:var(--amber)}
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 22px;margin:12px 0 0}.word{padding:6px 8px;border-left:2px solid transparent}.word dt{color:var(--amber-hi);font-weight:600}.word dd{margin:2px 0 0;color:var(--ink-dim)}.word.lit{border-left-color:var(--amber);background:rgba(232,163,61,.08)}.word[hidden]{display:none}#wordQ{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.4em .6em;margin-top:10px}
 #gloss{position:fixed;z-index:60;max-width:300px;padding:7px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);background:#1b1712;border:1px solid var(--amber);pointer-events:none}
 #techBtn.coached{animation:coached 1.4s ease-in-out infinite}
 @keyframes coached{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 9px rgba(232,163,61,0)}}
