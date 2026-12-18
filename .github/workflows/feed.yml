@@ -1,0 +1,55 @@
+name: Team feed
+
+# The team's #github-feed on Discord (tools/feed.mjs says what posts and why). It replaces the repo webhook, which sent every
+# push, label and comment. The address is the repository secret DISCORD_GITHUB_FEED_WEBHOOK: the Discord webhook's URL as Discord
+# gives it, without /github. Without the secret the posts only go to the run's log.
+
+on:
+  # right away: only what may need one of us
+  pull_request_target:
+    branches: [main]
+    types: [opened, ready_for_review, reopened, closed]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [labeled]
+  workflow_run:
+    workflows: [Deploy to GitHub Pages]
+    types: [completed]
+  # the digest, 5 AM and 5 PM in New York: one cron for each of winter's and summer's UTC hour, and the script runs only the one
+  # that matches today
+  schedule:
+    - cron: '0 9 * * *'
+    - cron: '0 10 * * *'
+    - cron: '0 21 * * *'
+    - cron: '0 22 * * *'
+  # a digest of the last 12 hours, now
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      # the script always comes from main, never from a pull request's branch: this job holds the webhook's address
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # the digest reads every branch's history; a post that goes out right away needs none
+          fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 0 || 1 }}
+          sparse-checkout: tools/feed.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_GITHUB_FEED_WEBHOOK }}
+        run: node tools/feed.mjs
