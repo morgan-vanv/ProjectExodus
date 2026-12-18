@@ -2586,7 +2586,7 @@
       const ox = t.x - cam.target.x,
         oz = t.z - cam.target.z,
         d = Math.hypot(ox, oz);
-      if (d > R || t.flooded) continue;
+      if (d >= R || t.flooded) continue; // a tile right on the edge weighs nothing, and a sum of nothing would make the pan NaN
       const w = (1 - d / R) * (1 - d / R),
         dx = (ox * rx + oz * rz) / R;
       if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
