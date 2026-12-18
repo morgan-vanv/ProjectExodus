@@ -5051,7 +5051,14 @@
         home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
-      climate(null, home ? 'bad' : 'sea', 'The sea is coming', `It reaches ${what} in about ${fmtT(eta)}.${fix}`, SEA);
+      // the card stays up a while, so a countdown of a few seconds would soon be wrong: that close, it is just about to
+      climate(
+        null,
+        home ? 'bad' : 'sea',
+        'The sea is coming',
+        eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`,
+        SEA,
+      );
     }
     let wet = false;
     reach.forEach((eta, t) => {
