@@ -1,10 +1,12 @@
 # T7+ · Island events
 
-This extends the first-play readability gate through T13. Baseline Morgan 7195122. These are intended cues, not completion claims. Run `node tools/check-event-coverage.js` after each sync. Compare the actual rules diff too, including placement, timing, option effects, save migration and targeting. Update this table and the renderer together. The numbers count choices. A dash means no choice.
+This extends the first-play readability gate through T13. Morgan introduced the fire rules at `7195122`. The [transfer rehearsal](roadmap.md#t13-after-island-events) covers the renderer through `ab79df5` against Morgan `11df3a2`. The sections below record the checks and remaining visibility limits for each group. E4 awaits the volcano rules in #128.
+
+Run `node tools/check-event-coverage.js` after each sync. Compare the actual rules diff too, including placement, timing, option effects, save migration and targeting. Update this table and the renderer together. The numbers count choices. A dash means no choice.
 
 | ID | Kind | Choices | At default zoom |
 | --- | --- | --- | --- |
-| wildfire | decision | 2 | A drifting column of smoke first. Flames only on a burning tile. |
+| wildfire | decision | 2 | Each wild or escaped burn starts with smoke. Flames appear at six seconds remaining and stop at burnout. |
 | spill | decision | 3 | Broken iridescent sheen following the river through the marked reach. |
 | levee | decision | 3 | A wet fissure with a trickle down the actual wall face, distinct from overtopping. |
 | blight | decision | 3 | A wedge of grey, drooping rows on the affected plot. |
@@ -52,7 +54,7 @@ Preview and local coverage tip `a4c4263` already included `b0bde80`, the updated
 - Fire is independent of the decision. The original and each spreading tile smoke above six seconds, then burn visibly through zero. Escaped burns follow the same rule. Controlled burns stay low. The forest floor and lower branches change with `S.tended`, including camp removal. The E3 recovery work ships with ignition so a single burn shows its full cycle. Fresh, unoccupied ash smoulders for the first 5% of the countdown. Stumps give way to shoots, and a new stand requires the simulation's reseed. Crops clear the stumps and retain a grey rim. The vegetation test now distinguishes ash from pollution loss.
 - Native Chromium, Lone Island 3645 and Spine 505, Low, Balanced and High. `tools/verify-fire-cycle.mjs` passed 108 views and picks including reduced motion on Low, tape playback, saved fields, escaped spread, early closure, both reseed outcomes, a farm on ash and expiry. The same full herd's dry / river / pond food values were 0.40 / 0.56 / 0.48 on 3645 and 0.32 / 0.48 / 0.40 on 505. Drought removed the river bonus only. Restoring water restored output. Fixtures vary the adjacent source, leaving production to the rules. Local frames in `dist/fire-cycle/` include smoke, flames, spread, cold ash, shoots, farm and pasture studies.
 - Independent `tools/verify-decisions.mjs` review covered 32 canvas views, four play captures, 72 picks, all six answers on both maps, 16 expiries and 76 loads across those tiers and reduced motion. Reviewed the polished film and leak again with reduced motion. Five repeated loads held steady per subject. Captures in the review worktree's `dist/decisions/` include river 51 and wall 87 on 3645, river 37 and wall 140 on 505. The effect upload check returned from 1,820 bytes to zero. Five tier cycles held at 104 geometries and ten textures on 3645 and 108 and eight on 505.
-- The targeted gallery passed 18 stages and 60 variants, including the new forest and ash studies. Nine affected browser checks passed. Repeat broad acceptance on the complete renderer. Remaining work includes E2, clean transfer and hardware measurement. E4 awaits #128.
+- The targeted gallery passed 18 stages and 60 variants, including the new forest and ash studies. Nine affected browser checks passed. The subsequent sections cover E2 and the combined checks.
 
 ## E2 · Decisions on buildings and water
 

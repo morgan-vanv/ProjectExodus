@@ -1,6 +1,8 @@
 # Rendering delivery plan and transfer manifest
 
-T1–T12 and both island effects shipped on the preview. Morgan 11df3a2 is integrated. See the [island event checks](events.md) for the T7+ extension. T13 remains blocked on real integrated laptop measurements. The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
+T1–T12, storm water, cluster light and [island events E1–E3](events.md) shipped on the preview. Morgan `11df3a2` is integrated. The [latest rehearsal](#t13-after-island-events) covers all 23 current event definitions. T13 still needs integrated laptop measurements. E4 awaits Morgan's volcano rules in #128.
+
+The order below supersedes the older study lists. Record the baseline, delivered SHA, map, tier, hardware, measurements, failures and remaining exceptions here for each stage. Keep images and traces in ignored dist/ or the local run directory. Commit text evidence only.
 
 ## Gates for every stage, including T6 closeout
 
@@ -29,7 +31,7 @@ Use a clean tree derived from the reviewed Morgan SHA. Apply selected source cha
 
 Leave notices and interface work to Morgan, including issue #119. Preserve Morgan's tape and journal insertions in build.js and the decision pin retirement on `resolved` in `drainEvents`, verified at Morgan `d2c9392`. The only interface exception is the island badge filter above.
 
-- Carry renderer changes in src/view.js and src/ground.js plus src/coast.js, src/kit.js, src/habitats.js, src/harbor.js and src/works.js. Carry build.js module insertion and production removal of the studio marker. Review shared view.js hunks against current Morgan. Keep Morgan's src/page.html and interface code. Check for any necessary canvas hooks separately.
+- Carry renderer changes in src/view.js and src/ground.js plus src/coast.js, src/kit.js, src/habitats.js, src/harbor.js, src/site-events.js, src/arrivals.js and src/works.js. Carry build.js module insertion and production removal of the studio marker. Review shared view.js hunks against current Morgan. Keep Morgan's src/page.html and interface code. Check for any necessary canvas hooks separately.
 - Carry relevant renderer assertions from tools/check-budget.mjs, check-events.mjs, check-homes.mjs and check-pips.mjs after review. Preserve Morgan's interface tests. Optional development kit includes the build.js gallery path, corresponding package scripts, tools/gallery.js and tools/verify-gallery.mjs. For verify-coast, crossing, harbor, joins, rail, vegetation and vessels use production HTML through PREVIEW where supported and verify compatibility before transfer. Keep tools/compare.mjs preview-only until its historical preview dependency is removed.
 - Exclude preview.html, tools/preview.mjs, .github/workflows/render-preview.yml, AGENTS.md, all review images, study pages with image links, generated builds, captures and preview-specific publishing or storage changes. Transfer text-only notes selectively.
 - Rehearse npm run build, npm test and LANES=4 npm run check in the clean tree without excluded files. Boot dist/index.html and dist/Tidefall.html, test a Morgan save round trip, confirm no missing modules or review asset requests and record the exact transferred file list. Never push the rehearsal branch.
@@ -258,6 +260,45 @@ Preview `preview-7d3970d10f31` passed rules, twelve updated fingerprints, all 55
 
 Morgan 7195122 supplies tile decisions, fire and pasture changes. Run node tools/check-event-coverage.js at each sync. Carry this checker together with the text event matrix in development. Neither is a runtime dependency. Reopen the relevant T13 checks as each visual pass lands.
 
-### T7+ transfer additions
+### T13 after island events
 
-From `b14b7a9` carry view.js and ground.js with the fire and shore changes. Preserve Morgan #129 and #130 including tape, early closure, warming thresholds and the #119 interface. For the remaining decisions add src/site-events.js and src/arrivals.js plus their build.js insertions. The text [event ledger](events.md) covers the new checks. Optional verification uses tools/verify-fire-cycle.mjs, verify-decisions.mjs and the revised vegetation and transfer probes. Keep local captures out of both trees.
+18 December 2026. Starting preview `a4c4263026fe5ae2256dd71f8470467661c73f46` already contained the local event plan `b0bde80` and merged Morgan #129 at `7195122`. The review of #130 brought Morgan to `11df3a2ef119c870a1974e44f14d1a50450722c3`. The [event ledger](events.md) records the two-degree return margin for early answers, the updated wildfire choices, the checks for #119 and the independent visual review.
+
+| Preview | Shipped |
+| --- | --- |
+| `b14b7a9` | Morgan refresh, smoke through recovery, tended stands, spill and levee leak |
+| `3c6e907` | Decisions on buildings, shore and open water |
+| `ab79df5b502a70984af2abe7ce9e686355ca4f91` | Weather and strikes, standalone `preview-942f02ca6424` |
+
+Both public outputs matched `3c6e907` and then `ab79df5` byte for byte after applying the Pages title and storage substitutions. The [preview root](https://morgan-vanv.github.io/ProjectExodus/slop/) also matched the latter build.
+
+**Clean transfer manifest.** Both detached builds start at `11df3a2`. The following 14 files are the entire difference in the transfer tree. All thirteen files besides build.js match `ab79df5` byte for byte.
+
+| Purpose | Files |
+| --- | --- |
+| Production assembly | `build.js` through the production outputs only, with journal and tape insertions intact and the studio marker removed |
+| Terrain and scene | `src/view.js`, `src/ground.js`, `src/coast.js`, `src/kit.js` |
+| Buildings and water | `src/habitats.js`, `src/harbor.js`, `src/works.js` |
+| Decisions | `src/site-events.js`, `src/arrivals.js` |
+| Regression checks | `tools/check-budget.mjs`, `tools/check-events.mjs`, `tools/check-homes.mjs`, `tools/check-pips.mjs` |
+
+Morgan supplies the simulation, saves, tape, journal, notices, HTML, controls and their tests. Preserve the inspector, the held decision pin, its countdown and retirement on resolution. Keep the preview workflow, gallery, storage substitutions and development checks separate. The additional probes are `tools/verify-fire-cycle.mjs`, `tools/verify-decisions.mjs`, `tools/verify-weather.mjs` and the revised vegetation and transfer checks.
+
+**Matched checks.** Native Chromium, Lone Island 3645 and Spine 505. Local reports and captures are in `dist/episodes/11df3a2/`.
+
+- Rules passed, including 40 answers and twelve fingerprints. All 56 browser checks passed in four lanes on the preview in 116 s and on the clean transfer in 134 s. The latter includes the final impact rim and tide colours. The gallery passed 174 stages and 611 variants. Five returns held at 33 geometries and eleven textures.
+- Both production outputs opened a stock save, repaired a wreck and returned it to stock for play. Checked the open wildfire, controlled burn, ash, forest stand, journal, depth and partial withering. The fire probe also checked replay of the burn action.
+- Each game passed 64 views and 100 picks, including 18 tile samples for each map and input. Reviewed Balanced mouse and Low touch emulation, close and oblique views, selection, placement edges, routes and hazards. The clean Low flood check added 52 views, 196 picks and 16 reloads. Six terrain views passed 18 river joins and 18 picks. Retained the earlier independent cluster and launch results under `dist/tape13/`.
+- Compared with `a4c4263` at seven Balanced cameras on 3645. Draw counts were unchanged. The five opening and early settlement views kept the same triangle counts. The dense colony at distance 56 used 475 calls and 160,400 triangles, down 408 triangles. The close view used 334 calls and 129,080 triangles, also down 408.
+- Active effects uploaded 1,820 bytes and returned to zero at idle. Five quality cycles held at 104 geometries and ten textures on 3645 and 108 and eight on 505. The separate 4× test on 3645 with 90 sites used 481 plain or 486 shadow calls and 160,024 triangles. Script averaged 6.48 ms over 360 frames including 3.95 ms in render submission. With a tool selected it averaged 6.16 ms.
+
+**Desktop pacing.** Chromium ANGLE OpenGL ES 3.2 on a GeForce RTX 3070, 1280 × 720, DPR 1. Experiment `17f8354d` in `dist/episodes/11df3a2/pace/runs.jsonl` paired stock Morgan with the clean transfer. Each game ran three warmed 60-second orbits on each tier. All twelve runs completed 240 ticks on 3645, built a substation on tile 206 to reach 90 sites and entered a storm. All medians were 16.7 ms. Both storm samples agreed and resource counts held across five reloads in every run.
+
+| Build and tier | p95 ms in order | Frames over 50 ms | Draws / triangles before storm | Draws / triangles in storm | Geometries / textures |
+| --- | --- | --- | --- | --- | --- |
+| Morgan `11df3a2` Low | 16.7, 16.7, 16.7 | 0, 0, 0 | 586 / 136384 | 603 / 142728 | 272 / 10 |
+| Transfer `ab79df5` Low | 16.8, 16.8, 16.8 | 0, 0, 0 | 483 / 158008 | 501 / 165780 | 276 / 9 |
+| Morgan `11df3a2` Balanced | 16.7, 16.8, 16.8 | 0, 0, 0 | 588 / 138316 | 605 / 144660 | 274 / 10 |
+| Transfer `ab79df5` Balanced | 16.8, 16.7, 16.8 | 0, 0, 0 | 483 / 159664 | 501 / 167436 | 276 / 10 |
+
+**Open gates.** T13 sign-off requires the same matched runs on a laptop with integrated graphics. The available desktop uses a discrete GPU. E4 awaits finalized peak, flow, phase and timing rules in #128 after the demo. No volcano state is inferred. On the current maps, terrain can hide the lower hull or part of an arriving herd. Turn toward the sea to inspect a wreck or the outside face of a leaking wall. See the [visibility review](events.md#e2--decisions-on-buildings-and-water) for the default camera and shoreline picks.
