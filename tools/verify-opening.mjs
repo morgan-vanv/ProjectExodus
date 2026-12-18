@@ -17,7 +17,14 @@ try {
     for (const [seed, map] of [
       [3645, 'island'],
       [505, 'ridge'],
+      ...(process.env.SWEEP
+        ? [
+            [773, 'archipelago'],
+            [865, 'crescent'],
+          ]
+        : []),
     ]) {
+      if (process.env.SEEDS && !process.env.SEEDS.split(',').includes(String(seed))) continue;
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -34,7 +41,9 @@ try {
       // Select the real tree in the canvas and use its inspector action.
       await page.mouse.click(x, y);
       await page.evaluate(() => {
-        document.querySelector('#insp [data-a="take"]').click();
+        const take = document.querySelector('#insp [data-a="take"]');
+        if (!take) throw Error(document.getElementById('insp').innerText.slice(0, 200));
+        take.click();
         window.__tidefall.select(null);
         const T = window.__tidefall;
         T.setTool('habitat');
@@ -60,9 +69,7 @@ try {
         seed,
         tier,
         report.sha,
-        'upgrade at',
-        report.upgrade,
-        'seconds,',
+        report.upgrade ? 'upgrade at ' + report.upgrade + ' seconds,' : 'coastal route,',
         report.picks,
         'site picks,',
         report.moments.map(m => m.sites.length),
@@ -120,6 +127,16 @@ function begin({ seed, map, tier }) {
     // Higher cliffs cover four Spine sites from the default bearing in both builds.
     Object.assign(cam, { dist: distance, theta: seed === 505 ? 3.69 : 0.55, phi: 0.9 });
     window.step(3);
+    // Look around a cliff rather than selecting through a nearer bank.
+    if (map === 'archipelago' || map === 'crescent') {
+      for (let i = 0; i < 6; i++) {
+        const [x, y] = T.screen(tile);
+        if (T.ray({ clientX: Math.round(x), clientY: Math.round(y) }) === tile) return;
+        cam.theta += Math.PI / 3;
+        window.step(2);
+      }
+      throw Error('No view of ' + tile.i);
+    }
   };
   window.aim(home);
   window.step(10);
@@ -193,7 +210,12 @@ function play({ home, seed }) {
   record();
   // Two real colonies, each powered by a wheel on a river. The second island
   // needs more farms to sustain growth after the first housing upgrade.
-  const route = [
+  // The broken coasts use their own landing routes without the quarry upgrade.
+  const extra = {
+    773: [136, 148, 36, 111, 153, 96, 117, 79, 135, 62, 131, 97, 49, 198, 172, 63, 148, 200, 115, 98, 167],
+    865: [26, 36, 193, 48, 51, 63, 36, 81, 50, 25, 79, 97, 100, 82, 25, 112, 29, 111, 40, 132, 80],
+  }[seed];
+  let route = [
     [2, 'farm', island ? 65 : 112],
     [30, 'fell', island ? 95 : 114],
     [32, 'habitat', island ? 113 : 114],
@@ -216,7 +238,13 @@ function play({ home, seed }) {
     [500, 'fell', island ? 151 : 38],
     [700, 'fell', island ? 41 : 100],
   ];
-  if (!island) route.push([700, 'farm', 151], [700, 'fell', 62], [700, 'pasture', 50], [960, 'sawmill', 95]);
+  if (extra) {
+    const jobs = ['pasture', 'habitat', 'farm', 'wheel', 'lab', 'camp', 'farm', 'dock', 'storehouse', 'habitat'];
+    route = [[2, 'farm', extra[0]]];
+    [35, 65, 95, 135, 170, 210, 255, 325, 400, 600].forEach((time, i) =>
+      route.push([time, 'fell', extra[1 + 2 * i]], [time, jobs[i], extra[2 + 2 * i]]),
+    );
+  } else if (!island) route.push([700, 'farm', 151], [700, 'fell', 62], [700, 'pasture', 50], [960, 'sawmill', 95]);
   const build = (type, t) => {
     const legal = S.canPlace(st, type, t);
     check(legal.ok, type + ' ' + t.i + ' ' + legal.why);
@@ -225,7 +253,7 @@ function play({ home, seed }) {
     window.step(3);
     check(T.fits.has(t), type + ' footprint missing on ' + t.i);
     pick(t);
-    if (type === 'farm' && st.t === 2) {
+    if (type === 'farm' && st.t === 2 && !extra) {
       check(
         S.nbrs(st, t).some(n => n?.river || n?.terrain === 'lake'),
         'first farm has no water neighbour',
@@ -254,14 +282,14 @@ function play({ home, seed }) {
       else if (type === 'fell') check(S.consume(st, st.list[index]), 'could not harvest ' + index);
       else build(type, st.list[index]);
     }
-    if (!quarry && st.tech.masonry) {
+    if (!extra && !quarry && st.tech.masonry) {
       const t = st.list[island ? 98 : 96];
       if (S.canPlace(st, 'quarry', t).ok) {
         build('quarry', t);
         quarry = st.t;
       }
     }
-    if (!upgrade && S.canUpgrade(st, center).ok) {
+    if (!extra && !upgrade && S.canUpgrade(st, center).ok) {
       window.aim(center);
       T.setTool('habitat');
       window.step(3);
@@ -281,7 +309,7 @@ function play({ home, seed }) {
     if (st.t === 300 || st.t === 900 || st.t === 1800) record();
   }
   check(!(T.marks.course && !T.ship), 'course without merchant');
-  check(upgrade && quarry && center.b.level === 2 && !st.over && !route.length, 'unfinished colony');
+  check((extra ? st.bld.length >= 8 : upgrade && quarry && center.b.level === 2) && !st.over && !route.length, 'unfinished colony');
   return { sha: window.BUILD.sha, shots, moments, decisions, upgrade, quarry, picks };
 }
 

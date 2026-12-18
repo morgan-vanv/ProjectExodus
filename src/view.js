@@ -267,7 +267,7 @@
   // Three looks for three things. Fouled ground is a grey-brown stain, fouled water is a murky olive, and oil on the water is a black sheet with a sheen.
   const sheet = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   // Scarred ground is cracked, and stays cracked: dark lines drawn once and laid flat on the tile.
-  const crackGeo = new THREE.PlaneGeometry(1.5, 1.5);
+  const tilePlane = new THREE.PlaneGeometry(1.5, 1.5);
   let scarInk = null;
   const crackMat = () => {
     if (!scarInk) {
@@ -311,9 +311,13 @@
       img = g.createImageData(size, size);
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        let v = 0;
-        for (const [kx, ky, ph, w] of terms) v += w * Math.sin(((kx * x + ky * y) / size) * 6.2832 + ph);
-        const k = shade(v),
+        let v = 0, slope = 0;
+        for (const [kx, ky, ph, w] of terms) {
+          const angle = ((kx * x + ky * y) / size) * Math.PI * 2 + ph;
+          v += w * Math.sin(angle);
+          slope += ky * w * Math.cos(angle);
+        }
+        const k = shade(v, slope),
           i = (y * size + x) * 4;
         img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
         img.data[i + 3] = 255;
@@ -341,7 +345,11 @@
           [-4, -4, 4.9, 0.6],
           [1, 12, 1.2, 0.28],
         ],
-        v => (Math.abs(v) < 0.24 ? SEA_TONE.crest : v < -1.25 ? SEA_TONE.trough : SEA_TONE.base),
+        // Light the windward slope only. Leave broad, quiet troughs
+        // so the seabed and fishing grounds stay readable at play distance.
+        (v, slope) => slope > 2 && Math.abs(v - 0.85) < 0.27
+          ? SEA_TONE.crest
+          : Math.max(SEA_TONE.trough, SEA_TONE.base + 5 * v),
       );
     return swellTex;
   }
@@ -395,10 +403,10 @@
       float wash = coast.r + 0.052 * pulse + 0.043 * swell;
       if (uDetail > 0) {
         float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
-        float glitter = smoothstep(0.89, 0.995, lace);
+        float glitter = smoothstep(0.91, 0.995, lace);
         float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
         wash += 0.55 * (lace - 0.86);
-        glitter *= smoothstep(0.15, 0.9, wave);
+        glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
         float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
       }
@@ -3062,7 +3070,22 @@
       part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
     part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
   }
-  const starLight = sheet(0xb6f06a, 0.32);
+  // Soften the underwater light out to the edge of the deposit. The
+  // brighter core stays visible through the deep-water tint.
+  const starLight = (() => {
+    const m = sheet(0xb6f06a, 0.66);
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const ramp = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    ramp.addColorStop(0, '#fff');
+    ramp.addColorStop(0.43, '#ffffffa0');
+    ramp.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = ramp;
+    ctx.fillRect(0, 0, 64, 64);
+    m.map = new THREE.CanvasTexture(c);
+    return m;
+  })();
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3187,7 +3210,11 @@
     if (t.flooded || t.terrain === 'sea') waterSites(d, t, feat);
     if (feat === 'uranium' && (t.flooded || t.terrain === 'sea')) {
       starStones(d, t, 0, 1.12, true);
-      part(d, 'dome', starLight, 0.53, 0.115, 0.53, 0, 0.022, 0).castShadow = false;
+      const halo = new THREE.Mesh(tilePlane, starLight);
+      d.add(halo);
+      halo.position.y = 0.052;
+      halo.rotation.x = -Math.PI / 2;
+      halo.castShadow = false;
     }
     if (t.flooded && t.terrain !== 'sea') return;
     const plants = foliage(d);
@@ -3653,7 +3680,7 @@
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
         k = R ? 0.7 : 1;
-      part(d, 'cyl', 0x2b2622, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
+      part(d, 'cyl', 0x423834, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
       for (let i = 0; i < 9; i++) {
         const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
           n = [5, 3, 1][tier],
@@ -3663,7 +3690,7 @@
         part(
           d,
           'rock',
-          i % 4 === 1 ? 0x3b3a48 : 0x17161c,
+          i === 8 || i === 2 ? 0x586176 : i % 3 === 0 ? 0x37394a : 0x212332,
           sz,
           sz * 0.85,
           sz,
@@ -4942,7 +4969,7 @@
     if (!splashMesh || splashMesh.parent !== world) {
       splashMesh = new THREE.InstancedMesh(
         new THREE.RingGeometry(0.91, 1, 14).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xe2faff, transparent: true, opacity: 0.67, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xe2faff, transparent: true, opacity: 0.48, depthWrite: false }),
         st.list.length,
       );
       splashMesh.userData.baked = true;
@@ -4957,8 +4984,9 @@
     for (const tile of st.list) {
       const lake = !tile.flooded && tile.terrain === 'lake';
       if (!lake && tile.terrain !== 'sea' && !tile.flooded) continue;
-      const k = (t * 0.95 + hash(tile, 274)) % 1,
-        a = hash(tile, 277) * 6.28,
+      const phase = t * 0.95 + hash(tile, 274),
+        k = phase % 1,
+        a = hash(tile, 277) * 6.28 + Math.floor(phase) * 2.4,
         y = lake ? topY(tile) + SHORE.surface + SHORE.swell : seaHeight(t);
       if (k >= 0.81) continue;
       _pm.compose(
@@ -4984,7 +5012,7 @@
     }
     if (!rainMesh || rainMesh.parent !== world) {
       rainMesh = new THREE.InstancedMesh(
-        GEO.box,
+        GEO.cone,
         new THREE.MeshBasicMaterial({ color: 0xcfe2ee, transparent: true, opacity: 0.5, depthWrite: false }),
         RAIN.drops,
       );
@@ -4994,7 +5022,10 @@
       world.add(rainMesh);
     }
     const count = shower ? Math.floor(0.69 * RAIN.drops) : RAIN.drops;
-    rainMesh.material.opacity = shower ? 0.68 : 0.5 * stormK;
+    // A close camera passes through the rain volume. Fade near drops
+    // before they can read as solid white rods over the settlement.
+    const near = Math.min(1, cam.dist / 42);
+    rainMesh.material.opacity = (shower ? 0.59 : 0.55 * stormK) * (0.55 + 0.45 * near);
     if (rainMesh.visible && rainMesh.userData.at === time && rainMesh.count === count) return;
     rainMesh.userData.at = time;
     _pq.setFromEuler(shower ? _rainLean : _stormLean);
@@ -5004,8 +5035,10 @@
         a = (h1 - Math.floor(h1)) * 6.2832,
         r = Math.sqrt(h2 - Math.floor(h2)) * RAIN.reach,
         y = RAIN.top - ((time * RAIN.fall + i * 0.37) % RAIN.top);
-      const lean = shower ? 0.086 : 0.18;
-      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * lean, y, Math.sin(a) * r), _pq, _ps.set(shower ? 0.023 : 0.012, shower ? 0.38 : 0.42, shower ? 0.023 : 0.012));
+      const lean = shower ? 0.086 : 0.18,
+        length = (shower ? 0.23 : 0.32) * (0.65 + 0.7 * (h2 - Math.floor(h2))),
+        width = shower ? 0.012 : 0.014;
+      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * lean, y, Math.sin(a) * r), _pq, _ps.set(width, length, width));
       rainMesh.setMatrixAt(i, _pm);
     }
     syncEffect(rainMesh, count);
@@ -14475,7 +14508,7 @@
     const wy = seaHeight(time);
     const waves = st.fx.calm ? 0 : time;
     if (swellTex) {
-      swellTex.repeat.set(3.5, 3.5);
+      swellTex.repeat.set(4, 7.5);
       swellTex.offset.set(waves * 0.006, 0); // the whole sheet drifts along slowly
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
@@ -14607,7 +14640,7 @@
       }
       if ((t.scar || t.waste) && !t.flooded) {
         if (!v.crack) {
-          v.crack = new THREE.Mesh(crackGeo, crackMat());
+          v.crack = new THREE.Mesh(tilePlane, crackMat());
           v.crack.rotation.x = -Math.PI / 2;
           v.crack.rotation.z = hash(t, 9) * 6.28;
           v.crack.renderOrder = 3;
