@@ -2,6 +2,10 @@
   const S = Sim,
     $ = id => document.getElementById(id);
   const { DEFS, RES, TECH, EVENTS, COMPONENTS, COMP_ORDER } = S;
+  // giving a mark of renown (#134): declared first, since putting a tool down ends it
+  let giving = false,
+    giveAt = 0,
+    giveCache = [];
   const H = 0.42,
     BOT = -1.6,
     SAVE_KEY = 'tidefall-save-v13',
@@ -2603,7 +2607,8 @@
       }
     }
     if (t.sapling > 0) trees(d, t, 0.08); // planted, and not yet a forest
-    if (t.find && !t.b && !t.flooded) FOUND[t.find](d, 0);
+    // a wreck lies in the sea, down at the waterline (#134); Codex's art replaces this
+    if (t.find && !t.b && (!t.flooded || t.find === 'wreck')) FOUND[t.find](d, t.flooded ? -0.1 : 0);
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t);
     if (t.terrain === 'meadow' && !t.b && !t.river) spill(d, t);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
@@ -4785,7 +4790,7 @@
     world:
       'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
-    events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
+    events: 'decision forecast weather meteor wrecked rebuilt found renown mark sail resolved log note',
   };
   const kindOf = {};
   for (const k in KIND_OF) for (const ty of KIND_OF[k].split(' ')) kindOf[ty] = k;
@@ -4813,6 +4818,7 @@
     } else if (go === 'c') toggleColony(true);
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
+    else if (go === 'g') startGiving();
   };
   // The stack holds three. When it is full the oldest plain notice goes first: one that says where something happened
   // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
@@ -5497,8 +5503,11 @@
         pulse(e.tile, 0xffcf86, 0.3);
         decorate(e.tile);
       } else if (e.type === 'renown') {
+        snd('good');
         floater(e.tile, '★ Renowned', 'slam');
         pulse(e.tile, 0xffcf86);
+      } else if (e.type === 'mark') {
+        if (e.tile) floater(e.tile, '★ Renown to give', 'slam');
       } else if (e.type === 'sail') {
         shipSail(e.course, -1);
       } else if (e.type === 'decision') {
@@ -6678,7 +6687,7 @@
       }
     }
     milestones();
-    if (tool) refreshOverlay();
+    if (tool || giving) refreshOverlay();
     // what needs attention
     const al = [],
       site = status => {
@@ -6750,6 +6759,9 @@
       if (S.has(st, 'rocketry') && !st.pad) al.push(['warn', 'Build the launch pad on high ground. Its crew builds the ship.', 'kI']);
     }
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
+    // a mark of renown waits with no clock; the chip is the way to give it (#134)
+    if (st.marks > 0 && !giving)
+      al.unshift(['good', `★ ${st.marks > 1 ? `${st.marks} marks` : 'A mark'} of renown to give. Choose the site.`, 'g']);
     const alh = started
       ? al
           .slice(0, 4)
@@ -7330,6 +7342,7 @@
   const placing = () => $('hud').classList.toggle('placing', !!tool && started);
   function setTool(t) {
     if (t !== tool) snd('tick');
+    giving = false; // any tool, or none, puts down a mark of renown that was being given
     tool = t;
     $('tip').style.display = 'none';
     if (t) {
@@ -7416,6 +7429,63 @@
   const BEST_PLACES = 3;
   // an amount a minute, as it is written on a tile: whole above ten, one place below
   const amount = n => `${n > 0 ? '+' : '−'}${Math.abs(n) >= 9.95 ? Math.round(Math.abs(n)) : Math.abs(n).toFixed(1)}`;
+  // Giving a mark of renown (#134): every site that can take one shows what it would gain, and a click gives it. Worked out
+  // again every couple of seconds at most: each figure tries the mark on the site and its neighbours.
+  function startGiving() {
+    if (!(st.marks > 0)) return;
+    setTool(null);
+    giving = true;
+    giveAt = 0;
+    sel = null;
+    renderInsp();
+    $('cancelTool').hidden = false;
+    refreshOverlay();
+    hud(true);
+  }
+  function giveOverlay() {
+    if (!(st.marks > 0)) {
+      giving = false;
+      $('cancelTool').hidden = !tool;
+      return clearOverlay();
+    }
+    const now = performance.now();
+    if (now - giveAt > 2000) {
+      giveAt = now;
+      const out = [];
+      for (const b of st.bld) if (S.canRenown(st, b.tile).ok) out.push({ t: b.tile, g: S.renownGain(st, b.tile) });
+      // ranked within each kind of output against the best of that kind, and a little for every site it lifts as a neighbour
+      const top = {};
+      for (const d of out) top[d.g.unit] = Math.max(top[d.g.unit] || 0.0001, d.g.net);
+      for (const d of out) d.score = d.g.net / top[d.g.unit] + 0.25 * d.g.rows.length;
+      const best = new Set(
+        out
+          .slice()
+          .sort((a, b) => b.score - a.score)
+          .slice(0, BEST_PLACES),
+      );
+      for (const d of out) d.rank = best.has(d) ? 'best' : '';
+      giveCache = out;
+    }
+    const have = new Map(overlay.map(o => [o.t.i, o])),
+      next = [];
+    for (const d of giveCache) {
+      let o = have.get(d.t.i);
+      if (!o) {
+        const el = document.createElement('div');
+        $('labels').appendChild(el);
+        o = { t: d.t, el };
+      } else have.delete(d.t.i);
+      const html = `<b>★${d.g.unit && Math.abs(d.g.own.n) > 0.04 ? amount(d.g.own.n) : ''}</b>${d.rank === 'best' ? '<u>most</u>' : ''}${
+        d.g.rows.length ? `<span><i class="mu" title="sites it lifts as a neighbour">▲${d.g.rows.length}</i></span>` : ''
+      }`;
+      const cls = 'lab ' + d.rank + (d.g.rows.length ? ' rich' : '');
+      if (o.html !== html) o.el.innerHTML = o.html = html;
+      if (o.el.className !== cls) o.el.className = cls;
+      next.push(o);
+    }
+    have.forEach(o => o.el.remove());
+    overlay = next;
+  }
   let ovSig = '',
     ovAt = 0,
     ovCache = [];
@@ -7521,6 +7591,7 @@
     return (ovCache = out);
   }
   function refreshOverlay() {
+    if (giving && started) return giveOverlay();
     if (!tool || LW[tool] || !started) {
       for (const o of overlay) o.el.remove();
       overlay = [];
@@ -7854,7 +7925,8 @@
       );
     }
     if (f.k === 'tech') return `You learn <b class="g">${esc(TECH[f.id].name)}</b>, whole and free.`;
-    if (f.k === 'renown') return `One site makes <b class="g">${f.pct}% more</b>, for good.`;
+    if (f.k === 'renown')
+      return `A mark of renown to give: the site you choose makes <b class="g">${f.pct}% more</b>, for good, and counts twice to the sites beside it.`;
     if (f.k === 'people' && f.n > 0)
       return (
         (f.rooms >= f.n
@@ -7938,8 +8010,13 @@
     ],
     [
       'renown',
-      /\brenowned\b/i,
-      'A mark a site keeps for good: a quarter more of what it makes, or of its rooms. A site can earn more than one.',
+      /\brenown(ed)?\b/i,
+      'A mark the colony earns and you give to a site, one to a site, for good: it makes a quarter more (or holds a quarter more rooms), and it counts twice to the sites beside it.',
+    ],
+    [
+      'remnant',
+      /\bremnants?\b/i,
+      'What the people before you left: wrecks in the shallows, ruins on good ground, caches buried out of sight.',
     ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
@@ -8599,7 +8676,20 @@
       h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
-    if (t.find) h += `<p class="good">${FIND[t.find][0]}. ${FIND[t.find][1]} Build on it or beside it to claim it.</p>`;
+    if (t.find === 'ruin' && !t.flooded && !t.b) h += `<p class="good">${FIND.ruin[0]}. ${FIND.ruin[1]}</p>`;
+    if (t.find === 'wreck') {
+      const left = S.reefIn(st, t),
+        can = S.canSalvage(st, t),
+        get = S.salvageGives(st);
+      h += `<p class="good">${FIND.wreck[0]}. ${FIND.wreck[1]}${left !== null ? ` It becomes a reef in ${fmtT(left)}.` : ''}</p>`;
+      h += can.ok
+        ? `<div class="row"><button class="build" data-a="salvage" title="Its oil fouls the water where it lies">Salvage <small>+${get.timber} timber, +${get.steel} steel</small></button>${
+            left === null
+              ? `<button class="build" data-a="leave" title="A reef with a shoal on it, in ${fmtT(S.WRECK.reef)}">Leave it to the sea</button>`
+              : ''
+          }</div>`
+        : `<p class="dim">${esc(can.why)}.</p>`;
+    }
     if (t.spring && !t.flooded)
       h += `<p class="good">A spring. Dig a pond here for a third of the cost, or a channel to start a river from it. Build on it and it is capped for good.${S.techNeeds(st, 'waterworks')}</p>`;
     if (t.rail && !t.flooded && !t.b)
@@ -8764,7 +8854,10 @@
         h += `<div class="row"><button class="build up" data-a="rebuild" ${can.ok ? '' : 'disabled'} title="${can.ok ? 'Half of what it cost at this level' : esc(can.why)}">Rebuild <small>${S.costText(S.rebuildCost(b))}</small></button></div>`;
       }
       if (b.fame)
-        h += `<p class="good">★ Renowned${b.fame > 1 ? ` ${b.fame} times over` : ''}: ${Math.round(S.RENOWN * 100 * b.fame)}% more, for good.</p>`;
+        h += `<p class="good">★ Renowned: ${Math.round(S.RENOWN * 100)}% more, for good, and it counts twice to the sites beside it.</p>`;
+      else if (st.marks > 0 && S.canRenown(st, t).ok)
+        h += `<div class="row"><button class="build" data-a="give" title="One mark to a site, for good: it makes a quarter more and counts twice as a neighbour">★ Give renown here <small>${esc(renownWords(S.renownGain(st, t)))}</small></button></div>`;
+      if (b.found && b.type === 'habitat') h += '<p class="dim">Built on old foundations.</p>';
       if (b.type === 'habitat' && !b.wreck) h += homeHtml(b.band || 'good', b.why || [], b);
       if (b.status === 'nopower')
         h += `<p class="pwline low">ϟ Getting ${Math.floor(b.pgot || 0)} of the ${want} power it needs${from.length ? `, from the ${from.slice(0, 2).join(' and the ')}` : ''}. The sources in reach are spent: add power.</p>`;
@@ -8924,6 +9017,16 @@
     if (act === 'burn' && S.burnOff(st, sel)) {
       snd('land');
       drainEvents();
+      return renderInsp();
+    }
+    if ((act === 'salvage' || act === 'leave') && S.salvage(st, sel, act === 'leave')) {
+      snd(act === 'salvage' ? 'land' : 'good');
+      drainEvents();
+      return renderInsp();
+    }
+    if (act === 'give' && S.giveRenown(st, sel)) {
+      drainEvents();
+      hud(true);
       return renderInsp();
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
@@ -9827,8 +9930,8 @@
         `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
         `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
         `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
-        `<li>${tick(!!(st && st.stats.finds), 'a find')}<b>Finds</b> lie on wild ground: a ruin teaches a project whole, an old wreck is timber and iron, a cache makes a site renowned. Build on one or beside it to claim it.</li>` +
-        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renowned</b> sites make a quarter more, for good, and can earn the mark more than once.</li>` +
+        `<li>${tick(!!(st && st.stats.finds), 'a remnant')}<b>Remnants</b> are what the people before you left. A wreck in the shallows is salvaged by a dock or boat within two tiles, or left to become a reef. A home built on a ruin stands on its old foundations and starts as a block. Caches lie buried, most near a ruin, and turn up when you build, fell, lower or dig there.</li>` +
+        `<li>${tick(!!(st && st.bld.some(b => b.fame)), 'a renowned site')}<b>Renown</b> is earned (a buried cache, careful work, skilled hands) and given to the site you choose, one mark to a site: it makes a quarter more, for good, and counts twice to the sites beside it.</li>` +
         `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
         `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
         '</ul>' +
@@ -11354,6 +11457,15 @@
       renderInsp();
       return;
     }
+    if (giving) {
+      if (S.giveRenown(st, t)) {
+        drainEvents();
+        giveAt = 0;
+        if (!(st.marks > 0)) setTool(null);
+        hud(true);
+      } else snd('nope');
+      return;
+    }
     if (tool) {
       // A finger has no hover, so its first tap on a tile is the hover: it shows the card the pointer would, and only a
       // second tap on the same tile, with that card still up, builds. Decided in #73; the mouse is unchanged. It goes by
@@ -11424,12 +11536,23 @@
     full: ['store full', 'The store is full: the crew is idle', 'warn'],
   };
   const BURNS = { reactor: 'uranium', fusion: 'helium' };
-  // Finds: what each is called, and what claiming it gives.
+  // Remnants (#134): what the people before you left. What each is called, and what it is for.
   const FIND = {
-    ruin: ['A ruin', 'Whoever built it knew things: it teaches a project whole.'],
-    wreck: ['An old wreck', 'Its timbers and iron are there for the taking.'],
-    cache: ['A cache', 'Tools and plans, sealed against the weather: the site that claims it becomes renowned.'],
+    ruin: [
+      'A ruin',
+      'Old foundations on good ground. A home built here starts as a block, with room for ten. Anything else buries them. Something may be buried within two tiles.',
+    ],
+    wreck: [
+      'A wreck',
+      'A fishing dock or boat within two tiles can salvage it for timber and steel, which fouls the water, or leave it to the sea to become a reef.',
+    ],
+    cache: ['A buried cache', 'It holds a mark of renown to give.'],
   };
+  // what a mark of renown would give a site, in a line: its own gain, and how many sites it lifts as a neighbour
+  const unitWord = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : u ? `${RES[u].name.toLowerCase()} a minute` : '');
+  const renownWords = g =>
+    (g.unit && Math.abs(g.own.n) > 0.04 ? `${amount(g.own.n)} ${unitWord(g.unit)}` : 'a quarter more') +
+    (g.rows.length ? `, and lifts ${g.rows.length} site${g.rows.length > 1 ? 's' : ''} beside it` : '');
   // Who a booster is lifting now, for its card: how many beside it, and how many only through a store or a station.
   const served = new WeakMap(); // b -> { at, sig, text }: worked out when the colony changes, and at most every few seconds
   const serves = b => {
