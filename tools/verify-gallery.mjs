@@ -68,6 +68,13 @@ try {
       ['mine', 1, 'flood'],
     ])
       await render(name, level, state, tier);
+  // The two shoal batches change population together without changing draw count.
+  for (const tier of ['low', 'balanced']) {
+    const full = await render('shoal', 1, null, tier);
+    const thin = await render('shoal', 2, null, tier);
+    assert.equal(full.calls, thin.calls, 'same batches for thinned shoal');
+    assert(full.triangles > thin.triangles, 'a thinned shoal has fewer fish');
+  }
   // Shortages douse the festival lanterns, then the upstairs lights, without
   // replacing the hall or splitting its lighting into separate submissions.
   const hall = [];

@@ -177,6 +177,10 @@ function studio() {
     if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
     if (name === 'spring') t.spring = true;
     if (name === 'helium' || name === 'tunnel') t.terrain = 'peak';
+    if (name === 'uranium') {
+      t.terrain = 'peak';
+      t.elev = 7;
+    }
     if (['coal', 'vein', 'uranium', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
     if (name === 'pasture') t.feat = 'herd';
     if (name === 'boat') t.feat = 'shoal';

@@ -2049,8 +2049,40 @@
   // A school of fish. The school swims a wandering path about its tile, never the same loop twice running, and each
   // fish follows the one ahead along that path, a little to one side, so the school strings out on a straight and
   // bunches on a turn. Now and then the whole school darts.
-  const FISH = new THREE.MeshBasicMaterial({ color: 0x0c2e3a }),
-    SCHOOL = { most: 8, least: 3, reach: 0.4, pace: 1.8, gap: 0.8, deep: 0.05 };
+  // A dark spine against silver flanks reads through the surface even on Low.
+  // One shared body and forked tail for all schools. Nose points along +z.
+  function fishStock(tail) {
+    const pos = [], col = [];
+    function face(tint, a, b, c) {
+      pos.push(...a, ...b, ...c);
+      const rgb = new THREE.Color(tint).toArray();
+      col.push(...rgb, ...rgb, ...rgb);
+    }
+    for (const s of [-1, 1]) {
+      if (tail) {
+        const tip = [s * 0.068, 0.014, -0.092];
+        face(0xffc85b, [0, 0, 0.02], tip, [0, 0, -0.052]);
+        face(0x143548, [0, 0, 0.02], [s * 0.047, 0, -0.046], tip);
+      } else {
+        const nose = [0, 0, 0.155], root = [0, 0, -0.126], ridge = [0, 0.04, 0.029],
+          fin = [s * 0.049, 0.03, 0.034], side = [s * 0.07, 0, 0.032], belly = [0, -0.04, 0.024];
+        face(0x031b30, nose, ridge, fin);
+        face(0x031b30, root, fin, ridge);
+        face(0xfffacd, nose, fin, side);
+        face(0xccffff, root, side, fin);
+        face(0x155068, nose, side, belly);
+        face(0x155068, root, belly, side);
+        face(0x123344, side, [s * 0.086, 0, -0.036], [s * 0.03, 0, 0.024]);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return geo;
+  }
+  const FISH = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    fishBody = fishStock(false), fishTail = fishStock(true),
+    SCHOOL = { most: 8, least: 3, reach: 0.42, pace: 1.8, gap: 0.94, deep: 0.06 };
   function schoolAt(t, s, out) {
     // where the school's path is at time s: two slow turns of different lengths, so it does not repeat for minutes
     const a = t.q * 1.7 + t.r * 0.9;
@@ -2068,8 +2100,8 @@
     fishMatrix = new THREE.Matrix4();
   function createSchool(t) {
     const g = new THREE.Group(),
-      bodies = new THREE.InstancedMesh(GEO.rock, FISH, SCHOOL.most),
-      tails = new THREE.InstancedMesh(GEO.cone, FISH, SCHOOL.most);
+      bodies = new THREE.InstancedMesh(fishBody, FISH, SCHOOL.most),
+      tails = new THREE.InstancedMesh(fishTail, FISH, SCHOOL.most);
     for (const mesh of [bodies, tails]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
@@ -2098,22 +2130,23 @@
     for (let i = 0; i < n; i++) {
       const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
-        side = ((i % 3) - 1) * 0.1 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
+        side = ((i % 3) - 1) * 0.128 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
       schoolAt(t, s, _f0);
       schoolAt(t, s + 0.05, _f1);
       const dx = _f1.x - _f0.x,
         dz = _f1.z - _f0.z,
         L = Math.hypot(dx, dz) || 1;
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
+      // Leave the longest tail within the inscribed circle even on a tight turn.
+      fishPose.position.clampLength(0, 0.57);
       fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.scale.setScalar(sz);
       fishPose.updateMatrix();
-      fishMatrix.makeScale(0.045 * sz, 0.03 * sz, 0.125 * sz).premultiply(fishPose.matrix);
-      bodies.setMatrixAt(i, fishMatrix);
+      bodies.setMatrixAt(i, fishPose.matrix);
 
       // Apply the tail motion around its own pivot before following the body.
-      tailPose.position.z = -0.16 * sz;
-      tailPose.rotation.set(Math.PI / 2, Math.sin(time * 9 + i * 1.3) * 0.5, 0);
-      tailPose.scale.set(0.055 * sz, 0.08 * sz, 0.012);
+      tailPose.position.z = -0.117;
+      tailPose.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
       tailPose.updateMatrix();
       tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
     }
@@ -2409,7 +2442,7 @@
     const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  function range(d, t) {
+  function range(d, t, feat) {
     const near = S.nbrs(st, t),
       some = near.find(Boolean),
       D = Math.hypot(some.x - t.x, some.z - t.z),
@@ -2551,6 +2584,23 @@
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
+    // Expose a surveyed seam on three flanks. Anchor the crystals at actual
+    // vertices so a tall shoulder cannot bury the whole seam under rock.
+    if (feat === 'uranium' && !t.rail) {
+      for (let k = t.i % 2; k < 6; k += 2) {
+        for (const i of [inner[k], split(inner[k], mid[k])]) {
+          const [x, y, z] = P[i], h = i === inner[k] ? 0.128 : 0.085;
+          const axis = new THREE.Vector3(x, 0.83 + hash(t, i), z).normalize();
+          const stone = part(d, 'hex', 0x588238, 0.097, h + 0.16, 0.097, x, y, z);
+          stone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+          stone.position.addScaledVector(axis, (h - 0.16) / 2);
+          const tip = part(d, 'cone', glow(0xc8ff5e), 0.097, h, 0.097, x, y, z);
+          tip.position.addScaledVector(axis, h * 1.44);
+          tip.quaternion.copy(stone.quaternion);
+          tip.castShadow = false;
+        }
+      }
+    }
   }
   // A peak that is built on, or cleared again, stops or starts being part of the range: the peaks beside it are redrawn.
   function rangeAround(t) {
@@ -2595,11 +2645,10 @@
       part(g, 'puff', glow(0xffcf86), 0.03, 0.03, 0.03, 0, y + 0.12, 0).castShadow = false;
     },
     cache(g, y) {
-      part(g, 'box', 0x8a6238, 0.16, 0.12, 0.14, -0.06, y + 0.06, 0);
-      part(g, 'box', 0x7a5632, 0.13, 0.1, 0.13, 0.1, y + 0.05, 0.05).rotation.y = 0.4;
-      part(g, 'box', 0x9a7040, 0.12, 0.1, 0.12, -0.02, y + 0.17, 0.01).rotation.y = 0.2;
-      part(g, 'box', 0x4a4640, 0.17, 0.02, 0.03, -0.06, y + 0.08, 0.072);
-      part(g, 'puff', glow(0xffcf86), 0.035, 0.035, 0.035, -0.02, y + 0.26, 0.01).castShadow = false;
+      part(g, 'chamfer', 0x824734, 0.362, 0.154, 0.239, 0, y + 0.077, 0);
+      part(g, 'chamfer', 0xe49a39, 0.375, 0.084, 0.245, 0, y + 0.184, 0);
+      for (const x of [-0.12, 0.12]) part(g, 'box', DIORAMA.tar, 0.037, 0.23, 0.25, x, y + 0.115, 0);
+      part(g, 'box', glow(0xffdf84), 0.071, 0.098, 0.26, 0, y + 0.137, 0).castShadow = false;
     },
   };
   // Keep finds available on their original tiles. Move their component
@@ -2770,7 +2819,7 @@
     } else if (t.terrain === 'peak') {
       if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       else {
-        range(d, t);
+        range(d, t, feat);
       }
       if (feat === 'helium')
         // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
@@ -3082,11 +3131,12 @@
     }
     if (t.spring && !t.b && !t.flooded) {
       const start = d.children.length;
-      part(d, 'cyl', 0x8f8a78, 0.2, 0.05, 0.2, 0.3, 0.025, 0.3).castShadow = false;
-      part(d, 'cyl', 0x58b4e0, 0.15, 0.06, 0.15, 0.3, 0.03, 0.3).castShadow = false;
-      for (let i = 0; i < 3; i++) {
-        const a = i * 2.1 + hash(t, 7);
-        part(d, 'rock', 0x8f8a78, 0.05, 0.04, 0.05, 0.3 + Math.cos(a) * 0.2, 0.03, 0.3 + Math.sin(a) * 0.2);
+      part(d, 'cyl', 0x765f49, 0.253, 0.032, 0.23, 0.3, 0.016, 0.3).castShadow = false;
+      part(d, 'cyl', 0x61e2e6, 0.216, 0.039, 0.197, 0.3, 0.02, 0.3).castShadow = false;
+      part(d, 'cyl', 0x269fc7, 0.149, 0.043, 0.121, 0.312, 0.022, 0.295).castShadow = false;
+      for (let i = 0; i < 6; i++) {
+        const a = i * 0.62 + hash(t, 7) + 1.24;
+        part(d, 'rock', i % 2 ? 0xb29e81 : 0xf1d7ac, 0.079, 0.061, 0.075, 0.3 + Math.cos(a) * 0.235, 0.045, 0.3 + Math.sin(a) * 0.21);
       }
       if (t.rail) {
         for (const m of d.children.slice(start)) {
@@ -3181,10 +3231,10 @@
         b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
       });
     }
-    if (feat === 'uranium') {
+    if (feat === 'uranium' && (!isPeak(t) || t.rail)) {
       // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
       // they stand at the edge of the tile.
-      const R = t.b || (t.terrain === 'peak' && !t.rail) ? 0.68 : 0,
+      const R = t.b ? 0.68 : 0,
         a0 = hash(t, 6) * 6.28,
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
@@ -4208,6 +4258,19 @@
   }
   // A hayloft and sliding doors on the farm, an open byre in the paddock.
   // All parts are local to the site so a rotated or raised plot welds as one.
+  function fieldSilo(g, x, z, h) {
+    const { chalk, zinc, patina } = DIORAMA;
+    part(g, 'drum', chalk, 0.115, h, 0.115, x, 0.012 + h / 2, z);
+    for (const y of [0.079, h * 0.63, h - 0.013]) part(g, 'cyl', zinc, 0.119, 0.022, 0.119, x, y, z);
+    part(g, 'cone', patina, 0.138, 0.117, 0.138, x, h + 0.06, z);
+  }
+  function fieldCupola(g, x, y, z) {
+    const { chalk, slate, patina, signal } = DIORAMA;
+    part(g, 'box', chalk, 0.16, 0.18, 0.16, x, y, z);
+    for (const dy of [0.038, 0.074]) part(g, 'box', slate, 0.166, 0.019, 0.166, x, y + dy, z);
+    part(g, 'cone', patina, 0.155, 0.115, 0.155, x, y + 0.143, z);
+    part(g, 'cyl', signal, 0.022, 0.088, 0.022, x, y + 0.214, z);
+  }
   function fieldBarn(g, x, z, byre) {
     const put = seat(g, x, z, 0),
       { slate, chalk, tar, linen, cedar } = DIORAMA,
@@ -4241,7 +4304,7 @@
       HABITATS.homeYard(g, b.tile);
     } else if (ty === 'farm') {
       // Leave a service yard along the back. Seeded tufts keep their shape after a reload.
-      const { zinc, patina, pine, chalk, signal } = DIORAMA;
+      const { pine, signal } = DIORAMA;
       part(g, 'cyl', 0x95663d, 0.793, 0.035, 0.793, 0, 0.018, 0).rotation.y = 0.26;
       for (let i = 0; i < 5; i++) {
         const z = -0.166 + i * 0.172,
@@ -4271,9 +4334,9 @@
         }
       }
       fieldBarn(g, 0.251, -0.436, false);
-      part(g, 'drum', chalk, 0.115, 0.457, 0.115, -0.136, 0.24, -0.486);
-      for (const y of [0.079, 0.29, 0.444]) part(g, 'cyl', zinc, 0.119, 0.022, 0.119, -0.136, y, -0.486);
-      part(g, 'cone', patina, 0.138, 0.117, 0.138, -0.136, 0.517, -0.486);
+      fieldSilo(g, -0.136, -0.486, 0.457);
+      if (b.level >= 2) fieldSilo(g, -0.405, -0.392, 0.61);
+      if (b.level >= 3) fieldCupola(g, 0.251, 0.5, -0.436);
       part(g, 'box', pine, 0.022, 0.31, 0.022, -0.5, 0.156, 0.469);
       part(g, 'box', 0xb94b34, 0.183, 0.055, 0.039, -0.5, 0.229, 0.469).rotation.z = 0.12;
       part(g, 'cyl', signal, 0.044, 0.069, 0.044, -0.5, 0.294, 0.469);
@@ -4298,6 +4361,8 @@
         part(g, 'box', DIORAMA.pine, 0.029, 0.147, 0.029, -0.236, 0.12, 0.502);
       }
       fieldBarn(g, 0, -0.442, true);
+      if (b.level >= 2) fieldCupola(g, 0, 0.43, -0.442);
+      if (b.level >= 3) fieldSilo(g, 0.372, -0.373, 0.51);
       // Whitewashed post caps and clumps of ungrazed grass beyond the herd's track.
       for (let i = 0; i < 6; i++) {
         const a = ((i + 0.5) * Math.PI) / 3;
@@ -5288,7 +5353,7 @@
   }
   // ---- upgrades ----
   // Which family a building belongs to. A family shares what it gains at levels 2 and 3. Buildings whose own size tells
-  // the story (a farm, a pasture, a wheel), or that have nowhere to put it (a boat, a rig), are in none.
+  // the story (a wheel), with custom upgrades (farms), or without room (a boat, a rig), are in none.
   const FAMILY = {};
   for (const [fam, types] of Object.entries({
     food: ['mill', 'camp', 'still', 'greenhouse', 'plantation', 'grove'],
@@ -12764,10 +12829,10 @@
     // buildings
     for (const b of st.bld) {
       const old = views.get(b.id);
-      // The inn's dormers and lanterns are welded into its main model at upgrade time.
-      const pubUpgrade = old && old.kind === 'pub' && old.level && old.level !== b.level;
+      // Roof additions and silos are welded into the main model at upgrade time.
+      const remodel = old?.level && old.level !== b.level && (old.kind === 'pub' || old.kind === 'farm' || old.kind === 'pasture');
       const refit = (old?.dock && b.tile.v.dockDirty) || ((old?.dock || old?.reef) && old.level !== b.level);
-      if (old && old.kind === b.type && !pubUpgrade && !refit) continue;
+      if (old && old.kind === b.type && !remodel && !refit) continue;
       if (old) {
         // it grew into another kind of site: the old model gives way to the new
         disposeBaked(old.g);
@@ -12775,7 +12840,7 @@
         if (old.badge) old.badge.remove();
       }
       const v = model(b);
-      if (pubUpgrade) v.born = 0.6;
+      if (remodel) v.born = 0.6;
       if (v.dock) {
         b.tile.v.dockDirty = false;
         v.born = 1; // Fixed piles cannot shrink away from a cliff or through a wall.
@@ -12850,7 +12915,9 @@
         if (v.wrecked) v.star.visible = false;
       }
       // Keep the platform the same distance from the running line at every level.
-      const size = v.verge || (v.dock || v.reef || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ? 1 : 1 + 0.15 * (b.level - 1));
+      const fixedPlot = v.dock || v.reef || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
+        b.type === 'farm' || b.type === 'pasture';
+      const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
