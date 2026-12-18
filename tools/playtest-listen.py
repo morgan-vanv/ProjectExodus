@@ -14,7 +14,10 @@ Each line carries the clock time, so it lines up with the run tape's trail (its 
 "began"). The transcript lands in ~/Playtests/<date> <name> watched/transcript.txt, named as the Drive Playtests folder
 names its sessions, ready to drag in.
 
-Needs: ffmpeg, and `pip install faster-whisper` (the model, about 1.5 GB for medium.en, downloads on first use).
+Needs: ffmpeg, and faster-whisper in a Python it has builds for (3.12; 3.15 is too new for its packages):
+    uv python install 3.12 && uv venv -p 3.12 ~/.venvs/listen && uv pip install -p ~/.venvs/listen faster-whisper
+    ~/.venvs/listen/bin/python tools/playtest-listen.py Sam
+The model downloads on first use (about 500 MB for small.en, 1.5 GB for medium.en).
 Ask first: "OK if I transcribe our call? Only Charles and I read it, and the audio isn't kept."
 """
 import argparse
@@ -67,11 +70,22 @@ def load_model(name):
         return WhisperModel(name, device="cpu", compute_type="int8")
 
 
+def audio(path):
+    """A track as 16 kHz mono samples, decoded by ffmpeg. faster-whisper can decode files itself, through PyAV, but a
+    newer PyAV than it was written for refuses its call (open() got an unexpected keyword argument 'metadata_errors')."""
+    import numpy as np
+
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-nostdin", "-i", path, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True
+    ).stdout
+    return np.frombuffer(raw, dtype=np.float32)
+
+
 def transcribe(model, tracks):
     """[(start seconds, label, text)] for every track, in time order."""
     lines = []
     for label, path in tracks.items():
-        segments, _ = model.transcribe(path, vad_filter=True, language="en")
+        segments, _ = model.transcribe(audio(path), vad_filter=True, language="en")
         for s in segments:
             text = s.text.strip()
             if text:
