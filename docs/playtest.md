@@ -6,7 +6,8 @@ Good feedback names a moment ("at 6:40 I didn't know why the farm stopped"). Vag
 
 ## Before
 
-- **Which build:** the live game (`/ProjectExodus/`) unless the session is testing something on a preview. Write down the tab title, which names the commit on a preview.
+- **Which build:** the live game (`/ProjectExodus/`) unless the session is testing something on a preview. Write down the build named at the foot of the menu (☰).
+- **The machine:** what they play on (computer or tablet, browser, mouse, trackpad or touch). Performance is only noted during the demo, not fixed.
 - **The run:** a new colony on the Lone island (the fair start), sound on, nothing changed in the menu. No dev mode.
 - **How long:** 30 to 45 minutes, or until the run ends. Stop sooner if they want to stop, and note when: wanting to stop is a finding too.
 - **Ask, and write down:** have they played Tidefall before? How often do they play games like it (colony, city, incremental)?
@@ -17,6 +18,7 @@ Good feedback names a moment ("at 6:40 I didn't know why the farm stopped"). Vag
 Write each note with the game clock beside it and what was on screen, so it can become an issue without the player there. Look for:
 
 - the first thing they point at or ask about;
+- the row of buildings at the bottom: what they look for there, which tab they open first, where they hesitate, and anything they never find;
 - where they stall (nothing built for a minute or more), what they were trying to do and what got them going again;
 - any word on a card they ask about or read wrongly;
 - anything they expected to work that didn't ("why can't I build here?");
@@ -24,7 +26,8 @@ Write each note with the game clock beside it and what was on screen, so it can 
 - each event: did they see it, and did it change what they did?
 - each decision card: how long they took, what they picked and why (ask, if they don't say);
 - the first upgrade, the first research and the first cluster;
-- anything that looked like a bug. Take a screenshot.
+- anything that looked like a bug. Take a screenshot, and at the end use *Send feedback* in the menu to save the run;
+- any stutter or slowdown, and when.
 
 If you had to help, write down what you said and when: each one is a gap in what the game teaches.
 
@@ -38,12 +41,14 @@ Ask in this order and write the answers in their words. Don't lead. When an answ
 4. **Was there a stretch where you were waiting with nothing to do? Or a stretch that was too much at once?** Pacing, and where in the run.
 5. **Which event do you remember? Did it change what you did?** Whether events are seen and matter.
 6. **Which choice was hard? Which felt like it didn't matter?** Decisions worth keeping and ones to cut or sharpen.
-7. **Did you run out of room to store things? Did you build a storehouse, and did it feel worth it?** Storage caps (#53).
+7. **Did you ever run out of room for something? What did you do about it?** Storage caps (#53).
 8. **When did you notice the world warming? Did it change how you played?** Whether the warming reads and bites.
 9. **What was the ship for, and how far did you get toward it?** Whether the way out is clear.
-10. **Was there something you wanted to do that the game wouldn't let you?** Missing tools and wrong limits.
-11. **Would you play again? What would you try differently next time?** Whether it has a second run in it, and what pulls them back.
-12. **If you could change one thing, what would it be?** Their top priority, in their words.
+10. **The row of buildings at the bottom: was there something you looked for there and couldn't find, or found somewhere you didn't expect?** The build tray, which neither of us is happy with yet. Ask them to show you.
+11. **What did you notice about the sound and the music? Was there a moment it stood out, or got in the way?** The audio, which is new.
+12. **Was there something you wanted to do that the game wouldn't let you?** Missing tools and wrong limits.
+13. **Would you play again? What would you try differently next time?** Whether it has a second run in it, and what pulls them back.
+14. **If you could change one thing, what would it be?** Their top priority, in their words.
 
 ## Then score it, 1 to 5
 
@@ -56,16 +61,16 @@ Ask for a number on each, and why for any 1 or 5. Scores show a trend across ses
 
 ## After the session: turn the notes into issues
 
-Raw notes stay out of the repository (they name players). Keep them in the Playtests folder in the shared Drive, one document per session, headed with the date, who ran it, the player's first name or a nickname, the build (tab title), how long they played and how the run ended.
+Raw notes stay out of the repository (they name players). Keep them in the Playtests folder in the shared Drive, one document per session, headed with the date, who ran it, the player's first name or a nickname, the build (from the menu), what they played on, how long they played and how the run ended. Run files players send go in its Saves folder.
 
 Then, within a day or two:
 
 1. **Pull out the findings.** A finding is one thing that should change, with the evidence: what happened, at what game time, what the player said or expected.
 2. **Look for an issue that already covers it.** If there is one, add a comment with the new evidence and the session's date. A count of players who hit the same thing is how an issue earns its place.
 3. **Otherwise open one.** One finding to an issue, titled by what should change. Quote the player, give the game time, and link the notes. Label it `bug`, `balance` or `enhancement`, plus `playtest` if only more playing can settle it.
-4. **How much evidence:** a bug, a stall or a word nobody understood is enough from one player. A matter of taste ("too slow", "I don't like the music") waits for a second player who says the same, unless it is the answer to question 12.
+4. **How much evidence:** a bug, a stall or a word nobody understood is enough from one player. A matter of taste ("too slow", "I don't like the music") waits for a second player who says the same, unless it is the answer to question 14.
 5. Note the four scores in the session's document; a falling score is worth an issue of its own.
 
 ## Playing on their own
 
-A friend playing without anyone watching (for example from the Discord) gets the same run settings, plays for at least 30 minutes, then answers questions 1 to 12 and the four scores, with game times where they remember them. Whoever collects the answers files them like any other session, marked "unwatched".
+A friend playing without anyone watching (for example from the Discord) gets the same run settings and plays for at least 30 minutes. Whenever something goes wrong or surprises them, and once at the end, they use **Send feedback** in the menu: it copies a report with the build, the game time and the recent chronicle, and saves the run to a file. They paste the report into a new post in the **#playtest-feedback** forum, attach the file, and answer questions 1, 2, 10, 11, 13 and 14 and the four scores in the same post. Whoever reads the post files it like any other session, marked "unwatched".

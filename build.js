@@ -2,12 +2,30 @@
 const fs = require('fs'),
   path = require('path');
 const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
+// Which build this is, so a player's report and a saved run can say. Read from git; a copy without git says "local".
+const git = a => {
+  try {
+    return require('child_process')
+      .execSync('git ' + a, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch (e) {
+    return '';
+  }
+};
+const BUILD = {
+  sha: git('rev-parse --short HEAD') || 'local',
+  branch: process.env.TIDEFALL_BRANCH || git('rev-parse --abbrev-ref HEAD').replace(/^HEAD$/, ''),
+  date: git('log -1 --format=%cs') || new Date().toISOString().slice(0, 10),
+};
 const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';
 const html = src('page.html')
+  .replace('/*BUILD*/', () => `window.BUILD = ${JSON.stringify(BUILD)};`)
   .replace('/*SIM*/', () => src('sim.js'))
   .replace('/*GROUND*/', () => src('ground.js'))
   .replace('/*AUDIO*/', () => src('audio.js'))
   .replace('/*VIEW*/', () => src('view.js'));
+if (!html.includes('window.BUILD = ')) throw new Error('the /*BUILD*/ mark is missing from page.html');
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
 fs.mkdirSync(dist, { recursive: true });
@@ -17,4 +35,4 @@ fs.writeFileSync(
   path.join(dist, 'Tidefall.html'),
   html.replace(CDN, () => '<script>' + three + '</script>'),
 );
-console.log(`built dist/index.html (${html.length} bytes) and dist/Tidefall.html`);
+console.log(`built dist/index.html (${html.length} bytes) and dist/Tidefall.html, build ${BUILD.sha} ${BUILD.branch} ${BUILD.date}`);

@@ -9617,6 +9617,154 @@
   addEventListener('pointerdown', ev => {
     if (!$('menu').hidden && !ev.target.closest('#ctl')) menuShow(false);
   });
+  // ---------- playtests: which build this is, a run as a file, and a report to paste into Discord ----------
+  const BUILD = window.BUILD || { sha: 'local', branch: '', date: '' };
+  const buildName = () =>
+    `${BUILD.sha}${BUILD.branch && BUILD.branch !== 'main' ? ' (' + BUILD.branch + ')' : ''}${BUILD.date ? ' · ' + new Date(BUILD.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}`;
+  $('buildTag').textContent = 'Build ' + buildName();
+  const mapName = () => (S.MAPS[st.map] ? S.MAPS[st.map].name : st.map);
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  // The whole run, with the build it was played on and what the player wrote, so we can open their island as they left it.
+  // It works after the run has ended too: the file is made from the run in memory, not from the browser's save.
+  function saveRunFile(note) {
+    if (!st) return;
+    const mins = Math.floor(st.t / 60),
+      name = `tidefall-${mapName()
+        .replace(/[^\w]+/g, '-')
+        .toLowerCase()}-${mins}m-${BUILD.sha}.json`;
+    download(
+      name,
+      JSON.stringify({ tidefallSave: 1, build: BUILD, saved: new Date().toISOString(), note: note || '', data: S.serialize(st, notes) }),
+    );
+    return name;
+  }
+  // A run from a file takes the place of this one. A file from another version of the rules may not load: the prototype
+  // keeps no old saves working, and says so rather than guessing.
+  function loadRunFile(text) {
+    let o, data, s;
+    try {
+      o = JSON.parse(text);
+      data = o && (o.tidefallSave || o.tidefallDevSave) ? o.data : text;
+      s = S.deserialize(data);
+    } catch (err) {
+      s = null;
+    }
+    if (!s) return toast('That file will not load: it is not a run, or it is from another version of the game.', 'warn');
+    if (s.over) return toast('That run had already ended, so there is nothing to carry on.', 'warn');
+    st = s;
+    notes = S.savedNotes(data);
+    seed = st.seed;
+    mapId = st.map;
+    sel = null;
+    devSync();
+    buildWorld();
+    $('log').innerHTML = '';
+    lastLog = '';
+    firstBorn = st.stats.born === 0;
+    logLine('You return to the island, from a file.');
+    started = true;
+    paused = true;
+    syncCtl();
+    for (const v of document.querySelectorAll('.veil.show')) v.classList.remove('show');
+    renderInsp();
+    hud(true);
+    save();
+    say(`Loaded a run on the ${mapName()} at ${fmtT(st.t)}. Space resumes.`, 8);
+  }
+  $('fileSaveBtn').onclick = () => {
+    if (!started) return toast('There is no run to save yet.', 'warn');
+    toast(`Saved the run as ${saveRunFile()}.`);
+  };
+  $('fileLoadBtn').onclick = () => $('runFile').click();
+  $('runFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) loadRunFile(await f.text());
+  });
+  // the report: short enough for one Discord message (2,000 characters), the newest of the chronicle filling what is left
+  function report() {
+    const text = $('feedText').value.trim(),
+      done = Object.keys(st.tech || {}).length,
+      parts = Object.values((st.ship && st.ship.comp) || {}).filter(c => c.done).length,
+      errs = window.TIDEFALL_ERRORS || [],
+      head = [
+        `**Playtest report** · build ${buildName()}`,
+        `Run: ${mapName()} (seed ${st.seed}) · ${fmtT(st.t)} played · ${Math.floor(st.pop)} colonists · ${done} research done · ship ${parts} of ${Object.keys(st.ship.comp).length} parts · warming ${Math.round(st.warm)} · sea ${st.sea.toFixed(1)}${st.over ? ' · the run had ended' : ''}`,
+        `Playing on: ${innerWidth}×${innerHeight}, graphics ${GFX[gfxAt][0]}, ${TOUCH.matches ? 'touch' : 'mouse'} · ${navigator.userAgent.replace(/\s*\(KHTML[^)]*\)/, '').slice(0, 160)}`,
+        '',
+        text ? `What happened: ${text}` : 'What happened: (nothing written)',
+        '',
+        errs.length
+          ? 'Errors: ' +
+            errs
+              .slice(-3)
+              .map(e => `${e.msg}${e.where ? ' @' + e.where : ''}`)
+              .join(' | ')
+          : 'Errors: none',
+      ].join('\n');
+    const lines = [...$('log').children].map(p => p.textContent.replace(/^(\d+:\d\d)/, '$1 ')),
+      out = [];
+    let room = 1900 - head.length - 40;
+    for (let i = lines.length - 1; i >= 0 && out.length < 25; i--) {
+      if (lines[i].length + 1 > room) break;
+      room -= lines[i].length + 1;
+      out.unshift(lines[i]);
+    }
+    return (head + (out.length ? '\n\nLast of the chronicle:\n' + out.join('\n') : '')).slice(0, 1990);
+  }
+  let feedWasPaused = false;
+  function feedShow(on) {
+    if (on) {
+      if (!st) return;
+      feedWasPaused = paused;
+      paused = true;
+      syncCtl();
+      $('feedNote').textContent = '';
+      veil('endVeil', false);
+      veil('feedVeil', true);
+      setTimeout(() => $('feedText').focus(), 0);
+    } else {
+      veil('feedVeil', false);
+      if (st.over) veil('endVeil', true);
+      else {
+        paused = feedWasPaused;
+        syncCtl();
+      }
+    }
+  }
+  $('feedBtn').onclick = () => feedShow(true);
+  $('endFeed').onclick = () => feedShow(true);
+  $('feedClose').onclick = () => feedShow(false);
+  $('feedFile').onclick = () => ($('feedNote').textContent = `Saved ${saveRunFile($('feedText').value.trim())}. Attach it to your post.`);
+  $('feedCopy').onclick = async () => {
+    const r = report();
+    try {
+      await navigator.clipboard.writeText(r);
+      $('feedNote').textContent = 'Copied. Paste it into a new post in #playtest-feedback.';
+    } catch (err) {
+      // no clipboard here (a file opened from disk, an old browser): show the report so it can be copied by hand
+      $('feedText').value = r;
+      $('feedText').select();
+      $('feedNote').textContent = 'The browser would not copy it. The report is in the box above, selected: press Ctrl+C (⌘C on a Mac).';
+    }
+  };
+  // Something broke: say once that a report helps. What broke goes into the report.
+  let errSaid = false;
+  window.TIDEFALL_ON_ERROR = () => {
+    if (errSaid || !started) return;
+    errSaid = true;
+    try {
+      toast('Something went wrong. Menu › Send feedback tells us what, so we can fix it.', 'warn');
+    } catch (err) {
+      /* the toast itself is what broke */
+    }
+  };
   function syncCtl() {
     $('pauseBtn').innerHTML = paused
       ? '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>'
@@ -9947,8 +10095,8 @@
     renderInsp();
   });
   addEventListener('keydown', e => {
-    if (e.target.matches && e.target.matches('input, select')) {
-      if (e.key === 'Enter') e.target.blur();
+    if (e.target.matches && e.target.matches('input, select, textarea')) {
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') e.target.blur();
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
