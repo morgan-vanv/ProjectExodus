@@ -1356,6 +1356,11 @@
       const [w, l, z] = gap < 1.5 ? [0.32, 0.4, -0.438] : gap < 2.5 ? [0.61, 0.79, -0.205] : [1, 1, gap > 4 ? 0.096 : 0];
       v.extras.scale.set(w, w, l);
       v.extras.position.z = z;
+      // A surviving through line may change direction while the stop is wrecked.
+      if (v.rubble) {
+        v.rubble.scale.copy(v.extras.scale);
+        v.rubble.position.copy(v.extras.position);
+      }
     } else if (t.rail) {
       // A building may legally share the running line. Keep the entire model
       // together on the verge, leaving its tile, pips and pick surface in place.
@@ -5203,6 +5208,64 @@
     for (const x of [-0.415, -0.14, 0.14, 0.415]) part(g, 'box', freight ? pine : 0xb3a186, 0.046, 0.087, 0.043, x, 0.044, -0.197);
     part(g, 'box', 0xa69883, 0.048, 0.073, 0.16, 0.5, 0.036, -0.31);
     part(g, 'box', 0xa69883, 0.048, 0.037, 0.16, 0.547, 0.018, -0.31);
+  }
+  // Damage leaves the platform in place. Keep the broken roof and fittings on
+  // the platform side even if trains can still pass between neighbouring stops.
+  function wreckedStop(g, freight) {
+    const { tar, chalk, clay, cedar, slate, iron, signal, pine } = DIORAMA;
+    landing(g, freight);
+    part(g, 'chamfer', 0x776c5e, 0.59, 0.107, 0.234, 0, 0.054, -0.466);
+    for (let i = 0; i < 6; i++) {
+      const x = i * 0.113 - 0.282;
+      part(g, 'rock', i % 2 ? 0x958775 : 0x625a52, 0.111, i % 3 ? 0.083 : 0.063, 0.09, x, 0.135, -0.412 - 0.05 * (i % 2)).rotation.y = i;
+    }
+    part(g, 'box', freight ? slate : clay, 0.284, 0.029, 0.198, -0.112, 0.218, -0.442).rotation.set(0.5, -0.18, -0.32);
+    beam(g, pine, -0.315, 0.126, -0.27, 0.087, 0.254, -0.526, 0.039);
+    beam(g, cedar, -0.062, 0.218, -0.505, 0.34, 0.129, -0.243, 0.032);
+    if (freight) {
+      // A fallen hoist and a strapped crate.
+      beam(g, iron, 0.326, 0.118, -0.44, 0.124, 0.296, -0.349, 0.043);
+      beam(g, signal, 0.132, 0.295, -0.349, -0.073, 0.138, -0.247, 0.037);
+      part(g, 'box', cedar, 0.127, 0.117, 0.107, -0.35, 0.171, -0.286).rotation.y = 0.29;
+      part(g, 'box', tar, 0.021, 0.123, 0.112, -0.35, 0.171, -0.286).rotation.y = 0.29;
+    } else {
+      // The clock has fallen face out against the stones.
+      part(g, 'cyl', tar, 0.087, 0.042, 0.087, 0.123, 0.191, -0.298).rotation.x = 1.16;
+      part(g, 'cyl', chalk, 0.071, 0.01, 0.071, 0.123, 0.201, -0.274).rotation.x = 1.16;
+      beam(g, tar, 0.123, 0.205, -0.266, 0.09, 0.238, -0.281, 0.011);
+      beam(g, tar, 0.123, 0.205, -0.266, 0.163, 0.22, -0.273, 0.011);
+    }
+  }
+  function buildingRubble(g) {
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        r = 0.12 + (i % 4) * 0.11;
+      part(
+        g,
+        'rock',
+        i % 2 ? 0x8f8674 : 0x6f675c,
+        0.1 + (i % 3) * 0.04,
+        0.07 + (i % 2) * 0.05,
+        0.1,
+        Math.cos(a) * r,
+        0.05,
+        Math.sin(a) * r,
+      ).rotation.y = a;
+    }
+    for (let i = 0; i < 5; i++) {
+      const m = part(
+        g,
+        'box',
+        i % 2 ? 0x6b4a2e : 0xb5533a,
+        0.34,
+        0.03,
+        0.05,
+        Math.cos(i * 1.9) * 0.2,
+        0.1 + i * 0.012,
+        Math.sin(i * 1.9) * 0.2,
+      );
+      m.rotation.set(0.2 * (i % 3), i * 1.3, 0.25 - 0.12 * i);
+    }
   }
   // The halt gains a covered waiting room, then a taller clock tower.
   function passengerStop(g, level) {
@@ -12417,35 +12480,10 @@
         v.wrecked = !!b.wreck;
         if (v.wrecked && !v.rubble) {
           v.rubble = new THREE.Group();
-          for (let i = 0; i < 9; i++) {
-            const a = i * 2.4,
-              r = 0.12 + (i % 4) * 0.11;
-            part(
-              v.rubble,
-              'rock',
-              i % 2 ? 0x8f8674 : 0x6f675c,
-              0.1 + (i % 3) * 0.04,
-              0.07 + (i % 2) * 0.05,
-              0.1,
-              Math.cos(a) * r,
-              0.05,
-              Math.sin(a) * r,
-            ).rotation.y = a;
-          }
-          for (let i = 0; i < 5; i++) {
-            const m = part(
-              v.rubble,
-              'box',
-              i % 2 ? 0x6b4a2e : 0xb5533a,
-              0.34,
-              0.03,
-              0.05,
-              Math.cos(i * 1.9) * 0.2,
-              0.1 + i * 0.012,
-              Math.sin(i * 1.9) * 0.2,
-            );
-            m.rotation.set(0.2 * (i % 3), i * 1.3, 0.25 - 0.12 * i);
-          }
+          if (railStop(b.tile)) {
+            wreckedStop(v.rubble, b.type === 'storehouse');
+            alignTrackside(v);
+          } else buildingRubble(v.rubble);
           bake(v.rubble, []);
           g.add(v.rubble);
         }

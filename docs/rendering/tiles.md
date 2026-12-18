@@ -296,3 +296,15 @@ The interruption left the evidence commit `e13db06` on top of published preview 
 - Pages and both ordinary builds carry Morgan's Git stamp. The tracked standalone identifies its contents by a SHA-256 prefix so regeneration in a fresh checkout produces identical bytes. Each preview keeps its own save prefix. The gallery checks its studio boot marker so the new startup error screen stays out of model studies.
 - Rules and twelve fingerprints passed. All 50 browser checks passed in four lanes in 107 seconds. The gallery passed 174 stages and 572 variants. On the regenerated standalone, both Balanced routes, the gate, six join views, 18 river crossings and 18 ground picks passed again.
 - Independent review found the expanded menu clipped on a 915 × 380 phone. At Larger the build label ended at pixel 493. With the menu scrolled it now ends at 364. A touch check cycles all four sizes. [Inspect the original cutoff and the last menu items after scrolling](tiles/t5-menu.webp).
+
+### T5 release check · Through service during repairs
+
+Review of the outage portraits found a second obstruction. On Lone Island 3645 put stations on the through line at 204, 205 and 206 and wreck the middle station. The two outer stations still run a train. The earlier renderer put the stone heap in its path. The new test failed on `895865e` when it swept the line at five offsets against the actual debris triangles.
+
+![Tile 205 before the fix, with the debris kept on the platform, and after rebuilding](tiles/t5-repair.webp)
+
+The surviving platform and wreckage take the same scale and orientation as the stop, including when nearby track changes. The fallen clock distinguishes the passenger stop from the store's collapsed hoist and crate. [Compare the refreshed outage portraits](tiles/t5-outages.webp). Each wreck still uses 16 draws in the Balanced level-three gallery view. The station rose from 13,816 to 13,968 triangles and the store to 13,928. Both use one welded debris mesh, created only on damage. Rules, repair costs, passenger eligibility and train routing are unchanged.
+
+- The expanded rail diagnostic passed 105 views, 108 picks and 6,255 motion samples across both maps and all three tiers. No unsupported or obstructed samples. The new test checks the active route, clearance during damage, disappearance of the debris and clearance after repair. The flood gate closed correctly again.
+- After the menu fix, touch, feedback and sound passed. After the wreck fix, ten affected browser checks passed, including events, sea, network and markers. The full gallery again passed 174 stages and 572 variants. Five returns held at 25 geometries and 11 textures.
+- All seven Balanced camera pairs against `b141850` reproduced the counts above. The 90-site live run held at 479–483 draws and 174,470 triangles. Two full-resolution samples measured 8.05 and 7.29 ms of script per frame over 361 frames each, slower than the earlier 6.18 ms sample. The isolated second run included 4.68 ms for render submission and measured 7.06 ms of script with the farm tool selected. These short desktop runs cannot isolate the cost of individual changes.

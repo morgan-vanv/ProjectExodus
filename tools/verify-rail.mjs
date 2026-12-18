@@ -310,19 +310,10 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
   aim(approach, 7, 1.06, 2.3);
   frame(1);
   snap('restored');
-  if (seed === 3645) {
-    // A legal home on a working bend used to engulf the last wagon.
-    build(229, 'habitat');
-    frame(12);
-    const home = tile(229),
-      model = T.viewOf(home).g;
-    const box = new THREE.Box3().setFromObject(model);
-    check(Math.hypot(model.position.x - home.x, model.position.z - home.z) > 0.4, 'no space for the cottage');
-    check(Math.abs(box.min.y - T.topY(home)) < 0.05, 'floating cottage');
-    // Sample the actual roof and walls. Empty corners of a rotated model's
-    // world-aligned bounding box can reach across a bend.
+  // Sample the actual triangles. Empty corners of a rotated model's
+  // world-aligned bounding box can reach across a bend.
+  const clearsTrack = model => {
     const way = T.rolling()[0].pts;
-    let clear = true;
     for (let j = 1; j < way.length; j++) {
       const a = way[j - 1],
         b = way[j],
@@ -333,10 +324,21 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
         for (const offset of [-0.15, -0.075, 0, 0.075, 0.15]) {
           const y = a.y + ((b.y - a.y) * k) / length;
           ray.set(new THREE.Vector3(a.x + (dx * k - dz * offset) / length, y + 0.34, a.z + (dz * k + dx * offset) / length), down);
-          if (ray.intersectObject(model, true).some(hit => hit.distance < 0.35)) clear = false;
+          if (ray.intersectObject(model, true).some(hit => hit.distance < 0.35)) return false;
         }
     }
-    check(clear, 'track inside the cottage');
+    return true;
+  };
+  if (seed === 3645) {
+    // A legal home on a working bend used to engulf the last wagon.
+    build(229, 'habitat');
+    frame(12);
+    const home = tile(229),
+      model = T.viewOf(home).g;
+    const box = new THREE.Box3().setFromObject(model);
+    check(Math.hypot(model.position.x - home.x, model.position.z - home.z) > 0.4, 'no space for the cottage');
+    check(Math.abs(box.min.y - T.topY(home)) < 0.05, 'floating cottage');
+    check(clearsTrack(model), 'track inside the cottage');
     aim(229, 4.8, 0.99, 1.3);
     frame(2);
     pick(229);
@@ -362,13 +364,30 @@ function study({ seed, map, path, junction, store, flood, yaw, lowYaw, branchYaw
     for (const id of [206, 207]) check(S.work(T.st, 'rail', tile(id)), 'cannot extend track to ' + id);
     build(204);
     frame(10);
-    check(
-      T.live.trains === 1 && ['204,205,206', '206,205,204'].includes(window.route?.join()),
-      'unexpected route through stop ' + window.route,
-    );
+    const through = () => T.live.trains === 1 && ['204,205,206', '206,205,204'].includes(window.route?.join());
+    check(through(), 'unexpected route through stop ' + window.route);
     aim(204, 6.3, 1.02, T.viewOf(tile(204)).g.rotation.y + 0.3);
     frame(1);
     snap('through');
+    // A cyclone can wreck a platform without closing the track between its neighbours.
+    build(205);
+    frame(12);
+    const middle = tile(205);
+    aim(205, 4.8, 1.04, T.viewOf(middle).g.rotation.y + 0.3);
+    S.wreckTile(T.st, middle);
+    frame(12);
+    const damaged = T.viewOf(middle);
+    check(through(), 'lost service through wrecked stop');
+    check(damaged.rubble?.visible && !damaged.extras.visible, 'missing wrecked stop');
+    check(through() && damaged.rubble && clearsTrack(damaged.rubble), 'wreckage on live track');
+    snap('wrecked');
+    stock();
+    check(S.rebuild(T.st, middle), 'cannot rebuild stop');
+    frame(12);
+    const repaired = T.viewOf(middle);
+    check(!repaired.rubble?.visible && repaired.extras.visible, 'repair failed to restore platform');
+    check(T.live.trains === 1 && clearsTrack(repaired.extras), 'rebuilt stop blocks live track');
+    snap('repaired');
     const hub = tile(53);
     if (hub.terrain === 'forest') S.consume(T.st, hub);
     build(53);
