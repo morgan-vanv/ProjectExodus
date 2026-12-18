@@ -611,11 +611,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .catb.srch{margin-left:6px;font-size:14px;padding:3px 8px 5px}
 /* a narrow window: the tabs wrap onto a second line inside the tray, never under the ship panel */
 .cats{flex-wrap:wrap;row-gap:2px}#bar,#tools{min-width:0;max-width:100%}
-.subs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;align-items:center}
-.subb{font-family:var(--caps);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px 3px;color:var(--ink-dim);border:1px solid rgba(241,228,200,.14);border-radius:10px}
-.subb:hover{color:var(--ink);border-color:rgba(241,228,200,.3)}
-.subb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}
-.subb.here{border-style:dashed}
+/* the groups are sub-tabs: the tab row's own look, smaller, left-aligned so the first is always in one place */
+.subs{display:flex;gap:2px;justify-content:flex-start;flex-wrap:nowrap;align-items:flex-end;align-self:stretch;height:24px;border-bottom:1px solid rgba(241,228,200,.08)}
+.subb{font-family:var(--caps);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:3px 8px 4px;color:var(--ink-faint);border:0;border-bottom:2px solid transparent;border-radius:0;background:none;margin-bottom:-1px}
+.subb:hover{color:var(--ink)}
+.subb.on{color:var(--amber-hi);border-bottom-color:var(--amber)}
+.subb.here{margin-left:auto}
 .subb.ghost{visibility:hidden}
 /* one width for the tray on a desk, whatever tab is open and however many tabs there are; a narrow window still wraps */
 body:not(.phone) #tools{width:740px}
@@ -624,8 +625,10 @@ body:not(.phone) #tools{width:740px}
 .tpanel{position:absolute;left:-1px;right:-1px;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;background:var(--panel);border:1px solid rgba(241,228,200,.1);border-top:2px solid var(--line);border-bottom:0}
 #tools:not(.open) .tpanel{display:none}
 #tools.open .catb.on{color:var(--amber-hi)}
-.subb.here.on{border-style:solid}
-.tsearch input{font:inherit;font-size:13px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:3px 8px;width:220px;outline:none}
+
+.tsearch{align-self:center}.tsearch input{font:inherit;font-size:12.5px;height:20px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:0 8px;width:220px;outline:none}
+/* the buildings start at the left too, so each slot is in one place */
+.tpanel .trow{justify-content:flex-start;align-self:stretch}
 
 
 .gl{text-decoration:underline dotted rgba(241,228,200,.55);text-underline-offset:3px;cursor:help}

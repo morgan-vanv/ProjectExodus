@@ -6915,12 +6915,23 @@
         hud();
       };
     $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
-    for (const b of $('tools').querySelectorAll('[data-sub]'))
-      b.onclick = () => {
-        pickGroup(cat, b.dataset.sub);
-        buildTools();
-        hud();
+    // a group opens on a click, or once the pointer rests on it a moment, as the tabs do
+    const toGroup = g => {
+      clearTimeout(subAim);
+      if (groupOf(cat) === g) return;
+      pickGroup(cat, g);
+      buildTools();
+      hud();
+    };
+    for (const b of $('tools').querySelectorAll('[data-sub]')) {
+      b.onclick = () => toGroup(b.dataset.sub);
+      b.onpointerenter = e => {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(subAim);
+        subAim = setTimeout(() => toGroup(b.dataset.sub), TAB_DWELL);
       };
+      b.onpointerleave = () => clearTimeout(subAim);
+    }
     const hb = $('tools').querySelector('[data-here]');
     if (hb)
       hb.onclick = () => {
@@ -6977,6 +6988,7 @@
     inTray = false,
     foldT = 0;
   const tabAim = { c: null, t: 0 };
+  let subAim = 0; // the group the pointer is resting on, counting down
   function setOpen(on) {
     clearTimeout(foldT);
     if (trayOpen === on) return;
