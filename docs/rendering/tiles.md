@@ -287,3 +287,12 @@ FULL=1 ISLAND_SEED=3645 npm run perf
 ```
 
 **Limits.** Tile heights still set the grades, so several levels in one hex make a steep climb. Six-way stops and buildings sharing a rail tile use compact models. The train illustrates one journey per working component. The two tested routes do not cover every possible shared building or mountain tunnel. Timings measure desktop CPU work. Physical mobile GPU cost remains unmeasured.
+
+### T5 recovery and Morgan review · 17 December
+
+The interruption left the evidence commit `e13db06` on top of published preview `b49697a`. The old stop and route drafts were already integrated. The new Morgan range from `b88571c` through `d12ab30e5a15dba971d7395f7026d7c82356ac04` merged in `895865e`. It adds no site, upgrade, resource, technology, event, unit or environmental state. The same models, placement previews, working and idle animations, damage, repair and flood paths still apply.
+
+- Checked file export and import, feedback, the Words tab and crew alerts. Five unstaffed sites now share one alert while the individual inspector cards keep their explanations. The sea warning switches to imminent arrival under twenty seconds. The levee and rail rules are unchanged.
+- Pages and both ordinary builds carry Morgan's Git stamp. The tracked standalone identifies its contents by a SHA-256 prefix so regeneration in a fresh checkout produces identical bytes. Each preview keeps its own save prefix. The gallery checks its studio boot marker so the new startup error screen stays out of model studies.
+- Rules and twelve fingerprints passed. All 50 browser checks passed in four lanes in 107 seconds. The gallery passed 174 stages and 572 variants. On the regenerated standalone, both Balanced routes, the gate, six join views, 18 river crossings and 18 ground picks passed again.
+- Independent review found the expanded menu clipped on a 915 × 380 phone. At Larger the build label ended at pixel 493. With the menu scrolled it now ends at 364. A touch check cycles all four sizes. [Inspect the original cutoff and the last menu items after scrolling](tiles/t5-menu.webp).

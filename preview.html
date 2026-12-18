@@ -115,6 +115,9 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 .ctlrow{display:flex;gap:6px}
 .key.ico{display:inline-flex;align-items:center;gap:7px;padding:7px 11px}
 #menu{position:absolute;right:0;top:100%;margin-top:6px;display:flex;flex-direction:column;min-width:210px;padding:4px 0;z-index:8}
+/* Leave room for the controls above the menu and both edges of the zoomed HUD. */
+#menu{max-height:calc(100vh / var(--ui,1) - 100% - 6px - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));overflow-y:auto}
+#menu>*{flex-shrink:0}
 #menu[hidden]{display:none!important}
 #menu{background:rgb(16,13,11)} /* solid: the panels' see-through dark let a toast under the menu show through its words */
 #feedCard{max-width:34em}#feedText{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);border-radius:3px;padding:.5em;resize:vertical}#feedText:focus{outline:none;border-color:#e8a23c}#feedNote{display:block;min-height:1.2em;margin-top:.4em}
@@ -830,7 +833,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-59c53f5d5641","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-772e67f0ab73","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {

@@ -14,6 +14,24 @@ export default async function (p, expect) {
     }),
   );
   expect(!fits.length, 'every panel is on the screen: ' + fits.join(', '));
+  // The playtest menu grew beyond the bottom of a landscape phone at the two larger sizes.
+  const clipped = await p.evaluate(() => {
+    const menu = document.getElementById('menu'),
+      button = document.getElementById('menuBtn'),
+      size = document.getElementById('sizeBtn'),
+      missed = [];
+    button.click();
+    for (let i = 0; i < 4; i++) {
+      menu.scrollTop = menu.scrollHeight;
+      const label = document.getElementById('buildTag').getBoundingClientRect();
+      if (label.bottom > innerHeight || label.bottom > menu.getBoundingClientRect().bottom) missed.push(size.textContent);
+      menu.scrollTop = 0;
+      size.click();
+    }
+    button.click();
+    return missed;
+  });
+  expect(!clipped.length, 'the bottom of the menu is reachable at every size: ' + clipped.join(', '));
   expect(
     await p.evaluate(() => document.body.classList.contains('phone') && document.getElementById('tide').hidden),
     'a phone is known for one, and the world panel starts closed',
