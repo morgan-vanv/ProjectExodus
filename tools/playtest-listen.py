@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""A transcript of a watched playtest, with no recording kept.
+
+    python3 tools/playtest-listen.py Sam            listen to the call and the mic until Ctrl+C, then write the transcript
+    python3 tools/playtest-listen.py Sam --keep-audio   the same, and keep the two tracks as .ogg
+    python3 tools/playtest-listen.py Sam --file a.mp3   transcribe a recording made some other way (one track)
+
+Linux with PipeWire or PulseAudio (Morgan's PC). It records two tracks while the session runs: what the computer plays
+(the Discord call, so the tester) and the default mic (whoever runs it). Two tracks give "who spoke" for free. When the
+session ends, Whisper turns both into text on the graphics card, or the processor if there is none, and the audio is
+deleted unless --keep-audio is given.
+
+Each line carries the clock time, so it lines up with the run tape's trail (its clock seconds count from the run file's
+"began"). The transcript lands in ~/Playtests/<date> <name> watched/transcript.txt, named as the Drive Playtests folder
+names its sessions, ready to drag in.
+
+Needs: ffmpeg, and `pip install faster-whisper` (the model, about 1.5 GB for medium.en, downloads on first use).
+Ask first: "OK if I transcribe our call? Only Charles and I read it, and the audio isn't kept."
+"""
+import argparse
+import datetime as dt
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def record(tracks, folder):
+    """Records each (label, pulse source) to a 16 kHz mono wav until Ctrl+C. Returns {label: path}."""
+    procs, paths = [], {}
+    for label, source in tracks:
+        path = os.path.join(folder, f"{label.lower()}.wav")
+        cmd = ["ffmpeg", "-loglevel", "error", "-nostdin", "-f", "pulse", "-i", source, "-ac", "1", "-ar", "16000", "-y", path]
+        # each in its own group, so Ctrl+C reaches only this script, which then stops them cleanly and the wav files close
+        procs.append(subprocess.Popen(cmd, start_new_session=True))
+        paths[label] = path
+    print("Listening. Ctrl+C when the session ends.", flush=True)
+    try:
+        while all(p.poll() is None for p in procs):
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    for p in procs:
+        if p.poll() is None:
+            p.send_signal(signal.SIGINT)
+    for p in procs:
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    failed = [label for (label, _), p in zip(tracks, procs) if p.returncode not in (0, 255, -signal.SIGINT)]
+    if failed:
+        print(f"ffmpeg could not record: {', '.join(failed)}. List the sources with `pactl list short sources`.", file=sys.stderr)
+    return {k: v for k, v in paths.items() if os.path.exists(v) and os.path.getsize(v) > 1000}
+
+
+def load_model(name):
+    from faster_whisper import WhisperModel
+
+    try:
+        return WhisperModel(name, device="cuda", compute_type="float16")
+    except Exception:  # no graphics card, or no CUDA libraries: slower, the same words
+        print("No CUDA here: transcribing on the processor, which is slower.", flush=True)
+        return WhisperModel(name, device="cpu", compute_type="int8")
+
+
+def transcribe(model, tracks):
+    """[(start seconds, label, text)] for every track, in time order."""
+    lines = []
+    for label, path in tracks.items():
+        segments, _ = model.transcribe(path, vad_filter=True, language="en")
+        for s in segments:
+            text = s.text.strip()
+            if text:
+                lines.append((s.start, label, text))
+    lines.sort(key=lambda x: (x[0], x[1]))
+    return lines
+
+
+def write(lines, began, name, out, note):
+    clock = lambda s: (began + dt.timedelta(seconds=s)).strftime("%H:%M:%S")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(f"Playtest with {name}, {began:%Y-%m-%d}, from {began:%H:%M}. {note}\n")
+        f.write("Clock time, then who spoke. The run tape's trail counts seconds from the run file's \"began\".\n\n")
+        last = None
+        for start, label, text in lines:
+            # a run of lines from one speaker reads as one turn
+            f.write(f"[{clock(start)}] {label}: {text}\n" if label != last else f"           {text}\n")
+            last = label
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    a.add_argument("name", help="the tester's first name or nickname")
+    a.add_argument("--me", default="Morgan", help="who is on the mic (default Morgan)")
+    a.add_argument("--file", help="transcribe this recording instead of listening")
+    a.add_argument("--keep-audio", action="store_true", help="keep the tracks as .ogg beside the transcript")
+    a.add_argument("--model", default="medium.en", help="Whisper model: small.en is faster, medium.en more accurate")
+    a.add_argument("--call", default="@DEFAULT_MONITOR@", help="the source the call plays on (default: what the computer plays)")
+    a.add_argument("--mic", default="@DEFAULT_SOURCE@", help="the mic's source (default: the default mic)")
+    a.add_argument("--out", default=os.path.expanduser("~/Playtests"), help="where session folders go")
+    o = a.parse_args()
+
+    if not shutil.which("ffmpeg"):
+        sys.exit("ffmpeg is needed: install it with your package manager.")
+    try:
+        import faster_whisper  # noqa: F401  checked before the session, not after it
+    except ImportError:
+        sys.exit("faster-whisper is needed: pip install faster-whisper")
+
+    began = dt.datetime.now()
+    folder = os.path.join(o.out, f"{began:%Y-%m-%d} {o.name} watched")
+    os.makedirs(folder, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="playtest-")
+    try:
+        if o.file:
+            began = dt.datetime.fromtimestamp(os.path.getmtime(o.file)) - dt.timedelta(seconds=duration(o.file))
+            tracks = {"Speaker": o.file}
+        else:
+            tracks = record([(o.name, o.call), (o.me, o.mic)], work)
+            if not tracks:
+                sys.exit("Nothing was recorded.")
+        print("Transcribing...", flush=True)
+        lines = transcribe(load_model(o.model), tracks)
+        kept = ""
+        if o.keep_audio and not o.file:
+            for label, path in tracks.items():
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-c:a", "libopus", os.path.join(folder, f"{label.lower()}.ogg")], check=False)
+            kept = "Audio kept beside it: delete it after 90 days."
+        out = os.path.join(folder, "transcript.txt")
+        write(lines, began, o.name, out, kept or "No audio was kept.")
+        print(f"{len(lines)} lines written to {out}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def duration(path):
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], capture_output=True, text=True
+    )
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+if __name__ == "__main__":
+    main()

@@ -5,6 +5,7 @@
   const H = 0.42,
     BOT = -1.6,
     SAVE_KEY = 'tidefall-save-v13',
+    TAPE_KEY = 'tidefall-tape-v1',
     BEST_KEY = 'tidefall-best-v3',
     MAP_KEY = 'tidefall-map',
     NN = S.R + S.SEA,
@@ -684,14 +685,72 @@
     }
   })();
   function save() {
-    if (!store || !st || !started) return;
+    if (!store || !st || !started || rep) return;
     try {
-      if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st, notes));
+      if (st.over) {
+        store.removeItem(SAVE_KEY);
+        store.removeItem(TAPE_KEY);
+      } else {
+        const raw = S.serialize(st, notes);
+        store.setItem(SAVE_KEY, raw);
+        const T = tapeNow();
+        if (T) {
+          T.savedHash = Tape.hash(raw);
+          store.setItem(TAPE_KEY, JSON.stringify(T));
+        }
+      }
     } catch (e) {
       /* saving is a convenience only */
     }
   }
+  // ---------- the run tape: every call that changed this run, so a playtest can be played back (src/tape.js) ----------
+  // A run that takes the place of another (a new island, a file, a dev save) gets a fresh tape on the next frame; one that
+  // comes back from the browser's save carries on the tape saved with it.
+  let rep = null; // a tape being played back, in dev mode
+  const tapeNow = () => (Tape.R.st === st ? Tape.R.tape : null);
+  function tapeFollow() {
+    if (rep || !st || Tape.R.st === st) return;
+    Tape.record(S, st, { build: window.BUILD || null, calm: CALM });
+  }
+  function tapeResume(raw) {
+    let T = null;
+    try {
+      T = JSON.parse(store.getItem(TAPE_KEY));
+    } catch (e) {
+      /* none kept */
+    }
+    Tape.resume(S, st, T, Tape.hash(raw));
+    if (Tape.R.tape === T && T) T.ui.push([T.n, Math.round((Date.now() - T.wall0) / 100) / 10, 'reloaded']);
+  }
+  // What the player clicked and pressed, for lining a transcript up with the game. Never what they type into a box.
+  function trailOf(el) {
+    const x =
+      el && el.closest && el.closest('[id],[data-a],[data-act],[data-k],[data-ty],[data-tab],[data-dev],[data-c],[data-o],button,a');
+    if (!x || x === canvas) return null;
+    const bits = [x.id ? '#' + x.id : x.tagName.toLowerCase()];
+    for (const k of ['a', 'act', 'k', 'ty', 'tab', 'cat', 'dev', 'c', 'o', 'p', 'r'])
+      if (x.dataset && x.dataset[k] != null) bits.push(k + '=' + x.dataset[k]);
+    const words = (x.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28);
+    if (words && !x.id) bits.push('"' + words + '"');
+    return bits.join(' ');
+  }
+  addEventListener(
+    'click',
+    ev => {
+      const what = trailOf(ev.target);
+      if (what) Tape.note(what);
+    },
+    true,
+  );
+  addEventListener(
+    'keydown',
+    ev => {
+      if (ev.repeat || ev.target.closest('input, textarea, select')) return;
+      Tape.note('key ' + (ev.ctrlKey || ev.metaKey ? 'ctrl+' : '') + ev.key);
+    },
+    true,
+  );
+  addEventListener('visibilitychange', () => Tape.note(document.hidden ? 'tab hidden' : 'tab shown'));
 
   function hash(t, n) {
     const x = Math.sin(t.q * 127.1 + t.r * 311.7 + n * 74.7) * 43758.5453;
@@ -4662,6 +4721,7 @@
       } catch (e) {
         /* fine */
       }
+    repEnd();
     st = S.create(seed, mapId);
     notes = { miles: {}, scored: false };
     devSync();
@@ -4686,6 +4746,7 @@
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    tapeResume(raw);
     notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
@@ -9908,7 +9969,14 @@
         .toLowerCase()}-${mins}m-${BUILD.sha}.json`;
     download(
       name,
-      JSON.stringify({ tidefallSave: 1, build: BUILD, saved: new Date().toISOString(), note: note || '', data: S.serialize(st, notes) }),
+      JSON.stringify({
+        tidefallSave: 1,
+        build: BUILD,
+        saved: new Date().toISOString(),
+        note: note || '',
+        data: S.serialize(st, notes),
+        tape: tapeNow() ? Tape.seal(S, st, tapeNow()) : null,
+      }),
     );
     return name;
   }
@@ -9925,6 +9993,7 @@
     }
     if (!s) return toast('That file will not load: it is not a run, or it is from another version of the game.', 'warn');
     if (s.over) return toast('That run had already ended, so there is nothing to carry on.', 'warn');
+    repEnd();
     st = s;
     notes = S.savedNotes(data);
     seed = st.seed;
@@ -10110,6 +10179,7 @@
     devList();
   }
   function devAdopt(s, name, data) {
+    repEnd();
     st = s;
     notes = S.savedNotes(data);
     seed = st.seed;
@@ -10181,6 +10251,121 @@
     } catch (err) {
       devNote('That file is not a save.');
     }
+  });
+  // ---------- dev: play a run tape back ----------
+  // The run as the player had it, rebuilt from its start and their calls. While it plays, nothing the panel or the
+  // island is clicked for changes it (the tape holds the run), and nothing is saved over the run this browser was playing.
+  let repSaid = '';
+  const repShow = text => {
+    if (text !== repSaid) $('repNote').textContent = repSaid = text;
+  };
+  function repAdopt() {
+    st = rep.st;
+    notes = { miles: {}, scored: false };
+    seed = st.seed;
+    mapId = st.map;
+    sel = null;
+    started = true;
+    buildWorld();
+    jrnReset();
+    renderInsp();
+    hud(true);
+  }
+  function repStart(tape, name) {
+    save(); // the player's own run, to go back to
+    Tape.stop();
+    rep = Tape.player(S, tape);
+    Tape.R.lock = true;
+    repAdopt();
+    paused = true;
+    syncCtl();
+    $('repBox').hidden = false;
+    const other =
+      tape.build && tape.build.sha !== BUILD.sha ? ` It was made on build ${tape.build.sha}; this is ${BUILD.sha}, so it may drift.` : '';
+    devNote(`Playing back ${name}: ${tape.acts.length} actions. Space plays; the speed keys work.${other}`);
+    repStatus();
+  }
+  const repWhat = x => {
+    const [, name, ...args] = x;
+    return `${name} ${args.map(a => (a && a.t != null ? 'tile ' + a.t : a && a.b != null ? 'site on ' + a.b : JSON.stringify(a))).join(' ')}`.trim();
+  };
+  function repStatus() {
+    const T = rep.tape,
+      last = rep.k ? repWhat(T.acts[rep.k - 1]) : 'none yet';
+    repShow(
+      `${fmtT(st.t)} · action ${rep.k} of ${T.acts.length} (last: ${last})${rep.drift ? ` · drifted at step ${rep.drift}: from there on it is not their run` : ''}${rep.done() ? ' · end of the tape' : ''}`,
+    );
+  }
+  function repStep() {
+    rep.step();
+    if (rep.done()) {
+      paused = true;
+      syncCtl();
+    }
+  }
+  // on to the next call the player made, and stop there
+  function repNext() {
+    if (!rep) return;
+    const k0 = rep.k;
+    while (!rep.done() && rep.k === k0) {
+      if (rep.k < rep.tape.acts.length && rep.tape.acts[rep.k][0] <= rep.n) rep.acts();
+      else {
+        rep.step();
+        drainEvents();
+      }
+    }
+    paused = true;
+    syncCtl();
+    hud(true);
+    renderInsp();
+    repStatus();
+  }
+  // straight to a game time, drawing nothing on the way
+  function repGo(text) {
+    if (!rep) return;
+    const m = /^\s*(\d+)(?::(\d{1,2}))?\s*$/.exec(text || '');
+    if (!m) return repShow('Write a time as minutes:seconds, like 12:30.');
+    const at = +m[1] * 60 + +(m[2] || 0);
+    if (at < rep.st.t) rep.reset();
+    while (!rep.done() && rep.st.t < at) {
+      rep.step();
+      rep.st.events.length = 0;
+    }
+    repAdopt();
+    paused = true;
+    syncCtl();
+    repStatus();
+  }
+  // another run takes the place of the one being played back: the tape lets go
+  function repEnd() {
+    if (!rep) return;
+    rep = null;
+    Tape.R.lock = false;
+    $('repBox').hidden = true;
+  }
+  function repStop() {
+    if (!rep) return;
+    repEnd();
+    if (!loadGame()) newGame(seed, mapId);
+    paused = true;
+    syncCtl();
+    devNote('Back to your own run.');
+  }
+  $('repFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    let o = null;
+    try {
+      o = JSON.parse(await f.text());
+    } catch (err) {
+      o = null;
+    }
+    if (!o || !o.tape || o.tape.tidefallTape !== 1)
+      return devNote('That file has no tape to play back: it was saved before tapes, or is not a run file.');
+    const s = S.deserialize(o.tape.start);
+    if (!s) return devNote('That tape is from another version of the rules, so this build cannot play it.');
+    repStart(o.tape, `“${f.name}”`);
   });
   $('devName').addEventListener('keydown', e => {
     if (e.key === 'Enter') {
@@ -10343,6 +10528,10 @@
     else if (a === 'export') devExport(b.dataset.id);
     else if (a === 'del') devDelete(b.dataset.id);
     else if (a === 'import') $('devFile').click();
+    else if (a === 'replay') $('repFile').click();
+    else if (a === 'rnext') repNext();
+    else if (a === 'rgo') repGo($('repAt').value);
+    else if (a === 'rstop') repStop();
     else if (a === 'coach') {
       coachReplay();
       devNote('The research arrow is showing, as on a first run.');
@@ -10352,6 +10541,7 @@
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
+    if (rep) return; // the tape holds the run's switches
     S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
@@ -10953,6 +11143,7 @@
       return;
     }
     const t = pick(ev);
+    Tape.note(t ? `tile ${t.i}${tool ? ' with ' + tool : ''}` : 'off the island');
     if (!t) {
       armed = null; // a tap off the island lets the waiting tile go
       $('tip').style.display = 'none';
@@ -11298,6 +11489,7 @@
     requestAnimationFrame(frame);
   }
   function frameBody(now) {
+    tapeFollow();
     viewW = viewH = 0; // read afresh, once, the first time this frame asks
     const pf0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000),
@@ -11315,8 +11507,9 @@
         acc -= 0.25;
         {
           const p0 = performance.now();
-          if (CALM && st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9; // nothing of the game's own choosing
-          S.tick(st, 0.25);
+          if (CALM) Tape.calm(st); // nothing of the game's own choosing
+          if (rep) repStep();
+          else S.tick(st, 0.25);
           PERF.tick += performance.now() - p0;
           PERF.ticks++;
         }
@@ -11338,6 +11531,7 @@
       hud();
       Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
       if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
+      if (rep) repStatus();
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
