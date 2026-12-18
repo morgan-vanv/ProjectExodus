@@ -5226,11 +5226,12 @@
   }
   /*HARBOR*/
   /*WORKS*/
+  const plotTurn = tile => (Math.floor(hash(tile, 7) * 6) * Math.PI) / 3;
   function model(b) {
     const g = new THREE.Group(),
       v = { g, b, born: 0, level: 0 };
     const ty = b.type;
-    let turn = (Math.floor(hash(b.tile, 7) * 6) * Math.PI) / 3;
+    let turn = plotTurn(b.tile);
     if (ty === 'habitat') {
       HABITATS.homeYard(g, b.tile);
       // Old footings flank the new lane, even after a block becomes a tower.
@@ -8143,7 +8144,11 @@
       ]),
       rest: piece([
         [GEO.puff, 0.034, 0.036, 0.034, 0, 0.2, 0, 0xe8c39e], // head
-        [GEO.box, 0.07, 0.014, 0.07, 0, 0.228, 0, 0x8a6238], // a hat brim
+        [GEO.cyl, 0.048, 0.01, 0.047, 0, 0.22, 0.004, 0xaf7440], // straw brim and crown
+        [GEO.puff, 0.037, 0.028, 0.037, 0, 0.223, 0, 0xdfaa64],
+        [GEO.box, 0.081, 0.017, 0.057, 0, 0.092, 0, 0x684235], // belt
+        [GEO.box, 0.021, 0.025, 0.028, -0.05, 0.072, 0.004, 0xe8c39e], // hands
+        [GEO.box, 0.021, 0.025, 0.028, 0.05, 0.072, 0.004, 0xe8c39e],
         [GEO.box, 0.028, 0.065, 0.032, -0.02, 0.033, 0, 0x4a3b2f], // legs
         [GEO.box, 0.028, 0.065, 0.032, 0.02, 0.033, 0, 0x4a3b2f],
       ]),
@@ -8319,22 +8324,30 @@
     // people with nothing to do gather in twos and threes about the homes and the pub, facing one another
     const spots = st.bld.filter(b => (b.type === 'habitat' || b.type === 'pub') && !b.down && !b.tile.flooded && !b.tile.rail);
     let left = spots.length ? idle : 0;
+    // The lane and the middle of each wall are clear at all three levels.
+    // At most five groups (2+3+2+3+2) share a plot. Two pairs fit at the back.
+    const meeting = [Math.PI / 2, 0, -Math.PI / 2 - 0.21, Math.PI, -Math.PI / 2 + 0.21];
     for (let k = 0; left > 0; k++) {
-      const h = spots[k % spots.length].tile,
-        a = k * 2.4 + h.i,
-        cx = h.x + Math.cos(a) * 0.62,
-        cz = h.z + Math.sin(a) * 0.62,
+      const b = spots[k % spots.length],
+        h = b.tile,
+        a = b.type === 'habitat' ? meeting[Math.floor(k / spots.length)] - plotTurn(h) : k * 2.4 + h.i,
+        r = h.levee ? 0.62 : 0.726,
         n = Math.min(left, 2 + (k % 2));
       for (let j = 0; j < n; j++) {
-        const q = a + (j / n) * 6.2832;
+        // Gather along the verge. A circle around a point on it put the
+        // innermost neighbour inside the kitchen or the garden hedge.
+        const q = a + (j - (n - 1) / 2) * 0.208,
+          radius = r + (j === (n - 1) / 2 ? 0.036 : 0),
+          x = Math.cos(q) * radius,
+          z = Math.sin(q) * radius;
         folk.push({
           stand: true,
-          x: cx + Math.cos(q) * 0.09,
+          x: h.x + x,
           y: topY(h),
-          z: cz + Math.sin(q) * 0.09,
+          z: h.z + z,
           ph: k * 3 + j,
           tone: k + j * 2,
-          turn: Math.atan2(-Math.cos(q), -Math.sin(q)),
+          turn: Math.atan2(Math.cos(a) * (r - 0.035) - x, Math.sin(a) * (r - 0.035) - z),
           talk: true,
         });
       }
