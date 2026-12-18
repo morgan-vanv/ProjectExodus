@@ -25,10 +25,92 @@ const crestGeometry = (() => {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   return geo;
 })();
-let surgeFoam;
+// At the exact flood threshold the animated sea still sits below the turf.
+// Give the whole surge one shallow head of water, even on a paused first frame.
+// Keep the ocean, the pick surface and the actual foundation heights unchanged.
+const surgeLevel = seaY => Math.max(seaY + 0.018, (st.sea + st.surge) * H + 0.095);
+let surgeWater, surgeFoam;
+function standingWater() {
+  // Full pointy hexes meet at the axial half-steps. Drop a skirt to the
+  // sea on exposed edges only. A wall between two wet plots would leave
+  // a dark line through the transparent top when viewed at a low angle.
+  const r = Math.sqrt(0.75),
+    rim = [[r, 0.5], [r, -0.5], [0, -1], [-r, -0.5], [-r, 0.5], [0, 1]],
+    geo = new THREE.BufferGeometry(),
+    positions = [], bits = [], indices = [];
+  for (let i = 0; i < 6; i++) {
+    const [x, z] = rim[i], [u, v] = rim[(i + 1) % 6], a = positions.length / 3;
+    positions.push(0, 0, 0, x, 0, z, u, 0, v, x, -1, z, u, -1, v);
+    for (let j = 0; j < 5; j++) bits.push(1 << i);
+    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 3, a + 4, a + 2);
+  }
+  geo.setIndex(indices);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(bits, 1));
+  geo.setAttribute('aOpen', new THREE.InstancedBufferAttribute(new Uint8Array(st.list.length), 1));
+  const mat = sheet(0x258bad, 0.68);
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = surfClock;
+    const vary = 'varying vec3 vSurge;\n';
+    sh.vertexShader = vary + 'attribute float aEdge, aOpen;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       transformed.y *= mod(floor(aOpen / aEdge), 2.0);
+       vSurge = vec3(instanceMatrix[3].xz + position.xz, transformed.y);`,
+    );
+    // Crossed ripples in world space continue across all the sites.
+    sh.fragmentShader = vary + 'uniform float uTime;\n' + sh.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+       float crossWave = sin(dot(vSurge.xy, vec2(-5.3, 2.2)) - 1.19 * uTime);
+       float front = sin(dot(vSurge.xy, vec2(6.2, 10.8)) + 1.8 * uTime + 0.85 * crossWave);
+       float glint = smoothstep(0.87, 1.0, front) * smoothstep(-0.5, 0.8, crossWave);
+       float shallow = 1.0 + vSurge.z;
+       diffuseColor.rgb *= 1.0 + 0.09 * front + 0.35 * vSurge.z;
+       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 1.0, 0.98), glint * 0.66 * shallow);
+       diffuseColor.a *= shallow;`,
+    );
+  };
+  const mesh = new THREE.InstancedMesh(geo, mat, st.list.length);
+  mesh.name = 'storm water';
+  mesh.userData.baked = true; // this batch owns its geometry and edge masks
+  mesh.userData.tiles = [];
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2.5; // over the sea, under the foam, stains and planning overlays
+  world.add(mesh);
+  return mesh;
+}
+function finishSurge(count, y, seaY) {
+  const data = surgeWater.userData, tiles = data.tiles;
+  if (tiles.length !== count) {
+    tiles.length = count;
+    data.changed = true;
+  }
+  if (data.changed && count) {
+    const open = surgeWater.geometry.attributes.aOpen;
+    tiles.forEach((t, i) => {
+      let edges = 0;
+      S.nbrs(st, t).forEach((n, edge) => {
+        if (!n || !S.awash(st, n)) edges |= 1 << edge;
+      });
+      open.setX(i, edges);
+    });
+    open.updateRange.count = count;
+    open.needsUpdate = true;
+  }
+  // During a pause neither a stationary sheet nor frozen crests need an upload.
+  if (data.changed || data.y !== y || data.seaY !== seaY) syncEffect(surgeWater, count);
+  if (data.changed || data.y !== y || data.time !== time) syncEffect(surgeFoam, count);
+  data.changed = false;
+  data.time = time;
+  data.y = y;
+  data.seaY = seaY;
+}
 const crestPose = new THREE.Matrix4();
-function drawCrest(t, index, y) {
+function drawCrest(t, index, y, seaY) {
   if (!surgeFoam) {
+    surgeWater = standingWater();
     const mat = new THREE.MeshBasicMaterial({ color: 0xe1fffa, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     surgeFoam = new THREE.InstancedMesh(crestGeometry, mat, st.list.length);
     surgeFoam.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -36,8 +118,15 @@ function drawCrest(t, index, y) {
     surgeFoam.renderOrder = 3;
     world.add(surgeFoam);
   }
+  const data = surgeWater.userData;
+  if (data.tiles[index] !== t) {
+    data.tiles[index] = t;
+    data.changed = true;
+  }
+  crestPose.makeScale(1, y - seaY, 1).setPosition(t.x, y, t.z);
+  surgeWater.setMatrixAt(index, crestPose);
   const scale = 0.97 + 0.053 * Math.sin(time * 2.6 + t.i);
-  crestPose.makeScale(scale, 1, scale).setPosition(t.x, Math.max(topY(t), y) + 0.038, t.z);
+  crestPose.makeScale(scale, 1, scale).setPosition(t.x, y + 0.038, t.z);
   surgeFoam.setMatrixAt(index, crestPose);
 }
 

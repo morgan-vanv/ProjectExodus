@@ -188,9 +188,16 @@ export default async function (p, expect) {
   await T(() => (window.__tidefall.st.ev.pending.t = 0.05));
   await until(p, () => window.__tidefall.st.ev.active);
   await T(() => (window.__tidefall.st.ev.active.t = window.__tidefall.S.EVENTS.storm.dur / 2));
-  await shows(p, '#badges .badge', /awash/);
+  const submerged = await until(p, () => {
+    const { st, S } = window.__tidefall;
+    const t = st.list[window.__home];
+    return S.awash(st, t) && t.b.status === 'awash' && t.b.down;
+  });
+  expect(submerged, 'the surge stops work in the low home');
+  expect(await cardSays(p, await T(() => window.__home), /Awash\. It will work again/), 'its card explains temporary flooding');
+  await frames(p, 2);
   const badge = await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'));
-  expect(/awash/.test(badge), `at its height the low home is awash (${badge})`);
+  expect(!/awash/i.test(badge), `the water itself marks awash sites (${badge})`);
   // a cyclone: the home is wrecked; its card offers to rebuild it for half
   await T(() => {
     const { st, S, select } = window.__tidefall;

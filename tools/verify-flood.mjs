@@ -1,5 +1,5 @@
 // Run after node tools/preview.mjs with CHROME=/usr/bin/chromium NATIVE_GL=1.
-// PREVIEW may also point at the standalone production build.
+// PREVIEW may point at a production build. PREFILTER=1 inspects water before removing the old island badge.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './shot.mjs';
@@ -11,13 +11,14 @@ const html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace
   'window.__tidefall = {',
   `window.__tidefall = { H, topY, camera, rayPick: pick, drainEvents, loadGame, markers: marks, site: id => views.get(id),
     waterY: () => water.position.y + water.scale.y / 2, edges: () => coastline, foam: () => typeof surgeFoam === 'undefined' ? null : surgeFoam,
+    sheet: () => typeof surgeWater === 'undefined' ? null : surgeWater, causesOf,
     pace: s => { speed = s; camGo = null; }, frozen: () => paused,`,
 );
 const browser = await launch();
 try {
   for (const fixture of [
-    { seed: 3645, map: 'island', wall: 129, open: 148, shallows: 165, yaw: 3.36 },
-    { seed: 505, map: 'ridge', wall: 176, open: 193, shallows: 223, yaw: -0.25 },
+    { seed: 3645, map: 'island', wall: 129, open: 148, kiln: 130, shallows: 165, yaw: 3.36 },
+    { seed: 505, map: 'ridge', wall: 176, open: 193, kiln: 140, shallows: 223, yaw: -0.25 },
   ]) {
     const label = fixture.seed;
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -45,10 +46,14 @@ try {
         }
       };
     }, label);
+    await page.exposeFunction('captureHUD', async stage => {
+      await page.screenshot({ path: out + '/' + label + '-' + stage + '-hud.jpg', quality: 92 });
+    });
     await page.goto('https://fixture.invalid/game.html');
     const { shots, issues, ...report } = await page.evaluate(study, {
       ...fixture,
-      tiers: (process.env.TIERS || 'balanced,low').split(','),
+      tiers: (process.env.TIERS || 'low,balanced,high').split(','),
+      prefilter: process.env.PREFILTER === '1',
     });
     for (const [name, data] of Object.entries(shots))
       writeFileSync(out + '/' + label + '-' + name + '.webp', Buffer.from(data.split(',')[1], 'base64'));
@@ -62,7 +67,7 @@ try {
   await browser.close();
 }
 
-function study({ seed, map, wall, open, shallows, yaw, tiers }) {
+async function study({ seed, map, wall, open, kiln, shallows, yaw, tiers, prefilter }) {
   document.getElementById('beginBtn').click();
   document.querySelector('#mapCards [data-m="' + map + '"]').click();
   document.getElementById('mapGo').click();
@@ -90,8 +95,12 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
     if (!ok) issues.push(name + ' ' + msg);
   };
   const reload = () => {
+    const sheet = T.sheet();
+    let disposed = 0;
+    if (sheet) for (const part of [sheet, sheet.geometry, sheet.material]) part.addEventListener('dispose', () => disposed++);
     T.save();
     if (!T.loadGame()) throw Error('Reload failed');
+    check(!sheet || (disposed === 3 && !sheet.parent && sheet !== T.sheet()), 'old water retained on reload');
     reloads++;
   };
   const tick = () => S.tick(T.st, 0.25);
@@ -132,6 +141,43 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
       (foam?.count ?? 0) === wet.length && (!wet.length || foam.visible),
       'actual surge count ' + foam?.count + ' expected ' + wet.length,
     );
+    const sheet = T.sheet();
+    check((sheet?.count ?? 0) === wet.length && !!sheet?.visible === !!wet.length, 'wrong standing water coverage');
+    if (sheet && (!wet.length || T.frozen())) {
+      const buffers = [sheet.instanceMatrix, sheet.geometry.attributes.aOpen, foam.instanceMatrix],
+        versions = buffers.map(a => a.version);
+      window.step();
+      check(
+        buffers.every((a, i) => a.version === versions[i]),
+        'dry or paused water upload',
+      );
+    }
+    if (sheet && wet.length) {
+      check(sheet.parent && sheet.material.visible && sheet.material.opacity > 0, 'water invisible');
+      wet.forEach((t, i) => {
+        const a = sheet.instanceMatrix.array,
+          j = i * 16 + 12,
+          level = a[j + 1],
+          ring = expected.indexOf(t);
+        check(Math.hypot(a[j] - t.x, a[j + 2] - t.z) < 0.001, 'misplaced water ' + t.i);
+        check(level > Math.max(topY(t), y) + 0.002 && level > topY(t) + 0.05, 'water too low ' + t.i);
+        check(foam?.instanceMatrix.array[j + 1] > level, 'hidden foam ' + t.i);
+        check(Math.abs(level - a[j - 7] - y) < 0.001, 'skirt separated from sea ' + t.i);
+        // There must be no skirt or step through a shared wet edge.
+        const mask = sheet.geometry.attributes.aOpen.getX(i);
+        S.nbrs(st, t).forEach((n, e) => {
+          const adjacent = wet.indexOf(n);
+          check(!!(mask & (1 << e)) === adjacent < 0, 'wrong wet edge ' + t.i + '/' + e);
+          if (adjacent >= 0) check(level === a[adjacent * 16 + 13], 'step between wet sites ' + t.i + '/' + n.i);
+        });
+        if (ring >= 0) check(rings.instanceMatrix.array[ring * 16 + 13] > level, 'submerged forecast ' + t.i);
+      });
+    }
+    const liveBadges = st.bld.map(b => T.site(b.id)?.badge);
+    for (const el of document.querySelectorAll('#badges .badge')) {
+      check(liveBadges.includes(el), 'orphaned badge');
+      if (!prefilter) check(!/awash/i.test(el.textContent), 'stale awash badge');
+    }
     check(!storm || expected.includes(tile(storm)), 'missing forecast over ' + storm);
     check(!storm || !expected.includes(tile(storm === wall ? open : wall)), 'forecast crossed boundary');
     if (name.endsWith('-rise')) check(bare.v.tide.visible && !dry.v.tide.visible, 'rise warns on wrong side of wall');
@@ -151,7 +197,13 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
           b?.status === (washed ? 'awash' : 'ok') && b.down === washed && b.out > 0 === !washed && site?.on === !washed,
           'farm operation ' + id,
         );
-        check(!!site?.badge?.textContent.includes('awash') === washed, 'wash badge ' + id);
+        if (washed) {
+          check(prefilter ? site?.badge?.textContent === 'awash' : !site?.badge, 'unexpected wash or crew badge ' + id);
+          check(
+            T.causesOf(b).some(c => c.text === 'Awash'),
+            'lost hover explanation ' + id,
+          );
+        }
       }
       const protectedGround = !t.flooded && !washed && y > topY(t);
       check(v.cap?.visible === protectedGround, 'incorrect depth cap ' + id);
@@ -231,6 +283,7 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
       waterY: y,
       marked: rings.count,
       awash: wet.length,
+      standing: sheet?.count ?? 0,
       sites: pair.map(i => tile(i).b?.status || null),
     };
   }
@@ -240,7 +293,7 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
     const a = tile(state.land ? shallows : wall),
       b = tile(open);
     cam.target.set((a.x + b.x) / 2, (topY(a) + topY(b)) / 2 + 0.2, (a.z + b.z) / 2);
-    Object.assign(cam, { theta: yaw, phi: state.land ? 0.68 : 0.99, dist: state.land ? 10 : 7.6 });
+    Object.assign(cam, { theta: yaw, phi: state.land ? 0.68 : 0.99, dist: state.play ? 56 : state.land ? 10 : 7.6 });
     window.step(24);
     const btn = document.getElementById('gfxBtn');
     for (const tier of tiers) {
@@ -261,7 +314,71 @@ function study({ seed, map, wall, open, shallows, yaw, tiers }) {
   forecast();
   capture('forecast', { storm: open });
   peak();
-  capture('surge', { storm: open, awash: open });
+  const wet = { storm: open, awash: open },
+    crest = T.st.surge,
+    edge = S.floodLevel(tile(open)) - T.st.sea;
+  // Bracket the exact inclusive threshold between the live storm's quarter-second ticks.
+  T.st.surge = edge - 0.0001;
+  S.recompute(T.st);
+  capture('below-play', { storm: open, play: true });
+  T.st.surge = edge;
+  S.recompute(T.st);
+  capture('threshold', wet);
+  capture('threshold-play', { ...wet, play: true });
+  pause.click();
+  reload();
+  capture('threshold-reload', { ...wet, play: true });
+  check(T.frozen() && T.st.sea + T.st.surge === S.floodLevel(tile(open)), 'not paused at equality');
+  await window.captureHUD('threshold');
+  T.select(tile(open));
+  const panel = document.getElementById('insp');
+  if (!panel.querySelector('.gnd')) panel.querySelector('[data-a="ground"]').click();
+  check(panel.textContent.includes('Awash. It will work again when the water falls back.'), 'lost site explanation');
+  check(panel.querySelector('.gnd')?.textContent.includes('Awash in the surge.'), 'lost ground explanation');
+  T.select(null);
+
+  if (!prefilter) {
+    // Down sites have zero workers. Only the kiln's actual shortage and the farm's wreck call for action.
+    T.st.res.timber = 100;
+    if (!S.place(T.st, 'kiln', tile(kiln))) throw Error('Blocked kiln');
+    T.st.res.timber = 0;
+    S.wreckTile(T.st, tile(open));
+    for (const phase of ['mixed', 'mixed-reload', 'repaired']) {
+      name = phase;
+      const fixed = phase === 'repaired';
+      if (phase === 'mixed-reload') reload();
+      if (fixed) {
+        T.st.res.timber = 100;
+        check(S.rebuild(T.st, tile(open)), 'rebuild rejected');
+      }
+      T.drainEvents();
+      T.pace(0);
+      Object.assign(cam, { theta: yaw, phi: 0.99, dist: 19 });
+      cam.target.set(tile(open).x, topY(tile(open)), tile(open).z);
+      window.step(3);
+      const fire = T.site(tile(kiln).b.id)?.badge,
+        field = T.site(tile(open).b.id)?.badge;
+      check(T.frozen() && [open, kiln].every(i => S.awash(T.st, tile(i))), 'lost paused storm');
+      check(tile(kiln).b.status === 'awash' && tile(open).b.status === (fixed ? 'awash' : 'wreck'), 'incorrect mixed state');
+      if (fixed) check(!fire && !field, 'stale badges after repair and restock');
+      else {
+        check(field?.checkVisibility() && field.textContent === 'wrecked', 'lost wreck badge');
+        check(
+          fire?.checkVisibility() &&
+            !fire.textContent &&
+            fire.querySelectorAll('svg').length === 1 &&
+            fire.querySelector('svg')?.getAttribute('aria-label') === 'Timber',
+          'missing or incorrect kiln badge',
+        );
+      }
+      await window.captureHUD(phase);
+    }
+    S.demolish(T.st, tile(kiln).b);
+  }
+  pause.click();
+  T.st.surge = crest;
+  S.recompute(T.st);
+  capture('surge', wet);
   pause.click();
   reload();
   capture('paused', { storm: open, awash: open });

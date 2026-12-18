@@ -3670,7 +3670,10 @@
     // A surge can cover a river bed long before the tile floods permanently.
     // Quantize the moving surface so small ripples need no instance upload.
     const surface = Math.ceil(seaVis * H * 40) / 40,
-      height = t => (kind === 'surge' || t.flooded ? Math.max(topY(t), surface) : topY(t)),
+      height = t => {
+        if (kind === 'surge' && S.awash(st, t)) return surgeLevel(surface);
+        return kind === 'surge' || t.flooded ? Math.max(topY(t), surface) : topY(t);
+      },
       sig = tiles.map(t => t.i + ':' + height(t)).join();
     let m = marks[kind];
     if (m && m.sig === sig && m.mesh.parent === world) return;
@@ -5836,14 +5839,15 @@
   let pipMesh;
   const pipPose = new THREE.Object3D();
   pipPose.scale.set(0.11, 0.05, 0.11);
-  function syncPips(wy) {
+  function syncPips(wy, surgeY) {
     let count = 0,
       first = Infinity,
       end = 0;
     for (const v of views.values()) {
       if (v.dying) continue;
       const { x, z } = v.b.tile,
-        height = v.afloat ? wy : Math.max(wy, v.g.position.y + (v.b.tile.v.pipLift || 0));
+        surface = st.surge && S.awash(st, v.b.tile) ? surgeY : wy,
+        height = v.afloat ? wy : Math.max(surface, v.g.position.y + (v.b.tile.v.pipLift || 0));
       if (v.pipStart !== count || v.pipY !== height) {
         v.pipStart = count;
         v.pipY = height;
@@ -5965,7 +5969,7 @@
     world.add(water);
     horizon = [mistRing(14.1 * WIDE), shelf()];
     world.add(...horizon);
-    surgeFoam = null;
+    surgeFoam = surgeWater = null;
     hazardMeshes = {};
     seaPrev = st.sea;
     seaVis = st.sea + (st.surge || 0);
@@ -12507,12 +12511,14 @@
   };
   // Everything that is wrong with a site, worst first: [{ ico, text, fix, stop }]. stop: it makes nothing; otherwise it makes less.
   // folded: said by the colony's alert instead of a badge over the site.
-  function causesOf(b) {
+  function causesOf(b, islandBadge = false) {
     const d = DEFS[b.type],
       out = [],
       s0 = b.status,
       need = S.powerNeed(b.type, b.level, st);
-    if (s0 === 'storm' || s0 === 'awash' || s0 === 'wreck')
+    // On the island the water itself explains the outage. Keep looking for
+    // independent problems, while the hover explanation still leads with it.
+    if (s0 === 'storm' || (s0 === 'awash' && !islandBadge) || s0 === 'wreck')
       return [
         {
           word: BADGE[s0][0],
@@ -12542,7 +12548,8 @@
         fix: dark ? 'Put a power source or a substation beside it.' : 'The sources in reach are spent: add power.',
         stop: dark && !d.hand,
       });
-    if (noCrew(b))
+    // A suspended site releases its workers even with crew to spare.
+    if (noCrew(b) && (s0 !== 'awash' || b.cap === 0 || st.pop < 1))
       out.push({
         ico: rico('people', '#fff'),
         text: 'No crew',
@@ -12856,12 +12863,15 @@
           )
             fits.add(t);
     }
+    const surgeY = st.surge ? surgeLevel(wy) : wy;
     let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
       // the colour the old flat tile would have turned, measured against the colour of this kind of ground.
       const v = t.v,
+        wash = S.awash(st, t),
+        surface = wash ? surgeY : wy,
         base = kindCol(v.kind),
         tone = 1 + (hash(t, 3) - 0.5) * 0.09, // no two tiles quite the same
         T = v.tint.setRGB(tone, tone, tone);
@@ -12874,7 +12884,7 @@
         v.tide.visible = eta !== undefined && !t.flooded;
         if (v.tide.visible) {
           v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
-          v.tide.position.y = Math.max(topY(t), wy) + 0.051;
+          v.tide.position.y = Math.max(topY(t), surface) + 0.051;
         }
       }
       if (t.b && t.b.type === 'farm' && t.soil < 0.95) tintToward(T, base, TIRED, (1 - t.soil) * 0.55);
@@ -12882,10 +12892,10 @@
         tintToward(T, base, SCORCH, heatK * (t.terrain === 'meadow' ? 0.36 : 0.24)); // the green goes out of the land as the world warms
       if (t.poll > 0.05) tintToward(T, base, FOUL, Math.min(0.85, t.poll * 1.5));
       if (!t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'sea' && (t.poll > 0.08 || t.scar || t.waste))
-        hazardAt('pollution', pollutionCount++, t, Math.max(topY(t), wy) + 0.058);
+        hazardAt('pollution', pollutionCount++, t, Math.max(topY(t), surface) + 0.058);
       if (!t.flooded && t.heal > 0) {
-        if (t.rail) hazardAt('railCleanup', railCleanupCount++, t, Math.max(topY(t), wy) + 0.04);
-        else hazardAt('cleanup', cleanupCount++, t, Math.max(topY(t), wy) + 0.054);
+        if (t.rail) hazardAt('railCleanup', railCleanupCount++, t, Math.max(topY(t), surface) + 0.04);
+        else hazardAt('cleanup', cleanupCount++, t, Math.max(topY(t), surface) + 0.054);
       }
       if ((t.scar || t.waste) && !t.flooded) {
         if (!v.crack) {
@@ -12898,7 +12908,7 @@
         v.crack.visible = true;
         v.crack.position.set(t.x, topY(t) + 0.012, t.z);
       } else if (v.crack) v.crack.visible = false;
-      if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded ? wy : -9) + 0.03;
+      if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded || wash ? surface : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
           lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
@@ -12950,7 +12960,7 @@
         });
       }
       if (v.cap) {
-        v.cap.visible = !t.flooded && wy > topY(t) && !S.awash(st, t);
+        v.cap.visible = !t.flooded && wy > topY(t) && !wash;
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
       if (v.herd) graze(t, v.herd, time);
@@ -12959,9 +12969,8 @@
       }
       let e = 0,
         flick = 1;
-      const wash = S.awash(st, t),
-        near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
-      if (wash) drawCrest(t, crestCount++, wy);
+      const near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
+      if (wash) drawCrest(t, crestCount++, surgeY, wy);
       if (near || wash) {
         e = 0x0d3f5c;
         flick = 0.45 + 0.55 * pulse;
@@ -13013,11 +13022,7 @@
     finishHazards('pollution', pollutionCount);
     finishHazards('cleanup', cleanupCount);
     finishHazards('railCleanup', railCleanupCount);
-    if (surgeFoam) {
-      surgeFoam.visible = crestCount > 0;
-      surgeFoam.count = crestCount;
-      if (crestCount) surgeFoam.instanceMatrix.needsUpdate = true;
-    }
+    if (crestCount || surgeWater?.visible) finishSurge(crestCount, surgeY, wy);
 
     // buildings
     for (const b of st.bld) {
@@ -13176,11 +13181,15 @@
         v.modules.nav.position.y = 0.3 + hb;
       }
       // A repair or outage can change status while visual time is frozen.
-      if (v.czStatus !== b.status || v.czWreck !== b.wreck || time - (v.czAt ?? -9) >= 0.5) {
+      // Recompute replaces the power snapshot even if a flooded site's status
+      // stays the same after a repair, a new supply or a change in crew cap.
+      if (v.czStatus !== b.status || v.czWreck !== b.wreck ||
+          (b.status === 'awash' && v.czPower !== st.power) || time - (v.czAt ?? -9) >= 0.5) {
         v.czAt = time + (b.id % 10) * 0.01;
         v.czStatus = b.status;
         v.czWreck = b.wreck;
-        v.cz = started ? causesOf(b) : [];
+        v.czPower = b.status === 'awash' ? st.power : null;
+        v.cz = started ? causesOf(b, true) : [];
       }
       const cz = v.cz.filter(c => !c.folded && !(powerView && c.k === 'power')); // while power is being planned, every site already wears its power figure
       if (cz.length) {
@@ -13204,7 +13213,7 @@
     animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);
-    syncPips(wy);
+    syncPips(wy, surgeY);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
