@@ -2092,7 +2092,7 @@ for (const id of Object.keys(S.EVENTS)) {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
   const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
-    inTray = tray.flatMap(x => x.rows.flatMap(r => r[1])),
+    inTray = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -3895,8 +3895,8 @@ for (const id of Object.keys(S.EVENTS)) {
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
     tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
     row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1],
-    size = x => x.rows.reduce((a, r) => a + r[1].length, 0),
-    all = tray.flatMap(x => x.rows.flatMap(r => r[1]));
+    size = x => x.rows.reduce((a, r) => a + r[1].length, 0) + (x.every || []).length,
+    all = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])); // a tab's `every` is listed once, shown in each group
   check(
     tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
@@ -3917,7 +3917,8 @@ for (const id of Object.keys(S.EVENTS)) {
       row('Materials', 'Stone and ore').includes('bore') &&
       row('Town', 'Stores and rail').includes('storehouse') &&
       row('Town', 'People').join() === 'habitat,pub,lab' &&
-      row('Power', '').includes('substation') &&
+      tray.find(x => x.name === 'Power').every.join() === 'substation' &&
+      row('Power', 'Burning').join() === 'burner,oilplant' &&
       row('Land', 'Ground').includes('pump') &&
       row('Nature', 'Clean-up').includes('capture') &&
       row('Land', 'Ground').join().startsWith('fill,level') &&

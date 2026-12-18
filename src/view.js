@@ -6759,7 +6759,12 @@
     {
       name: 'Power',
       key: 'p',
-      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
+      rows: [
+        ['Clean', ['wheel', 'tidal', 'dam', 'turbine']],
+        ['Burning', ['burner', 'oilplant']], // these warm the world
+        ['Atomic', ['reactor', 'fusion']],
+      ],
+      every: ['substation'], // joins any of them to the sites it serves, so it is at the end of every group
     },
     {
       name: 'Town',
@@ -6786,7 +6791,8 @@
       ],
     },
   ];
-  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1]).concat(tab.every || [])])), // everything in each tab
+    EVERY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.every || []])), // in a tab whichever group is picked
     CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
@@ -6804,7 +6810,7 @@
     TRAY.filter(tab => tab.rows.length > 1).map(tab => [tab.name, Object.fromEntries(tab.rows.map(([name, list]) => [name, list]))]),
   );
   // a tab as rows, [name, list]: its groups, or the whole tab as one unnamed row
-  const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]) : [['', CATS[c]]]);
+  const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]).concat(EVERY[c].length ? [['', EVERY[c]]] : []) : [['', CATS[c]]]);
   const SUB_MIN = 6; // a tab shows its groups once it holds this many things
   // each tab remembers the group last picked in it, across reloads; a first visit opens on its first group
   const GROUP_KEY = 'tidefall-tray-groups';
@@ -6850,7 +6856,7 @@
     if (here && sel) return allOpen().filter(ty => fitsHere(ty, sel));
     const list = CATS[cat].filter(open),
       g = groupOf(cat);
-    return g ? list.filter(ty => SUBS[cat][g].includes(ty)) : list;
+    return g ? list.filter(ty => SUBS[cat][g].includes(ty) || EVERY[cat].includes(ty)) : list;
   }
   const subsOf = c => {
     if (!SUBS[c] || CATS[c].filter(open).length < SUB_MIN) return [];
@@ -6890,10 +6896,17 @@
     const list = trayList();
     $('tools').innerHTML =
       `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : ''}${fresh && k !== cat && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">⌕<kbd>/</kbd></button></div>` +
-      (chips.length ? `<div class="subs">${chips.join('')}</div>` : '') +
-      `<div class="trow">${list.length ? list.map(toolBtn).join('') : `<span class="faint tnone">${query !== null ? 'Nothing by that name.' : 'Nothing you know fits this tile.'}</span>`}</div>`;
+      // the panel over the tabs: the chip row (always there, empty or not, so it is the same height on every tab) and the
+      // buildings. It shows only while the tray is open; the tab row under it never moves.
+      `<div class="tpanel"><div class="subs">${chips.length ? chips.join('') : '<span class="subb ghost" aria-hidden="true">·</span>'}</div>` +
+      `<div class="trow">${list.length ? list.map(toolBtn).join('') : `<span class="faint tnone">${query !== null ? 'Nothing by that name.' : 'Nothing you know fits this tile.'}</span>`}</div></div>`;
     for (const b of $('tools').querySelectorAll('.catb[data-cat]'))
-      b.onclick = () => {
+      b.onclick = e => {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        const same = b.dataset.cat === cat && query === null && !here;
+        if (e.pointerType && e.pointerType !== 'mouse') setOpen(!(same && trayOpen));
+        else setOpen(true);
         cat = b.dataset.cat;
         query = null;
         here = false;
@@ -6953,14 +6966,93 @@
       };
     }
   }
+  // ---- the tray folds: at rest only its tabs show ----
+  // Pointing at the tray opens it on the tab under the pointer. Pointing at another tab switches to it once the pointer
+  // rests there a moment (TAB_DWELL); a pointer heading up into the open panel is passing through, so tabs it crosses
+  // on the way do not switch. It folds a moment after the pointer leaves. A letter, / or Here open it from the keyboard;
+  // then it folds on Esc, on a click on the map, or once the pointer has been in it and left. A finger taps a tab open.
+  const TAB_DWELL = 150,
+    FOLD_AFTER = 350;
+  let trayOpen = false,
+    inTray = false,
+    foldT = 0;
+  const tabAim = { c: null, t: 0 };
+  function setOpen(on) {
+    clearTimeout(foldT);
+    if (trayOpen === on) return;
+    trayOpen = on;
+    $('tools').classList.toggle('open', on);
+  }
+  function switchTab(c) {
+    if (c === cat && query === null && !here) return;
+    cat = c;
+    query = null;
+    here = false;
+    fresh = null;
+    buildTools();
+    hud();
+  }
+  {
+    const el = $('tools'),
+      tabAt = (x, y) => {
+        const b = document.elementFromPoint(x, y);
+        return b && b.closest('.catb[data-cat]');
+      };
+    el.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse' || !started) return;
+      inTray = true;
+      if (!trayOpen) {
+        const b = tabAt(e.clientX, e.clientY);
+        if (b) switchTab(b.dataset.cat); // from rest, the tab pointed at opens at once: nothing is open to lose
+        setOpen(true);
+      } else clearTimeout(foldT);
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !trayOpen) return;
+      const b = e.target.closest && e.target.closest('.catb[data-cat]');
+      if (!b || (b.dataset.cat === cat && query === null && !here)) {
+        clearTimeout(tabAim.t);
+        tabAim.c = null;
+        return;
+      }
+      const c = b.dataset.cat,
+        up = e.movementY < 0;
+      if (c === tabAim.c && !up) return; // already counting down on this tab
+      clearTimeout(tabAim.t);
+      tabAim.c = c;
+      tabAim.t = setTimeout(() => {
+        tabAim.c = null;
+        switchTab(c);
+      }, TAB_DWELL);
+    });
+    el.addEventListener('pointerleave', e => {
+      if (e.pointerType !== 'mouse') return;
+      inTray = false;
+      clearTimeout(tabAim.t);
+      tabAim.c = null;
+      if (query !== null) return; // typing a search: it stays until the search is closed
+      clearTimeout(foldT);
+      foldT = setTimeout(() => setOpen(false), FOLD_AFTER);
+    });
+    // a click anywhere off the tray folds it
+    addEventListener('pointerdown', e => {
+      if (trayOpen && !e.target.closest('#bar')) {
+        if (query !== null) query = null;
+        setOpen(false);
+        buildTools();
+      }
+    });
+  }
   function openSearch() {
     query = '';
     here = false;
+    setOpen(true);
     buildTools();
     hud();
   }
   function closeSearch() {
     query = null;
+    if (!inTray) setOpen(false);
     buildTools();
     hud();
   }
@@ -6968,6 +7060,7 @@
   function catKey(k) {
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
+    setOpen(true);
     if (cat !== c || query !== null || here) {
       cat = c;
       query = null;
@@ -10386,6 +10479,7 @@
       e.preventDefault();
       openSearch();
     } else if (e.key === 'Escape') {
+      setOpen(false);
       setTool(null);
       sel = null;
       renderInsp();
@@ -11882,6 +11976,7 @@
     showTool(ty) {
       setTool(ty);
       setTool(null);
+      setOpen(true);
     },
     selectTile(t) {
       setTool(null);

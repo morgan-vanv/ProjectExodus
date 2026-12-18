@@ -12,6 +12,7 @@ export default async function (p) {
   console.log('start groups:', await cats(), '| advice:', await p.evaluate(() => document.getElementById('advice').innerText));
   await p.keyboard.press('f');
   await p.keyboard.press('Escape');
+  await p.hover('.catb[data-cat="Food"]'); // the tray is folded at rest: pointing at a tab opens it
   await p.hover('.tool[data-t="farm"]');
   await p.waitForTimeout(200);
   console.log('farm card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));

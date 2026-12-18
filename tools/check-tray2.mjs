@@ -25,6 +25,7 @@ export default async function (p, expect) {
   expect(m.join() === 'camp,sawmill,plantation,grove', `groups: Wood shows every wood building, each its own button (${m.join()})`);
   expect(!(await p.evaluate(() => !!document.querySelector('.tool .alt, .fly'))), 'no family slots: nothing folded away');
   // a tab remembers its group, across other tabs and a reload of the page's memory
+  await p.hover('.catb[data-cat="Materials"]'); // the tray is folded at rest: pointing at a tab opens it
   await p.click('.subb[data-sub="Stone and ore"]');
   await p.waitForTimeout(150);
   const stone = await tools();
@@ -67,6 +68,7 @@ export default async function (p, expect) {
   });
   if (ok) {
     await p.waitForTimeout(400);
+    await p.hover('.catb.on');
     await p.click('.subb[data-here]');
     await p.waitForTimeout(300);
     const h = await tools();

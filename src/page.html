@@ -616,6 +616,14 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 .subb:hover{color:var(--ink);border-color:rgba(241,228,200,.3)}
 .subb.on{color:var(--amber-hi);border-color:var(--amber);background:rgba(232,163,61,.1)}
 .subb.here{border-style:dashed}
+.subb.ghost{visibility:hidden}
+/* one width for the tray on a desk, whatever tab is open and however many tabs there are; a narrow window still wraps */
+body:not(.phone) #tools{width:740px}
+/* the tray folds: at rest only the tab row; the chips and buildings open in a panel above it, over the map */
+#tools{position:relative}
+.tpanel{position:absolute;left:-1px;right:-1px;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;background:var(--panel);border:1px solid rgba(241,228,200,.1);border-top:2px solid var(--line);border-bottom:0}
+#tools:not(.open) .tpanel{display:none}
+#tools.open .catb.on{color:var(--amber-hi)}
 .subb.here.on{border-style:solid}
 .tsearch input{font:inherit;font-size:13px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid var(--amber);padding:3px 8px;width:220px;outline:none}
 
