@@ -12,7 +12,7 @@
     "perf": "node tools/shot.mjs perf.mjs",
     "shot": "node tools/scenes.mjs",
     "verify": "npm run build && npm test && npm run check",
-    "format": "prettier --write src/sim.js src/ground.js src/audio.js src/view.js tools build.js",
+    "format": "prettier --write src/sim.js src/tape.js src/ground.js src/audio.js src/view.js tools build.js",
     "fingerprints": "node tools/fuzz.js --update",
     "gallery": "node build.js --gallery",
     "compare": "node tools/compare.mjs",

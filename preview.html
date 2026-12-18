@@ -323,7 +323,7 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 .score tr.head td{color:var(--ink-dim);font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:10px;border-bottom-color:rgba(241,228,200,.25)}.score tr.head td.num{font-size:15px;letter-spacing:0}
 .graph{display:block;width:100%;height:auto;margin:6px 0 2px}.graph .area{fill:rgba(232,163,61,.16)}.graph .line{fill:none;stroke:var(--amber-hi);stroke-width:2;stroke-linejoin:round}.graph .zero{stroke:rgba(241,228,200,.35);stroke-dasharray:3 4}
 .graph .tick{stroke:rgba(241,228,200,.4)}.graph .lbl{font:500 10.5px var(--mono);fill:var(--ink-dim)}.graph .lbl.hi{fill:var(--amber-hi)}.graph .peak{fill:var(--amber-hi)}.graph .end{fill:var(--ink)}
-#devPanel{display:none;position:fixed;right:14px;bottom:14px;width:320px;max-width:calc(100vw - 28px);max-height:calc(100vh - 28px);overflow:auto;padding:.5em .65em;z-index:45;font-size:17px;background:#1b1712;border:1px solid #e8a23c}#devPanel.show{display:flex;flex-direction:column;gap:.35em}#devGrip{position:absolute;left:0;top:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,#e8a23c 0 30%,transparent 30%)}#devPanel .devHead{display:flex;justify-content:space-between;align-items:center;color:#e8a23c;letter-spacing:.12em}#devPanel button{font:inherit;color:inherit;background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);border-radius:3px;padding:.3em .45em;cursor:pointer;text-align:left}#devPanel button:hover{border-color:#e8a23c}#devPanel .devRow button{text-align:center;white-space:nowrap}#devPanel .devHead{padding-left:14px;cursor:move;user-select:none;touch-action:none}#devPanel .devHead button{cursor:pointer}#devPanel .devSub{cursor:default}#devPanel .devHead button{padding:0 .4em;border:0;background:none}#devPanel .devRow{display:flex;gap:.25em}#devPanel .devRow button{flex:1}#devPanel label{display:flex;gap:.4em;align-items:center}#devPanel input[type=checkbox]{width:1em;height:1em}#devNote{opacity:.7;min-height:1em}#devPanel .devSub{padding-left:0;margin-top:.3em;font-size:.8em}#devName{flex:1;min-width:0;font:inherit;color:inherit;background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.25em .4em}#devName:focus{outline:none;border-color:#e8a23c}#devList{display:flex;flex-direction:column;gap:.2em;max-height:32vh;overflow:auto}.devSave{display:flex;gap:.25em;align-items:center}.devSaveName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.devSaveName small{display:block;opacity:.6;font-size:.75em}#devPanel .devSave button{padding:.2em .45em}#devEvent{flex:1;min-width:0;font:inherit;color:inherit;background:#1b1712;border:1px solid rgba(241,228,200,.18)}
+#devPanel{display:none;position:fixed;right:14px;bottom:14px;width:320px;max-width:calc(100vw - 28px);max-height:calc(100vh - 28px);overflow:auto;padding:.5em .65em;z-index:45;font-size:17px;background:#1b1712;border:1px solid #e8a23c}#devPanel.show{display:flex;flex-direction:column;gap:.35em}#devPanel.show>*{flex-shrink:0}#devGrip{position:absolute;left:0;top:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,#e8a23c 0 30%,transparent 30%)}#devPanel .devHead{display:flex;justify-content:space-between;align-items:center;color:#e8a23c;letter-spacing:.12em}#devPanel button{font:inherit;color:inherit;background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);border-radius:3px;padding:.3em .45em;cursor:pointer;text-align:left}#devPanel button:hover{border-color:#e8a23c}#devPanel .devRow button{text-align:center;white-space:nowrap}#devPanel .devHead{padding-left:14px;cursor:move;user-select:none;touch-action:none}#devPanel .devHead button{cursor:pointer}#devPanel .devSub{cursor:default}#devPanel .devHead button{padding:0 .4em;border:0;background:none}#devPanel .devRow{display:flex;gap:.25em}#devPanel .devRow button{flex:1}#devPanel label{display:flex;gap:.4em;align-items:center}#devPanel input[type=checkbox]{width:1em;height:1em}#devNote{opacity:.7;min-height:1em}#devPanel .devSub{padding-left:0;margin-top:.3em;font-size:.8em}#devName,#repAt{flex:1;min-width:0;font:inherit;color:inherit;background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.18);padding:.25em .4em}#devName:focus,#repAt:focus{outline:none;border-color:#e8a23c}#devList{display:flex;flex-direction:column;gap:.2em;max-height:32vh;overflow:auto}.devSave{display:flex;gap:.25em;align-items:center}.devSaveName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.devSaveName small{display:block;opacity:.6;font-size:.75em}#devPanel .devSave button{padding:.2em .45em}#devEvent{flex:1;min-width:0;font:inherit;color:inherit;background:#1b1712;border:1px solid rgba(241,228,200,.18)}
 .tform{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin:8px 0 4px}.tform label{display:flex;flex-direction:column;gap:3px}.tform label:last-child{grid-column:1/-1}.tform .caps{color:var(--ink-dim)}.tform select,.tform input{font:inherit;font-size:14px;color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(241,228,200,.2);padding:5px 6px;min-width:0}.tform select:focus,.tform input:focus{outline:none;border-color:var(--amber)}.tform option{background:#1b1712}.tform .tqty input{flex:1;width:0}.tform input:disabled{opacity:.4}
 #scoreDebug{display:none;position:fixed;right:14px;top:120px;width:410px;max-height:70vh;overflow:auto;padding:12px 14px;z-index:40}#scoreDebug.show{display:block}#scoreDebug .score{font-size:13px;margin:4px 0 0}#scoreDebug .score td{padding:2px 6px 2px 0}
 .veil{align-items:safe center}
@@ -834,6 +834,9 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <div class="devRow"><input id="devName" placeholder="Name this save" maxlength="40"><button data-dev="save">Save</button></div>
   <div id="devList"></div>
   <button data-dev="import">Import a save file…</button><input type="file" id="devFile" accept=".json,application/json" hidden>
+  <div class="devHead devSub">REPLAY</div>
+  <button data-dev="replay" title="Play a run file's tape back, step by step as it was played">Play back a run file…</button><input type="file" id="repFile" accept=".json,application/json" hidden>
+  <div id="repBox" hidden><div class="devRow"><button data-dev="rnext">Next action</button><button data-dev="rstop">Stop</button></div><div class="devRow"><input id="repAt" placeholder="Go to a time, 12:30" maxlength="8"><button data-dev="rgo">Go</button></div><small id="repNote" aria-live="polite"></small></div>
   <small id="devPerf" title="What a frame costs on this machine, once a second"></small>
   <small id="devNote"></small>
 </div>
@@ -850,12 +853,12 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <h2>Send feedback</h2>
   <p>What happened, and when? What did you expect instead? A game time (it is in the chronicle) helps us find the moment.</p>
   <textarea id="feedText" rows="5" maxlength="4000" placeholder="At 6:40 the farm stopped and I could not tell why."></textarea>
-  <p class="faint" id="feedHow">Copy the report and paste it into a new post in <b>#playtest-feedback</b> on our Discord. Attach the run file too, if you can: it lets us open your island as you left it.</p>
+  <p class="faint" id="feedHow">Copy the report and paste it into a new post in <b>#playtest-feedback</b> on our Discord. Attach the run file too, if you can: it holds your island and a replay of how you played it (what you built and clicked, never what you type), so we can watch the moment you describe.</p>
   <div class="row"><button class="cta" id="feedCopy">Copy the report</button><button class="key" id="feedFile">Save the run to a file</button><button class="link" id="feedClose">Back to the island</button></div>
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-080b64838b6f","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-7d3970d10f31","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -8263,6 +8266,8 @@ window.TIDEFALL_ERRORS = [];
       spring: t.spring,
       from: t.from,
       ring: t.ring,
+      depth: t.depth,
+      wither: t.wither,
     }));
     o.bld = st.bld.map(b => {
       const c = {};
@@ -8661,6 +8666,217 @@ window.TIDEFALL_ERRORS = [];
     savedNotes,
     deserialize,
   };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>// A run tape: the run as it stood when the tape began, and every call that changed it, each stamped with the number of
+// steps the world had taken before it. The rules give the same world from the same start and the same calls (the
+// fingerprints prove it), so a tape a few tens of kilobytes long plays a whole playtest back exactly.
+// It also keeps the interface trail (what the player clicked and pressed, with the clock time) so a transcript of the
+// session can be laid beside the game. Nothing here decides a rule: it only records and replays calls to the rules.
+(function (G) {
+  // Every call to the rules that can change a run. A reader is never on this list: replaying it would change nothing.
+  const ACTS = [
+    'settle',
+    'place',
+    'upgrade',
+    'demolish',
+    'consume',
+    'work',
+    'buyMachine',
+    'scrapPlatform',
+    'rebuild',
+    'commission',
+    'launch',
+    'trade',
+    'resolveDilemma',
+    'setPriority',
+    'setKeep',
+    'takeUp',
+    'queueResearch',
+    'seedClouds',
+    'devMode',
+    'devSafe',
+    'devUnlock',
+    'devFill',
+    'devFinish',
+    'devEvent',
+  ];
+  const STEP = 0.25; // the page always steps the world a quarter of a second at a time
+  const CHECK = 240; // a fingerprint every game minute, so a replay that drifts says where
+  const UI_MAX = 20000; // the trail stops growing here: a tape stays small enough to attach to a Discord post
+
+  // A short fingerprint of a run's saved form (FNV-1a), the same in Node and in the page.
+  function hash(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+  // Checks play a calm island: nothing of the game's own choosing happens. Kept here, so a replay of a check is calm too.
+  function calm(st) {
+    if (st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9;
+  }
+  // A call's arguments as plain data: a tile by its number, a site by its tile's number, anything else as it is.
+  function enc(st, a) {
+    if (a && typeof a === 'object') {
+      if (typeof a.i === 'number' && st.list[a.i] === a) return { t: a.i };
+      if (a.tile && st.bld.includes(a)) return { b: a.tile.i };
+    }
+    return a === undefined ? null : JSON.parse(JSON.stringify(a));
+  }
+  function dec(st, a) {
+    if (a && typeof a === 'object' && !Array.isArray(a)) {
+      if (typeof a.t === 'number' && Object.keys(a).length === 1) return st.list[a.t];
+      if (typeof a.b === 'number' && Object.keys(a).length === 1) return st.list[a.b].b;
+    }
+    return a;
+  }
+  function begin(S, st, info) {
+    const start = S.serialize(st);
+    return {
+      tidefallTape: 1,
+      build: (info && info.build) || null,
+      calm: !!(info && info.calm),
+      began: new Date().toISOString(),
+      wall0: Date.now(),
+      start,
+      startHash: hash(start),
+      n: 0, // steps taken since the start
+      acts: [], // [step, name, ...arguments]
+      checks: [], // [step, fingerprint]
+      ui: [], // [step, seconds since the tape began, what]
+    };
+  }
+
+  // Recording: the rules' calls are wrapped once; each call on the run being taped goes on the tape.
+  // `lock` stops the player changing a run while a tape plays it back.
+  const R = { tape: null, st: null, lock: false, S: null };
+  function install(S) {
+    if (R.S) return;
+    R.S = S;
+    for (const name of ACTS) {
+      const f = S[name];
+      S[name] = function (st, ...args) {
+        if (R.lock) return name === 'place' ? null : false;
+        if (R.tape && st === R.st) R.tape.acts.push([R.tape.n, name, ...args.map(a => enc(st, a))]);
+        return f.call(this, st, ...args);
+      };
+    }
+    const tick = S.tick;
+    S.tick = function (st, dt) {
+      const out = tick.call(this, st, dt);
+      if (R.tape && st === R.st && !R.lock) {
+        const T = R.tape;
+        T.n++;
+        if (T.n % CHECK === 0) T.checks.push([T.n, hash(S.serialize(st))]);
+      }
+      return out;
+    };
+  }
+  function record(S, st, info) {
+    install(S);
+    R.st = st;
+    R.tape = begin(S, st, info);
+    return R.tape;
+  }
+  // Carry on a tape for a run that came back from the browser's save, if the tape was saved with it.
+  function resume(S, st, tape, savedHash) {
+    install(S);
+    if (!tape || tape.tidefallTape !== 1 || tape.savedHash !== savedHash) return record(S, st);
+    R.st = st;
+    R.tape = tape;
+    return tape;
+  }
+  function stop() {
+    R.tape = null;
+    R.st = null;
+  }
+  function note(what) {
+    const T = R.tape;
+    if (!T || T.ui.length >= UI_MAX) return;
+    T.ui.push([T.n, Math.round((Date.now() - T.wall0) / 100) / 10, String(what).slice(0, 80)]);
+  }
+
+  // Playback: a fresh copy of the start, stepped forward with the recorded calls in their places.
+  function player(S, tape) {
+    const P = { tape, st: null, n: 0, k: 0, drift: null, at: 0 };
+    P.reset = () => {
+      P.st = S.deserialize(tape.start);
+      P.n = 0;
+      P.k = 0;
+      P.at = 0;
+      P.drift = null;
+      return P.st;
+    };
+    // the calls due before the next step; true if one was made
+    P.acts = () => {
+      let did = false;
+      while (P.k < tape.acts.length && tape.acts[P.k][0] <= P.n) {
+        const [, name, ...args] = tape.acts[P.k++];
+        const was = R.lock;
+        R.lock = false;
+        try {
+          S[name](P.st, ...args.map(a => dec(P.st, a)));
+        } finally {
+          R.lock = was;
+        }
+        did = true;
+      }
+      return did;
+    };
+    P.step = () => {
+      P.acts();
+      if (P.done()) return false;
+      if (tape.calm) calm(P.st);
+      const was = R.lock;
+      R.lock = false;
+      const keep = R.tape;
+      R.tape = null;
+      try {
+        S.tick(P.st, STEP);
+      } finally {
+        R.lock = was;
+        R.tape = keep;
+      }
+      P.n++;
+      while (P.at < tape.checks.length && tape.checks[P.at][0] <= P.n) {
+        const [n, h] = tape.checks[P.at++];
+        if (n === P.n && !P.drift && hash(S.serialize(P.st)) !== h) P.drift = n;
+      }
+      return true;
+    };
+    P.done = () => P.n >= tape.n && P.k >= tape.acts.length;
+    // Straight to a step, without drawing: back to the start first if it lies behind.
+    P.seek = n => {
+      if (n < P.n) P.reset();
+      while (P.n < n && !P.done()) {
+        P.step();
+        P.st.events.length = 0;
+      }
+      P.acts();
+    };
+    P.reset();
+    return P;
+  }
+  // The whole tape, start to end, with nothing drawn: the fingerprint it ends on and where it first drifted, if it did.
+  function replay(S, tape) {
+    const P = player(S, tape);
+    while (!P.done()) {
+      P.step();
+      P.st.events.length = 0;
+    }
+    return { st: P.st, drift: P.drift, end: hash(S.serialize(P.st)) };
+  }
+  // The fingerprint of where the recorded run stands now, for a tape to carry at its end.
+  function seal(S, st, tape) {
+    tape.endHash = hash(S.serialize(st));
+    tape.ended = new Date().toISOString();
+    return tape;
+  }
+
+  G.Tape = { ACTS, STEP, CHECK, hash, calm, record, resume, stop, note, player, replay, seal, R };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
 <script>// Ground: every tile of the island, drawn as two instanced meshes. One is the bodies (soil and rock, with their layers
@@ -11355,6 +11571,7 @@ const Ground = (() => {
   const H = 0.42,
     BOT = -1.6,
     SAVE_KEY = 'tidefall-slop-save-v13',
+    TAPE_KEY = 'tidefall-slop-tape-v1',
     BEST_KEY = 'tidefall-slop-best-v3',
     MAP_KEY = 'tidefall-slop-map',
     NN = S.R + S.SEA,
@@ -12516,14 +12733,72 @@ function stockFinish(piece, x, y, z) {
     }
   })();
   function save() {
-    if (!store || !st || !started) return;
+    if (!store || !st || !started || rep) return;
     try {
-      if (st.over) store.removeItem(SAVE_KEY);
-      else store.setItem(SAVE_KEY, S.serialize(st, notes));
+      if (st.over) {
+        store.removeItem(SAVE_KEY);
+        store.removeItem(TAPE_KEY);
+      } else {
+        const raw = S.serialize(st, notes);
+        store.setItem(SAVE_KEY, raw);
+        const T = tapeNow();
+        if (T) {
+          T.savedHash = Tape.hash(raw);
+          store.setItem(TAPE_KEY, JSON.stringify(T));
+        }
+      }
     } catch (e) {
       /* saving is a convenience only */
     }
   }
+  // ---------- the run tape: every call that changed this run, so a playtest can be played back (src/tape.js) ----------
+  // A run that takes the place of another (a new island, a file, a dev save) gets a fresh tape on the next frame; one that
+  // comes back from the browser's save carries on the tape saved with it.
+  let rep = null; // a tape being played back, in dev mode
+  const tapeNow = () => (Tape.R.st === st ? Tape.R.tape : null);
+  function tapeFollow() {
+    if (rep || !st || Tape.R.st === st) return;
+    Tape.record(S, st, { build: window.BUILD || null, calm: CALM });
+  }
+  function tapeResume(raw) {
+    let T = null;
+    try {
+      T = JSON.parse(store.getItem(TAPE_KEY));
+    } catch (e) {
+      /* none kept */
+    }
+    Tape.resume(S, st, T, Tape.hash(raw));
+    if (Tape.R.tape === T && T) T.ui.push([T.n, Math.round((Date.now() - T.wall0) / 100) / 10, 'reloaded']);
+  }
+  // What the player clicked and pressed, for lining a transcript up with the game. Never what they type into a box.
+  function trailOf(el) {
+    const x =
+      el && el.closest && el.closest('[id],[data-a],[data-act],[data-k],[data-ty],[data-tab],[data-dev],[data-c],[data-o],button,a');
+    if (!x || x === canvas) return null;
+    const bits = [x.id ? '#' + x.id : x.tagName.toLowerCase()];
+    for (const k of ['a', 'act', 'k', 'ty', 'tab', 'cat', 'dev', 'c', 'o', 'p', 'r'])
+      if (x.dataset && x.dataset[k] != null) bits.push(k + '=' + x.dataset[k]);
+    const words = (x.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28);
+    if (words && !x.id) bits.push('"' + words + '"');
+    return bits.join(' ');
+  }
+  addEventListener(
+    'click',
+    ev => {
+      const what = trailOf(ev.target);
+      if (what) Tape.note(what);
+    },
+    true,
+  );
+  addEventListener(
+    'keydown',
+    ev => {
+      if (ev.repeat || ev.target.closest('input, textarea, select')) return;
+      Tape.note('key ' + (ev.ctrlKey || ev.metaKey ? 'ctrl+' : '') + ev.key);
+    },
+    true,
+  );
+  addEventListener('visibilitychange', () => Tape.note(document.hidden ? 'tab hidden' : 'tab shown'));
 
   function hash(t, n) {
     const x = Math.sin(t.q * 127.1 + t.r * 311.7 + n * 74.7) * 43758.5453;
@@ -18691,6 +18966,7 @@ function brokenSite(g, type) {
       } catch (e) {
         /* fine */
       }
+    repEnd();
     st = S.create(seed, mapId);
     notes = { miles: {}, scored: false };
     devSync();
@@ -18715,6 +18991,7 @@ function brokenSite(g, type) {
       s = raw && S.deserialize(raw);
     if (!s || s.over) return false;
     st = s;
+    tapeResume(raw);
     notes = S.savedNotes(raw);
     seed = st.seed;
     devSync();
@@ -24288,7 +24565,14 @@ function brokenSite(g, type) {
         .toLowerCase()}-${mins}m-${BUILD.sha}.json`;
     download(
       name,
-      JSON.stringify({ tidefallSave: 1, build: BUILD, saved: new Date().toISOString(), note: note || '', data: S.serialize(st, notes) }),
+      JSON.stringify({
+        tidefallSave: 1,
+        build: BUILD,
+        saved: new Date().toISOString(),
+        note: note || '',
+        data: S.serialize(st, notes),
+        tape: tapeNow() ? Tape.seal(S, st, tapeNow()) : null,
+      }),
     );
     return name;
   }
@@ -24305,6 +24589,7 @@ function brokenSite(g, type) {
     }
     if (!s) return toast('That file will not load: it is not a run, or it is from another version of the game.', 'warn');
     if (s.over) return toast('That run had already ended, so there is nothing to carry on.', 'warn');
+    repEnd();
     st = s;
     notes = S.savedNotes(data);
     seed = st.seed;
@@ -24490,6 +24775,7 @@ function brokenSite(g, type) {
     devList();
   }
   function devAdopt(s, name, data) {
+    repEnd();
     st = s;
     notes = S.savedNotes(data);
     seed = st.seed;
@@ -24561,6 +24847,121 @@ function brokenSite(g, type) {
     } catch (err) {
       devNote('That file is not a save.');
     }
+  });
+  // ---------- dev: play a run tape back ----------
+  // The run as the player had it, rebuilt from its start and their calls. While it plays, nothing the panel or the
+  // island is clicked for changes it (the tape holds the run), and nothing is saved over the run this browser was playing.
+  let repSaid = '';
+  const repShow = text => {
+    if (text !== repSaid) $('repNote').textContent = repSaid = text;
+  };
+  function repAdopt() {
+    st = rep.st;
+    notes = { miles: {}, scored: false };
+    seed = st.seed;
+    mapId = st.map;
+    sel = null;
+    started = true;
+    buildWorld();
+    jrnReset();
+    renderInsp();
+    hud(true);
+  }
+  function repStart(tape, name) {
+    save(); // the player's own run, to go back to
+    Tape.stop();
+    rep = Tape.player(S, tape);
+    Tape.R.lock = true;
+    repAdopt();
+    paused = true;
+    syncCtl();
+    $('repBox').hidden = false;
+    const other =
+      tape.build && tape.build.sha !== BUILD.sha ? ` It was made on build ${tape.build.sha}; this is ${BUILD.sha}, so it may drift.` : '';
+    devNote(`Playing back ${name}: ${tape.acts.length} actions. Space plays; the speed keys work.${other}`);
+    repStatus();
+  }
+  const repWhat = x => {
+    const [, name, ...args] = x;
+    return `${name} ${args.map(a => (a && a.t != null ? 'tile ' + a.t : a && a.b != null ? 'site on ' + a.b : JSON.stringify(a))).join(' ')}`.trim();
+  };
+  function repStatus() {
+    const T = rep.tape,
+      last = rep.k ? repWhat(T.acts[rep.k - 1]) : 'none yet';
+    repShow(
+      `${fmtT(st.t)} · action ${rep.k} of ${T.acts.length} (last: ${last})${rep.drift ? ` · drifted at step ${rep.drift}: from there on it is not their run` : ''}${rep.done() ? ' · end of the tape' : ''}`,
+    );
+  }
+  function repStep() {
+    rep.step();
+    if (rep.done()) {
+      paused = true;
+      syncCtl();
+    }
+  }
+  // on to the next call the player made, and stop there
+  function repNext() {
+    if (!rep) return;
+    const k0 = rep.k;
+    while (!rep.done() && rep.k === k0) {
+      if (rep.k < rep.tape.acts.length && rep.tape.acts[rep.k][0] <= rep.n) rep.acts();
+      else {
+        rep.step();
+        drainEvents();
+      }
+    }
+    paused = true;
+    syncCtl();
+    hud(true);
+    renderInsp();
+    repStatus();
+  }
+  // straight to a game time, drawing nothing on the way
+  function repGo(text) {
+    if (!rep) return;
+    const m = /^\s*(\d+)(?::(\d{1,2}))?\s*$/.exec(text || '');
+    if (!m) return repShow('Write a time as minutes:seconds, like 12:30.');
+    const at = +m[1] * 60 + +(m[2] || 0);
+    if (at < rep.st.t) rep.reset();
+    while (!rep.done() && rep.st.t < at) {
+      rep.step();
+      rep.st.events.length = 0;
+    }
+    repAdopt();
+    paused = true;
+    syncCtl();
+    repStatus();
+  }
+  // another run takes the place of the one being played back: the tape lets go
+  function repEnd() {
+    if (!rep) return;
+    rep = null;
+    Tape.R.lock = false;
+    $('repBox').hidden = true;
+  }
+  function repStop() {
+    if (!rep) return;
+    repEnd();
+    if (!loadGame()) newGame(seed, mapId);
+    paused = true;
+    syncCtl();
+    devNote('Back to your own run.');
+  }
+  $('repFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    let o = null;
+    try {
+      o = JSON.parse(await f.text());
+    } catch (err) {
+      o = null;
+    }
+    if (!o || !o.tape || o.tape.tidefallTape !== 1)
+      return devNote('That file has no tape to play back: it was saved before tapes, or is not a run file.');
+    const s = S.deserialize(o.tape.start);
+    if (!s) return devNote('That tape is from another version of the rules, so this build cannot play it.');
+    repStart(o.tape, `“${f.name}”`);
   });
   $('devName').addEventListener('keydown', e => {
     if (e.key === 'Enter') {
@@ -24723,6 +25124,10 @@ function brokenSite(g, type) {
     else if (a === 'export') devExport(b.dataset.id);
     else if (a === 'del') devDelete(b.dataset.id);
     else if (a === 'import') $('devFile').click();
+    else if (a === 'replay') $('repFile').click();
+    else if (a === 'rnext') repNext();
+    else if (a === 'rgo') repGo($('repAt').value);
+    else if (a === 'rstop') repStop();
     else if (a === 'coach') {
       coachReplay();
       devNote('The research arrow is showing, as on a first run.');
@@ -24732,6 +25137,7 @@ function brokenSite(g, type) {
   });
   // the run takes the panel's switches: free build, stores kept full, and big stores
   function devFlags() {
+    if (rep) return; // the tape holds the run's switches
     S.devMode(st, {
       free: $('devPanel').querySelector('[data-dev="free"]').checked,
       full: $('devPanel').querySelector('[data-dev="full"]').checked,
@@ -25474,6 +25880,7 @@ function brokenSite(g, type) {
       return;
     }
     const t = pick(ev);
+    Tape.note(t ? `tile ${t.i}${tool ? ' with ' + tool : ''}` : 'off the island');
     if (!t) {
       armed = null; // a tap off the island lets the waiting tile go
       $('tip').style.display = 'none';
@@ -25822,6 +26229,7 @@ function brokenSite(g, type) {
     requestAnimationFrame(frame);
   }
   function frameBody(now) {
+    tapeFollow();
     viewW = viewH = 0; // read afresh, once, the first time this frame asks
     const pf0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000),
@@ -25839,8 +26247,9 @@ function brokenSite(g, type) {
         acc -= 0.25;
         {
           const p0 = performance.now();
-          if (CALM && st.ev && !st.ev.pending && !st.ev.active && !st.ev.then && !st.dilemma) st.ev.next = 1e9; // nothing of the game's own choosing
-          S.tick(st, 0.25);
+          if (CALM) Tape.calm(st); // nothing of the game's own choosing
+          if (rep) repStep();
+          else S.tick(st, 0.25);
           PERF.tick += performance.now() - p0;
           PERF.ticks++;
         }
@@ -25862,6 +26271,7 @@ function brokenSite(g, type) {
       hud();
       Sound.setWorld(st.warm, st.ev && st.ev.active ? st.ev.active.id : null, st.dilemma ? st.dilemma.id : null); // the music and the weather follow the world
       if (PERF.huds % 2 === 0) Sound.setNear(nearSounds());
+      if (rep) repStatus();
       PERF.hud += performance.now() - p0;
       PERF.huds++;
     }
