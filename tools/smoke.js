@@ -5457,5 +5457,100 @@ for (const id of Object.keys(S.EVENTS)) {
   check(st.events.length === 0, 'events: once seen, the queue starts again');
 }
 // A plantation grows into a grove in place; a foresters camp does not grow
+// A save keeps every fact about every tile: a field left out comes back wrong on load (sea depth once did, so a loaded
+// run raised deep sea bed at the shallows' price). Then a run tape plays a run back exactly, from its start and its calls.
+{
+  require('../src/tape.js');
+  const T = Tape;
+  for (const [seed, map] of [
+    [4, 'island'],
+    [5, 'archipelago'],
+  ]) {
+    const st = S.create(seed, map);
+    S.settle(st);
+    const tape = T.record(S, st, { calm: seed === 5 });
+    let r = seed * 31 + 7;
+    const rnd = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff,
+      pick = a => a[Math.floor(rnd() * a.length)];
+    for (let i = 0; i < 6 * 60 * 4 && !st.over; i++) {
+      if (tape.calm) T.calm(st);
+      S.tick(st, T.STEP);
+      st.events.length = 0;
+      if (st.dilemma) S.resolveDilemma(st, Math.floor(rnd() * 2));
+      if (i % 3) continue;
+      if (rnd() < 0.5) S.devFill(st);
+      const a = rnd();
+      if (a < 0.35) {
+        const ty = pick(S.BUILD_ORDER),
+          c = st.list.filter(t => S.canPlace(st, ty, t).ok);
+        if (c.length) S.place(st, ty, pick(c));
+      } else if (a < 0.55) {
+        const id = pick(Object.keys(S.LANDWORK)),
+          c = st.list.filter(t => S.canWork(st, id, t).ok);
+        if (c.length) S.work(st, id, pick(c));
+      } else if (a < 0.7) {
+        const b = pick(st.bld);
+        if (b && S.canUpgrade(st, b.tile).ok) S.upgrade(st, b.tile);
+      } else if (a < 0.85) S.queueResearch(st, pick(Object.keys(S.TECH)));
+      else if (a < 0.87) {
+        const b = pick(st.bld);
+        if (b && st.bld.length > 3) S.demolish(st, b);
+      } else if (a < 0.95) {
+        const t = pick(st.list);
+        if (S.consumable(st, t)) S.consume(st, t);
+      }
+    }
+    T.seal(S, st, tape);
+    T.stop();
+    const back = S.deserialize(S.serialize(st)),
+      lost = new Set(),
+      fresh = ['b', 'worked', 'carry']; // the site on it, and what every step works out again
+    st.list.forEach((t, i) => {
+      for (const k of Object.keys(t))
+        if (
+          !fresh.includes(k) &&
+          JSON.stringify(t[k]) !== JSON.stringify(back.list[i][k]) &&
+          !(t[k] === undefined && back.list[i][k] === undefined)
+        )
+          lost.add(k);
+    });
+    check(!lost.size, `save: every tile fact survives a save on ${map}, lost: ${[...lost].join(', ')}`);
+    check(tape.acts.length > 50 && tape.checks.length >= 5, `tape: calls and fingerprints recorded on ${map}`);
+    const out = T.replay(S, JSON.parse(JSON.stringify(tape)));
+    check(out.drift === null && out.end === tape.endHash, `tape: the replay on ${map} ends where the run did (drift at step ${out.drift})`);
+    // halfway, by seeking: the same as stepping there
+    const P = T.player(S, tape);
+    P.seek(Math.floor(tape.n / 2));
+    const Q = T.player(S, tape);
+    while (Q.n < Math.floor(tape.n / 2)) {
+      Q.step();
+      Q.st.events.length = 0;
+    }
+    Q.acts();
+    check(T.hash(S.serialize(P.st)) === T.hash(S.serialize(Q.st)), `tape: seeking to a step on ${map} lands where stepping does`);
+    // while a tape plays, the player's own calls change nothing
+    T.R.lock = true;
+    const before = S.serialize(P.st);
+    S.devFill(P.st);
+    S.queueResearch(P.st, Object.keys(S.TECH)[0]);
+    T.R.lock = false;
+    check(S.serialize(P.st) === before, 'tape: a locked run ignores calls');
+  }
+  // a tape saved with a run carries on after a reload; one that does not match the save starts again
+  const st = S.create(6, 'island');
+  S.settle(st);
+  const t1 = T.record(S, st);
+  const ty = S.BUILD_ORDER[0];
+  S.place(
+    st,
+    ty,
+    st.list.find(t => S.canPlace(st, ty, t).ok),
+  );
+  const raw = S.serialize(st);
+  t1.savedHash = T.hash(raw);
+  check(T.resume(S, st, t1, T.hash(raw)) === t1, 'tape: resumes with the save it was kept with');
+  check(T.resume(S, st, t1, 'other') !== t1, 'tape: a stale tape is not carried on');
+  T.stop();
+}
 console.log(`${ran} decision options run, ${fails} failures`);
 process.exit(fails ? 1 : 0);

@@ -29,6 +29,7 @@ const view = src('view.js')
 const page = src('page.html')
   .replace('/*BUILD*/', () => `window.BUILD = ${JSON.stringify(BUILD)};`)
   .replace('/*SIM*/', () => src('sim.js'))
+  .replace('/*TAPE*/', () => src('tape.js'))
   .replace('/*GROUND*/', () => src('ground.js'));
 const html = page
   .replace('/*AUDIO*/', () => src('audio.js'))

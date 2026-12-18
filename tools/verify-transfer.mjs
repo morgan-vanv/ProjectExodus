@@ -17,7 +17,7 @@ const errors = [],
 async function boot(file, save, output) {
   const html = readFileSync(file, 'utf8');
   if (output) {
-    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works', 'journal']) {
+    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works', 'journal', 'tape']) {
       const src = readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8');
       assert(html.includes(src), output + ' missing or stale ' + name);
     }
@@ -57,8 +57,9 @@ async function boot(file, save, output) {
 }
 
 const snapshot = () => {
-  const { seed, map, t, res, bld, tech } = window.__tidefall.st;
-  return { seed, map, t, res, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
+  const { seed, map, t, res, bld, tech, list } = window.__tidefall.st;
+  const terrain = list.map(tile => [tile.i, tile.depth, tile.wither]);
+  return { seed, map, t, res, terrain, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
 };
 
 async function saveAndClose(page) {
@@ -89,12 +90,15 @@ try {
     T.settle();
     st.tech.masonry = true;
     st.res.stone = st.res.timber = 200;
+    st.list.find(t => t.terrain === 'meadow' && !t.b).wither = 0.4;
     const tile = st.bld[0].tile;
     if (!S.upgrade(st, tile)) throw Error('Home upgrade failed');
     S.wreckTile(st, tile);
   });
   const before = await saveAndClose(stock);
   assert.deepEqual(before.state.sites[0].slice(3), [2, true]);
+  assert(before.state.terrain.some(([, depth]) => depth > 1), 'Stock fixture needs deep water');
+  assert(before.state.terrain.some(([, , wither]) => wither === 0.4), 'Stock fixture needs partial withering');
   const journal = JSON.parse(before.raw).notes.journal;
   assert(journal?.length, 'Expected a stock journal entry before transfer');
   for (const name of ['index.html', 'Tidefall.html']) {
