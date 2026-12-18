@@ -950,6 +950,7 @@
   function groundKind(t) {
     if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
     if (t.terrain === 'lake') return 'meadow'; // a pond is a pool in the grass, however many lie together
+    if (t.terrain === 'meadow' && !t.flooded && t.ash > 0) return 'ash'; // a fire's ash, until it is spent
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
@@ -4764,7 +4765,7 @@
   // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
   const KIND_OF = {
     world:
-      'flood parched burned spread grown landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+      'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
     events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
   };
@@ -4882,6 +4883,11 @@
     camGo = { x: t.x, z: t.z };
     pulse(t, 0xffcf86);
     pulse(t, 0xffcf86, 0.25);
+    // going to a decision's tile opens its card, where the choices are; a tool in hand is left alone
+    if (onTile(st.dilemma) && st.dilemma.ti === t.i && !tool) {
+      sel = t;
+      renderInsp();
+    }
   };
   // The director. When something happens at a place, make sure the place can be seen: if it is already on screen the
   // camera stays where it is and only the tile is marked; if not, it glides there. It never takes the camera from a
@@ -5272,9 +5278,12 @@
         logLine('A meadow dries to dust.');
       } else if (e.type === 'burned') {
         decorate(e.tile);
-        logLine('A forest burns to ash.');
+        logLine(e.ctl ? 'A controlled burn leaves ash.' : 'A forest burns to ash.');
       } else if (e.type === 'spread') logLine('The fire jumps to the next forest.');
-      else if (e.type === 'grown') {
+      else if (e.type === 'reseeded') {
+        decorate(e.tile);
+        logLine('Seed has taken in the spent ash: saplings are coming up.');
+      } else if (e.type === 'grown') {
         decorate(e.tile);
         logLine('Saplings have grown into forest.');
       } else if (e.type === 'consumed') {
@@ -5478,7 +5487,9 @@
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd(e.id);
-        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
+        if (e.tile && !EVENTS[e.id].trade)
+          note(`${EVENTS[e.id].name}. Its choices are on the marked tile.`, EVENTS[e.id].tone === 'gift' ? 'good' : 'warn');
+        else logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
         if (e.tile) {
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
@@ -7915,53 +7926,48 @@
       openGuide('words', g.dataset.gl);
     });
   }
+  // A decision that happens somewhere waits on its tile (#125): its choices are on that tile's card, and the pin over it
+  // drains as its window closes. Only the trading ship, which opens only where it can trade, and a decision with no place
+  // still take the card at the top.
+  function onTile(d) {
+    return !!d && d.ti >= 0 && !EVENTS[d.id].trade;
+  }
+  function windowLeft(d) {
+    return Math.max(0, Math.min(1, S.dilemmaLeft(st) / (d.secs || S.DECISION_SECS)));
+  }
+  function markWaiting(d) {
+    const live = onTile(d) && started && !st.over ? st.list[d.ti] : null;
+    for (const b of beacons) {
+      const on = b.t === live;
+      b.el.classList.toggle('act', on);
+      if (on) b.el.style.setProperty('--left', windowLeft(d).toFixed(3));
+    }
+  }
   function renderCard() {
     const el = $('card'),
       d = st.dilemma;
-    el.hidden = !d || !started || !!st.over;
+    markWaiting(d);
+    el.hidden = !d || !started || !!st.over || onTile(d);
     if (el.hidden) {
       sigCard = '';
       return;
     }
-    const E = EVENTS[d.id],
-      lock = o => (o.need ? o.need(st) : '');
+    const E = EVENTS[d.id];
     if (E.trade) return renderTrade(el, d, E);
     // Drawn again when what you can afford changes, and every few seconds so the figures follow the colony. It is
     // updated in place: a card rebuilt under the pointer would eat the click.
     const sig =
       d.id +
       '|' +
-      E.options.map((o, i) => (lock(o) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('') +
+      E.options.map((o, i) => (o.need && o.need(st) ? 'L' : S.whyNotDilemma(st, i) ? 0 : 1)).join('') +
       '|' +
       Math.floor(performance.now() / 4000);
     if (sig !== sigCard) {
       const fresh = !sigCard.startsWith(d.id + '|');
       sigCard = sig;
       const html =
-        `<div class="caps ${E.tone || ''}">${E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision'}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
-        E.options
-          .map((o, i) => {
-            const why = S.whyNotDilemma(st, i),
-              lk = lock(o),
-              last = i === E.options.length - 1,
-              cost = Object.entries(S.optCost(st, o)),
-              fx = S.optEffects(st, i),
-              say = S.optSay(st, o),
-              lines = fx.map(fxLine).filter(Boolean);
-            if (say) lines.push(esc(say));
-            if (!fx.length && !say && !o.risk) lines.push('Nothing changes.');
-            if (lk) lines.push(`<span class="bad">${esc(lk)}.</span>`);
-            if (last) lines.push('<span class="faint">This is what happens if you wait.</span>');
-            return (
-              `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b class="t">${esc(o.label)}</b>` +
-              `<span class="pay${cost.length ? '' : ' free'}">${cost.length ? `<small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}" title="${RES[r].name}: you have ${Math.floor(st.res[r])}">${rico(r)}${q}</span>`).join('')}` : '<span>free</span>'}</span>` +
-              (fx.length ? `<span class="fxs">${fx.map(fxChip).join('')}</span>` : '') +
-              (lines.length ? `<span class="live">${lines.join(' ')}</span>` : '') +
-              (o.risk ? `<span class="risk"><b>A gamble.</b> ${esc(o.risk)}</span>` : '') +
-              '</button>'
-            );
-          })
-          .join('') +
+        `<div class="caps ${E.tone || ''}">${toneWord(E)}${d.ti >= 0 ? ` · <button class="link show" data-show="${d.ti}">Show me ›</button>` : ''}</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>` +
+        optsHtml(E) +
         '<div id="cardBar"><i></i></div>';
       if (fresh) el.innerHTML = glossHtml(html);
       else {
@@ -7971,7 +7977,51 @@
         morph(el, next);
       }
     }
-    el.querySelector('#cardBar i').style.width = `${Math.max(0, (d.expires - st.t) / (d.secs || S.DECISION_SECS)) * 100}%`;
+    el.querySelector('#cardBar i').style.width = `${windowLeft(d) * 100}%`;
+  }
+  const toneWord = E =>
+    E.tone === 'gift' ? 'A windfall · choose one' : E.tone === 'blow' ? 'A blow · choose what it costs you' : 'A decision';
+  // The choices of the decision open now, each with what it costs and what it would do, in figures. The same buttons on
+  // the top card and on a tile's card.
+  function optsHtml(E) {
+    const lock = o => (o.need ? o.need(st) : '');
+    return E.options
+      .map((o, i) => {
+        const why = S.whyNotDilemma(st, i),
+          lk = lock(o),
+          last = i === E.options.length - 1,
+          cost = Object.entries(S.optCost(st, o)),
+          fx = S.optEffects(st, i),
+          say = S.optSay(st, o),
+          lines = fx.map(fxLine).filter(Boolean);
+        if (say) lines.push(esc(say));
+        if (!fx.length && !say && !o.risk) lines.push('Nothing changes.');
+        if (lk) lines.push(`<span class="bad">${esc(lk)}.</span>`);
+        if (last) lines.push(`<span class="faint">${E.waitSays ? esc(E.waitSays) : 'This is what happens if you wait.'}</span>`);
+        return (
+          `<button class="opt${why ? ' no' : ''}" data-o="${i}" title="${esc(why)}"><b class="t">${esc(o.label)}</b>` +
+          `<span class="pay${cost.length ? '' : ' free'}">${cost.length ? `<small>costs</small>${cost.map(([r, q]) => `<span class="${st.res[r] < q ? 'short' : ''}" title="${RES[r].name}: you have ${Math.floor(st.res[r])}">${rico(r)}${q}</span>`).join('')}` : '<span>free</span>'}</span>` +
+          (fx.length ? `<span class="fxs">${fx.map(fxChip).join('')}</span>` : '') +
+          (lines.length ? `<span class="live">${lines.join(' ')}</span>` : '') +
+          (o.risk ? `<span class="risk"><b>A gamble.</b> ${esc(o.risk)}</span>` : '') +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+  // The decision waiting on this tile, at the top of its card: what is happening, how long there is, and the choices.
+  function eventStrip(t) {
+    const d = st.dilemma;
+    if (!onTile(d) || d.ti !== t.i || st.over) return '';
+    const E = EVENTS[d.id],
+      left = S.dilemmaLeft(st),
+      pct = Math.round(windowLeft(d) * 100);
+    return (
+      `<div class="evt"><div class="caps ${E.tone || ''}">${toneWord(E)}</div><h3>${esc(E.name)}</h3><p>${esc(E.text)}</p>` +
+      `<div class="win"><span>${E.windowSays ? esc(E.windowSays) : `${Math.ceil(left)} s to choose`}</span><i><b style="width:${pct}%"></b></i></div>` +
+      optsHtml(E) +
+      '</div>'
+    );
   }
   // The trading ship: pick what you want, what you pay with and how much. Rarer goods cost more of commoner ones.
   let tWant = null,
@@ -8355,8 +8405,17 @@
     return d.blurb;
   }
   function consumeRow(t) {
+    if (t.terrain === 'forest' && !t.flooded && t.burn > 0)
+      return t.ctl && !t.escaped
+        ? '<p class="dim">A controlled burn. It will not spread, and leaves ash.</p>'
+        : '<p class="bad">On fire. It spreads into untended forest beside it: fell that forest by hand to stop it.</p>';
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>`;
+      return (
+        `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>` +
+        (S.tended(st, t)
+          ? '<p class="good">Tended by the foresters camp beside it: a wildfire will not catch here.</p>'
+          : '<p class="dim">Nobody tends it. In a dry spell it can catch fire; a foresters camp beside it keeps it safe.</p>')
+      );
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
@@ -8366,6 +8425,16 @@
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
       return `<p class="dim">Ore that a mine can dig for as long as it stands${kf === 'vein' ? ': richer here, and the only kind electronics can use' : ''}.</p>`;
     return '';
+  }
+  // A controlled burn (#126): forest a camp tends can be burnt on purpose, for ash and regrowth instead of timber.
+  function burnRow(t) {
+    const c = S.burnable(st, t);
+    if (!c) return '';
+    return (
+      `<button class="build" data-a="burn">Controlled burn <span class="num">ash</span><br><small class="faint">No timber. It leaves ash: a farm or plantation on it makes double for ${Math.round(S.ASH.secs / 60)} minutes, and left alone it seeds back into forest. Warms the world a little.</small>` +
+      (c.risk ? '<span class="risk"><b>A gamble.</b> In a dry spell it may get away into the forest around it.</span>' : '') +
+      '</button>'
+    );
   }
   function takeRow(t) {
     const c = S.consumable(st, t);
@@ -8378,7 +8447,7 @@
       vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
       field: 'One last harvest. The farm is gone and the ground is left parched.',
     }[c.kind];
-    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
+    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>${burnRow(t)}`;
   }
   function landRow(t) {
     let h = '';
@@ -8398,6 +8467,8 @@
     if (S.withering(t))
       h += `<p class="bad">Dying: at this rate it turns to bare ground in about ${fmtT(S.witherIn(t))}. Clear the pollution to save it.</p>`;
     else if (t.wither > 0.02 && !t.flooded) h += '<p class="good">Recovering: the pollution has eased and the ground is coming back.</p>';
+    if (t.ash > 0 && !t.flooded)
+      h += `<p class="good">Fresh ash from a fire: a farm or plantation here makes double for ${fmtT(t.ash)} more.${t.b ? '' : ' Left alone beside forest, it seeds itself back into forest when the ash is spent.'}</p>`;
     if (t.terrain === 'barren' && !t.flooded)
       h += `<p class="${t.scar ? 'bad' : 'dim'}">${
         t.scar
@@ -8515,7 +8586,8 @@
       t.river && !t.flooded ? 'river' : '',
       t.levee && !t.flooded ? 'sea wall' : '',
       t.sapling ? 'saplings' : '',
-      t.burn > 0 ? 'burning' : '',
+      t.burn > 0 ? (t.ctl && !t.escaped ? 'controlled burn' : 'burning') : '',
+      t.ash > 0 ? 'ash' : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -8644,6 +8716,7 @@
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
+    h = eventStrip(t) + h;
     if (el.dataset.h === h) return;
     if (soft && el.dataset.h) {
       // The card is brought up to date in place, never rebuilt under the pointer: a button that is taken away between
@@ -8699,6 +8772,15 @@
   });
   const act2 = (t, fn, big) => act(t, fn, big);
   $('insp').onclick = ev => {
+    const o = ev.target.closest('[data-o]');
+    if (o) {
+      if (!o.classList.contains('no') && S.resolveDilemma(st, +o.dataset.o)) {
+        drainEvents();
+        hud(true);
+        renderInsp();
+      }
+      return;
+    }
     const a = ev.target.closest('[data-a]');
     if (!a || !sel) return;
     const b = sel.b,
@@ -8725,6 +8807,11 @@
         sel = null; // it is gone: there is nothing left here to look at
         return renderInsp();
       }
+    }
+    if (act === 'burn' && S.burnOff(st, sel)) {
+      snd('land');
+      drainEvents();
+      return renderInsp();
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
       decorate(sel);
