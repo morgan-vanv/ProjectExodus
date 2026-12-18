@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-69916f73664d","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-b6528d7ef8b6","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -18376,7 +18376,15 @@ let hazardMeshes = {};
 const hazardPose = new THREE.Matrix4();
 function hazardGeometry(kind) {
   const g = new THREE.Group();
-  if (kind === 'pollution') {
+  if (kind === 'renown') {
+    // Six gilt corner brackets leave the edge clear for placement lines.
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI * i / 3;
+      const put = seat(g, 0.902 * Math.sin(a), 0.902 * Math.cos(a), a);
+      for (const side of [-1, 1])
+        put('box', HONOR_GOLD, 0.215, 0.043, 0.065, side * 0.084, 0, -0.05).rotateY(side * Math.PI / 6);
+    }
+  } else if (kind === 'pollution') {
     for (const a of [0, Math.PI / 3, Math.PI]) {
       const put = seat(g, Math.cos(a) * 0.77, Math.sin(a) * 0.77, Math.PI / 2 - a);
       put('box', 0x302834, 0.52, 0.019, 0.125, 0, 0, 0);
@@ -18455,6 +18463,205 @@ function brokenSite(g, type) {
     const stack = seat(g, 0.127, 0.063, 0.52);
     stack('cyl', zinc, 0.094, 0.487, 0.094, 0, 0.159, 0).rotateZ(1.29);
     for (const x of [-0.14, 0.14]) stack('cyl', signal, 0.099, 0.054, 0.099, x, 0.159 - x * 0.29, 0).rotateZ(1.29);
+  }
+}
+
+// One folded, forked cloth across every profession. Dark binding separates it
+// from light roofs and the wheat. The flag is shared, including across reloads.
+const HONOR_GOLD = 0xffce47;
+const honorCloth = (() => {
+  const faces = [], colors = [];
+  const gold = new THREE.Color(HONOR_GOLD), hem = new THREE.Color(DIORAMA.tar);
+  const panels = [gold, gold.clone().multiplyScalar(0.88), gold];
+  const triangle = (a, b, c, color) => {
+    faces.push(a, b, c);
+    for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b);
+  };
+  const rows = [[0, 0, 0], [0.17, -0.024, 0.055], [0.31, 0.012, 0.014], [0.47, -0.018, -0.029]];
+  const at = (i, y) => [rows[i][0], rows[i][1] + y, rows[i][2]];
+  for (const side of [-1, 1]) {
+    const top = i => at(i, side * 0.152), outer = i => at(i, side * 0.18);
+    for (let i = 0; i < 3; i++) {
+      triangle(top(i), outer(i), outer(i + 1), hem);
+      triangle(top(i), outer(i + 1), top(i + 1), hem);
+      triangle(at(i, 0), top(i), top(i + 1), panels[i]);
+      if (i < 2) triangle(at(i, 0), top(i + 1), at(i + 1, 0), panels[i]);
+    }
+  }
+  const geo = stockFaces(faces);
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+})();
+
+// Local X, Z, masthead and optional foot. Leave vents and blades clear.
+const honorSeats = {
+  boat: [0.04, 0, 1.28, 0.78],
+  rig: [-0.22, -0.16, 1.46, 0.45],
+  dock: [-0.32, 0, 1.08],
+  turbine: [0, -0.06, 2.2, 1.18],
+  farm: [0.23, -0.43, 1.06],
+  camp: [-0.26, -0.14, 0.93],
+  wheel: [0, -0.58, 0.98],
+  tidal: [-0.08, -0.03, 1.23, 0.44],
+  dam: [0.38, 0, 1.18],
+  bore: [0, 0, 1.66],
+  kiln: [0.34, -0.29, 0.89],
+  burner: [-0.19, 0.07, 1.02],
+  smelter: [-0.22, 0.16, 1.34],
+  reactor: [-0.23, 0.18, 1.22],
+  oilplant: [-0.33, 0.04, 1.11],
+  refinery: [0.13, 0.3, 1.22],
+  umine: [-0.19, -0.1, 1.17],
+};
+function honorPost(v) {
+  const { type, level, tile } = v.b;
+  const { pine, tar, iron, copper, patina, chalk } = DIORAMA;
+  const mast = new THREE.Group();
+  const marine = v.dock || v.afloat || type === 'tidal';
+  const rural = FAMILY[type] === 'food' || type === 'farm' || type === 'pasture';
+  // Root the post at a ridge, crane, upper machinery deck or service yard.
+  const homes = [[-0.18, -0.06, 1.1], [-0.337, -0.07, 1.17], [-0.11, -0.11, 1.94]];
+  let [x, z, top, foot = 0] = type === 'habitat' ? homes[level - 1]
+    : v.dock?.rail ? [0.79, -0.116, v.dock.deck + 1.18, v.dock.deck]
+    : honorSeats[type] || (rural ? [-0.21, -0.22, 1.07] : [-0.22, -0.18, 1.18]);
+  if (tile.platform && tile.flooded && type !== 'rig') {
+    foot += 0.455;
+    top += 0.455;
+  }
+  mast.position.set(x, top, z);
+  const height = top - foot;
+  part(mast, 'cyl', rural || marine ? pine : iron, 0.022, height, 0.022, 0, -height / 2, 0);
+  part(mast, 'puff', HONOR_GOLD, 0.044, 0.06, 0.044, 0, 0.03, 0);
+  if (type === 'habitat') {
+    // A copper cupola cap below the pennant.
+    part(mast, 'drum', chalk, 0.091, 0.098, 0.091, 0, -0.451, 0);
+    part(mast, 'cone', patina, 0.12, 0.08, 0.12, 0, -0.366, 0);
+  } else if (marine) {
+    part(mast, 'box', pine, 0.25, 0.023, 0.028, 0, -0.37, 0);
+    for (const s of [-1, 1]) beam(mast, chalk, 0, -0.225, 0, s * 0.113, -0.37, 0, 0.01);
+  } else if (DEFS[type].source) {
+    for (let i = 0; i < 3; i++) part(mast, 'cyl', chalk, 0.054, 0.024, 0.054, 0, -0.425 - 0.044 * i, 0);
+  } else if (rural) {
+    for (const s of [-1, 1]) part(mast, 'box', pine, 0.192, 0.04, 0.027, 0, -0.421, 0).rotation.z = s * 0.56;
+  } else {
+    part(mast, 'drum', tar, 0.074, 0.103, 0.074, 0, -0.45, 0);
+    for (const y of [-0.4, -0.49]) part(mast, 'cyl', copper, 0.082, 0.026, 0.082, 0, y, 0);
+  }
+  bake(mast, []);
+  const flag = honorCloth.clone();
+  mast.add(flag);
+  v.g.add(mast);
+  return { mast, flag, level, top, foot };
+}
+
+function showHonor(v, size) {
+  if (v.honor && (!v.b.fame || v.honor.level !== v.b.level)) {
+    disposeBaked(v.honor.mast);
+    v.g.remove(v.honor.mast);
+    v.honor = null;
+  }
+  if (!v.b.fame) return;
+  const { mast, flag, top, foot } = (v.honor ??= honorPost(v));
+  mast.visible = !v.wrecked;
+  // Keep the broad face readable around an orbit and on compact railway sites.
+  const scale = 1 / size;
+  const extension = Math.max(1, scale * 0.72);
+  mast.scale.set(extension, extension, extension);
+  mast.position.y = foot + (top - foot) * extension;
+  flag.scale.setScalar(scale / extension);
+  flag.position.y = -0.18 * scale / extension;
+  flag.rotation.y = cam.theta - v.g.rotation.y;
+  flag.rotation.z = eventMotion.matches || st.fx.calm ? 0 : 0.065 * Math.sin(time * 4 + v.b.tile.i);
+}
+
+// Nothing is attached to a hidden tile. A discovery owns its lid hinge,
+// two welded meshes and short-lived fade materials until dismissal or reload.
+const discoveries = new Set();
+// Fade from the lit interior to clear air instead of lighting the whole tile.
+const cacheGlow = (() => {
+  const mesh = GEO.dome.clone();
+  const vertices = mesh.attributes.position;
+  const colors = [];
+  for (let i = 0; i < vertices.count; i++) {
+    const heat = (1 - vertices.getY(i)) ** 2;
+    colors.push(heat, heat, heat);
+  }
+  mesh.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return mesh;
+})();
+function uncoverCache(t) {
+  const { pine, cedar, iron, linen } = DIORAMA;
+  const root = new THREE.Group(), chest = new THREE.Group(), lid = new THREE.Group();
+  root.position.set(t.x, Math.max(topY(t), seaVis * H), t.z);
+  root.rotation.y = cam.theta + 0.24;
+  world.add(root);
+  root.add(chest);
+  part(chest, 'box', pine, 0.47, 0.24, 0.34, 0, 0.12, 0);
+  for (let i = 0; i < 3; i++)
+    part(chest, 'box', i === 1 ? 0xb77239 : cedar, 0.48, 0.067, 0.35, 0, 0.044 + i * 0.074, 0);
+  part(lid, 'chamfer', cedar, 0.51, 0.07, 0.37, 0, 0.035, 0.185);
+  for (const x of [-0.176, 0.176]) {
+    part(chest, 'box', iron, 0.042, 0.251, 0.361, x, 0.125, 0);
+    part(lid, 'box', iron, 0.042, 0.078, 0.376, x, 0.035, 0.185);
+  }
+  part(chest, 'box', HONOR_GOLD, 0.077, 0.084, 0.023, 0, 0.194, 0.18);
+  part(chest, 'box', 0xffeb95, 0.442, 0.023, 0.31, 0, 0.241, 0);
+  part(lid, 'box', linen, 0.38, 0.016, 0.28, 0, 0, 0.185);
+  const wood = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+  for (const group of [chest, lid]) {
+    bake(group, []);
+    group.children[0].material = wood;
+    group.children[0].castShadow = false;
+    group.children[0].renderOrder = 4;
+  }
+  lid.position.set(0, 0.251, -0.185);
+  chest.add(lid);
+  const light = new THREE.MeshBasicMaterial({
+    color: 0xffbb46, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const halo = new THREE.Mesh(cacheGlow, light);
+  halo.scale.set(0.26, 0.47, 0.18);
+  halo.position.y = 0.25;
+  chest.add(halo);
+  halo.renderOrder = 5;
+  const still = eventMotion.matches;
+  const clods = Array.from({ length: still ? 0 : 8 }, (_, i) => {
+    const m = part(root, 'puff', i % 2 ? pine : 0x965839, 1, 1, 1, 0, 0, 0);
+    m.castShadow = false;
+    return m;
+  });
+  const start = performance.now();
+  discoveries.add({
+    root, wood, light,
+    animate(now) {
+      const k = Math.max(0, now - start) / 1780;
+      if (k >= 1) return false;
+      const lift = still ? 1 : 1 - Math.max(0, 1 - k * 3.3) ** 3;
+      const open = still ? 1 : Math.max(0, Math.min(1, (k - 0.28) * 4));
+      chest.position.set(0, lift * (t.b ? 0.99 : 0.65) - 0.12, t.b ? 0.51 : 0);
+      chest.scale.setScalar(0.35 + 0.65 * lift);
+      lid.rotation.x = -1.86 * open * open * (3 - 2 * open);
+      wood.opacity = Math.min(1, k * 12, (1 - k) * 4);
+      light.opacity = wood.opacity * open * 0.64;
+      for (let i = 0; i < clods.length; i++) {
+        const m = clods[i], u = Math.min(1, k * (2.5 + 0.35 * (i % 3))), a = i * 2.4;
+        m.visible = u < 1;
+        m.position.set(Math.cos(a) * u * 0.62, u * (1 - u) * (1.5 + 0.3 * (i % 3)), Math.sin(a) * u * 0.56);
+        m.scale.setScalar(0.079 * (1 - u));
+        m.rotation.x = 7 * u;
+      }
+      return true;
+    },
+  });
+}
+function refreshDiscoveries(now) {
+  for (const f of discoveries) {
+    if (now !== null && f.animate(now)) continue;
+    world.remove(f.root);
+    disposeBaked(f.root);
+    f.wood.dispose();
+    f.light.dispose();
+    discoveries.delete(f);
   }
 }
 
@@ -19962,6 +20169,7 @@ function brokenSite(g, type) {
   }
   let horizon = [];
   function buildWorld() {
+    refreshDiscoveries(null);
     clearSchools();
     stars.length = 0;
     clearDecisionView();
@@ -20953,6 +21161,7 @@ function brokenSite(g, type) {
         floater(e.tile, 'Rebuilt', 'good');
         pulse(e.tile, 0x8fd16a);
       } else if (e.type === 'found') {
+        if (e.kind === 'cache') uncoverCache(e.tile);
         snd('good');
         floater(e.tile, FIND[e.kind][0], 'slam');
         pulse(e.tile, 0xffcf86);
@@ -27911,7 +28120,7 @@ function brokenSite(g, type) {
             fits.add(t);
     }
     const surgeY = st.surge ? surgeLevel(wy) : wy;
-    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0;
+    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0, giveCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
@@ -28156,22 +28365,13 @@ function brokenSite(g, type) {
         }
         shadowDirty = true;
       }
-      if ((b.fame || 0) !== (v.fame || 0)) {
-        // renown: a gold band on the ground about it, one for each mark
-        v.fame = b.fame || 0;
-        if (v.star) g.remove(v.star);
-        v.star = new THREE.Group();
-        for (let i = 0; i < Math.min(3, v.fame); i++) {
-          const m = part(v.star, 'hoop', glow(0xffcf86), 0.78 + i * 0.07, 1, 0.78 + i * 0.07, 0, 0.03, 0);
-          m.castShadow = false;
-        }
-        g.add(v.star);
-        if (v.wrecked) v.star.visible = false;
-      }
       // Keep the platform the same distance from the running line at every level.
       const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
       const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
+      if (b.fame || v.honor) showHonor(v, size);
+      if (giving && S.canRenown(st, b.tile).ok)
+        hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
@@ -28259,12 +28459,14 @@ function brokenSite(g, type) {
     animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);
+    finishHazards('renown', giveCount);
     syncPips(wy, surgeY);
     if (clusterLights.size) animateClusterLights(live);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
     for (const c of chips) place2d(c.el, c.t.x, topY(c.t) + 1.15, c.t.z);
+    if (discoveries.size) refreshDiscoveries(performance.now());
     fxList = fxList.filter(f => {
       f.t += dt;
       if (f.t < 0) return true;
