@@ -891,6 +891,7 @@
   function groundKind(t) {
     if (t.terrain === 'sea') return S.depthOf(t) > 1 ? 'sea3' : 'sea1'; // the water's colour is its depth: pale shallows, dark deep
     if (t.terrain === 'lake') return 'meadow'; // a pond is a pool in the grass, however many lie together
+    if (t.terrain === 'meadow' && !t.flooded && t.ash > 0) return 'ash'; // a fire's ash, until it is spent
     if (t.terrain === 'meadow' && !t.flooded) return WILT[Math.min(WILT.length - 1, Math.floor((t.wither || 0) * WILT.length))]; // dying grass yellows on its way to bare
     return t.terrain;
   }
@@ -4703,7 +4704,7 @@
   // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
   const KIND_OF = {
     world:
-      'flood parched burned spread grown landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+      'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
     research: 'researched',
     events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
   };
@@ -5216,9 +5217,12 @@
         logLine('A meadow dries to dust.');
       } else if (e.type === 'burned') {
         decorate(e.tile);
-        logLine('A forest burns to ash.');
+        logLine(e.ctl ? 'A controlled burn leaves ash.' : 'A forest burns to ash.');
       } else if (e.type === 'spread') logLine('The fire jumps to the next forest.');
-      else if (e.type === 'grown') {
+      else if (e.type === 'reseeded') {
+        decorate(e.tile);
+        logLine('Seed has taken in the spent ash: saplings are coming up.');
+      } else if (e.type === 'grown') {
         decorate(e.tile);
         logLine('Saplings have grown into forest.');
       } else if (e.type === 'consumed') {
@@ -8340,8 +8344,17 @@
     return d.blurb;
   }
   function consumeRow(t) {
+    if (t.terrain === 'forest' && !t.flooded && t.burn > 0)
+      return t.ctl && !t.escaped
+        ? '<p class="dim">A controlled burn. It will not spread, and leaves ash.</p>'
+        : '<p class="bad">On fire. It spreads into untended forest beside it: fell that forest by hand to stop it.</p>';
     if (t.terrain === 'forest' && !t.flooded)
-      return `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>`;
+      return (
+        `<p class="dim">${t.stand < 0.3 ? 'Saplings. They' : 'This forest'} would give about ${Math.round(t.stand * S.WOOD * S.HAND)} timber, felled by hand or cleared by building on it${t.stand < 0.95 ? ', and cool the world little until grown' : ''}.${t.poll > 0.5 ? ' Polluted air is killing it.' : ''}</p>` +
+        (S.tended(st, t)
+          ? '<p class="good">Tended by the foresters camp beside it: a wildfire will not catch here.</p>'
+          : '<p class="dim">Nobody tends it. In a dry spell it can catch fire; a foresters camp beside it keeps it safe.</p>')
+      );
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
@@ -8351,6 +8364,16 @@
     if (S.has(st, 'mining') && t.feat !== 'coal' && (kf === 'vein' || (t.terrain === 'hill' && t.ore > 0 && !t.flooded)))
       return `<p class="dim">Ore that a mine can dig for as long as it stands${kf === 'vein' ? ': richer here, and the only kind electronics can use' : ''}.</p>`;
     return '';
+  }
+  // A controlled burn (#126): forest a camp tends can be burnt on purpose, for ash and regrowth instead of timber.
+  function burnRow(t) {
+    const c = S.burnable(st, t);
+    if (!c) return '';
+    return (
+      `<button class="build" data-a="burn">Controlled burn <span class="num">ash</span><br><small class="faint">No timber. It leaves ash: a farm or plantation on it makes double for ${Math.round(S.ASH.secs / 60)} minutes, and left alone it seeds back into forest. Warms the world a little.</small>` +
+      (c.risk ? '<span class="risk"><b>A gamble.</b> In a dry spell it may get away into the forest around it.</span>' : '') +
+      '</button>'
+    );
   }
   function takeRow(t) {
     const c = S.consumable(st, t);
@@ -8363,7 +8386,7 @@
       vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
       field: 'One last harvest. The farm is gone and the ground is left parched.',
     }[c.kind];
-    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>`;
+    return `<button class="build" data-a="take">${c.verb} <span class="num good">+${S.costText(c.res)}</span><br><small class="faint">${note}</small></button>${burnRow(t)}`;
   }
   function landRow(t) {
     let h = '';
@@ -8383,6 +8406,8 @@
     if (S.withering(t))
       h += `<p class="bad">Dying: at this rate it turns to bare ground in about ${fmtT(S.witherIn(t))}. Clear the pollution to save it.</p>`;
     else if (t.wither > 0.02 && !t.flooded) h += '<p class="good">Recovering: the pollution has eased and the ground is coming back.</p>';
+    if (t.ash > 0 && !t.flooded)
+      h += `<p class="good">Fresh ash from a fire: a farm or plantation here makes double for ${fmtT(t.ash)} more.${t.b ? '' : ' Left alone beside forest, it seeds itself back into forest when the ash is spent.'}</p>`;
     if (t.terrain === 'barren' && !t.flooded)
       h += `<p class="${t.scar ? 'bad' : 'dim'}">${
         t.scar
@@ -8500,7 +8525,8 @@
       t.river && !t.flooded ? 'river' : '',
       t.levee && !t.flooded ? 'sea wall' : '',
       t.sapling ? 'saplings' : '',
-      t.burn > 0 ? 'burning' : '',
+      t.burn > 0 ? (t.ctl && !t.escaped ? 'controlled burn' : 'burning') : '',
+      t.ash > 0 ? 'ash' : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -8720,6 +8746,11 @@
         sel = null; // it is gone: there is nothing left here to look at
         return renderInsp();
       }
+    }
+    if (act === 'burn' && S.burnOff(st, sel)) {
+      snd('land');
+      drainEvents();
+      return renderInsp();
     }
     if (act === 'scrap' && S.scrapPlatform(st, sel)) {
       decorate(sel);

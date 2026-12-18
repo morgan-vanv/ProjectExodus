@@ -842,6 +842,10 @@
   // A forest that is worked thins, down to a floor, and grows back when it is left alone: a camp is endless, and gives
   // less the harder its forest is pressed. A working sawmill beside the camp wastes less of each tree.
   const THIN = { rate: 0.0008, floor: 0.5, sawmill: 0.5 };
+  // Fire as a cycle (#126). Forest beside a foresters camp is tended and never catches. Burnt forest is ash for `secs`: a
+  // farm or plantation on it makes `crop` times as much, and left unbuilt beside forest it seeds itself when the ash is
+  // spent. A wildfire tile warms the world `wild`, a controlled burn `ctl`, which gets away in a dry spell `escape` of the time.
+  const ASH = { secs: 300, crop: 2, wild: 0.5, ctl: 0.25, escape: 0.5, seed: 0.05 };
   // Soil under a farm wears while it is worked. A pasture beside the farm keeps it. Fresh water beside it brings it back:
   // a river twice as fast as a pond.
   const SOIL = { wear: 0.0012, river: 0.0008, pond: 0.0004 };
@@ -1642,7 +1646,7 @@
       lead: 30,
       w: st => (st.warm > 25 ? st.warm / 14 : 0),
       end(st) {
-        if (st.list.filter(liveForest).length >= 3 && st.rnd() < 0.6) st.ev.then = 'wildfire'; // tinder
+        if (st.list.filter(liveForest).length >= 3 && st.list.some(t => tinder(st, t)) && st.rnd() < 0.6) st.ev.then = 'wildfire'; // tinder: forest nobody tends
       },
     },
     redtide: {
@@ -2272,44 +2276,37 @@
       name: 'Wildfire',
       tone: 'blow',
       decision: true,
-      text: 'Smoke is rising from the marked forest. It is tinder dry and the fire will not stay where it is.',
+      text: 'Smoke is rising from the marked forest. Nobody tends it, the floor is tinder dry, and the fire will run into every untended stand beside it. Felling the forest around it by hand stops it; forest beside a foresters camp will not catch.',
+      waitSays: 'The fire takes its course. What burns turns to ash.',
       w: () => 0, // never on its own: it starts in a dry spell
-      setup: st => pickTile(st, t => liveForest(t) && !t.b && t.burn <= 0) || false,
+      // it is already burning when it is seen, in the untended stand furthest from any camp
+      setup: st => {
+        const c = st.list.filter(t => tinder(st, t));
+        if (!c.length) return false;
+        const camps = st.bld.filter(b => b.type === 'camp').map(b => b.tile),
+          far = t => (camps.length ? Math.min(...camps.map(k => hexDist(k, t))) : 0),
+          most = Math.max(...c.map(far)),
+          t = pickTile(st, t => c.includes(t) && far(t) === most);
+        ignite(st, t, 1);
+        return t;
+      },
+      // the window is the fire: once nothing burns, there is nothing left to choose
+      open: st => st.list.some(t => t.burn > 0),
       options: [
         {
-          label: 'Cut a firebreak',
-          say: 'Only the marked tile burns.',
-          note: 'You fell every forest tile beside the marked one and keep half the timber. Only the marked tile burns.',
-          run(st, t) {
-            for (const n of nbrs(st, t))
-              if (liveForest(n) && !n.b) {
-                give(st, 'timber', Math.round(WOOD * n.stand * 0.5));
-                n.terrain = 'meadow';
-                n.stand = 0;
-                st.stats.cleared++;
-                st.warm = Math.min(100, st.warm + 0.25);
-                st.events.push({ type: 'redraw', tile: n });
-              }
-            ignite(st, t, 7);
-          },
-        },
-        {
-          label: 'Fight it with every hand',
-          say: '',
-          risk: 'The fire may take one more forest tile.',
-          note: 'All work halves for 40 seconds. The fire may take one more forest tile.',
-          run(st, t) {
+          label: 'Send every hand',
+          say: 'The fire spreads no further.',
+          note: 'All work halves for 40 seconds. What is burning burns out; nothing more catches.',
+          run(st) {
             addBuff(st, 'Fighting the fire', 40, { all: 0.5 });
-            ignite(st, t, 6);
+            st.fire = FIRE_CAP;
           },
         },
         {
           label: 'Let it burn',
-          say: 'The fire jumps from forest to forest.',
-          note: 'Work goes on. The fire jumps from forest to forest.',
-          run(st, t) {
-            ignite(st, t, 1);
-          },
+          say: 'It runs through untended forest beside it.',
+          note: 'Work goes on. The fire runs through untended forest, and leaves ash.',
+          run() {},
         },
       ],
     },
@@ -3228,6 +3225,9 @@
           ? t.feat
           : null;
   const liveForest = n => !!n && !n.flooded && n.terrain === 'forest';
+  // forest a foresters camp keeps: its floor is cleared, and a wildfire neither starts in it nor spreads into it (#126)
+  const tended = (st, t) => liveForest(t) && nbrs(st, t).some(n => n && n.b && !n.flooded && n.b.type === 'camp');
+  const tinder = (st, t) => liveForest(t) && !t.b && !(t.burn > 0) && !tended(st, t);
   // a red tide cuts the catch near where it blooms (everywhere, if it has no place)
   const redTideAt = (st, tile) => {
     const a = st.fx.redtide && st.ev.active;
@@ -3424,6 +3424,13 @@
         text: `−${Math.round(p * 100)}% its crew works on polluted ground${FOULS[type] ? ' (Medicine ends this for sites that pollute their own)' : ''}`,
       });
     };
+    // ash from a fire: the richest ground on the island while it lasts, for a crop and nothing else (#126)
+    let ashX = 1;
+    const ashy = () => {
+      if (!(tile.ash > 0)) return;
+      ashX = ASH.crop; // applied to the whole sum, so it is a clean double whatever else is beside it
+      pips.push({ good: true, text: `×${ASH.crop} on fresh ash, for ${Math.ceil(tile.ash / 60)} more min` });
+    };
     const producer = !!DEFS[type].out;
     if (type === 'farm') {
       val = 0.27 * level;
@@ -3439,6 +3446,7 @@
         pips.push({ good: false, text: `−${Math.round((1 - tile.soil) * 60)}% worn-out soil` });
       }
       dirt();
+      ashy();
       if (st.fx.rains) mult *= 1.3;
       if (dry) mult *= 0.75;
     } else if (type === 'pasture') {
@@ -3723,7 +3731,7 @@
       for (const n of around) links.push({ i: n.i, good: true });
     } else if (type === 'plantation' || type === 'grove') {
       val = (type === 'grove' ? 0.2 : PLANTATION) * LEVELUP[level - 1];
-      if (type === 'plantation') watered(freshTiles(st, tile));
+      if (type === 'plantation') (watered(freshTiles(st, tile)), ashy());
       if (type === 'grove') {
         pips.push({ good: true, text: 'cools the world nearly twice as much as a tile of old forest, a level' });
         dirtied = true; // under glass: what is in the ground and the air outside does not reach it
@@ -4082,7 +4090,7 @@
     }
     const fame = tile.b && tile.b.type === type ? tile.b.fame || 0 : 0;
     if (fame) pips.push({ good: true, text: `renowned${fame > 1 ? ` ×${fame}` : ''}: +${Math.round(RENOWN * 100 * fame)}%` });
-    const raw = val * mult * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
+    const raw = val * mult * ashX * hubX * clubX * (producer ? BASE : 1) * (1 + RENOWN * fame),
       total = type === 'habitat' ? Math.round(raw) : raw;
     return {
       val: unplugged ? 0 : total,
@@ -6172,10 +6180,29 @@
       st.events.push({ type: 'note', kind: 'bad', text: `The ${DEFS[b.type].name.toLowerCase()} is out of action for a while.` });
     }
   }
+  const FIRE_CAP = 7; // the most tiles one fire takes
   function ignite(st, t, already) {
     t.burn = 12;
+    t.ctl = false;
+    t.escaped = false;
     st.fire = already;
     st.events.push({ type: 'redraw', tile: t });
+  }
+  // A controlled burn (#126): forest a camp tends, burnt on purpose. It gives no timber and leaves ash, and it does not
+  // spread, unless it is lit in a dry spell, when it can get away into the forest about it.
+  function burnable(st, t) {
+    if (!liveForest(t) || t.b || t.burn > 0 || !tended(st, t)) return null;
+    return { warm: ASH.ctl, risk: !!st.fx.drought };
+  }
+  function burnOff(st, t) {
+    if (!burnable(st, t)) return false;
+    t.burn = 12;
+    t.ctl = true;
+    t.escaped = !!st.fx.drought && st.rnd() < ASH.escape;
+    if (t.escaped) st.fire = Math.min(st.fire || 0, FIRE_CAP - 2); // room for it to take a stand or two
+    st.events.push({ type: 'redraw', tile: t });
+    st.events.push({ type: 'log', text: 'A controlled burn is lit.' });
+    return true;
   }
   function slick(st, c, reach, amount) {
     st.stats.spills++;
@@ -6709,7 +6736,10 @@
       for (const q of due) FOLLOW[q.fn](st, q.ti);
     }
     if (st.dilemma) {
-      if (st.t >= st.dilemma.expires) {
+      const E = EVENTS[st.dilemma.id];
+      if (E.open && !E.open(st))
+        resolveDilemma(st, E.options.length - 1); // its window has closed of itself: the fire is out
+      else if (st.t >= st.dilemma.expires) {
         st.events.push({ type: 'note', kind: 'warn', text: 'No decision made. Things took their own course.' });
         resolveDilemma(st, EVENTS[st.dilemma.id].options.length - 1);
       }
@@ -6905,21 +6935,42 @@
       if (t.burn > 0) {
         const before = t.burn;
         t.burn -= dt;
-        if (before > 6 && t.burn <= 6)
+        // a fire runs into untended forest; a controlled burn stays put unless it got away, and then nothing stops it
+        if (before > 6 && t.burn <= 6 && (!t.ctl || t.escaped))
           for (const n of nbrs(st, t))
-            if (liveForest(n) && n.burn <= 0 && !n.b && st.fire < 7 && st.rnd() < 0.55) {
+            if (liveForest(n) && n.burn <= 0 && !n.b && (t.escaped || !tended(st, n)) && st.fire < FIRE_CAP && st.rnd() < 0.55) {
               n.burn = 12;
+              n.ctl = false;
+              n.escaped = false;
               st.fire++;
               st.events.push({ type: 'spread', tile: n });
             }
         if (t.burn <= 0) {
           t.burn = 0;
           if (!t.flooded && t.terrain === 'forest') {
-            t.terrain = 'barren';
-            st.warm = Math.min(100, st.warm + 0.5);
-            st.stats.burned++;
-            st.events.push({ type: 'burned', tile: t });
+            // it leaves ash, not dead ground: rich for a crop for a while, and it seeds itself if left
+            t.terrain = 'meadow';
+            t.stand = 0;
+            t.ash = ASH.secs;
+            t.soil = 1;
+            st.warm = Math.min(100, st.warm + (t.ctl ? ASH.ctl : ASH.wild));
+            if (!t.ctl) st.stats.burned++;
+            st.events.push({ type: 'burned', tile: t, ctl: !!t.ctl });
           }
+          t.ctl = false;
+          t.escaped = false;
+        }
+      }
+      if (t.ash > 0) {
+        t.ash -= dt;
+        if (t.ash <= 0) {
+          t.ash = 0;
+          // spent ash beside living forest takes the seed that falls on it
+          if (!t.b && !t.flooded && t.terrain === 'meadow' && nbrs(st, t).some(liveForest)) {
+            t.terrain = 'forest';
+            t.stand = ASH.seed;
+            st.events.push({ type: 'reseeded', tile: t });
+          } else st.events.push({ type: 'redraw', tile: t });
         }
       }
     }
@@ -7370,6 +7421,9 @@
       flooded: t.flooded,
       sapling: t.sapling,
       burn: t.burn,
+      ctl: t.ctl,
+      escaped: t.escaped,
+      ash: t.ash,
       stand: t.stand,
       soil: t.soil,
       stock: t.stock,
@@ -7729,6 +7783,10 @@
     dilemmaCost,
     whyNotDilemma,
     resolveDilemma,
+    burnable,
+    burnOff,
+    tended,
+    ASH,
     dilemmaLeft,
     WORTH,
     MARKUP,
