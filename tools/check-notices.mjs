@@ -1,8 +1,9 @@
 // Browser check: what the game tells the player stays where it belongs, and is said once. The opening's Next line retires once
-// a project is chosen; the ship panel speaks of seats only once there is a pad; a decision is its card, with no notice besides,
+// a project is chosen; the ship panel speaks of seats only once there is a pad; a decision at a place waits on its tile, told once,
 // and its pin goes when it is answered; a cluster is news the first time its kind forms, and shown on the island after that.
 import { hud, until } from './wait.mjs';
 export default async function (p, expect) {
+  const shot = n => p.screenshot({ path: `notices-${n}.png` });
   await p.click('#beginBtn');
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
@@ -38,16 +39,35 @@ export default async function (p, expect) {
   const after = await p.evaluate(() => document.getElementById('shipGoal').innerText);
   expect(/seats/.test(after), `the seats once the pad stands (${after})`);
 
-  // a decision at a place: its pin is up while it waits, and gone soon after it is answered
+  // a decision at a place waits on its tile (#125): no card opens by itself; one News line with Show me says so; the pin over
+  // the tile carries the event's name and drains as the window closes; Show me opens the tile's card with the choices
   const why = await p.evaluate(() => window.__tidefall.S.devEvent(window.__tidefall.st, 'fever'));
   expect(!why, `a fever can be brought on (${why})`);
-  await until(p, () => !document.getElementById('card').hidden && [...document.querySelectorAll('.beacon:not(.out) b')].length);
-  const pinned = await p.evaluate(() => [...document.querySelectorAll('.beacon:not(.out) b')].map(b => b.textContent));
-  expect(pinned.length > 0, `the decision has a pin (${pinned})`);
-  const said = await p.evaluate(() => document.getElementById('advice').innerText + ' | ' + document.getElementById('toasts').innerText);
-  expect(!/decision is waiting/i.test(said), `nothing but the card says a decision is waiting (${said})`);
-  await p.evaluate(() => window.__tidefall.S.resolveDilemma(window.__tidefall.st, 1));
+  await until(p, () => [...document.querySelectorAll('.beacon.act:not(.out) b')].length);
+  const pinned = await p.evaluate(() => [...document.querySelectorAll('.beacon.act:not(.out) b')].map(b => b.textContent));
+  expect(
+    pinned.some(w => /fever/i.test(w)),
+    `the decision's pin names it (${pinned})`,
+  );
+  expect(await p.evaluate(() => document.getElementById('card').hidden), 'no card opens by itself for a decision at a place');
+  const said = await p.evaluate(() => document.getElementById('toasts').innerText.replace(/\s+/g, ' '));
+  expect(/fever/i.test(said) && /marked tile/i.test(said) && /show me/i.test(said), `News says it once, with Show me (${said})`);
+  const left0 = await p.evaluate(() => +getComputedStyle(document.querySelector('.beacon.act')).getPropertyValue('--left'));
+  await p.evaluate(() => {
+    const { st, S } = window.__tidefall;
+    for (let i = 0; i < 20; i++) S.tick(st, 0.5);
+  });
   await hud(p);
+  const left1 = await p.evaluate(() => +getComputedStyle(document.querySelector('.beacon.act')).getPropertyValue('--left'));
+  expect(left1 < left0, `the pin drains as the window closes (${left0} to ${left1})`);
+  await p.evaluate(() => [...document.querySelectorAll('#toasts .toast.go')].find(e => /fever/i.test(e.innerText)).click());
+  await until(p, () => !!document.querySelector('#insp .evt .opt'));
+  const strip = await p.evaluate(() => document.querySelector('#insp .evt').innerText.replace(/\s+/g, ' '));
+  expect(/to choose/.test(strip) && /Treat them/.test(strip), `the tile's card has the window and the choices (${strip.slice(0, 160)})`);
+  await shot('tile-decision');
+  await p.evaluate(() => document.querySelector('#insp .evt .opt[data-o="1"]').click());
+  await hud(p);
+  expect(await p.evaluate(() => !window.__tidefall.st.dilemma), 'a choice on the tile answers it');
   const gone = await until(p, () => !document.querySelector('.beacon:not(.out)'), null, 3000); // well inside the 20 s a pin used to stay
   expect(gone, 'the pin goes once the decision is answered');
 

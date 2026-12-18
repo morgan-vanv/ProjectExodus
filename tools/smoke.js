@@ -3755,6 +3755,16 @@ for (const id of Object.keys(S.EVENTS)) {
       `soil: a pasture beside a farm keeps its soil, and a farm alone wears (${kept.soil.toFixed(2)} against ${lone.soil.toFixed(2)})`,
     );
     check(S.effect(st, 'pasture', herd, 1).val > S.effect(st, 'farm', lone, 1).val, 'pasture: a herd makes more food than a field');
+    // a herd drinks: a pond beside the pasture adds what it adds to a farm (#127)
+    const dry = S.effect(st, 'pasture', herd, 1).val,
+      pondTile = nb(herd).find(n => !n.flooded && !n.river && n.terrain !== 'lake' && n !== kept);
+    if (pondTile) {
+      const was = pondTile.terrain;
+      pondTile.terrain = 'lake';
+      const wet = S.effect(st, 'pasture', herd, 1).val;
+      pondTile.terrain = was;
+      check(wet > dry * 1.05, `pasture: a pond beside it adds what it adds to a farm (${dry.toFixed(3)} to ${wet.toFixed(3)})`);
+    } else check(false, 'pasture: found open ground beside the herd for a pond');
   } else check(false, 'soil: found a herd with open ground beside it');
   // forest: worked, it thins to a floor; rested, it grows back; a sawmill beside the camp halves the thinning
   let woodsDone = false;
@@ -5198,6 +5208,76 @@ for (const id of Object.keys(S.EVENTS)) {
         S.hexDist(st.list[d.at], st.list[d.ti]) <= S.TRADE.reach,
       'trade: with a dock in reach the ship puts in there, and the trade opens',
     );
+  }
+  // fire as a cycle (#126): tended forest never catches, a fire leaves ash, ash doubles a crop and seeds itself back into
+  // forest, a controlled burn stays put unless it is lit in a dry spell
+  {
+    const st = mk(4);
+    rich(st);
+    const nb = t => S.nbrs(st, t).filter(Boolean),
+      woods = st.list.filter(t => t.terrain === 'forest' && !t.flooded && !t.b);
+    // a camp beside forest: the forest beside it is tended
+    const campAt = st.list.find(
+      t => S.canPlace(st, 'camp', t).ok && t.terrain !== 'forest' && nb(t).filter(n => woods.includes(n)).length >= 2,
+    );
+    S.place(st, 'camp', campAt);
+    const kept = nb(campAt).filter(n => woods.includes(n));
+    check(
+      kept.every(n => S.tended(st, n)),
+      'fire: forest beside a foresters camp is tended',
+    );
+    // the wildfire starts in untended forest, never in tended
+    st.rnd = () => 0.5;
+    check(S.startEvent(st, 'wildfire') && st.dilemma && st.dilemma.id === 'wildfire', 'fire: a wildfire can start');
+    const origin = st.list[st.dilemma.ti];
+    check(origin.burn > 0 && !S.tended(st, origin), 'fire: it is already burning, in untended forest');
+    for (let i = 0; i < 200 && st.list.some(t => t.burn > 0); i++) S.tick(st, 0.5);
+    S.tick(st, 0.5);
+    check(
+      kept.every(n => n.terrain === 'forest' && !n.ash),
+      'fire: tended forest does not catch',
+    );
+    check(!st.dilemma, 'fire: once nothing burns, the decision closes by itself');
+    check(
+      origin.terrain === 'meadow' && origin.ash > 0 && origin.soil === 1,
+      `fire: burnt forest is ash, not dead ground (${origin.terrain})`,
+    );
+    // ash doubles a farm, not a pasture
+    const plain = S.effect(st, 'farm', origin, 1).val,
+      ash = origin.ash;
+    origin.ash = 0;
+    const bare = S.effect(st, 'farm', origin, 1).val;
+    origin.ash = ash;
+    check(
+      Math.abs(plain / bare - S.ASH.crop) < 0.01,
+      `fire: a farm on ash makes ${S.ASH.crop} times as much (${bare.toFixed(3)} to ${plain.toFixed(3)})`,
+    );
+    // spent ash beside forest seeds itself
+    const seedy = st.list.find(t => t.ash > 0 && !t.b);
+    if (seedy) {
+      const n0 = nb(seedy).find(n => !n.flooded && !n.b && n.terrain !== 'sea');
+      if (n0 && !nb(seedy).some(n => n.terrain === 'forest' && !n.flooded)) ((n0.terrain = 'forest'), (n0.stand = 1));
+      seedy.ash = 1;
+      S.tick(st, 1.5);
+      check(seedy.terrain === 'forest' && seedy.stand < 0.2, 'fire: spent ash beside forest seeds itself back into forest');
+    } else check(false, 'fire: found ash beside forest');
+    // a controlled burn: only on tended forest, it stays put, warms half as much, and leaves ash
+    const lit = kept.find(n => n.terrain === 'forest' && !n.b),
+      others = kept.filter(n => n !== lit && n.terrain === 'forest');
+    check(
+      lit &&
+        S.burnable(st, lit) &&
+        !S.burnable(
+          st,
+          st.list.find(t => t.terrain === 'forest' && !S.tended(st, t)),
+        ),
+      'fire: only tended forest can be burnt on purpose',
+    );
+    const w0 = st.warm;
+    S.burnOff(st, lit);
+    for (let i = 0; i < 40; i++) S.tick(st, 0.5);
+    check(lit.ash > 0 && others.every(n => n.terrain === 'forest'), 'fire: a controlled burn leaves ash and does not spread');
+    check(st.warm - w0 < S.ASH.wild, `fire: a controlled burn warms less than a wildfire tile (${(st.warm - w0).toFixed(2)})`);
   }
   // what follows from what: a dry spell can end in fire; a slick left to run blooms red at the river mouth, and only there
   {

@@ -11,6 +11,7 @@
     'upgrade',
     'demolish',
     'consume',
+    'burnOff',
     'work',
     'buyMachine',
     'scrapPlatform',
