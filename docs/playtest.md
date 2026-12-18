@@ -44,7 +44,7 @@ Ask in this order and write the answers in their words. Don't lead. When an answ
 7. **Did you ever run out of room for something? What did you do about it?** Storage caps (#53).
 8. **When did you notice the world warming? Did it change how you played?** Whether the warming reads and bites.
 9. **What was the ship for, and how far did you get toward it?** Whether the way out is clear.
-10. **The row of buildings at the bottom: was there something you looked for there and couldn't find, or found somewhere you didn't expect?** The build tray, which neither of us is happy with yet. Ask them to show you.
+10. **The row of buildings at the bottom: was there something you looked for there and couldn't find, or found somewhere you didn't expect?** The build tray, which neither of us is happy with yet. Ask them to show you. Two trays are being compared: **A** (tabs, always open) at `/ProjectExodus/morgan/` and **B** (build from the tile: a slim bar, a Build sheet, and Build here on a tile's card) at `/ProjectExodus/tray-b/`. Give each tester one of them, alternating, and write down which they had. If there's time, let them try the other for five minutes at the end and ask which they'd keep.
 11. **What did you notice about the sound and the music? Was there a moment it stood out, or got in the way?** The audio, which is new.
 12. **Was there something you wanted to do that the game wouldn't let you?** Missing tools and wrong limits.
 13. **Would you play again? What would you try differently next time?** Whether it has a second run in it, and what pulls them back.

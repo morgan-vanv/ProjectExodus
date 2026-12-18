@@ -61,7 +61,7 @@ export default async function (p) {
   );
   await p.screenshot({ path: 'tools-1.png' });
   await p.keyboard.press('l');
-  await p.evaluate(() => window.__tidefall.showTool('capture')); // open its tab, as pointing at it would
+  await p.evaluate(() => window.__tidefall.showTool('capture')); // open its tab, as clicking it would
   await p.hover('.tool[data-t="capture"]');
   await until(p, () => document.getElementById('toolCard').innerText.trim());
   console.log('capture card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));

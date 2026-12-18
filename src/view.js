@@ -3314,7 +3314,7 @@
       const ox = t.x - cam.target.x,
         oz = t.z - cam.target.z,
         d = Math.hypot(ox, oz);
-      if (d > R || t.flooded) continue;
+      if (d >= R || t.flooded) continue; // a tile right on the edge weighs nothing, and a sum of nothing would make the pan NaN
       const w = (1 - d / R) * (1 - d / R),
         dx = (ox * rx + oz * rz) / R;
       if (t.b && SRC.sites[t.b.type]) add(SRC.sites[t.b.type], w, dx);
@@ -5668,16 +5668,50 @@
       (old.find(e => !e.classList.contains('go')) || old[0]).remove();
     }
   }
+  // A note in the top-right column stays half a minute, holds still while the pointer rests on it, and goes at once on its ×.
+  const TOAST_SECS = 30;
+  function linger(el) {
+    let left = TOAST_SECS * 1000,
+      from = performance.now(),
+      timer = 0;
+    const go = () => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 600);
+    };
+    const run = () => {
+      from = performance.now();
+      timer = setTimeout(go, left);
+    };
+    el.addEventListener('pointerenter', () => {
+      clearTimeout(timer);
+      left = Math.max(1500, left - (performance.now() - from));
+    });
+    el.addEventListener('pointerleave', run);
+    const x = document.createElement('button');
+    x.className = 'tx';
+    x.setAttribute('aria-label', 'Dismiss');
+    x.title = 'Dismiss';
+    x.textContent = '×';
+    x.onclick = e => {
+      e.stopPropagation();
+      clearTimeout(timer);
+      el.remove();
+    };
+    el.appendChild(x);
+    run();
+  }
   function toast(text, kind) {
     const box = $('toasts'),
       el = document.createElement('div');
     el.className = 'toast ' + (kind || '');
-    el.textContent = text;
+    const tt = document.createElement('span');
+    tt.className = 'tt';
+    tt.textContent = text;
+    el.appendChild(tt);
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
     trimToasts(box);
-    setTimeout(() => el.classList.add('out'), 5200);
-    setTimeout(() => el.remove(), 5800);
+    linger(el);
   }
   // A notice about a place: the toast can be clicked to go there, and the tile wears a beacon for a while.
   let evTile = null,
@@ -5755,7 +5789,7 @@
         t = evTile;
       el.classList.add('go');
       el.title = 'Show me';
-      el.insertAdjacentHTML('beforeend', '<span class="caps">Show me ›</span>');
+      el.querySelector('.tx').insertAdjacentHTML('beforebegin', '<span class="caps">Show me ›</span>');
       el.onclick = () => fly(t);
       beacon(t, 14);
     }
@@ -5768,9 +5802,41 @@
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
     trimToasts(box);
-    setTimeout(() => el.classList.add('out'), 8200);
-    setTimeout(() => el.remove(), 8800);
+    linger(el);
   }
+  // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
+  // one puts it in hand. It goes by itself after a while, or with its ×.
+  let doneAt = 0;
+  function showDone(id) {
+    const el = $('done'),
+      t = TECH[id],
+      un = Object.keys(DEFS)
+        .filter(k => DEFS[k].tech === id)
+        .concat(Object.keys(LW).filter(k => LW[k].tech === id));
+    const first = text => (/^(?:.*?[.!?](?=\s|$))/.exec(text || '') || [text || ''])[0];
+    el.innerHTML =
+      `<button class="x" aria-label="Close">×</button><span class="caps">Research complete</span><h3>${esc(t.name)}</h3>` +
+      (un.length
+        ? un
+            .slice(0, 3)
+            .map(
+              k =>
+                `<button class="un" data-t="${k}" title="Pick it up"><svg viewBox="0 0 24 24"><path d="${ICON[k] || ''}"/></svg><b>${esc((LW[k] || DEFS[k]).name)}</b><small>${esc(first(gistOf(k, (LW[k] || DEFS[k]).blurb)))}</small></button>`,
+            )
+            .join('')
+        : `<p>${esc(first(t.blurb))}</p>`);
+    el.hidden = false;
+    const r = $('techBtn').getBoundingClientRect();
+    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
+    el.style.top = `${Math.round(r.bottom + 10)}px`;
+    clearTimeout(doneAt);
+    doneAt = setTimeout(() => (el.hidden = true), 12000);
+  }
+  $('done').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]');
+    if (b) setTool(b.dataset.t);
+    $('done').hidden = true;
+  });
   function say(text, secs) {
     flash = { text, until: performance.now() + (secs || 5) * 1000 };
   }
@@ -6254,7 +6320,7 @@
         const un = e.unlocks;
         snd('research');
         logLine(`Research complete: ${TECH[e.id].name}.`);
-        reward('Research complete', TECH[e.id].name, un.length ? `Unlocked: ${un.join(', ')}` : TECH[e.id].blurb);
+        showDone(e.id);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
         );
@@ -7691,17 +7757,20 @@
   const techOf = ty => (LW[ty] ? LW[ty].tech : DEFS[ty].tech);
   const open = ty => !techOf(ty) || S.has(st, techOf(ty));
   const openCats = () => Object.keys(CATS).filter(k => CATS[k].some(open));
-  // At rest the tray is only its tabs, and the map has the room. Pointing at a tab (or clicking it) opens the whole of it
-  // above the bar, every row at once; it stays while the pointer is anywhere in the tray and folds away when it leaves.
-  // On a phone there is no pointing: a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
-  const rowOf = {}; // the row each tab last built from
-  let peek = null, // the tab being pointed at
-    pinned = false, // the tab in use is pinned open
-    foldAt = 0;
+  // The tray is open all the time on the tab in use, every row of it at once. A click on a tab, or its letter, changes the
+  // tab; pointing at one does nothing, so the way up from a tab to a building can cross other tabs safely (#105).
+  // "Here" lists what fits the selected tile, from every tab, and "/" searches every tab by name.
+  // On a phone a tap opens a tab and holds it, and its rows are a strip of names, one at a time.
+  const rowOf = {}; // the row each tab last built from (on a phone)
+  let pinned = false, // on a phone, the tab in use is pinned open
+    query = null, // null: not searching
+    here = false; // listing what fits the selected tile
   const rowsOf = c => TAB[c].rows.map(([name, list], i) => ({ name, i, list: list.filter(open) })).filter(r => r.list.length);
   const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
   const small = () => document.body.classList.contains('phone');
-  const trayState = () => [cat, peek, pinned, rowOf[cat], small()].join();
+  const nameOf = ty => (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
+  const allOpen = () => TRAY.flatMap(t => t.rows.flatMap(r => r[1])).filter(open);
+  const trayState = () => [cat, pinned, rowOf[cat], small(), query, here && sel ? sel.i : -1, !!sel].join();
   // would this go on the tile, if you could pay for it
   const fitsHere = (ty, t) => {
     let ok;
@@ -7711,6 +7780,21 @@
     else ok = S.canPlace(st, ty, t);
     return ok.ok || /^Need (\d|room)/.test(ok.why || '');
   };
+  // what the open tray lists: the tab's rows, or one row of what fits the tile or matches the search
+  function trayRows(shown) {
+    if (query !== null) {
+      const q = query.trim().toLowerCase();
+      return [
+        {
+          name: 'Found',
+          i: -1,
+          list: q ? allOpen().filter(ty => [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q))) : [],
+        },
+      ];
+    }
+    if (here && sel) return [{ name: 'Fits here', i: -1, list: allOpen().filter(ty => fitsHere(ty, sel)) }];
+    return rowsOf(shown);
+  }
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
@@ -7721,47 +7805,78 @@
             CATS[c].find(ty => techOf(ty) === fresh),
           )));
     }
+    if (here && !sel) here = false;
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
-    if (peek && !cats.includes(peek)) peek = null;
-    const shown = peek || cat,
-      rows = rowsOf(shown),
-      at = rows.find(r => r.i === rowOf[shown]) || rows[0],
-      whole = !small() && !!peek, // on a desk the tray is open only while it is pointed at
-      rest = !small() && !peek, // and otherwise only its tabs
+    const filtering = query !== null || (here && !!sel),
+      rows = trayRows(cat),
+      at = rows.find(r => r.i === rowOf[cat]) || rows[0],
+      whole = !small() || filtering, // on a desk the whole tab, always
+      heldTab = tool && Object.keys(CATS).find(k => CATS[k].includes(tool)),
       button = ty => {
-        const n = (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
         const isNew = fresh && techOf(ty) === fresh;
-        return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${n}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+        return `<button class="tool${isNew ? ' new' : ''}${tool === ty ? ' on' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
       },
-      tools = r => r.list.map(button).join(''),
+      tools = r =>
+        r.list.length
+          ? r.list.map(button).join('')
+          : `<span class="faint tnone">${query !== null ? (query.trim() ? 'Nothing by that name.' : 'Type a name.') : 'Nothing you know fits this tile.'}</span>`,
       hasNew = r => !!fresh && r.list.some(ty => techOf(ty) === fresh);
     $('tools').innerHTML =
-      (rest
+      (query !== null
+        ? `<div class="tsearch"><label for="traySearch">Search every tab</label><input id="traySearch" type="search" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>`
+        : '') +
+      (small() && !pinned && !filtering
         ? ''
         : whole
-          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
-          : (small() && rows.length > 1
+          ? `<div class="tfold">${rows.map(r => `<div class="tsec${hasNew(r) ? ' new' : ''}"><span class="tname">${r.name || cat}</span><div class="trow">${tools(r)}</div></div>`).join('')}</div>`
+          : (rows.length > 1
               ? `<div class="trows">${rows.map(r => `<button class="trowb${r === at ? ' on' : ''}${hasNew(r) ? ' new' : ''}" data-row="${r.i}">${r.name}</button>`).join('')}</div>`
               : '') + `<div class="trow">${tools(at)}</div>`) +
-      `<div class="cats">${cats.map(k => `<button class="catb${(small() ? k === cat : tool && CATS[k].includes(tool)) ? ' on' : ''}${k === peek ? ' peek' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}</div>`;
-    $('tools').classList.toggle('open', !!whole);
-    for (const b of $('tools').querySelectorAll('.catb')) {
+      `<div class="cats">${cats.map(k => `<button class="catb${k === cat && !filtering ? ' on' : k === heldTab ? ' held' : ''}${fresh && CATS[k].some(ty => techOf(ty) === fresh) ? ' new' : ''}" data-cat="${k}">${k}<kbd>${CATKEY[k].toUpperCase()}</kbd></button>`).join('')}` +
+      `<span class="csep"></span>${sel && started ? `<button class="catb here${here ? ' on' : ''}" data-here="1" title="What fits the selected tile, from every tab">Here</button>` : ''}<button class="catb srch${query !== null ? ' on' : ''}" data-search="1" title="Search every tab">Search<kbd>/</kbd></button></div>`;
+    $('tools').classList.toggle('open', !!whole && !(small() && !pinned && !filtering));
+    for (const b of $('tools').querySelectorAll('.catb[data-cat]'))
       b.onclick = () => {
-        // a click opens it too, for a hand with no pointer; on a phone a second tap on the tab folds it
+        // on a phone a second tap on the tab folds it
         if (small()) pinned = b.dataset.cat === cat ? !pinned : true;
         cat = b.dataset.cat;
-        peek = small() ? null : cat;
+        query = null;
+        here = false;
         fresh = null;
         buildTools();
         hud();
       };
-      b.onpointerenter = e => {
-        if (e.pointerType !== 'mouse' || peek === b.dataset.cat) return;
-        peek = b.dataset.cat;
+    const hb = $('tools').querySelector('[data-here]');
+    if (hb)
+      hb.onclick = () => {
+        here = !here;
+        query = null;
         buildTools();
         hud();
       };
+    $('tools').querySelector('[data-search]').onclick = () => (query === null ? openSearch() : closeSearch());
+    const box = $('traySearch');
+    if (box) {
+      box.oninput = () => {
+        query = box.value;
+        buildTools();
+      };
+      box.onkeydown = e => {
+        e.stopPropagation(); // the letters are for the search, not the tabs
+        if (e.key === 'Escape') closeSearch();
+        else if (e.key === 'Enter') {
+          const first = trayRows(cat)[0].list[0];
+          if (first) {
+            closeSearch();
+            setTool(first);
+          }
+        }
+      };
+      if (document.activeElement !== box) {
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
     }
     for (const b of $('tools').querySelectorAll('.trowb'))
       b.onclick = () => {
@@ -7781,36 +7896,45 @@
         syncToolCard();
       };
     }
+    syncToolCard();
   }
-  // the tab that was only being looked at folds away a moment after the pointer leaves the tray
-  $('tools').onpointerleave = () => {
-    clearTimeout(foldAt);
-    foldAt = setTimeout(() => {
-      if (!peek) return;
-      peek = null;
-      buildTools();
-      hud();
-    }, 260);
-  };
-  $('tools').onpointerenter = () => clearTimeout(foldAt);
-  // Escape lets an opened tab go
+  function openSearch() {
+    query = '';
+    here = false;
+    buildTools();
+    hud();
+  }
+  function closeSearch() {
+    query = null;
+    if ($('traySearch')) $('traySearch').blur();
+    buildTools();
+    hud();
+  }
+  // Escape lets a search, a Here list or a phone's opened tab go
   function unfold() {
-    if (!peek && !pinned) return;
-    peek = null;
+    if (!pinned && query === null && !here) return;
     pinned = false;
+    query = null;
+    here = false;
     buildTools();
   }
-  // A tab's letter opens it; the same letter again steps through everything in it, row by row.
+  // A tab's letter opens it and takes its first thing in hand; the same letter again steps through everything in it.
   function catKey(k) {
+    if (k === '/' && started) {
+      openSearch();
+      return true;
+    }
     const c = openCats().find(x => CATKEY[x] === k);
     if (!c || !started) return false;
     const list = CATS[c].filter(open);
-    if (cat !== c) {
+    if (cat !== c || query !== null || here) {
       cat = c;
-      peek = null;
+      query = null;
+      here = false;
       fresh = null;
       const at = rowsOf(c).find(r => r.i === rowOf[c]) || rowsOf(c)[0];
       setTool(at.list[0]);
+      buildTools();
     } else setTool(list[(list.indexOf(tool) + 1) % list.length]);
     hud();
     return true;
@@ -7955,6 +8079,25 @@
       el.innerHTML = h;
       el.hidden = false;
     }
+    // On a desk the card sits right over the button it is about, so what is in hand, or pointed at, is plain (#105)
+    if (!small()) {
+      const b = $('tools').querySelector(`.tool[data-t="${ty}"]`),
+        bar = $('bar').getBoundingClientRect(),
+        w = el.offsetWidth;
+      let x = 0;
+      if (b) {
+        const r = b.getBoundingClientRect();
+        x = r.left + r.width / 2 - w / 2 - bar.left;
+      }
+      x = Math.round(Math.max(-bar.left + 8, Math.min(innerWidth - bar.left - w - 8, x)));
+      if (el._x !== x) {
+        el._x = x;
+        el.style.left = `${x}px`;
+      }
+    } else if (el._x !== undefined) {
+      el._x = undefined;
+      el.style.left = '';
+    }
   }
   // while a tool is in hand the bottom-left column steps aside: the tile under the pointer says what matters
   const placing = () => $('hud').classList.toggle('placing', !!tool && started);
@@ -7963,12 +8106,13 @@
     tool = t;
     $('tip').style.display = 'none';
     if (t) {
-      // the tray follows the tool: its tab is the one in use, and its row the one that tab shows at rest
+      // the tray follows the tool: its tab is the one in use, and a search or a Here list it came from is done with
       const c = Object.keys(CATS).find(k => CATS[k].includes(t));
-      if (c && (c !== cat || rowOf[c] !== rowWith(c, t))) {
+      if (c && (c !== cat || rowOf[c] !== rowWith(c, t) || query !== null || here)) {
         cat = c;
         rowOf[c] = rowWith(c, t);
-        if (peek === c) peek = null;
+        query = null;
+        here = false;
         buildTools();
       }
     }
@@ -9514,8 +9658,20 @@
       return false;
     }
   })();
+  let coachForce = false; // dev mode asked for it: shown whether or not research is possible
+  function coachReplay() {
+    coachSeen = false;
+    coachForce = true;
+    try {
+      if (store) store.removeItem(COACH_KEY);
+    } catch (err) {
+      /* shown this once anyway */
+    }
+    coach(true);
+  }
   function coachDone() {
     coachSeen = true;
+    coachForce = false;
     coachShow(false);
     try {
       if (store) store.setItem(COACH_KEY, '1');
@@ -9533,7 +9689,8 @@
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!want || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false);
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('done').hidden)
+      return coachShow(false); // the research card has the spot under the button for now
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
@@ -11145,6 +11302,10 @@
     else if (a === 'export') devExport(b.dataset.id);
     else if (a === 'del') devDelete(b.dataset.id);
     else if (a === 'import') $('devFile').click();
+    else if (a === 'coach') {
+      coachReplay();
+      devNote('The research arrow is showing, as on a first run.');
+    }
     hud(true);
     renderInsp();
   });
@@ -12660,16 +12821,19 @@
   });
   addEventListener('pagehide', save);
   window.__tidefall = {
-    // open the tab a tool is in, as pointing at it would
+    // open the tab a tool is in, as clicking it would
     showTool(ty) {
       const c = Object.keys(CATS).find(k => CATS[k].includes(ty));
-      if (small()) ((cat = c), (rowOf[c] = rowWith(c, ty)));
-      else peek = c;
+      cat = c;
+      rowOf[c] = rowWith(c, ty);
+      if (small()) pinned = true;
+      query = null;
+      here = false;
       buildTools();
       hud();
     },
     get tray() {
-      return { peek, cat, tool };
+      return { cat, tool, query, here };
     },
     get ship() {
       return (

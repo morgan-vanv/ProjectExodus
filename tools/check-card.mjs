@@ -73,7 +73,10 @@ export default async function (p, expect) {
   await frames(p, 2);
   await p.screenshot({ path: 'card-3.png' });
   await p.evaluate(() => window.__tidefall.st.events.push({ type: 'researched', id: 'commons', unlocks: ['Pub'] }));
-  await until(p, () => document.querySelector('.toast.won'));
-  expect(await p.evaluate(() => !!document.querySelector('.toast.won')), 'finishing research raises a reward toast');
+  await until(p, () => !document.getElementById('done').hidden);
+  expect(
+    await p.evaluate(() => !document.getElementById('done').hidden && /Pub/.test(document.getElementById('done').innerText)),
+    'finishing research shows a card saying what it gave',
+  );
   await p.screenshot({ path: 'card-2.png' });
 }
