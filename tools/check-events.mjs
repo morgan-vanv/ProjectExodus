@@ -122,6 +122,23 @@ export default async function (p, expect) {
     ptr[0].x > 330 && ptr[0].y > 110 && ptr[0].y < ptr[0].h - 90,
     `which keeps clear of the left column, the top bar and the tray (${ptr[0].x}, ${ptr[0].y})`,
   );
+  // Reuse the far pin before it can fade, even on a slow renderer.
+  await T(() => {
+    const { st } = window.__tidefall;
+    st.events.push(
+      { type: 'forecast', id: 'eclipse', tile: st.list[window.__home] },
+      { type: 'forecast', id: 'cyclone', tile: st.list[window.__far] },
+    );
+  });
+  await frames(p, 3);
+  expect(
+    await T(
+      () =>
+        document.querySelectorAll('.beacon:not(.out)').length === 1 &&
+        document.querySelector('.beacon.edge:not(.out) b')?.textContent === 'Cyclone',
+    ),
+    'returning to a fading chevron retires the intervening pin',
+  );
   await p.click('.beacon.edge b');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => window.__tidefall.inView(window.__tidefall.st.list[window.__far]), null, { timeout: 8000 }).catch(() => {});
@@ -152,12 +169,35 @@ export default async function (p, expect) {
     marked[0] > 0 && marked[0] === Math.min(96, marked[1]) && marked[2] > 30,
     `with it, the ground the surge will reach is ringed a minute ahead (${marked})`,
   );
+  // A levee changes the footprint without changing sea level or site count.
+  const protectedTile = await T(async () => {
+    const { st, S } = window.__tidefall;
+    const t = S.surgeTiles(st).find(t => !t.levee);
+    if (!t) return false;
+    const old = t.levee;
+    try {
+      t.levee = true;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const targets = S.surgeTiles(st);
+      return !targets.includes(t) && window.__tidefall.marks.surge === Math.min(96, targets.length);
+    } finally {
+      t.levee = old;
+    }
+  });
+  expect(protectedTile, 'a new levee immediately removes its tile from the surge warning');
   await T(() => (window.__tidefall.st.ev.pending.t = 0.05));
   await until(p, () => window.__tidefall.st.ev.active);
   await T(() => (window.__tidefall.st.ev.active.t = window.__tidefall.S.EVENTS.storm.dur / 2));
-  await shows(p, '#badges .badge', /awash/);
+  const submerged = await until(p, () => {
+    const { st, S } = window.__tidefall;
+    const t = st.list[window.__home];
+    return S.awash(st, t) && t.b.status === 'awash' && t.b.down;
+  });
+  expect(submerged, 'the surge stops work in the low home');
+  expect(await cardSays(p, await T(() => window.__home), /Awash\. It will work again/), 'its card explains temporary flooding');
+  await frames(p, 2);
   const badge = await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'));
-  expect(/awash/.test(badge), `at its height the low home is awash (${badge})`);
+  expect(!/awash/i.test(badge), `the water itself marks awash sites (${badge})`);
   // a cyclone: the home is wrecked; its card offers to rebuild it for half
   await T(() => {
     const { st, S, select } = window.__tidefall;
