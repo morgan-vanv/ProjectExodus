@@ -146,7 +146,10 @@ function visit({ seed, map, tier }) {
   draw();
   if (tier !== 'low') step(11);
   capture(sea, 'splash');
-  check(T.falls().some(m => m.splash), 'no foam');
+  check(
+    T.falls().some(m => m.splash),
+    'no foam',
+  );
   step(13);
   check(!T.falls().length, 'stale splash');
   const ids = { land: landId, peak: peak.i, sea: sea.i };
@@ -199,6 +202,24 @@ function visit({ seed, map, tier }) {
   draw();
   reload();
   study('spent', false);
+  for (const id of Object.values(ids)) S.wreckTile(st, st.list[id]);
+  draw();
+  step(9);
+  for (const [name, id] of Object.entries(ids)) {
+    const t = st.list[id],
+      v = T.site(t);
+    capture(t, 'damage-' + name, 12, 1.08);
+    const bounds = new THREE.Box3().setFromObject(v.rubble, true);
+    const y = v.g.position.y;
+    const base = name === 'sea' ? 0.455 : name === 'peak' ? 0.33 : 0;
+    check(v.rubble.visible && bounds.max.y > y + base + 0.1, name + ' buried rubble');
+    if (name === 'sea') check(bounds.min.y < y - 0.4, 'missing deck piles');
+    supply();
+    check(S.rebuild(st, t), 'repair ' + name);
+  }
+  draw();
+  step(9);
+  for (const id of Object.values(ids)) check(!T.site(st.list[id]).rubble.visible, 'rubble after repair');
   for (const id of Object.values(ids)) S.demolish(st, st.list[id].b);
   draw();
   reload();

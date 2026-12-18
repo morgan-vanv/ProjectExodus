@@ -2930,17 +2930,17 @@
       left = S.reefIn(st, t),
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
-    if (fade > 0) {
-      const m = wreck.children[0];
-      if (m.material === PAINT) {
-        m.material = PAINT.clone();
-        m.material.transparent = true;
-        m.material.depthWrite = false;
-        m.renderOrder = -1;
-        m.geometry.addEventListener('dispose', () => m.material.dispose());
-      }
-      m.material.opacity = 1 - fade;
+    const m = wreck.children[0];
+    if (fade > 0 && m.material === PAINT) {
+      m.material = PAINT.clone();
+      m.material.transparent = true;
+      m.material.depthWrite = false;
+      m.renderOrder = -1;
+      m.geometry.addEventListener('dispose', () => m.material.dispose());
     }
+    // A scheduled reef can lapse without replacing the hull. Use only
+    // the countdown, so the appearance never gives away a hidden seam.
+    if (m.material !== PAINT) m.material.opacity = 1 - fade;
   }
   // Keep finds available on their original tiles. Move their component
   // meshes together before the ordinary tile weld, clear of the loading gauge.
@@ -3068,6 +3068,11 @@
       }
     }
     dirtyRegions.clear();
+  }
+  const DECK_TOP = 0.455;
+  function mountOnDeck(g) {
+    for (const c of g.children) c.position.y += DECK_TOP;
+    offshoreDeck(g);
   }
   function offshoreDeck(g) {
     for (const [x, z] of [
@@ -6310,8 +6315,7 @@
     }
     if (b.tile.platform && b.tile.flooded && ty !== 'rig') {
       // standing on an offshore platform: lift the model onto a deck
-      for (const c of g.children) c.position.y += 0.455;
-      offshoreDeck(g);
+      mountOnDeck(g);
       v.afloat = true;
       v.fixed = true;
     }
@@ -6686,7 +6690,7 @@
         part(v.extras, 'drum', DIORAMA.signal, 0.088, 0.046, 0.088, x, h - 0.033, z);
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
       }
-      v.extras.position.y = v.afloat ? 0.455 : v.b.tile.terrain === 'peak' ? 0.33 : 0;
+      if (!v.afloat && v.b.tile.terrain === 'peak') v.extras.position.y = 0.33;
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -6694,6 +6698,7 @@
       if (grow && n >= 2) grow[0](v.extras, GROW_AT[0][0], GROW_AT[0][1]);
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
+    if (v.fixed) v.extras.position.y = DECK_TOP;
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
@@ -7422,7 +7427,10 @@
         if (e.b) {
           lost.push(e.b);
           const v = views.get(e.b.id);
-          if (v) v.dying = 0.001;
+          if (v) {
+            v.sinking = true;
+            v.dying = 0.001;
+          }
         } else if (e.tile.river) logLine('Salt water pushes up the river.');
         else floods++;
         if (sel === e.tile) renderInsp();
@@ -7796,7 +7804,7 @@
     const x = other.position.x - v.g.position.x, z = other.position.z - v.g.position.z,
       turn = v.g.rotation.y,
       side = x * Math.cos(turn) - z * Math.sin(turn) >= 0 ? 1 : -1;
-    out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? 0.455 : 0), 0).applyMatrix4(v.g.matrix);
+    out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? DECK_TOP : 0), 0).applyMatrix4(v.g.matrix);
     out.set(Math.fround(out.x), Math.fround(out.y), Math.fround(out.z));
   }
   const cablePoint = new THREE.Vector3();
@@ -14824,9 +14832,8 @@
         if (v.lampEnds) v.lit[0].visible = false;
         // A flood runs on world time. A demolition is a direct response
         // to a click and still clears the plot while play is paused.
-        const sinking = b.tile.flooded;
-        v.dying += sinking ? live : dt;
-        if (sinking) {
+        v.dying += v.sinking ? live : dt;
+        if (v.sinking) {
           const u = Math.min(1, v.dying / 2.2);
           g.position.y -= live * (0.15 + 0.45 * u);
           g.rotation.z += live * 0.12;
@@ -14870,6 +14877,9 @@
             buildingRubble(v.rubble);
             brokenSite(v.rubble, b.type);
           }
+          // The structure is lost, but the rock shelf or platform remains.
+          if (v.fixed) mountOnDeck(v.rubble);
+          else if (b.type === 'umine' && b.tile.terrain === 'peak') v.rubble.position.y = 0.33;
           bake(v.rubble, []);
           g.add(v.rubble);
         }

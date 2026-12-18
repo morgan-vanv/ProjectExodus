@@ -74,6 +74,25 @@ function visit({ map, id, reduced }) {
   cam.target.set(t().x, T.topY(t()), t().z);
   Object.assign(cam, { theta: 0.55, phi: 0.85, dist: 16 });
   step(9);
+  // Sea sites always stand on flooded tiles. Demolition still has to
+  // finish while paused, even when a replacement occupies the same tile.
+  const sea = T.st.list.find(t => t.flooded && S.canPlace(T.st, 'tidal', t).ok);
+  if (!sea || !S.place(T.st, 'tidal', sea)) throw Error('no tidal mill');
+  const mill = sea.b;
+  T.drainEvents();
+  step(9);
+  T.pause(true);
+  check(!!T.siteById(mill.id), 'missing tidal mill');
+  S.demolish(T.st, mill);
+  T.drainEvents();
+  if (!S.place(T.st, 'tidal', sea)) throw Error('cannot replace mill');
+  T.drainEvents();
+  step(30);
+  check(!T.siteById(mill.id) && !!T.siteById(sea.b.id), 'paused replacement left a second mill');
+  S.demolish(T.st, sea.b);
+  T.drainEvents();
+  T.pause(false);
+  stock();
   if (!S.place(T.st, 'farm', t())) throw Error('no farm');
   const bid = t().b.id,
     site = () => T.siteById(bid);
