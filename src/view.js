@@ -4636,7 +4636,6 @@
     launching = null;
     acc = 0;
     tool = null;
-    flash = null;
     sigTools = '';
     sigCol = '';
     sigCard = '';
@@ -4703,8 +4702,7 @@
 
   // ---------- chronicle, toasts ----------
   let lastLog = '',
-    lastN = 1,
-    flash = null;
+    lastN = 1;
   $('chronBtn').onclick = () => {
     const on = $('chron').classList.toggle('open');
     $('chronBtn').setAttribute('aria-expanded', on);
@@ -4746,19 +4744,22 @@
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
-  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // The stack holds three. When it is full the oldest plain notice goes first: one that says where something happened
   // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
   function trimToasts(box) {
     const notes = () => [...box.children].filter(e => e.classList.contains('toast'));
-    while (notes().length > 4) {
+    while (notes().length > NEWS_MAX) {
       const old = notes().slice(1).reverse();
       (old.find(e => !e.classList.contains('go')) || old[0]).remove();
     }
   }
-  // A note in the top-right column stays half a minute, holds still while the pointer rests on it, and goes at once on its ×.
-  const TOAST_SECS = 30;
-  function linger(el) {
-    let left = TOAST_SECS * 1000,
+  // News: a note in the top-right column stays about ten seconds, holds still while the pointer rests on it, and goes at once on
+  // its ×. It is short because the journal keeps everything; a reward stays a little longer.
+  const NEWS_MAX = 3,
+    TOAST_SECS = 10,
+    REWARD_SECS = 14;
+  function linger(el, secs) {
+    let left = (secs || TOAST_SECS) * 1000,
       from = performance.now(),
       timer = 0;
     const go = () => {
@@ -4885,7 +4886,7 @@
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
     trimToasts(box);
-    linger(el);
+    linger(el, REWARD_SECS);
   }
   // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
   // one puts it in hand. It goes by itself after a while, or with its ×.
@@ -4918,20 +4919,25 @@
     if (b) setTool(b.dataset.t);
     $('done').hidden = true;
   });
-  function say(text, secs) {
-    flash = { text, until: performance.now() + (secs || 5) * 1000 };
-  }
 
   // ---------- climate warnings: a card in the middle of the screen, one at a time ----------
   const CLIM_LIFE = 7,
     HEAT = '☀',
     SEA = '≋';
   const EDGE = { bad: 'rgba(232,112,90,.75)', warn: 'rgba(232,163,61,.6)', sea: 'rgba(111,195,224,.65)' };
-  // key: warn once (kept in the save); kind: bad, warn or sea
-  function climate(key, kind, title, text, icon) {
+  // key: warn once (kept in the save); kind: bad, warn or sea. Only a moment that changes the game's course takes the middle of
+  // the screen; the rest is news in the top-right column. A tile makes it news about a place, with Show me.
+  function climate(key, kind, title, text, icon, moment = true, tile = null) {
     if (key) {
       if (notes.miles[key]) return;
       notes.miles[key] = 1;
+    }
+    if (!moment) {
+      const was = evTile;
+      evTile = tile;
+      note(`${title}. ${text}`, kind === 'sea' ? 'warn' : kind);
+      evTile = was;
+      return;
     }
     logLine(`${title}. ${text}`);
     if (climQ.some(c => c.title === title)) return;
@@ -5089,6 +5095,8 @@
           n ? 'bad' : 'warn',
           `${T.name} ahead`,
           `${eta < Infinity ? `About ${fmtT(eta)} away at this pace. ` : 'Close now. '}${T.desc}`,
+          null,
+          false, // news; passing it is the moment
         );
     });
     // warming fast, and what is doing it
@@ -5100,6 +5108,8 @@
         'warn',
         'The world is warming fast',
         (c ? `Most of it comes from ${c}. ` : '') + 'Forest, marsh and cleaner industry slow it.',
+        null,
+        false,
       );
     }
     // buildings the sea will reach soon
@@ -5116,14 +5126,14 @@
         home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
-      // the card stays up a while, so a countdown of a few seconds would soon be wrong: that close, it is just about to
-      climate(
-        null,
-        home ? 'bad' : 'sea',
-        'The sea is coming',
-        eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`,
-        SEA,
-      );
+      // The first time, it is a moment. After that it is news only when homes or the pad are next, and the journal, the
+      // sea's dot and the tiles marked on the map carry the rest. The card stays up a while, so a countdown of a few seconds
+      // would soon be wrong: that close, it is just about to.
+      const first = !notes.miles['sea-first'];
+      notes.miles['sea-first'] = 1;
+      const words = eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`;
+      if (first || home) climate(null, home ? 'bad' : 'sea', 'The sea is coming', words, SEA, first, b.tile);
+      else logLine(`The sea is coming. ${words}`);
     }
     let wet = false;
     reach.forEach((eta, t) => {
@@ -5326,7 +5336,10 @@
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
+      } else if (e.type === 'home' && notes.miles[`home-${e.band}-${e.cause}`]) {
+        logLine(`A ${e.band} home: ${e.cause}.`); // told once already; the mark on the map and the home's card carry it now
       } else if (e.type === 'home') {
+        notes.miles[`home-${e.band}-${e.cause}`] = 1;
         const n =
             st.bld.filter(b => b.type === 'habitat' && b.band === e.band && (b.why || []).some(w => w.v < 0 && w.text.startsWith(e.cause)))
               .length || 1,
@@ -5345,8 +5358,11 @@
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
-        reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
-        say(`${e.name}!`, 4);
+        const ck = 'clu-' + e.name; // the first of each kind and size is news; another like it is shown on the island only
+        if (!notes.miles[ck]) {
+          notes.miles[ck] = 1;
+          reward(e.tier > 1 ? 'Cluster of five' : 'Cluster of three', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
+        }
         cluSig = '';
         e.tiles.forEach((i, n) => {
           pulse(st.list[i], 0xffcf86, n * 0.08);
@@ -5387,8 +5403,7 @@
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd(e.id);
-        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
-        toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
+        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
         if (e.tile) {
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
@@ -5419,21 +5434,12 @@
                   ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
                   : `Helium under ${found.length} of the peaks.`,
           );
-        say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
         fresh = e.id;
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
         snd('threshold');
-        climate(null, 'bad', `${T.name} passed`, T.desc);
-        say(
-          e.n === 1
-            ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.'
-            : e.n === 2
-              ? 'Point of no return. The sea will not stop now. Only the ship remains.'
-              : 'Collapse. The land is failing.',
-          10,
-        );
+        climate(null, 'bad', `${T.name} passed`, T.desc); // a moment: the centre card, the edge, its chord
       } else if (e.type === 'log') {
         if (e.strike) snd(e.strike);
         logLine(e.text);
@@ -5443,7 +5449,9 @@
       }
     }
     if (lost.length) {
-      const pad = lost.find(b => b.type === 'pad');
+      const pad = lost.find(b => b.type === 'pad'),
+        homes = lost.some(b => b.type === 'habitat');
+      // losing the pad or people's homes is a moment; losing a farm or a mill is news
       climate(
         null,
         'bad',
@@ -5454,6 +5462,7 @@
             ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.`
             : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`,
         SEA,
+        !!pad || homes,
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
@@ -6625,6 +6634,20 @@
         ]);
     }
     if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
+    // what the old guidance line said that nothing else does, once the opening is over
+    if (notes.miles.opened) {
+      if (net('food') < -0.03 && st.res.food < 40 && !st.hunger) al.push(['warn', 'Food is running down.', 'kF']);
+      if (st.pop >= st.house && st.pop <= st.house * S.CROWD && st.pop > 0)
+        al.push(['warn', 'No room to grow. Children come when there are homes and food to spare.', 'kT']);
+      if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
+        al.push([
+          'warn',
+          'The only rooms left are in bad homes, and nobody will take them.',
+          't' + st.bld.find(b => b.type === 'habitat' && b.band === 'bad').tile.i,
+        ]);
+      if (st.idle >= 3) al.push(['warn', `${st.idle} colonists have nothing to do. Build, or upgrade a site.`, 'c']);
+      if (S.has(st, 'rocketry') && !st.pad) al.push(['warn', 'Build the launch pad on high ground. Its crew builds the ship.', 'kI']);
+    }
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
     const alh = started
       ? al
@@ -6656,12 +6679,13 @@
         c._h = h;
       }
     }
-    // one plain sentence of guidance
+    // The opening's next step, one plain sentence at the foot of the status column. It is a tutorial: once a first project
+    // has been chosen it retires for good, and the status chips say what is wrong from then on.
     {
-      let h = '',
-        bad = false;
+      let h = '';
       const cnt = ty => S.count(st, ty);
-      if (flash && performance.now() < flash.until) h = flash.text;
+      if (!notes.miles.opened && started && (rs || Object.keys(st.tech).length)) notes.miles.opened = 1;
+      if (notes.miles.opened) h = '';
       else if (st.arrived === false)
         h =
           st.res.timber < DEFS.habitat.cost.timber && !st.landed
@@ -6669,28 +6693,17 @@
             : st.landed
               ? 'Nobody lives here yet. Build a habitat (T) and four colonists move in.'
               : 'Build a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
-      else if (st.hunger > 0.3) {
-        h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
-        bad = true;
-      } else if (st.pop > st.house * S.CROWD) {
-        h = 'Far more people than rooms. Some will die of exposure. Build habitats.';
-        bad = true;
-      } else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
+      else if (st.hunger > 0.3 || st.pop > st.house * S.CROWD)
+        h = ''; // the status chip above says it
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock'))
         h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
       else if (!cnt('camp'))
         h = 'A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a forest tile by hand.';
       else if (!cnt('lab'))
         h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
-      else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
-      else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
-      else if (starved) h = 'A power source is overloaded. Upgrade it, or put another beside the hungry site.';
-      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are homes and food to spare.';
-      else if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
-        h = 'The only rooms left are in bad homes, and nobody will take them. Click a home with a red mark to see why.';
-      else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or upgrade a site.`;
-      else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
-      const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
+      else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel next to the lab.';
+      else if (!rs && canTech) h = 'Press R and pick a first project. Research opens everything else.';
+      const tip = started && h ? `<div class="tip"><span class="caps">Next</span>${esc(h)}</div>` : '';
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
     }
@@ -9919,7 +9932,7 @@
     renderInsp();
     hud(true);
     save();
-    say(`Loaded a run on the ${mapName()} at ${fmtT(st.t)}. Space resumes.`, 8);
+    toast(`Loaded a run on the ${mapName()} at ${fmtT(st.t)}. Space resumes.`);
   }
   $('fileSaveBtn').onclick = () => {
     if (!started) return toast('There is no run to save yet.', 'warn');
@@ -11830,7 +11843,7 @@
     started = true;
     paused = true;
     veil('intro', false);
-    say('Welcome back. Space resumes.', 8);
+    toast('Welcome back. Space resumes.');
   } else newGame(seed);
   syncCtl();
   document.addEventListener('visibilitychange', () => {
