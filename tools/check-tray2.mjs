@@ -21,22 +21,22 @@ export default async function (p, expect) {
   const m = await tools(),
     mc = await chips();
   console.log('materials:', m.join(), '| chips:', mc.join());
-  expect(mc.join() === 'Wood*,Stone & ore,Deep', `groups: materials opens on its first group, and there is no All (${mc.join()})`);
+  expect(mc.join() === 'Wood*,Stone and ore', `groups: materials opens on its first group, and there is no All (${mc.join()})`);
   expect(m.join() === 'camp,sawmill,plantation,grove', `groups: Wood shows every wood building, each its own button (${m.join()})`);
   expect(!(await p.evaluate(() => !!document.querySelector('.tool .alt, .fly'))), 'no family slots: nothing folded away');
   // a tab remembers its group, across other tabs and a reload of the page's memory
-  await p.click('.subb[data-sub="Stone & ore"]');
+  await p.click('.subb[data-sub="Stone and ore"]');
   await p.waitForTimeout(150);
   const stone = await tools();
-  expect(stone.join() === 'quarry,mine,crane', `groups: Stone & ore (${stone.join()})`);
+  expect(stone.join() === 'quarry,mine,crane,umine,bore,drill', `groups: Stone and ore (${stone.join()})`);
   await p.keyboard.press('l');
   await p.keyboard.press('Escape');
   await p.keyboard.press('m');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(150);
-  expect((await chips()).includes('Stone & ore*'), `groups: coming back, the tab is still on Stone & ore (${(await chips()).join()})`);
+  expect((await chips()).includes('Stone and ore*'), `groups: coming back, the tab is still on Stone and ore (${(await chips()).join()})`);
   const kept = await p.evaluate(() => localStorage.getItem('tidefall-tray-groups'));
-  expect(/Stone & ore/.test(kept || ''), `groups: the choice is kept for next time (${kept})`);
+  expect(/Stone and ore/.test(kept || ''), `groups: the choice is kept for next time (${kept})`);
   // search
   await p.keyboard.press('/');
   await p.waitForTimeout(150);

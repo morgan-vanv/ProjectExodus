@@ -6733,19 +6733,61 @@
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
   }
 
-  // The build tray, by what you are trying to do. A tab appears once something in it is open, and runs left to right in the order things unlock.
-  const CATS = {
-    Food: ['farm', 'pasture', 'mill', 'dock', 'boat', 'greenhouse', 'reef'],
-    Town: ['habitat', 'lab', 'storehouse', 'hole', 'pub', 'rail', 'tunnel', 'station'],
-    Materials: ['camp', 'sawmill', 'quarry', 'mine', 'crane', 'plantation', 'grove', 'umine', 'bore'],
-    Power: ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion'],
-    Fuel: ['kiln', 'well', 'refinery', 'still', 'rig'],
-    Industry: ['smelter', 'factory', 'arc', 'drill', 'platform'],
-    Land: ['fill', 'level', 'levee', 'pump', 'reclaim', 'channel', 'unriver', 'pond', 'irrigate'], // shaping the island
-    Ecology: ['plant', 'marsh', 'kelp', 'treat', 'remediate', 'capture'], // healing it
-    Ship: ['cryo', 'pad'],
-  };
-  const CATKEY = { Food: 'f', Town: 't', Materials: 'm', Power: 'p', Fuel: 'u', Industry: 'i', Land: 'l', Ecology: 'e', Ship: 'h' };
+  // The build tray, in one table (Morgan's, shared with trays A and B): seven tabs, each opened by its first letter, and
+  // the rows of each tab with what is in them. A named row is a group chip on its tab; a row with no name is a tab's only
+  // row. Land and Nature are the two answers the research tree calls Hold the sea and Cool the world.
+  // A tab appears once something in it is open.
+  const TRAY = [
+    { name: 'Food', key: 'f', rows: [['', ['farm', 'pasture', 'mill', 'greenhouse', 'dock', 'boat']]] },
+    {
+      name: 'Materials',
+      key: 'm',
+      rows: [
+        ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
+      ],
+    },
+    {
+      name: 'Industry',
+      key: 'i',
+      rows: [
+        ['Fuel', ['kiln', 'still', 'well', 'refinery', 'rig', 'platform']],
+        ['Works', ['smelter', 'arc', 'factory']],
+        ['Ship', ['cryo', 'pad']],
+      ],
+    },
+    {
+      name: 'Power',
+      key: 'p',
+      rows: [['', ['wheel', 'tidal', 'burner', 'dam', 'oilplant', 'turbine', 'substation', 'reactor', 'fusion']]],
+    },
+    {
+      name: 'Town',
+      key: 't',
+      rows: [
+        ['People', ['habitat', 'pub', 'lab']],
+        ['Stores and rail', ['storehouse', 'station', 'rail', 'tunnel', 'hole']],
+      ],
+    },
+    {
+      name: 'Land',
+      key: 'l',
+      rows: [
+        ['Ground', ['fill', 'level', 'levee', 'pump', 'reclaim']], // shaping the island
+        ['Water', ['channel', 'pond', 'unriver', 'irrigate']],
+      ],
+    },
+    {
+      name: 'Nature',
+      key: 'n',
+      rows: [
+        ['Growing', ['plant', 'marsh', 'kelp', 'reef']], // healing it
+        ['Clean-up', ['treat', 'remediate', 'capture']],
+      ],
+    },
+  ];
+  const CATS = Object.fromEntries(TRAY.map(tab => [tab.name, tab.rows.flatMap(r => r[1])])), // everything in each tab
+    CATKEY = Object.fromEntries(TRAY.map(tab => [tab.name, tab.key]));
   const onWater = ty => !!DEFS[ty] && DEFS[ty].on[0] === 'water';
   const wrongSide = (ty, t) => t.flooded !== onWater(ty) && !(t.platform && t.flooded && S.DECK.includes(ty)); // a tool's tiles: sea, land, or a platform's deck
   let cat = 'Food', // the tab the tool in hand is from
@@ -6757,19 +6799,10 @@
   // ---- filters over the tray ----
   // A crowded tab splits into small groups, and remembers the one you last picked. "Here" shows what fits the selected
   // tile, from every tab; "/" searches every tab by name.
-  const SUBS = {
-    Food: { Fields: ['farm', 'pasture', 'mill', 'greenhouse'], Sea: ['dock', 'boat', 'reef'] },
-    Town: { Homes: ['habitat', 'pub', 'station'], Work: ['lab', 'storehouse', 'hole'], Track: ['rail', 'tunnel'] },
-    Materials: { Wood: ['camp', 'sawmill', 'plantation', 'grove'], 'Stone & ore': ['quarry', 'mine', 'crane'], Deep: ['umine', 'bore'] },
-    Power: {
-      Early: ['wheel', 'tidal', 'burner'],
-      Grid: ['dam', 'oilplant', 'turbine', 'substation'],
-      Big: ['reactor', 'fusion'],
-    },
-    Fuel: { 'Wood & crops': ['kiln', 'still'], Oil: ['well', 'refinery', 'rig'] },
-    Land: { Water: ['channel', 'unriver', 'pond', 'irrigate', 'pump'], Ground: ['fill', 'level', 'reclaim'], Walls: ['levee'] },
-    Ecology: { Grow: ['plant', 'marsh', 'kelp'], Clean: ['treat', 'remediate', 'capture'] },
-  };
+  // a tab's groups are its named rows
+  const SUBS = Object.fromEntries(
+    TRAY.filter(tab => tab.rows.length > 1).map(tab => [tab.name, Object.fromEntries(tab.rows.map(([name, list]) => [name, list]))]),
+  );
   // a tab as rows, [name, list]: its groups, or the whole tab as one unnamed row
   const trayRows = c => (SUBS[c] ? Object.entries(SUBS[c]) : [['', CATS[c]]]);
   const SUB_MIN = 6; // a tab shows its groups once it holds this many things
@@ -9502,7 +9535,7 @@
       // What you do to the island, what it does back, and the two ways to answer.
       const warm = st ? st.warm : 0,
         used = k => !!(st && st.did && st.did[k]),
-        LANDS = trayRows('Land').concat(trayRows('Ecology')),
+        LANDS = trayRows('Land').concat(trayRows('Nature')),
         act = k => {
           const d = LW[k],
             on = used(k) || (k === 'levee' && !!st && st.list.some(t => t.levee));
@@ -9529,7 +9562,7 @@
         `<li>${tick(!!(st && st.bld.some(b => b.type === 'dock')), 'a dock')}<b>The trading ship</b> sails along one side of the island and puts in only at a fishing dock near its course. No dock, no trade; docks on different shores catch more ships.</li>` +
         `<li><b>${TECH.climate.name}</b> shows a storm or a cyclone a minute before it lands, with the ground it will reach.</li>` +
         '</ul>' +
-        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Ecology tab of the build tray. Ticked once you have used it.</p>` +
+        `<div class="caps" style="margin-top:16px">Answer one: shape it</div><p class="dim gnote">Every one of these is in the Land or Nature tab of the build tray. Ticked once you have used it.</p>` +
         LANDS.map(([name, list]) =>
           list.some(k => LW[k] && (!LW[k].tech || !st || S.has(st, LW[k].tech)))
             ? `<div class="gacts"><span class="caps">${name}</span>${list

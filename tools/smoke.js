@@ -2091,8 +2091,8 @@ for (const id of Object.keys(S.EVENTS)) {
 {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8');
-  const tray = eval('(' + /const CATS = (\{[\s\S]*?\n  \});/.exec(view)[1] + ')'),
-    inTray = Object.values(tray).flat(),
+  const tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
+    inTray = tray.flatMap(x => x.rows.flatMap(r => r[1])),
     icons = /const ICON = \{([\s\S]*?)\n  \};/.exec(view)[1];
   for (const k of Object.keys(S.DEFS)) {
     const d = S.DEFS[k];
@@ -2109,13 +2109,14 @@ for (const id of Object.keys(S.EVENTS)) {
     check(new RegExp('\\b' + k + ":\\s*'").test(icons), `registry: land work ${k} has an icon`);
   }
   for (const k of inTray) check(S.DEFS[k] || S.LANDWORK[k], `registry: the tray's ${k} exists`);
-  {
-    const keys = Object.values(eval('(' + /const CATKEY = (\{[^}]*\});/.exec(view)[1] + ')'));
-    check(
-      new Set(keys).size === keys.length && keys.length === Object.keys(tray).length && !keys.some(k => 'wasdrc'.includes(k)),
-      'tray: every tab has a letter of its own, and none that moves the island or opens a panel',
-    );
-  }
+  check(
+    new Set(tray.map(tab => tab.key)).size === tray.length && !tray.some(tab => 'wasdrc'.includes(tab.key)),
+    'tray: every tab has a letter of its own, and none that moves the island or opens a panel',
+  );
+  check(
+    tray.every(tab => tab.rows.length === 1 || tab.rows.every(r => r[0])),
+    'tray: a tab with more than one row names every row',
+  );
   for (const k of Object.keys(S.FAMILIES))
     check(
       new RegExp('\\b' + k + ': 0x').test(/const FAMCOL = \{([^}]*)\}/.exec(view)[1]),
@@ -3888,34 +3889,39 @@ for (const id of Object.keys(S.EVENTS)) {
   st.research = null;
   check(S.knowCap(st) === Infinity, 'research: with everything known the stash has no limit');
 }
-// the tray: nine tabs, by what you are trying to do
+// the tray: seven tabs of much the same size, each on its first letter
 {
   const fs = require('fs'),
     view = fs.readFileSync(__dirname + '/../src/view.js', 'utf8'),
-    groups = eval('(' + /const CATS = (\{[\s\S]*?\n  \});/.exec(view)[1] + ')');
+    tray = eval('(' + /const TRAY = (\[[\s\S]*?\n  \]);/.exec(view)[1] + ')'),
+    row = (tab, name) => tray.find(x => x.name === tab).rows.find(r => r[0] === name)[1],
+    size = x => x.rows.reduce((a, r) => a + r[1].length, 0),
+    all = tray.flatMap(x => x.rows.flatMap(r => r[1]));
   check(
-    Object.keys(groups).join() === 'Food,Town,Materials,Power,Fuel,Industry,Land,Ecology,Ship',
-    `tray: the tabs in order (${Object.keys(groups).join()})`,
+    tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
+    `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
-    Object.values(groups).every(g => g.length <= 9),
-    `tray: no tab holds more than nine (${Object.entries(groups)
-      .map(([k, g]) => k + ' ' + g.length)
-      .join(', ')})`,
+    tray.every(x => size(x) >= 6 && size(x) <= 11 && x.rows.length <= 3),
+    `tray: no tab is tiny and none is huge: six to eleven things, in at most three rows (${tray.map(x => `${x.name} ${size(x)}`).join(', ')})`,
   );
-  const all = Object.values(groups).flat();
+  check(
+    tray.every(x => x.key === x.name[0].toLowerCase()) && new Set(tray.map(x => x.key)).size === tray.length,
+    "tray: every tab's key is its first letter, and no two share one",
+  );
   check(new Set(all).size === all.length, 'tray: nothing is in two places');
   const placed = Object.keys(S.DEFS).filter(k => !all.includes(k) && !['pit'].includes(k)); // a coal mine is a mine put on a seam
   check(!placed.length, `tray: every building can be found in it (${placed})`);
   check(
-    groups.Ship.join() === 'cryo,pad' &&
-      groups.Materials.includes('bore') &&
-      groups.Land.includes('pump') &&
-      groups.Land.join().startsWith('fill,level') &&
-      groups.Industry.includes('platform') &&
-      groups.Food.includes('reef') &&
-      groups.Ecology.includes('capture') &&
-      groups.Ecology.includes('kelp'),
+    row('Industry', 'Ship').join() === 'cryo,pad' &&
+      row('Materials', 'Stone and ore').includes('bore') &&
+      row('Town', 'Stores and rail').includes('storehouse') &&
+      row('Town', 'People').join() === 'habitat,pub,lab' &&
+      row('Power', '').includes('substation') &&
+      row('Land', 'Ground').includes('pump') &&
+      row('Nature', 'Clean-up').includes('capture') &&
+      row('Land', 'Ground').join().startsWith('fill,level') &&
+      row('Nature', 'Growing').includes('kelp'),
     'tray: things are where a player would look, and Lower stands next to Raise',
   );
 }

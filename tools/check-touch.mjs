@@ -89,13 +89,13 @@ export default async function (p, expect) {
     });
   const s1 = await strip();
   expect(
-    /Wood/.test(s1.chips) && /Stone & ore/.test(s1.chips) && s1.fits,
+    /Wood/.test(s1.chips) && /Stone and ore/.test(s1.chips) && s1.fits,
     'on a phone a crowded tab shows its groups: ' + JSON.stringify(s1),
   );
-  await p.tap('.subb[data-sub="Stone & ore"]');
+  await p.tap('.subb[data-sub="Stone and ore"]');
   await p.waitForTimeout(300);
   const s2 = await strip();
-  expect(s2.tools === 'quarry,mine,crane' && s2.fits, 'tapping a group shows it: ' + JSON.stringify(s2));
+  expect(s2.tools === 'quarry,mine,crane,umine,bore,drill' && s2.fits, 'tapping a group shows it: ' + JSON.stringify(s2));
   // First tap previews, second tap builds. A farm, on the open tile nearest the middle of the screen that is clear of the panels.
   await p.tap('#cancelTool').catch(() => {});
   await p.evaluate(() => window.__tidefall.setTool('farm'));
