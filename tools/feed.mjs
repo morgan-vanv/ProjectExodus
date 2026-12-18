@@ -49,7 +49,7 @@ const stamp = date =>
 // ---------- right away ----------
 
 function instant(name, ev) {
-  if (name === 'pull_request_target' || name === 'pull_request') {
+  if (name === 'pull_request') {
     const pr = ev.pull_request;
     if (pr.base.ref !== 'main') return [];
     const title = link(`#${pr.number} ${pr.title}`, pr.html_url);

@@ -6,7 +6,9 @@ name: Team feed
 
 on:
   # right away: only what may need one of us
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks the latter by default since 2 Dec 2026. Our branches all live in this
+  # repo, so their runs get the secret; a fork's pull request would post nothing, and nobody forks this.
+  pull_request:
     branches: [main]
     types: [opened, ready_for_review, reopened, closed]
   pull_request_review:
