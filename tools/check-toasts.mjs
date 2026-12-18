@@ -40,7 +40,13 @@ export default async function (p, expect) {
     );
   }, home);
   expect(await shows(p, '#toasts .toast.go', /A home is poor/), 'the colony is told of the poor home, with a way to go there');
-  // four plain notices, one after another, after the place notice: the stack holds four
+  // the pointer rests on it, as a reader's would, so its ten seconds cannot run out while a slow machine draws the rest (#108)
+  await p.evaluate(() =>
+    [...document.querySelectorAll('#toasts .toast.go')]
+      .find(e => /A home is poor/.test(e.innerText))
+      .dispatchEvent(new PointerEvent('pointerenter')),
+  );
+  // four plain notices, one after another, after the place notice: the stack holds three
   for (const [k, re] of [
     ['steel', /First steel/],
     ['elec', /First electronics/],
@@ -64,7 +70,7 @@ export default async function (p, expect) {
   }
   let s = await stack(p);
   console.log(JSON.stringify(s));
-  expect(s.length <= 4, `the stack still holds four at most (${s.length})`);
+  expect(s.length <= 3, `the stack still holds three at most (${s.length})`);
   expect(
     s.some(t => /A home is poor/.test(t) && /Show me/i.test(t)),
     `the place notice is still there after four plain ones (${s.join(' | ')})`,
