@@ -6646,6 +6646,10 @@
     recompute(st);
     return true;
   }
+  // Seconds left to answer the decision on the table: the window its tile shows draining.
+  function dilemmaLeft(st) {
+    return st.dilemma ? Math.max(0, st.dilemma.expires - st.t) : 0;
+  }
   // Start an event: a decision comes to the table at once, weather is forecast and arrives after its lead. False if it
   // cannot happen here now (it found nowhere to fall).
   function startEvent(st, id) {
@@ -7725,6 +7729,7 @@
     dilemmaCost,
     whyNotDilemma,
     resolveDilemma,
+    dilemmaLeft,
     WORTH,
     MARKUP,
     tradeable,
