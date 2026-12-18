@@ -10,7 +10,7 @@ import os from 'os';
 import { launch, run } from './shot.mjs';
 // The quick tier: the checks that hold the parts of the game most often worked on, for running while working. The whole
 // suite is for before a push.
-const QUICK = ['budget', 'card', 'events', 'homes', 'most', 'tech', 'touch', 'tray'];
+const QUICK = ['budget', 'card', 'events', 'homes', 'most', 'tech', 'touch', 'trayb'];
 // The slow ones go first, so the last lane is not left running one long check alone.
 const SLOW = ['events', 'dev', 'sea', 'hover', 'walls'];
 const args = process.argv.slice(2),

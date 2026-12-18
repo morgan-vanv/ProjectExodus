@@ -670,6 +670,27 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #done .un{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;width:100%;text-align:left;padding:4px 6px;border:1px solid transparent;color:var(--ink)}#done .un:hover{border-color:var(--amber);background:rgba(232,163,61,.08)}
 #done .un svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;grid-row:1/3}#done .un b{font-weight:500}#done .un small{color:var(--ink-dim);line-height:1.3}
 #done .x{position:absolute;top:6px;right:8px;color:var(--ink-dim)}#done p{margin:0;color:var(--ink-dim);line-height:1.35}
+
+/* tray B: a slim bar of the tools used last, a Build sheet with every building at once, and Build here on a tile's card */
+#tools.trayb{gap:4px;padding:5px 6px;max-width:none}
+.hotbar{display:flex;align-items:center;gap:2px}
+.hotbar .tool{display:flex!important;flex-direction:column;align-items:center;justify-items:center;width:84px;padding:6px 2px 5px;gap:2px;min-height:0}
+.hotbar .tool>svg{width:24px;height:24px;grid-row:auto}.hotbar .tool .n{font-size:11.5px}.hotbar .tool .c{display:flex!important;justify-content:center;font-size:10.5px}
+.hotbar .tool .pw{position:absolute;top:3px;right:5px}.hotbar .tool.bld .n kbd{margin-left:4px}
+.sheet{align-self:stretch;display:flex;flex-direction:column;border-bottom:1px solid rgba(241,228,200,.1);padding-bottom:6px}
+.shead{display:flex;align-items:center;gap:12px;padding:4px 8px 8px;font-family:var(--caps);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim)}
+.shead b{font-family:var(--serif);font-size:19px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--amber-hi)}.shead .faint{margin-left:auto;text-transform:none;letter-spacing:0;font-family:var(--serif);font-size:13px}
+.shead input{font:15px var(--serif);color:var(--ink);background:rgba(241,228,200,.06);border:1px solid rgba(232,163,61,.55);padding:3px 8px;width:200px;outline:none}
+.scols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(124px,1fr);gap:0 4px}
+.scol{display:flex;flex-direction:column;min-width:0;padding:0 2px;border-left:1px solid rgba(241,228,200,.07)}.scol:first-child{border-left:0}
+.sname{font-family:var(--caps);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-hi);padding:0 6px 4px;white-space:nowrap}
+.srow{white-space:nowrap;font-family:var(--caps);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:5px 6px 1px}
+.sheet .tool{display:flex!important;flex-direction:row;width:100%;min-height:28px;padding:2px 6px;gap:6px;align-items:center}.sheet .tool>svg{width:18px;height:18px;grid-row:auto}.sheet .tool .n{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sheet .tool .c{display:none!important}.sheet .tool .pw{position:static;margin-left:auto}
+.tool.miss{opacity:.25}
+.bhere{margin-top:8px;padding-top:7px;border-top:1px solid rgba(241,228,200,.1)}.bhere .caps{font-size:11px;margin-bottom:3px}
+.bh{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:5px 6px;border:1px solid transparent;color:var(--ink);font-size:14.5px}
+.bh:hover{border-color:var(--amber);background:rgba(232,163,61,.08)}.bh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.bh .good{font-size:13px}.bh .c{display:inline-flex;gap:6px;font-size:12px}.bh .c .ri{width:12px;height:12px}
+.bhere .link{margin-top:6px}
 </style>
 </head>
 <body>

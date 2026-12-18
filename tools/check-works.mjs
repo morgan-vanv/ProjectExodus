@@ -70,7 +70,10 @@ export default async function (p, expect) {
   const l1 = await tray();
   await p.keyboard.press('l');
   const l2 = await tray();
-  expect(l1.cat === 'Land' && l1.on === 'Land' && l1.tool, 'works: L opens the Land tab with a tool in hand: ' + JSON.stringify(l1));
+  expect(
+    l1.cat === 'Land' && (!l1.on || l1.on === 'Land') && l1.tool,
+    'works: L opens the Land tab (where the tray has tabs) with a tool in hand: ' + JSON.stringify(l1),
+  );
   expect(l2.cat === 'Land' && l2.tool && l2.tool !== l1.tool, `works: L again steps to the next land tool (${l1.tool} to ${l2.tool})`);
   const shown = await p.evaluate(() => [...document.querySelectorAll('#tools .tool')].map(b => b.dataset.t));
   expect(shown.includes(l1.tool) && shown.includes(l2.tool), 'works: the Land tab, open, shows both: ' + shown.join(', '));

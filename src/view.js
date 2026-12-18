@@ -6632,7 +6632,7 @@
       sigTools = tsig;
       buildTools();
     }
-    for (const b of $('tools').querySelectorAll('.tool')) {
+    for (const b of $('tools').querySelectorAll('.tool[data-t]')) {
       const ty = b.dataset.t,
         cost = LW[ty] ? LW[ty].cost : S.placeCost(st, ty);
       b.classList.toggle('poor', !S.afford(st, cost) || (ty === 'pad' && !!st.pad));
@@ -6773,13 +6773,14 @@
   const rowOf = {}; // the row each tab last built from (on a phone)
   let pinned = false, // on a phone, the tab in use is pinned open
     query = null, // null: not searching
-    here = false; // listing what fits the selected tile
+    here = false, // listing what fits the selected tile
+    sheetOpen = false; // tray B: the Build sheet is open
   const rowsOf = c => TAB[c].rows.map(([name, list], i) => ({ name, i, list: list.filter(open) })).filter(r => r.list.length);
   const rowWith = (c, ty) => TAB[c].rows.findIndex(r => r[1].includes(ty));
   const small = () => document.body.classList.contains('phone');
   const nameOf = ty => (LW[ty] || DEFS[ty]).short || (LW[ty] || DEFS[ty]).name;
   const allOpen = () => TRAY.flatMap(t => t.rows.flatMap(r => r[1])).filter(open);
-  const trayState = () => [cat, pinned, rowOf[cat], small(), query, here && sel ? sel.i : -1, !!sel].join();
+  const trayState = () => [cat, pinned, rowOf[cat], small(), query, here && sel ? sel.i : -1, !!sel, sheetOpen, tool].join();
   // would this go on the tile, if you could pay for it
   const fitsHere = (ty, t) => {
     let ok;
@@ -6804,6 +6805,160 @@
     if (here && sel) return [{ name: 'Fits here', i: -1, list: allOpen().filter(ty => fitsHere(ty, sel)) }];
     return rowsOf(shown);
   }
+  // ---- Tray B, on a desk: build from the tile ----
+  // At rest the screen holds one slim bar: Build, then the tools you used last. Build (or B) opens a sheet with every
+  // building at once, the tabs as columns. A selected tile's own card lists what would do best there (buildHere).
+  const BAR_N = 8,
+    RECENT_KEY = 'tidefall-recent';
+  const recent = (() => {
+    try {
+      const r = JSON.parse((store && store.getItem(RECENT_KEY)) || '[]');
+      return Array.isArray(r) ? r : [];
+    } catch (err) {
+      return [];
+    }
+  })();
+  // the bar: what was used last, topped up from the order things unlock
+  const barList = () => {
+    const out = recent.filter(ty => (DEFS[ty] || LW[ty]) && open(ty)).slice(0, BAR_N);
+    for (const ty of allOpen()) if (out.length < BAR_N && !out.includes(ty)) out.push(ty);
+    return out;
+  };
+  // a tool taken joins the bar; one already on it keeps its place, so the hand learns where things are
+  function useTool(ty) {
+    if (!ty) return;
+    const bar = barList();
+    if (bar.includes(ty) && recent.includes(ty)) return;
+    const i = recent.indexOf(ty);
+    if (i >= 0) recent.splice(i, 1);
+    recent.unshift(ty);
+    // the one that goes is the one used least lately: the last on the bar
+    recent.length = Math.min(recent.length, BAR_N);
+    try {
+      if (store) store.setItem(RECENT_KEY, JSON.stringify(recent));
+    } catch (err) {
+      /* remembered for this visit only */
+    }
+  }
+  function openSheet(on, withHere) {
+    sheetOpen = on;
+    here = !!(on && withHere && sel);
+    if (!on) query = null;
+    buildTools();
+    hud();
+  }
+  function buildBar() {
+    const button = (ty, extra) =>
+      `<button class="tool${extra || ''}${tool === ty ? ' on' : ''}${fresh && techOf(ty) === fresh ? ' new' : ''}" data-t="${ty}"><svg viewBox="0 0 24 24"><path d="${ICON[ty]}"/></svg><span class="n">${nameOf(ty)}</span><span class="c"></span>${DEFS[ty] && DEFS[ty].need && !DEFS[ty].hand && S.powerNeed(ty, 1) > 0 ? `<i class="pw" title="Needs power">ϟ${S.powerNeed(ty, 1)}</i>` : ''}</button>`;
+    let h = '';
+    if (sheetOpen) {
+      const q = query === null ? '' : query.trim().toLowerCase(),
+        match = ty =>
+          (!q || [nameOf(ty), (LW[ty] || DEFS[ty]).name].some(n => n.toLowerCase().includes(q))) && (!here || !sel || fitsHere(ty, sel));
+      h +=
+        `<div class="sheet"><div class="shead"><b>Build</b><label for="traySearch">Find</label><input id="traySearch" type="search" value="${esc(query || '')}" placeholder="any name" autocomplete="off" spellcheck="false">` +
+        (here && sel ? `<button class="subb on" data-here="1">Fits the selected tile ×</button>` : '') +
+        `<span class="faint">A tab's letter takes its first thing. Esc closes.</span></div><div class="scols">` +
+        openCats()
+          .map(
+            c =>
+              `<div class="scol"><div class="sname">${c}<kbd>${CATKEY[c].toUpperCase()}</kbd></div>` +
+              rowsOf(c)
+                .map(
+                  r =>
+                    (TAB[c].rows.length > 1 ? `<div class="srow">${r.name}</div>` : '') +
+                    r.list.map(ty => button(ty, match(ty) ? '' : ' miss')).join(''),
+                )
+                .join('') +
+              `</div>`,
+          )
+          .join('') +
+        `</div></div>`;
+    }
+    h +=
+      `<div class="hotbar"><button class="tool bld${sheetOpen ? ' on' : ''}" data-sheet="1" title="Every building (B)"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM16.5 13v7M13 16.5h7"/></svg><span class="n">Build<kbd>B</kbd></span></button><span class="csep"></span>` +
+      barList()
+        .map(ty => button(ty))
+        .join('') +
+      `</div>`;
+    $('tools').innerHTML = h;
+    $('tools').classList.toggle('open', sheetOpen);
+    $('tools').classList.add('trayb');
+    $('tools').querySelector('[data-sheet]').onclick = () => openSheet(!sheetOpen);
+    const hb = $('tools').querySelector('[data-here]');
+    if (hb) hb.onclick = () => openSheet(true, false);
+    const box = $('traySearch');
+    if (box) {
+      box.oninput = () => {
+        query = box.value;
+        buildTools();
+      };
+      box.onkeydown = e => {
+        e.stopPropagation(); // the letters are for the search, not the tabs
+        if (e.key === 'Escape') openSheet(false);
+        else if (e.key === 'Enter') {
+          const first = [...$('tools').querySelectorAll('.sheet .tool:not(.miss)')][0];
+          if (first) setTool(first.dataset.t);
+        }
+      };
+      if (query !== null && document.activeElement !== box) {
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
+    }
+    for (const b of $('tools').querySelectorAll('.tool[data-t]')) {
+      const ty = b.dataset.t;
+      b.onclick = () => setTool(tool === ty ? null : ty);
+      b.onpointerenter = () => {
+        cardFor = ty;
+        syncToolCard();
+      };
+      b.onpointerleave = () => {
+        if (cardFor === ty) cardFor = null;
+        syncToolCard();
+      };
+    }
+    syncToolCard();
+  }
+  // What would do best on a tile, by what the rules say each would make there, weighed by worth; land works and sites
+  // that make nothing of their own are left to the sheet. Worked out once per tile and moment, not every frame.
+  const ROOM_WORTH = { rooms: 4, power: 3 };
+  let bhSig = '',
+    bhHtml = '';
+  function buildHere(t) {
+    if (!started || t.b || (t.terrain === 'peak' && !t.feat)) return '';
+    const sig = [t.i, st.bld.length, Math.floor(st.t / 5), Object.keys(st.tech).length].join();
+    if (sig === bhSig) return bhHtml;
+    bhSig = sig;
+    const fits = allOpen().filter(ty => fitsHere(ty, t));
+    const best = fits
+      .filter(ty => DEFS[ty])
+      .map(ty => {
+        let g = null;
+        try {
+          g = S.siteGain(st, ty, t, 1);
+        } catch (err) {
+          /* a site the preview cannot weigh is left to the sheet */
+        }
+        const w = g && g.unit ? S.WORTH[g.unit] || ROOM_WORTH[g.unit] || 0 : 0;
+        return { ty, g, v: g && g.net > 0 ? g.net * w : 0 };
+      })
+      .filter(x => x.v > 0)
+      .sort((a, b) => b.v - a.v)
+      .slice(0, 5);
+    const word = u => (u === 'rooms' ? 'rooms' : u === 'power' ? 'power' : `${S.RES[u] ? S.RES[u].name.toLowerCase() : u} a minute`);
+    bhHtml = fits.length
+      ? `<div class="bhere"><div class="caps">Build here, best first</div>` +
+        best
+          .map(
+            x =>
+              `<button class="bh" data-a="bh" data-t="${x.ty}" title="Take it in hand: point at the tile to see what it would change"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[x.ty]}"/></svg><span>${esc((DEFS[S.siteFor(x.ty, t)] || DEFS[x.ty]).name)} <span class="good">+${x.g.net >= 10 ? Math.round(x.g.net) : +x.g.net.toFixed(1)} ${word(x.g.unit)}</span></span><span class="c">${costHtml(LW[x.ty] ? LW[x.ty].cost : S.placeCost(st, x.ty))}</span></button>`,
+          )
+          .join('') +
+        `<button class="link" data-a="bhall">Everything that fits (${fits.length})</button></div>`
+      : '';
+    return bhHtml;
+  }
   function buildTools() {
     if (fresh) {
       const c = Object.keys(CATS).find(k => CATS[k].some(ty => techOf(ty) === fresh));
@@ -6817,6 +6972,7 @@
     if (here && !sel) here = false;
     const cats = openCats();
     if (!cats.includes(cat)) cat = cats[0];
+    if (!small()) return buildBar(); // tray B: the bar and the sheet
     const filtering = query !== null || (here && !!sel),
       rows = trayRows(cat),
       at = rows.find(r => r.i === rowOf[cat]) || rows[0],
@@ -6910,18 +7066,21 @@
   function openSearch() {
     query = '';
     here = false;
+    if (!small()) sheetOpen = true;
     buildTools();
     hud();
   }
   function closeSearch() {
     query = null;
+    sheetOpen = false;
     if ($('traySearch')) $('traySearch').blur();
     buildTools();
     hud();
   }
   // Escape lets a search, a Here list or a phone's opened tab go
   function unfold() {
-    if (!pinned && query === null && !here) return;
+    if (!pinned && query === null && !here && !sheetOpen) return;
+    sheetOpen = false;
     pinned = false;
     query = null;
     here = false;
@@ -7120,6 +7279,14 @@
       if (c && (c !== cat || rowOf[c] !== rowWith(c, t) || query !== null || here)) {
         cat = c;
         rowOf[c] = rowWith(c, t);
+        query = null;
+        here = false;
+        buildTools();
+      }
+      if (!small()) {
+        // tray B: what is taken joins the bar, and the sheet it came from closes
+        useTool(t);
+        sheetOpen = false;
         query = null;
         here = false;
         buildTools();
@@ -8490,6 +8657,7 @@
                           }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
+      if (!small()) h += buildHere(t);
     }
     if (el.dataset.h === h) return;
     if (soft && el.dataset.h) {
@@ -8551,6 +8719,8 @@
     const b = sel.b,
       act = a.dataset.a;
     if (act === 'sum') return sumOn ? hideSum() : showSum();
+    if (act === 'bh') return setTool(a.dataset.t);
+    if (act === 'bhall') return openSheet(true, true);
     if (act === 'ground') {
       groundOpen = !groundOpen;
       return renderInsp();
@@ -10295,6 +10465,7 @@
       if ($('techVeil').classList.contains('show')) veil('techVeil', false);
       else $('techBtn').click();
     } else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if ((e.key === 'b' || e.key === 'B') && started && !small() && !document.querySelector('.veil.show')) openSheet(!sheetOpen);
     else if (e.key === '`') {
       $('scoreDebug').classList.toggle('show');
       scoreWindow(true);
@@ -11744,6 +11915,7 @@
       cat = c;
       rowOf[c] = rowWith(c, ty);
       if (small()) pinned = true;
+      else sheetOpen = true; // tray B: the sheet shows everything
       query = null;
       here = false;
       buildTools();
