@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** An early answer (dry spells, thin shoals, rough weather, high tides) is undone only once the warming is 2 under its line, not the moment it dips under (Morgan, #119). At the line they came and went within seconds, each time with a notice. Their effects on farms and docks already ramp smoothly and are unchanged.
 - **18 Dec** Events leave popup windows (Morgan and Charles, #125): a decision that happens somewhere waits on its tile, told once in News; its choices are on the tile's card, and the pin drains as its window closes. Ignoring it lets the world take its course. The trading ship, which opens only where it can trade, was the model. Plan: https://claude.ai/artifact/9qCKugARUXP9rQMv6wncG1
 - **18 Dec** Fire as a cycle (#126): a camp tends the forest beside it, which never catches; burnt forest is ash (a crop makes double for five minutes, then it seeds back into forest) instead of dead ground; controlled burns on tended forest, which can get away in a dry spell. This gives the foresters camp a late role that plantations and groves do not take. A forest fire does not cool the world (the chat's idea): regrowth does, so the game says that.
 - **18 Dec** Pastures gain from fresh water beside them as farms do (#127); nothing from fire, wood or ash.

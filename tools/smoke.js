@@ -556,6 +556,14 @@ for (const id of Object.keys(S.EVENTS)) {
   st.events.length = 0;
   S.tick(st, 0.25);
   check(st.early === 2 && st.events.some(x => x.type === 'early' && x.up), 'early: dry spells and thin shoals arrive');
+  st.warm = 10 - S.EARLY_BACK / 2; // just under the thin shoals' line
+  st.events.length = 0;
+  S.tick(st, 0.25);
+  check(st.early === 2 && !st.events.some(x => x.type === 'early'), 'early: a world just under a line keeps its answer');
+  st.warm = 10 - S.EARLY_BACK - 0.5;
+  st.events.length = 0;
+  S.tick(st, 0.25);
+  check(st.early === 1 && st.events.some(x => x.type === 'early' && !x.up), 'early: and it is undone once the warming is well back under');
   st.warm = 2;
   st.events.length = 0;
   S.tick(st, 0.25);
