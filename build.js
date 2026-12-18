@@ -20,6 +20,7 @@ const BUILD = {
 };
 const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';
 const view = src('view.js')
+  .replace('/*JOURNAL*/', () => src('journal.js'))
   .replace('/*COAST*/', () => src('coast.js'))
   .replace('/*KIT*/', () => src('kit.js'))
   .replace('/*HABITATS*/', () => src('habitats.js'))

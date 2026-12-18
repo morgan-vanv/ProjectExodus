@@ -206,3 +206,11 @@ Native 1280 × 720, DPR 1, ANGLE OpenGL on GeForce RTX 3070, same T6 orbit on 36
 | Preview e9b929e | 16.7 / 16.8 / 16.8 | 0 / 0 / 2 | 16.7 / 16.8 / 16.8 | 0 / 0 / 3 |
 
 T11 desktop and clean transfer checks complete. The real integrated laptop gate remains pending for T13.
+
+### Morgan refresh · d2c9392
+
+The text-only T11 checkpoint `7013150` matched both public games. From its merge base at `8708314`, Morgan `d2c939296e3e623b6beadefa4e2465dbfbdc7a86` brings PR #121 for issue #119. This closes the decision-pin item above. No new model, unit, technology, resource, terrain, upgrade or simulation event IDs. The rules file gains journal fields in saved notes. Keep Morgan's src/journal.js and its build insertion in both outputs, along with the studio-only path on preview. It is a stock module and adds no file to the transfer list.
+
+- The combined `drainEvents` keeps Morgan's pin retirement on `resolved`, journal, first-of-kind cluster headline, sound and existing multipliers. Each real combo still starts the island light. Morgan's revised coach, seat text, research card and notices remain upstream-owned. No parallel implementation.
+- Preview `preview-2285002e6a29` passed rules and fingerprints and all 54 checks in four lanes in 115 seconds. The stock notices test observed a pin during a decision and its removal after the answer. It also checked seats and first versus repeated news. The journal suite passed. Both game files retained the original journal entries when loading a stock wreck, rebuilding it and returning the save to stock. The matched readability runs against the new stock build passed 64 views and 100 picks per game. See `dist/morgan121/`.
+- The gallery passed 174 stages and 582 variants. Repeated Low and reduced-motion cluster runs passed 42 renders and 50 picks. The Low flood run passed 52 views, 196 picks and 16 reloads including mixed badges.

@@ -1,4 +1,4 @@
-// Browser check: the zero start (fell by hand, first habitat, people arrive), and the colony drawer, alert chips, chronicle and inspector card.
+// Browser check: the zero start (fell by hand, first habitat, people arrive), and the colony drawer, alert chips, journal and inspector card.
 import { clock, frames, hud, until } from './wait.mjs';
 export default async function (p) {
   const size = p.viewportSize();
@@ -86,8 +86,8 @@ export default async function (p) {
     await until(p, () => document.querySelector('#insp h2'));
     console.log('chip jumped to:', await p.evaluate(() => document.querySelector('#insp h2')?.innerText));
   }
-  await p.click('#chronBtn');
-  await until(p, () => document.getElementById('chron').classList.contains('open'));
-  console.log('chronicle lines:', await p.evaluate(() => [...document.querySelectorAll('#log p')].filter(x => x.offsetParent).length));
+  await p.click('#jrnBtn');
+  await until(p, () => !document.getElementById('jrn').hidden);
+  console.log('journal lines:', await p.evaluate(() => document.querySelectorAll('#jrnList li').length));
   await p.screenshot({ path: `start-${tag}-3.png` });
 }

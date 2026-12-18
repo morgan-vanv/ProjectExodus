@@ -17,7 +17,7 @@ const errors = [],
 async function boot(file, save, output) {
   const html = readFileSync(file, 'utf8');
   if (output) {
-    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works']) {
+    for (const name of ['ground', 'coast', 'kit', 'habitats', 'harbor', 'works', 'journal']) {
       const src = readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8');
       assert(html.includes(src), output + ' missing or stale ' + name);
     }
@@ -95,6 +95,8 @@ try {
   });
   const before = await saveAndClose(stock);
   assert.deepEqual(before.state.sites[0].slice(3), [2, true]);
+  const journal = JSON.parse(before.raw).notes.journal;
+  assert(journal?.length, 'Expected a stock journal entry before transfer');
   for (const name of ['index.html', 'Tidefall.html']) {
     const page = await boot(join(TARGET, name), before.raw, name);
     assert.deepEqual(await page.evaluate(snapshot), before.state);
@@ -107,10 +109,12 @@ try {
     await resume(page, before.state.t);
     const after = await saveAndClose(page);
     assert.deepEqual(after.state.sites[0].slice(3), [2, false]);
+    assert.deepEqual(JSON.parse(after.raw).notes.journal.slice(0, journal.length), journal, name + ' dropped a journal entry');
     const back = await boot(MORGAN, after.raw);
     assert.deepEqual(await back.evaluate(snapshot), after.state);
     await resume(back, after.state.t);
-    await back.close();
+    const returned = await saveAndClose(back);
+    assert.deepEqual(JSON.parse(returned.raw).notes.journal.slice(0, journal.length), journal, 'stock lost a returned journal entry');
     assert.deepEqual(errors, []);
     console.log(name, 'passed Morgan save, repair, return and resume');
   }

@@ -139,7 +139,7 @@ button:focus-visible{outline:2px solid var(--amber-hi);outline-offset:2px}
 #log p:last-child{color:var(--ink)}
 /* build bar */
 #bar{grid-column:2;grid-row:3;justify-self:center;align-self:end;max-width:100%;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-#advice .tip{background:var(--panel);border-left:3px solid rgba(241,228,200,.35);padding:4px 9px;font-size:14.500px;color:var(--ink);margin-top:3px}#advice .tip.bad{border-color:var(--bad);color:#ffcdc6}
+#advice .tip{background:var(--panel);border-left:3px solid var(--amber-hi);padding:4px 9px;font-size:14.500px;color:var(--ink);margin-top:3px}#advice .tip .caps{color:var(--amber-hi);font-size:11px;margin-right:8px}
 /* the tool card sits to the left of the tray, bottom-aligned with it, so it never covers the island above */
 #toolCard{position:absolute;left:0;bottom:100%;margin-bottom:8px;width:250px;padding:8px 11px 9px;font-size:13.500px;line-height:1.3;border-top-color:var(--amber);pointer-events:none}
 #toolCard .tch b{font-size:16.500px!important}#toolCard p{font-size:13px}
@@ -265,11 +265,16 @@ body.phone .catb,body.phone .trowb,body.phone .tool,body.phone .comp,body.phone 
 #alerts>.warn{border-left-color:var(--amber);color:#f6dfb0}
 #alerts button svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;opacity:.6}
 #alerts button:hover{background:#231c15}#alerts button:hover svg{opacity:1;transform:translateX(2px)}
-#chron{pointer-events:auto;display:flex;flex-direction:column;gap:2px}
-#chronBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-faint);padding:2px 0}#chronBtn:hover{color:var(--amber-hi)}
-#chronBtn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#chron.open #chronBtn svg{transform:rotate(180deg)}
-#chron:not(.open) #log p{display:none}
-#chron.open #log{max-height:240px;overflow-y:auto;background:var(--panel);padding:6px 9px;border:1px solid rgba(241,228,200,.12);pointer-events:auto}
+#jrnBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-dim);background:var(--panel);padding:3px 8px;pointer-events:auto}#jrnBtn:hover,#jrnBtn[aria-expanded=true]{color:var(--amber-hi)}
+#jrnBtn kbd{padding:0 4px;border:1px solid currentColor;border-radius:3px;font-size:.85em;opacity:.6}
+#jrnN{min-width:1.6em;padding:0 4px;border-radius:8px;background:var(--amber);color:#1b1712;font-size:10.5px;text-align:center;letter-spacing:0}
+#jrn{position:fixed;z-index:8;left:12px;bottom:52px;background:#1b1712;width:calc(400px*var(--ui,1));max-height:62vh;display:flex;flex-direction:column;padding:10px 12px;font-size:calc(14px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.55)}
+#jrn .ghead{display:flex;justify-content:space-between;align-items:center}#jrnX{color:var(--ink-dim);font-size:18px;padding:0 4px}
+#jrnTabs{display:flex;gap:4px;margin:6px 0 8px;flex-wrap:wrap}#jrnTabs button{font:11px var(--caps);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border:1px solid rgba(241,228,200,.18);color:var(--ink-dim)}#jrnTabs button.on{border-color:var(--amber);color:var(--amber-hi)}
+#jrnList{list-style:none;margin:0;padding:0;overflow-y:auto}
+#jrnList li{color:var(--ink);display:grid;grid-template-columns:3.2em 1fr auto;gap:8px;align-items:baseline;padding:4px 0 4px 8px;border-left:3px solid transparent;line-height:1.35}#jrnList li+li{border-top:1px solid rgba(241,228,200,.06)}
+#jrnList li.good{border-left-color:var(--good)}#jrnList li.warn{border-left-color:var(--amber)}#jrnList li.bad{border-left-color:var(--bad)}#jrnList li.none{display:block;color:var(--ink-dim)}
+#jrnList time{font:12px var(--mono);color:var(--ink-faint)}#jrnList i{font-style:normal;color:var(--ink-faint)}#jrnList .go{color:var(--amber-hi);padding:0 6px;font-size:16px}
 #log time{font:11.500px var(--mono);color:var(--ink-faint);margin-right:7px}
 #colony{position:absolute;right:12px;top:104px;bottom:12px;width:372px;overflow-y:auto;z-index:4;font-size:15px;border-top:3px solid var(--amber);padding-bottom:12px}
 #colony h2{margin:0 0 4px;font-size:26px;font-weight:500}#colony h2 span{font-size:16px;margin-left:8px}
@@ -605,6 +610,10 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 #card .opt .live b{font-weight:500;color:var(--ink)}#card .opt .live b.g{color:var(--good)}#card .opt .live b.r{color:#ff9a8a}
 #card .opt .risk{grid-column:1;display:block;font-size:13.5px;color:var(--amber-hi);margin-top:3px}#card .opt .risk b{font-weight:500}
 .toast.mile{border-left:3px solid var(--amber-hi);color:var(--amber-hi);font-size:16px}
+.toast.mile .tt{white-space:pre-line}
+.toast .ki{float:left;width:14px;height:14px;margin:3px 8px 0 0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.65}.toast.go .ki{float:none;flex:none;margin:0}
+.toast .tt b{font-weight:600}.toast .tt small{display:block;font-size:13px;color:var(--ink-dim);line-height:1.3;margin-top:2px}
+#jrnList .ki{width:13px;height:13px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
 #tools{flex-direction:column;align-items:center;gap:4px}
 .cats{display:flex;gap:0;flex-wrap:nowrap;justify-content:center;border-top:1px solid rgba(241,228,200,.1);align-self:stretch}.catb{font-family:var(--caps);font-size:12.500px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:5px 8px 6px;color:var(--ink-dim);border-top:2px solid transparent;margin-top:-1px}.catb kbd{opacity:.7}.catb.new{color:var(--amber-hi);animation:ping 1.2s ease-in-out 4}.catb:hover{color:var(--ink)}.catb.on{color:var(--amber-hi);border-top-color:var(--amber)}.catb.peek{color:var(--ink);border-top-color:rgba(241,228,200,.45)}
 /* a tab opened: every row of it, each with its name; what cannot go on the picked tile steps back */
@@ -627,8 +636,8 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 @keyframes coached{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.55)}50%{box-shadow:0 0 0 9px rgba(232,163,61,0)}}
 /* a project's goods, once paid, step back: only its knowledge is left to fill */
 .tc.paid,.tcost.paid{opacity:.45}
-#coach::before{content:'';position:absolute;top:-9px;left:26px;border:8px solid transparent;border-top:0;border-bottom-color:var(--amber)}
-#coach{position:fixed;z-index:9;width:300px;background:#1b1712;padding:12px 14px;border:1px solid var(--amber);border-top:3px solid var(--amber);font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#coach::before{content:'';position:absolute;left:-9px;top:18px;border:8px solid transparent;border-left:0;border-right-color:var(--amber)}
+#coach{position:fixed;z-index:9;width:300px;background:#1b1712;padding:12px 14px;border:1px solid var(--amber);border-left:3px solid var(--amber);font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
 #coach b{font-size:18px;color:var(--amber-hi);font-weight:500}
 #coach p{margin:6px 0 10px;line-height:1.4}
 #coach .row{display:flex;gap:12px;align-items:center}
@@ -669,7 +678,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
 @keyframes barGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) saturate(1.3)}}
 #heatWhy{font-size:13.5px;margin-top:3px;color:#e9b9a6}
 @media (max-width:820px){#climAlert{top:64px}}
-#done{position:fixed;z-index:9;background:#1b1712;width:calc(330px*var(--ui,1));padding:calc(10px*var(--ui,1)) calc(14px*var(--ui,1));border:2px solid var(--good);border-top:4px solid var(--good);font-size:calc(14px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.6);animation:doneIn .25s ease-out}
+#done{position:relative;pointer-events:auto;background:#1b1712;width:100%;padding:calc(10px*var(--ui,1)) calc(14px*var(--ui,1));border:2px solid var(--good);border-top:4px solid var(--good);font-size:calc(14px*var(--ui,1));box-shadow:0 10px 40px rgba(0,0,0,.6);animation:doneIn .25s ease-out}
 @keyframes doneIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 #done .caps{color:var(--good);font-size:.8em}#done h3{margin:2px 0 6px;font-size:1.3em;font-weight:500}
 #done .un{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;width:100%;text-align:left;padding:4px 6px;border:1px solid transparent;color:var(--ink)}#done .un:hover{border-color:var(--amber);background:rgba(232,163,61,.08)}
@@ -746,14 +755,14 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
     </div>
   </nav>
   <div id="mid"><div id="event" class="panel" hidden><span class="caps" id="evName"></span><span id="evText"></span><span class="num dim" id="evTime"></span></div><div id="card" class="panel" hidden></div></div>
-  <div id="toasts" aria-live="polite"></div>
-  <div id="left"><div id="alerts"></div><div id="advice"></div><div id="chron"><button id="chronBtn" class="caps" aria-expanded="false" title="Everything that has happened">Chronicle<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><div id="log"></div></div></div>
+  <div id="toasts" aria-live="polite"><div id="done" class="panel" hidden role="status"></div></div>
+  <div id="left"><div id="alerts"></div><div id="advice"></div><button id="jrnBtn" class="caps" aria-expanded="false" aria-controls="jrn" title="Everything that has happened (J)">Journal<b id="jrnN" class="num" hidden></b><kbd>J</kbd></button></div>
   <div id="bar"><div id="toolCard" class="panel" hidden></div><div id="tools" class="panel"></div></div>
   <button id="cancelTool" class="key" hidden>Put the tool down</button>
   <aside id="insp" class="panel" hidden></aside>
 </div>
 <aside id="colony" class="panel" hidden></aside>
-<div id="done" class="panel" hidden role="status"></div>
+<section id="jrn" class="panel" hidden aria-label="Journal"><div class="ghead"><span class="caps">Journal</span><button id="jrnX" aria-label="Close">×</button></div><div id="jrnTabs"></div><ol id="jrnList"></ol></section>
 <div id="coach" class="panel" hidden role="dialog" aria-label="Research is ready">
   <b>Research is ready</b>
   <p>Your lab can start a project. Research unlocks new buildings.</p>
@@ -846,7 +855,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-6591106c1b2c","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-2285002e6a29","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -8269,7 +8278,15 @@ window.TIDEFALL_ERRORS = [];
     try {
       const o = JSON.parse(text) || {};
       const n = o.notes || { miles: o.miles, scored: o.scored };
-      return { miles: { ...(n.miles || {}) }, scored: !!n.scored };
+      // the journal is the interface's too: its lines, how many were ever written and how many have been read
+      const J = Array.isArray(n.journal) ? n.journal.slice(-500) : [];
+      return {
+        miles: { ...(n.miles || {}) },
+        scored: !!n.scored,
+        journal: J,
+        jrnN: n.jrnN || J.length,
+        jrnSeen: n.jrnSeen ?? n.jrnN ?? J.length,
+      };
     } catch (e) {
       return { miles: {}, scored: false };
     }
@@ -18560,7 +18577,6 @@ function brokenSite(g, type) {
     launching = null;
     acc = 0;
     tool = null;
-    flash = null;
     sigTools = '';
     sigCol = '';
     sigCard = '';
@@ -18572,7 +18588,7 @@ function brokenSite(g, type) {
     $('labels').innerHTML = '';
     cluSig = 'x';
     cluLabels = [];
-    $('toasts').innerHTML = '';
+    for (const el of [...$('toasts').querySelectorAll('.toast')]) el.remove(); // the research card stays in the column, hidden
     climQ = [];
     climCur = null;
     reach = new Map();
@@ -18592,8 +18608,7 @@ function brokenSite(g, type) {
     notes = { miles: {}, scored: false };
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = true;
     logLine('An untouched island. Nobody is here yet.');
     cat = 'Town';
@@ -18617,8 +18632,7 @@ function brokenSite(g, type) {
     seed = st.seed;
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = st.stats.born === 0;
     logLine('You return to the island.');
     renderInsp();
@@ -18626,30 +18640,116 @@ function brokenSite(g, type) {
     return true;
   }
 
-  // ---------- chronicle, toasts ----------
-  let lastLog = '',
-    lastN = 1,
-    flash = null;
-  $('chronBtn').onclick = () => {
-    const on = $('chron').classList.toggle('open');
-    $('chronBtn').setAttribute('aria-expanded', on);
-    if (on) $('log').scrollTop = $('log').scrollHeight;
+    // ---------- the journal: everything the colony has been told, kept for the whole run (#119) ----------
+  // Built into view.js where it says /*JOURNAL*/, so it shares the page's helpers; kept in its own file so the notices can
+  // change without touching the parts of view.js that draw the island.
+  // Each line has its game time, its kind (the world, the colony, research, events), its tone, and the tile it is about, if
+  // any, for Show me. The lines live in the interface's notes, so they are saved with the run.
+  const JOURNAL = {
+    keep: 500,
+    kinds: [
+      ['all', 'All'],
+      ['world', 'World'],
+      ['colony', 'Colony'],
+      ['research', 'Research'],
+      ['events', 'Events'],
+    ],
   };
-  function logLine(text) {
-    const box = $('log');
-    if (text === lastLog && box.lastChild) {
-      lastN++;
-      box.lastChild.textContent = `${text} (×${lastN})`;
-      return;
+  let jrnFilter = 'all',
+    jrnSig = '';
+  const jrnLines = () => notes.journal || (notes.journal = []),
+    jrnOpen = () => !$('jrn').hidden,
+    jrnUnread = () => Math.max(0, (notes.jrnN || 0) - (notes.jrnSeen || 0));
+  // Add a line. The same words again straight after count up on the line before instead of filling the page.
+  function journal(text, kind, tone, tile) {
+    const J = jrnLines(),
+      last = J[J.length - 1],
+      t = st && st.landed ? Math.round(st.t) : -1;
+    if (last && last.text === text) {
+      last.n = (last.n || 1) + 1;
+      last.t = t;
+    } else {
+      J.push({ t, k: kind || 'colony', tone: tone || '', text, ti: tile ? tile.i : -1 });
+      if (J.length > JOURNAL.keep) J.splice(0, J.length - JOURNAL.keep);
+      notes.jrnN = (notes.jrnN || 0) + 1;
     }
-    lastLog = text;
-    lastN = 1;
-    const p = document.createElement('p');
-    p.innerHTML = `<time>${st && st.landed ? fmtT(st.t) : ''}</time>`;
-    p.appendChild(document.createTextNode(text));
-    box.appendChild(p);
-    while (box.children.length > 60) box.removeChild(box.firstChild);
-    if ($('chron').classList.contains('open')) box.scrollTop = box.scrollHeight;
+    if (jrnOpen()) notes.jrnSeen = notes.jrnN;
+    jrnDraw();
+  }
+  // A fresh run, or one carried on: the journal is whatever its notes hold.
+  function jrnReset() {
+    jrnSig = '';
+    if (notes.jrnSeen === undefined) notes.jrnSeen = notes.jrnN || 0;
+    jrnDraw();
+  }
+  function jrnDraw() {
+    const n = jrnUnread();
+    $('jrnN').hidden = !n;
+    $('jrnN').textContent = n > 99 ? '99+' : n;
+    if (!jrnOpen()) return;
+    const J = jrnLines(),
+      sig = J.length + '|' + (J.length && J[J.length - 1].n) + '|' + jrnFilter;
+    if (sig === jrnSig) return;
+    jrnSig = sig;
+    $('jrnTabs').innerHTML = JOURNAL.kinds
+      .map(([k, name]) => `<button data-k="${k}" class="${k === jrnFilter ? 'on' : ''}" aria-pressed="${k === jrnFilter}">${name}</button>`)
+      .join('');
+    const shown = J.filter(e => jrnFilter === 'all' || e.k === jrnFilter);
+    put('jrnList').innerHTML = shown.length
+      ? shown
+          .slice()
+          .reverse() // newest first: the panel is opened to see what just happened
+          .map(
+            e =>
+              `<li class="${e.k} ${e.tone}"><time>${e.t >= 0 ? fmtT(e.t) : ''}</time><span>${kindMark(e.k)}${esc(e.text)}${e.n > 1 ? ` <i>×${e.n}</i>` : ''}</span>${
+                e.ti >= 0 ? `<button class="go" data-ti="${e.ti}" title="Show me">›</button>` : ''
+              }</li>`,
+          )
+          .join('')
+      : '<li class="none">Nothing yet.</li>';
+  }
+  function jrnToggle(on) {
+    on = on === undefined ? !jrnOpen() : on;
+    $('jrn').hidden = !on;
+    $('jrnBtn').setAttribute('aria-expanded', on);
+    if (on) {
+      notes.jrnSeen = notes.jrnN || 0;
+      jrnSig = '';
+      $('jrnList').scrollTop = 0;
+    }
+    jrnDraw();
+  }
+  $('jrnBtn').onclick = () => {
+    snd('tick');
+    jrnToggle();
+  };
+  $('jrnX').onclick = () => jrnToggle(false);
+  $('jrn').addEventListener('click', e => {
+    const k = e.target.closest('[data-k]'),
+      go = e.target.closest('[data-ti]');
+    if (k) {
+      jrnFilter = k.dataset.k;
+      jrnDraw();
+    } else if (go) {
+      const t = st.list[+go.dataset.ti];
+      if (t) fly(t);
+    }
+  });
+
+  // ---------- the journal's lines, toasts ----------
+  // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
+  const KIND_OF = {
+    world:
+      'flood parched burned spread grown landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+    research: 'researched',
+    events: 'decision forecast weather meteor wrecked rebuilt found renown sail resolved log note',
+  };
+  const kindOf = {};
+  for (const k in KIND_OF) for (const ty of KIND_OF[k].split(' ')) kindOf[ty] = k;
+  let evKind = null, // what kind of event is being told, while the rules' events are read
+    evTone = '';
+  function logLine(text, kind, tone) {
+    journal(text, kind || evKind || 'colony', tone || evTone, evTile);
   }
   // an alert chip takes you to what it is about: a site, the colony drawer, research, or the right group in the tray
   $('alerts').onpointerdown = ev => {
@@ -18671,18 +18771,22 @@ function brokenSite(g, type) {
     else if (go === 'r') $('techBtn').click();
     else if (go[0] === 'k') catKey(go[1].toLowerCase());
   };
-  // The stack holds four. When it is full the oldest plain notice goes first: one that says where something happened
+  // The stack holds three. When it is full the oldest plain notice goes first: one that says where something happened
   // (it carries 'Show me') stays while there is anything else to drop, so a burst cannot push it out before it is seen.
   function trimToasts(box) {
-    while (box.children.length > 4) {
-      const old = [...box.children].slice(1).reverse();
+    const notes = () => [...box.children].filter(e => e.classList.contains('toast'));
+    while (notes().length > NEWS_MAX) {
+      const old = notes().slice(1).reverse();
       (old.find(e => !e.classList.contains('go')) || old[0]).remove();
     }
   }
-  // A note in the top-right column stays half a minute, holds still while the pointer rests on it, and goes at once on its ×.
-  const TOAST_SECS = 30;
-  function linger(el) {
-    let left = TOAST_SECS * 1000,
+  // News: a note in the top-right column stays about ten seconds, holds still while the pointer rests on it, and goes at once on
+  // its ×. It is short because the journal keeps everything; a reward stays a little longer.
+  const NEWS_MAX = 3,
+    TOAST_SECS = 10,
+    REWARD_SECS = 14;
+  function linger(el, secs) {
+    let left = (secs || TOAST_SECS) * 1000,
       from = performance.now(),
       timer = 0;
     const go = () => {
@@ -18711,13 +18815,35 @@ function brokenSite(g, type) {
     el.appendChild(x);
     run();
   }
-  function toast(text, kind) {
+  // What kind of news it is, as a small mark at its head: the world, the colony, research or an event. The journal uses the same.
+  const KIND_ICON = {
+    world: 'M2 9c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M2 15c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0',
+    colony: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.3 2.7-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    research: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3',
+    events: 'M5 21V4h12l-2.500 4 2.500 4H5',
+  };
+  const kindMark = k => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICON[k] || KIND_ICON.colony}"/></svg>`;
+  // A headline and the rest: the first sentence (or what comes before a colon) is read at a glance, the rest is there for who
+  // wants it. Firsts that land together keep a line each.
+  function headline(el, text) {
+    const m = /^(.+?[.!?:])(\s+)(.+)$/s.exec(text);
+    if (!m) return void (el.textContent = text);
+    const b = document.createElement('b'),
+      sm = document.createElement('small');
+    b.textContent = m[1];
+    sm.textContent = m[3];
+    el.append(b, ' ', sm);
+  }
+  function toast(text, kind, cat) {
     const box = $('toasts'),
       el = document.createElement('div');
-    el.className = 'toast ' + (kind || '');
+    cat = cat || evKind || (kind === 'mile' ? 'colony' : '');
+    el.className = 'toast ' + (kind || '') + (cat ? ' k-' + cat : '');
+    if (cat) el.insertAdjacentHTML('afterbegin', kindMark(cat));
     const tt = document.createElement('span');
     tt.className = 'tt';
-    tt.textContent = text;
+    if (kind === 'mile') tt.textContent = text;
+    else headline(tt, text);
     el.appendChild(tt);
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
@@ -18793,8 +18919,8 @@ function brokenSite(g, type) {
     beacons.push({ t, el, until: time + secs, born: time, word: word || '', hold: !!hold });
   }
   const note = (text, kind) => {
-    logLine(text);
-    toast(text, kind);
+    logLine(text, null, kind);
+    toast(text, kind, evKind || 'colony');
     if (evTile) {
       const el = $('toasts').firstElementChild,
         t = evTile;
@@ -18813,7 +18939,7 @@ function brokenSite(g, type) {
     el.innerHTML = `<div><span class="caps">${esc(kind)}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${big ? `<span class="big">${esc(big)}</span>` : ''}`;
     box.prepend(el);
     trimToasts(box);
-    linger(el);
+    linger(el, REWARD_SECS);
   }
   // Research done: a small card under the research button. One line for each new thing, saying what it is for; a click on
   // one puts it in hand. It goes by itself after a while, or with its ×.
@@ -18837,9 +18963,7 @@ function brokenSite(g, type) {
             .join('')
         : `<p>${esc(first(t.blurb))}</p>`);
     el.hidden = false;
-    const r = $('techBtn').getBoundingClientRect();
-    el.style.left = `${Math.round(Math.max(8, r.left))}px`;
-    el.style.top = `${Math.round(r.bottom + 10)}px`;
+    $('toasts').prepend(el); // news goes in the news column, where it covers none of the panels on the left
     clearTimeout(doneAt);
     doneAt = setTimeout(() => (el.hidden = true), 12000);
   }
@@ -18848,22 +18972,30 @@ function brokenSite(g, type) {
     if (b) setTool(b.dataset.t);
     $('done').hidden = true;
   });
-  function say(text, secs) {
-    flash = { text, until: performance.now() + (secs || 5) * 1000 };
-  }
 
   // ---------- climate warnings: a card in the middle of the screen, one at a time ----------
   const CLIM_LIFE = 7,
     HEAT = '☀',
     SEA = '≋';
   const EDGE = { bad: 'rgba(232,112,90,.75)', warn: 'rgba(232,163,61,.6)', sea: 'rgba(111,195,224,.65)' };
-  // key: warn once (kept in the save); kind: bad, warn or sea
-  function climate(key, kind, title, text, icon) {
+  // key: warn once (kept in the save); kind: bad, warn or sea. Only a moment that changes the game's course takes the middle of
+  // the screen; the rest is news in the top-right column. A tile makes it news about a place, with Show me.
+  function climate(key, kind, title, text, icon, moment = true, tile = null) {
     if (key) {
       if (notes.miles[key]) return;
       notes.miles[key] = 1;
     }
-    logLine(`${title}. ${text}`);
+    if (!moment) {
+      const was = evTile;
+      evTile = tile;
+      const k = evKind;
+      evKind = 'world';
+      note(`${title}. ${text}`, kind === 'sea' ? 'warn' : kind);
+      evTile = was;
+      evKind = k;
+      return;
+    }
+    logLine(`${title}. ${text}`, 'world', kind === 'sea' ? 'warn' : kind);
     if (climQ.some(c => c.title === title)) return;
     climQ.push({ kind, title, text, icon: icon || (kind === 'sea' ? SEA : HEAT) });
     if (climQ.length > 3) climQ.shift();
@@ -19019,6 +19151,8 @@ function brokenSite(g, type) {
           n ? 'bad' : 'warn',
           `${T.name} ahead`,
           `${eta < Infinity ? `About ${fmtT(eta)} away at this pace. ` : 'Close now. '}${T.desc}`,
+          null,
+          false, // news; passing it is the moment
         );
     });
     // warming fast, and what is doing it
@@ -19030,6 +19164,8 @@ function brokenSite(g, type) {
         'warn',
         'The world is warming fast',
         (c ? `Most of it comes from ${c}. ` : '') + 'Forest, marsh and cleaner industry slow it.',
+        null,
+        false,
       );
     }
     // buildings the sea will reach soon
@@ -19046,14 +19182,14 @@ function brokenSite(g, type) {
         home = soon.some(([x]) => ['habitat', 'pad'].includes(x.type));
       const what = `your ${DEFS[b.type].name.toLowerCase()}` + (soon.length > 1 ? ` and ${soon.length - 1} more` : '');
       const fix = S.has(st, LW.levee.tech) ? ' A sea wall or raised ground can hold it back.' : '';
-      // the card stays up a while, so a countdown of a few seconds would soon be wrong: that close, it is just about to
-      climate(
-        null,
-        home ? 'bad' : 'sea',
-        'The sea is coming',
-        eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`,
-        SEA,
-      );
+      // The first time, it is a moment. After that it is news only when homes or the pad are next, and the journal, the
+      // sea's dot and the tiles marked on the map carry the rest. The card stays up a while, so a countdown of a few seconds
+      // would soon be wrong: that close, it is just about to.
+      const first = !notes.miles['sea-first'];
+      notes.miles['sea-first'] = 1;
+      const words = eta < 20 ? `It is about to reach ${what}.${fix}` : `It reaches ${what} in about ${fmtT(eta)}.${fix}`;
+      if (first || home) climate(null, home ? 'bad' : 'sea', 'The sea is coming', words, SEA, first, b.tile);
+      else logLine(`The sea is coming. ${words}`, 'world', 'warn');
     }
     let wet = false;
     reach.forEach((eta, t) => {
@@ -19067,6 +19203,7 @@ function brokenSite(g, type) {
       drainEvents0();
     } finally {
       evTile = null;
+      evKind = null;
     }
   }
   function drainEvents0() {
@@ -19074,6 +19211,7 @@ function brokenSite(g, type) {
     const lost = [];
     for (const e of st.events) {
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
+      evKind = kindOf[e.type] || 'colony';
       if (e.type === 'flood') {
         decorate(e.tile);
         for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
@@ -19168,6 +19306,7 @@ function brokenSite(g, type) {
         refreshOverlay();
       } else if (e.type === 'resolved') {
         sigCard = '';
+        for (const b of beacons) if (b.t === e.tile) b.until = Math.min(b.until, time + 0.25); // answered: its pin goes with the card
         directHome();
         if (e.id === 'traders') shipLeave();
       } else if (e.type === 'cleared') {
@@ -19186,7 +19325,7 @@ function brokenSite(g, type) {
         if (e.up) {
           snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
-        } else note(`${E.name} have passed as the world cools.`, 'good');
+        } else note(`${E.name}: over, as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
         note('The world has been dragged back from the point of no return.', 'good');
         snd('combo');
@@ -19259,7 +19398,10 @@ function brokenSite(g, type) {
       } else if (e.type === 'left') note('Someone gives up on the colony and leaves.', 'bad');
       else if (e.type === 'upgraded') {
         /* shown where it happens */
+      } else if (e.type === 'home' && notes.miles[`home-${e.band}-${e.cause}`]) {
+        logLine(`A ${e.band} home: ${e.cause}.`); // told once already; the mark on the map and the home's card carry it now
       } else if (e.type === 'home') {
+        notes.miles[`home-${e.band}-${e.cause}`] = 1;
         const n =
             st.bld.filter(b => b.type === 'habitat' && b.band === e.band && (b.why || []).some(w => w.v < 0 && w.text.startsWith(e.cause)))
               .length || 1,
@@ -19271,15 +19413,15 @@ function brokenSite(g, type) {
           e.band === 'bad' ? 'bad' : 'warn',
         );
       } else if (e.type === 'thinned') {
-        note(
-          'The forest by a foresters camp is worked thin: it gives half its timber now. A sawmill beside the camp slows the thinning.',
-          'warn',
-        );
+        note('A forest is worked thin. The camp beside it gets half the timber now; a sawmill by the camp slows the thinning.', 'warn');
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
-        reward('Cluster', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
-        say(`${e.name}!`, 4);
+        const ck = 'clu-' + e.name; // the first of each kind and size is news; another like it is shown on the island only
+        if (!notes.miles[ck]) {
+          notes.miles[ck] = 1;
+          reward(e.tier > 1 ? 'Cluster of five' : 'Cluster of three', e.name, e.perk, `×${S.CLUSTER_X[e.tier - 1]}`);
+        }
         cluSig = '';
         lightCluster(e);
         e.tiles.forEach((i, n) => {
@@ -19319,8 +19461,7 @@ function brokenSite(g, type) {
         if (e.tile) direct(e.tile, true, EVENTS[e.id].name);
         if (e.id === 'traders' && st.dilemma && st.dilemma.course) shipSail(st.dilemma.course, st.dilemma.at);
         snd(e.id);
-        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`);
-        toast(`A decision is waiting: ${EVENTS[e.id].name}.`);
+        logLine(`A decision is waiting: ${EVENTS[e.id].name}.`); // the card says it; no notice as well
         if (e.tile) {
           pulse(e.tile, 0xffcf86);
           pulse(e.tile, 0xffcf86, 0.4);
@@ -19331,7 +19472,7 @@ function brokenSite(g, type) {
       } else if (e.type === 'researched') {
         const un = e.unlocks;
         snd('research');
-        logLine(`Research complete: ${TECH[e.id].name}.`);
+        logLine(`Research complete: ${TECH[e.id].name}.`, 'research', 'good');
         showDone(e.id);
         const found = st.list.filter(
           t => t.feat && S.knownFeat(st, t) && (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && !t.flooded),
@@ -19351,31 +19492,24 @@ function brokenSite(g, type) {
                   ? `Oil under the sea bed: ${found.filter(S.seaOil).length} fields.${found.some(t => !S.seaOil(t)) ? ` Helium under ${found.filter(t => !S.seaOil(t)).length} of the peaks.` : ''}`
                   : `Helium under ${found.length} of the peaks.`,
           );
-        say(un.length ? `New in the build bar: ${un.join(', ')}.` : `${TECH[e.id].name}: ${TECH[e.id].blurb}`, 8);
         fresh = e.id;
         sigTools = '';
       } else if (e.type === 'tip') {
         const T = S.THRESHOLDS[e.n - 1];
         snd('threshold');
-        climate(null, 'bad', `${T.name} passed`, T.desc);
-        say(
-          e.n === 1
-            ? 'Tipping point passed. Cool the world below it, or it keeps warming without you.'
-            : e.n === 2
-              ? 'Point of no return. The sea will not stop now. Only the ship remains.'
-              : 'Collapse. The land is failing.',
-          10,
-        );
+        climate(null, 'bad', `${T.name} passed`, T.desc); // a moment: the centre card, the edge, its chord
       } else if (e.type === 'log') {
         if (e.strike) snd(e.strike);
-        logLine(e.text);
+        if (!/^Research (begins|turns)/.test(e.text)) logLine(e.text, /^Research/.test(e.text) ? 'research' : null); // the research button says what is in hand
       } else if (e.type === 'over') {
         snd(st.over.win ? 'won' : 'lost');
         setTimeout(showEnd, st.over.win ? 600 : 900);
       }
     }
     if (lost.length) {
-      const pad = lost.find(b => b.type === 'pad');
+      const pad = lost.find(b => b.type === 'pad'),
+        homes = lost.some(b => b.type === 'habitat');
+      // losing the pad or people's homes is a moment; losing a farm or a mill is news
       climate(
         null,
         'bad',
@@ -19386,6 +19520,7 @@ function brokenSite(g, type) {
             ? `${lost.length} buildings go under: ${[...new Set(lost.map(b => DEFS[b.type].name.toLowerCase()))].join(', ')}.`
             : `The ${DEFS[lost[0].type].name.toLowerCase()} goes under.`,
         SEA,
+        !!pad || homes,
       );
     }
     if (floods) logLine(floods > 1 ? `The water climbs. ${floods} tiles go under.` : 'The water climbs. A tile goes under.');
@@ -20501,7 +20636,9 @@ function brokenSite(g, type) {
         short = pop - st.ship.seats;
       const html =
         `<b class="snext">Next</b> ${step}` +
-        `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`;
+        (st.pad // the seats mean nothing until there is a pad to build the ship on
+          ? `<span class="seats${short > 0 ? ' bad' : ''}">${st.ship.seats} seats for ${pop} ${pop === 1 ? 'person' : 'people'}${short > 0 ? `: ${short} would be left behind` : ''}</span>`
+          : '');
       if ($('shipGoal').dataset.sig !== html) {
         $('shipGoal').dataset.sig = html;
         put('shipGoal').innerHTML = html;
@@ -20620,10 +20757,7 @@ function brokenSite(g, type) {
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length && started && !notes.miles.fullTip) {
       notes.miles.fullTip = 1; // once a game
-      note(
-        `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
-        'warn',
-      );
+      note(`${RES[fullR[0]].name} is full. Its crews stand idle until there is room: use some, or build a storehouse.`, 'warn');
     }
     {
       const spent = st.bld.filter(b => b.status === 'spent');
@@ -20637,6 +20771,20 @@ function brokenSite(g, type) {
         ]);
     }
     if (!rs && canTech) al.push(['warn', 'The lab has nothing to work on.', 'r']);
+    // what the old guidance line said that nothing else does, once the opening is over
+    if (notes.miles.opened) {
+      if (net('food') < -0.03 && st.res.food < 40 && !st.hunger) al.push(['warn', 'Food is running down.', 'kF']);
+      if (st.pop >= st.house && st.pop <= st.house * S.CROWD && st.pop > 0)
+        al.push(['warn', 'No room to grow. Children come when there are homes and food to spare.', 'kT']);
+      if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
+        al.push([
+          'warn',
+          'The only rooms left are in bad homes, and nobody will take them.',
+          't' + st.bld.find(b => b.type === 'habitat' && b.band === 'bad').tile.i,
+        ]);
+      if (st.idle >= 3) al.push(['warn', `${st.idle} colonists have nothing to do. Build, or upgrade a site.`, 'c']);
+      if (S.has(st, 'rocketry') && !st.pad) al.push(['warn', 'Build the launch pad on high ground. Its crew builds the ship.', 'kI']);
+    }
     for (const b of S.activeBuffs(st)) al.push(['warn', `${b.name}: ${fmtT(b.until - st.t)} left.`, '']);
     const alh = started
       ? al
@@ -20668,12 +20816,13 @@ function brokenSite(g, type) {
         c._h = h;
       }
     }
-    // one plain sentence of guidance
+    // The opening's next step, one plain sentence at the foot of the status column. It is a tutorial: once a first project
+    // has been chosen it retires for good, and the status chips say what is wrong from then on.
     {
-      let h = '',
-        bad = false;
+      let h = '';
       const cnt = ty => S.count(st, ty);
-      if (flash && performance.now() < flash.until) h = flash.text;
+      if (!notes.miles.opened && started && (rs || Object.keys(st.tech).length)) notes.miles.opened = 1;
+      if (notes.miles.opened) h = '';
       else if (st.arrived === false)
         h =
           st.res.timber < DEFS.habitat.cost.timber && !st.landed
@@ -20681,29 +20830,17 @@ function brokenSite(g, type) {
             : st.landed
               ? 'Nobody lives here yet. Build a habitat (T) and four colonists move in.'
               : 'Build a habitat (T) and four colonists move in. The clock starts with the first thing you build.';
-      else if (st.dilemma) h = 'A decision is waiting at the top of the screen.';
-      else if (st.hunger > 0.3) {
-        h = 'Your people are going hungry. Build for food, or use up a herd or shoal.';
-        bad = true;
-      } else if (st.pop > st.house * S.CROWD) {
-        h = 'Far more people than rooms. Some will die of exposure. Build habitats.';
-        bad = true;
-      } else if (net('food') < -0.03 && st.res.food < 40) h = 'Food is running down.';
+      else if (st.hunger > 0.3 || st.pop > st.house * S.CROWD)
+        h = ''; // the status chip above says it
       else if (!cnt('farm') && !cnt('pasture') && !cnt('dock'))
         h = 'Start with food: a farm by the river, a pasture on a herd, or a dock beside a shoal.';
       else if (!cnt('camp'))
         h = 'A foresters camp beside forest brings a steady trickle of timber. For a lot at once, fell a forest tile by hand.';
       else if (!cnt('lab'))
         h = 'Put a water wheel on the river and a lab beside it: a lab needs power next door. Research opens everything else.';
-      else if (!rs && canTech) h = 'The lab has nothing to work on. Press R and pick a project.';
-      else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel, engine or turbine next to the idle one.';
-      else if (starved) h = 'A power source is overloaded. Upgrade it, or put another beside the hungry site.';
-      else if (st.pop >= st.house) h = 'No room to grow. Children come when there are homes and food to spare.';
-      else if (!S.homeFor(st) && st.bld.some(b => b.type === 'habitat' && b.band === 'bad'))
-        h = 'The only rooms left are in bad homes, and nobody will take them. Click a home with a red mark to see why.';
-      else if (st.idle >= 3) h = `${st.idle} colonists have nothing to do. Build, or upgrade a site.`;
-      else if (S.has(st, 'rocketry') && !st.pad) h = 'The launch pad goes on high ground. Its crew builds the ship part by part.';
-      const tip = started && h ? `<div class="tip${bad ? ' bad' : ''}">${esc(h)}</div>` : '';
+      else if (unplug) h = 'Power only reaches the sites right beside its source. Put a wheel next to the lab.';
+      else if (!rs && canTech) h = 'Press R and pick a first project. Research opens everything else.';
+      const tip = started && h ? `<div class="tip"><span class="caps">Next</span>${esc(h)}</div>` : '';
       if ($('advice').innerHTML !== tip) $('advice').innerHTML = tip;
       syncToolCard();
     }
@@ -21733,7 +21870,7 @@ function brokenSite(g, type) {
         got.push(text);
         logLine(text);
       }
-    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
+    if (got.length) toast(got.join('\n'), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
@@ -22882,13 +23019,12 @@ function brokenSite(g, type) {
     if (coachSeen) return;
     if ($('techVeil').classList.contains('show')) return coachDone(); // they found it
     // hidden while it cannot be acted on, or while something else has the screen
-    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer || !$('done').hidden)
-      return coachShow(false); // the research card has the spot under the button for now
+    if (!(want || coachForce) || document.querySelector('.veil.show') || !$('menu').hidden || drawer) return coachShow(false); // the research card has the spot under the button for now
     const r = $('techBtn').getBoundingClientRect();
     if (!r.width) return;
     coachShow(true);
-    card.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, r.left)))}px`;
-    card.style.top = `${Math.round(r.bottom + 14)}px`;
+    card.style.left = `${Math.round(Math.min(innerWidth - card.offsetWidth - 8, r.right + 14))}px`; // beside the button, so the panels under it stay in sight
+    card.style.top = `${Math.round(r.top)}px`;
   }
   $('coachGo').onclick = () => {
     coachDone();
@@ -24089,8 +24225,7 @@ function brokenSite(g, type) {
     sel = null;
     devSync();
     buildWorld();
-    $('log').innerHTML = '';
-    lastLog = '';
+    jrnReset();
     firstBorn = st.stats.born === 0;
     logLine('You return to the island, from a file.');
     started = true;
@@ -24100,7 +24235,7 @@ function brokenSite(g, type) {
     renderInsp();
     hud(true);
     save();
-    say(`Loaded a run on the ${mapName()} at ${fmtT(st.t)}. Space resumes.`, 8);
+    toast(`Loaded a run on the ${mapName()} at ${fmtT(st.t)}. Space resumes.`);
   }
   $('fileSaveBtn').onclick = () => {
     if (!started) return toast('There is no run to save yet.', 'warn');
@@ -24112,7 +24247,7 @@ function brokenSite(g, type) {
     e.target.value = '';
     if (f) loadRunFile(await f.text());
   });
-  // the report: short enough for one Discord message (2,000 characters), the newest of the chronicle filling what is left
+  // the report: short enough for one Discord message (2,000 characters), the newest of the journal filling what is left
   function report() {
     const text = $('feedText').value.trim(),
       done = Object.keys(st.tech || {}).length,
@@ -24133,7 +24268,7 @@ function brokenSite(g, type) {
               .join(' | ')
           : 'Errors: none',
       ].join('\n');
-    const lines = [...$('log').children].map(p => p.textContent.replace(/^(\d+:\d\d)/, '$1 ')),
+    const lines = jrnLines().map(e => `${e.t >= 0 ? fmtT(e.t) + ' ' : ''}${e.text}${e.n > 1 ? ` (×${e.n})` : ''}`),
       out = [];
     let room = 1900 - head.length - 40;
     for (let i = lines.length - 1; i >= 0 && out.length < 25; i--) {
@@ -24141,7 +24276,7 @@ function brokenSite(g, type) {
       room -= lines[i].length + 1;
       out.unshift(lines[i]);
     }
-    return (head + (out.length ? '\n\nLast of the chronicle:\n' + out.join('\n') : '')).slice(0, 1990);
+    return (head + (out.length ? '\n\nLast of the journal:\n' + out.join('\n') : '')).slice(0, 1990);
   }
   let feedWasPaused = false;
   function feedShow(on) {
@@ -24549,6 +24684,7 @@ function brokenSite(g, type) {
         syncCtl();
       }
     } else if (e.key === 'Escape') {
+      if (jrnOpen()) jrnToggle(false);
       setTool(null);
       unfold();
       sel = null;
@@ -24563,6 +24699,7 @@ function brokenSite(g, type) {
       if ($('techVeil').classList.contains('show')) veil('techVeil', false);
       else $('techBtn').click();
     } else if (e.key === 'c' || e.key === 'C') toggleColony();
+    else if ((e.key === 'j' || e.key === 'J') && started && !document.querySelector('.veil.show')) jrnToggle();
     else if (e.key === '`') {
       $('scoreDebug').classList.toggle('show');
       scoreWindow(true);
@@ -26060,7 +26197,7 @@ function brokenSite(g, type) {
     started = true;
     paused = true;
     veil('intro', false);
-    say('Welcome back. Space resumes.', 8);
+    toast('Welcome back. Space resumes.');
   } else newGame(seed);
   syncCtl();
   document.addEventListener('visibilitychange', () => {

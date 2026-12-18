@@ -7401,7 +7401,15 @@
     try {
       const o = JSON.parse(text) || {};
       const n = o.notes || { miles: o.miles, scored: o.scored };
-      return { miles: { ...(n.miles || {}) }, scored: !!n.scored };
+      // the journal is the interface's too: its lines, how many were ever written and how many have been read
+      const J = Array.isArray(n.journal) ? n.journal.slice(-500) : [];
+      return {
+        miles: { ...(n.miles || {}) },
+        scored: !!n.scored,
+        journal: J,
+        jrnN: n.jrnN || J.length,
+        jrnSeen: n.jrnSeen ?? n.jrnN ?? J.length,
+      };
     } catch (e) {
       return { miles: {}, scored: false };
     }
