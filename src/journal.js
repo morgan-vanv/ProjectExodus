@@ -59,7 +59,7 @@
           .reverse() // newest first: the panel is opened to see what just happened
           .map(
             e =>
-              `<li class="${e.k} ${e.tone}"><time>${e.t >= 0 ? fmtT(e.t) : ''}</time><span>${esc(e.text)}${e.n > 1 ? ` <i>×${e.n}</i>` : ''}</span>${
+              `<li class="${e.k} ${e.tone}"><time>${e.t >= 0 ? fmtT(e.t) : ''}</time><span>${kindMark(e.k)}${esc(e.text)}${e.n > 1 ? ` <i>×${e.n}</i>` : ''}</span>${
                 e.ti >= 0 ? `<button class="go" data-ti="${e.ti}" title="Show me">›</button>` : ''
               }</li>`,
           )

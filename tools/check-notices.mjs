@@ -71,4 +71,22 @@ export default async function (p, expect) {
   await combo();
   await hud(p, 3);
   expect(!(await news()).some(t => /Testworks/.test(t)), 'the same cluster again is not news a second time');
+
+  // a notice leads with its headline and keeps the rest small, with a mark for its kind
+  await p.evaluate(() =>
+    window.__tidefall.st.events.push({ type: 'note', kind: 'warn', text: 'A short headline. And the rest, for whoever wants it.' }),
+  );
+  await until(p, () => /A short headline/.test(document.getElementById('toasts').innerText));
+  const parts = await p.evaluate(() => {
+    const el = [...document.querySelectorAll('#toasts .toast')].find(e => /A short headline/.test(e.innerText));
+    return {
+      b: el.querySelector('.tt b')?.textContent,
+      small: el.querySelector('.tt small')?.textContent,
+      mark: !!el.querySelector('svg.ki'),
+    };
+  });
+  expect(
+    parts.b === 'A short headline.' && /the rest/.test(parts.small || '') && parts.mark,
+    `headline, then the rest, with a mark (${JSON.stringify(parts)})`,
+  );
 }

@@ -4778,13 +4778,35 @@
     el.appendChild(x);
     run();
   }
-  function toast(text, kind) {
+  // What kind of news it is, as a small mark at its head: the world, the colony, research or an event. The journal uses the same.
+  const KIND_ICON = {
+    world: 'M2 9c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0M2 15c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 5-2.500 5 0',
+    colony: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.3 2.7-6 6-6s6 2.700 6 6M17 11a2.500 2.500 0 1 0 0-5M17 14c2.800 0 5 2.200 5 5',
+    research: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3',
+    events: 'M5 21V4h12l-2.500 4 2.500 4H5',
+  };
+  const kindMark = k => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_ICON[k] || KIND_ICON.colony}"/></svg>`;
+  // A headline and the rest: the first sentence (or what comes before a colon) is read at a glance, the rest is there for who
+  // wants it. Firsts that land together keep a line each.
+  function headline(el, text) {
+    const m = /^(.+?[.!?:])(\s+)(.+)$/s.exec(text);
+    if (!m) return void (el.textContent = text);
+    const b = document.createElement('b'),
+      sm = document.createElement('small');
+    b.textContent = m[1];
+    sm.textContent = m[3];
+    el.append(b, ' ', sm);
+  }
+  function toast(text, kind, cat) {
     const box = $('toasts'),
       el = document.createElement('div');
-    el.className = 'toast ' + (kind || '');
+    cat = cat || evKind || (kind === 'mile' ? 'colony' : '');
+    el.className = 'toast ' + (kind || '') + (cat ? ' k-' + cat : '');
+    if (cat) el.insertAdjacentHTML('afterbegin', kindMark(cat));
     const tt = document.createElement('span');
     tt.className = 'tt';
-    tt.textContent = text;
+    if (kind === 'mile') tt.textContent = text;
+    else headline(tt, text);
     el.appendChild(tt);
     box.prepend(el);
     snd(kind === 'bad' ? 'bad' : kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : null, true);
@@ -4857,7 +4879,7 @@
   }
   const note = (text, kind) => {
     logLine(text, null, kind);
-    toast(text, kind);
+    toast(text, kind, evKind || 'colony');
     if (evTile) {
       const el = $('toasts').firstElementChild,
         t = evTile;
@@ -5258,7 +5280,7 @@
         if (e.up) {
           snd('early');
           note(`${E.name}. ${E.desc}`, 'warn');
-        } else note(`${E.name} have passed as the world cools.`, 'good');
+        } else note(`${E.name}: over, as the world cools.`, 'good');
       } else if (e.type === 'reopen') {
         note('The world has been dragged back from the point of no return.', 'good');
         snd('combo');
@@ -5346,10 +5368,7 @@
           e.band === 'bad' ? 'bad' : 'warn',
         );
       } else if (e.type === 'thinned') {
-        note(
-          'The forest by a foresters camp is worked thin: it gives half its timber now. A sawmill beside the camp slows the thinning.',
-          'warn',
-        );
+        note('A forest is worked thin. The camp beside it gets half the timber now; a sawmill by the camp slows the thinning.', 'warn');
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
@@ -6612,10 +6631,7 @@
     const fullR = known.filter(r => st.full[r]);
     if (fullR.length && started && !notes.miles.fullTip) {
       notes.miles.fullTip = 1; // once a game
-      note(
-        `${RES[fullR[0]].name} is full. The crews that make it stand idle until there is room: use it, or build a storehouse to hold more.`,
-        'warn',
-      );
+      note(`${RES[fullR[0]].name} is full. Its crews stand idle until there is room: use some, or build a storehouse.`, 'warn');
     }
     {
       const spent = st.bld.filter(b => b.status === 'spent');
@@ -7567,7 +7583,7 @@
         got.push(text);
         logLine(text);
       }
-    if (got.length) toast(got.join(' '), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
+    if (got.length) toast(got.join('\n'), 'mile'); // firsts that land together share one notice, so they fill one place in the stack
   }
 
   // ---------- decision card ----------
