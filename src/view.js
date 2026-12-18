@@ -2599,7 +2599,7 @@
     const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  function range(d, t, feat) {
+  function range(d, t) {
     const near = S.nbrs(st, t),
       some = near.find(Boolean),
       D = Math.hypot(some.x - t.x, some.z - t.z),
@@ -2620,8 +2620,11 @@
       },
       P = [],
       add = (x, y, z) => P.push([x, Math.max(0, y), z]) - 1;
-    // the summit: off centre, so no two peaks are the same
-    const C = add((hash(t, 11) - 0.5) * 0.41, tall, (hash(t, 12) - 0.5) * 0.41);
+    // A strike takes off the summit. Keep the shared ridge intact and
+    // form a level seat for the scorched bowl between the six shoulders.
+    const impact = t.star === 'crater',
+      shelf = tall * 0.68,
+      C = impact ? add(0, shelf, 0) : add((hash(t, 11) - 0.5) * 0.41, tall, (hash(t, 12) - 0.5) * 0.41);
     const mid = [],
       corner = [],
       inner = [],
@@ -2653,10 +2656,10 @@
         ),
       );
       // a shoulder part way out: on the ridge toward a peak, or on the open flank, where it is lower and rougher
-      const r = 0.24 + hash(t, 30 + k) * 0.08,
+      const r = impact ? 0.294 : 0.24 + hash(t, 30 + k) * 0.08,
         a = Math.atan2(w.z, w.x) + (hash(t, 40 + k) - 0.5) * 0.5;
       inner.push(
-        add(Math.cos(a) * r * D, tall * (up ? 0.74 + hash(t, 50 + k) * 0.12 : 0.42 + hash(t, 50 + k) * 0.26), Math.sin(a) * r * D),
+        add(Math.cos(a) * r * D, impact ? shelf : tall * (up ? 0.74 + hash(t, 50 + k) * 0.12 : 0.42 + hash(t, 50 + k) * 0.26), Math.sin(a) * r * D),
       );
     }
     const pos = [],
@@ -2710,7 +2713,7 @@
           b = P[j],
           x = (a[0] + b[0]) / 2,
           z = (a[2] + b[2]) / 2,
-          crease = a[1] || b[1] ? (placeHash(x + t.x, z + t.z, 7) - 0.5) * 0.155 : 0;
+          crease = impact && a[1] === shelf && b[1] === shelf ? 0 : a[1] || b[1] ? (placeHash(x + t.x, z + t.z, 7) - 0.5) * 0.155 : 0;
         folds.set(key, add(x, (a[1] + b[1]) / 2 + crease, z));
       }
       return folds.get(key);
@@ -2741,24 +2744,67 @@
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
-    // Expose a surveyed seam on three flanks. Anchor the crystals at actual
-    // vertices so a tall shoulder cannot bury the whole seam under rock.
-    if (feat === 'uranium' && !t.rail) {
-      for (let k = t.i % 2; k < 6; k += 2) {
-        for (const i of [inner[k], split(inner[k], mid[k])]) {
-          const [x, y, z] = P[i], h = i === inner[k] ? 0.128 : 0.085;
-          const axis = new THREE.Vector3(x, 0.83 + hash(t, i), z).normalize();
-          const stone = part(d, 'hex', 0x588238, 0.097, h + 0.16, 0.097, x, y, z);
-          stone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-          stone.position.addScaledVector(axis, (h - 0.16) / 2);
-          const tip = part(d, 'cone', glow(0xc8ff5e), 0.097, h, 0.097, x, y, z);
-          tip.position.addScaledVector(axis, h * 1.44);
-          tip.quaternion.copy(stone.quaternion);
-          tip.castShadow = false;
-        }
+    return shelf;
+  }
+
+  // The crater survives exhaustion. The outer skirt sinks into the terrain,
+  // so the ring joins the ground even across a faceted summit.
+  function crater(d, t, y, visibleOre) {
+    const barePeak = isPeak(t),
+      size = barePeak ? 0.69 : 1,
+      low = t.rail || t.b,
+      rim = low ? 0.035 : 0.157,
+      pos = [], col = [], tint = new THREE.Color(),
+      n = 16, rings = [];
+    for (let i = 0; i < n; i++) {
+      const a = i * 2 * Math.PI / n,
+        stretch = size * (0.91 + hash(t, i + 342) * 0.15),
+        h = rim * (0.7 + hash(t, i + 360) * 0.5),
+        at = (r, lift) => [Math.cos(a) * stretch * r, y + lift, Math.sin(a) * stretch * r];
+      rings.push([at(0, 0.014), at(0.29, 0.022), at(0.46, h), at(0.54, h * 0.92), at(0.77, barePeak ? -0.17 : -0.01)]);
+    }
+    function face(a, b, c, color) {
+      pos.push(...a, ...b, ...c);
+      tint.setHex(color);
+      for (let i = 0; i < 3; i++) col.push(tint.r, tint.g, tint.b);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = rings[i], b = rings[(i + 1) % n],
+        colors = i % 3 ? [0x362f36, 0x533c38, 0x995f42, 0x805134] : [0x42333a, 0x3f353a, 0xc38455, 0x624844];
+      for (let j = 0; j < colors.length; j++) {
+        face(a[j], b[j + 1], a[j + 1], colors[j]);
+        if (j) face(a[j], b[j], b[j + 1], colors[j]);
       }
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const bowl = new THREE.Mesh(geo, PAINT);
+    bowl.receiveShadow = true;
+    bowl.userData.baked = true;
+    d.add(bowl);
+    starStones(d, t, y, size, visibleOre);
   }
+
+  // A chip of luminous stone breaking out of a dark glass setting. Never
+  // consult the hidden ore count to decide what to show.
+  function starStones(d, t, y, size, visibleOre) {
+    const start = d.children.length;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + hash(t, 128) * 6.28,
+        r = size * (t.b && !t.rail ? 0.62 : i * 0.072),
+        x = r * Math.cos(a), z = r * Math.sin(a),
+        k = size * (t.b && !t.rail ? 0.083 : 0.148 - i * 0.015),
+        h = k * (1.4 + hash(t, 517 + i));
+      const lift = t.flooded ? 0.31 : 1;
+      part(d, 'puff', visibleOre ? 0x446043 : 0x494957, k, h * lift, k, x, y + 0.02, z).rotation.y = a;
+      if (visibleOre)
+        part(d, 'puff', glow(0xb6f06a), k * 0.75, h * 0.58 * lift, k * 0.75, x, y + h * 0.69 * lift, z).rotation.y = a;
+    }
+    if (t.rail) offsetFind(d, start, t);
+  }
+
   // A peak that is built on, or cleared again, stops or starts being part of the range: the peaks beside it are redrawn.
   function rangeAround(t) {
     if (t.terrain === 'peak') for (const n of S.nbrs(st, t)) if (n && n.v && n.terrain === 'peak') decorate(n);
@@ -2942,6 +2988,7 @@
       part(g, 'cyl', 0x6c7378, 0.05, 1.0, 0.05, x, 0.0, z);
     part(g, 'box', 0xc9b037, 0.9, 0.07, 0.9, 0, 0.42, 0);
   }
+  const starLight = sheet(0xb6f06a, 0.32);
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3059,15 +3106,25 @@
     // Flooded terrain keeps its original kind. Water construction and
     // surveyed oil can still occupy it after all land decoration is gone.
     if (t.flooded || t.terrain === 'sea') waterSites(d, t, feat);
+    if (feat === 'uranium' && (t.flooded || t.terrain === 'sea')) {
+      starStones(d, t, 0, 1.12, true);
+      part(d, 'dome', starLight, 0.53, 0.115, 0.53, 0, 0.022, 0).castShadow = false;
+    }
     if (t.flooded && t.terrain !== 'sea') return;
     const plants = foliage(d);
     if (t.terrain === 'forest') {
       t.v.q = standQ(t);
       trees(plants, t, Math.max(0.05, growthStage(t) / 8), feat);
     } else if (t.terrain === 'peak') {
-      if (t.b) part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
-      else {
-        range(d, t, feat);
+      if (t.b) {
+        if (t.star === 'crater') {
+          part(d, 'hex', 0x68656b, 0.84, 0.2, 0.84, 0, 0.1, 0);
+          part(d, 'hex', 0x827970, 0.77, 0.13, 0.77, 0, 0.265, 0);
+          t.v.pipLift = 0.2;
+        } else part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
+      } else {
+        const shelf = range(d, t);
+        if (t.star === 'crater') crater(d, t, shelf, feat === 'uranium');
       }
       if (feat === 'helium')
         // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
@@ -3487,24 +3544,6 @@
         b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
       });
     }
-    if (feat === 'uranium' && !t.flooded && (!isPeak(t) || t.rail)) {
-      // uranium: squat six-sided columns of green stone, lit from within at the top. On a peak, or beside a building,
-      // they stand at the edge of the tile.
-      const R = t.b ? 0.68 : 0,
-        a0 = hash(t, 6) * 6.28,
-        ox = Math.cos(a0) * R,
-        oz = Math.sin(a0) * R,
-        k = R ? 0.75 : 1;
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.05 + a0,
-          r = i ? 0.19 * k : 0,
-          hh = ((i ? 0.14 : 0.3) + hash(t, i + 40) * 0.14) * k,
-          x = ox + Math.cos(a) * r,
-          z = oz + Math.sin(a) * r;
-        part(d, 'hex', 0x6c8748, 0.1 * k, hh, 0.1 * k, x, hh / 2, z);
-        part(d, 'hex', glow(i % 2 ? 0xc8ff5e : 0x9be83c), 0.085 * k, 0.02, 0.085 * k, x, hh + 0.01, z).castShadow = false;
-      }
-    }
     if (feat === 'oil' && !t.flooded && t.terrain !== 'sea') {
       // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
       const a0 = hash(t, 6) * 6.28,
@@ -3555,7 +3594,11 @@
         ).rotation.set(i, a, i * 2);
       }
     }
-    if (t.rail && !t.b && ['vein', 'coal', 'uranium', 'oil'].includes(feat)) offsetFind(d, deposits, t);
+    if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
+    if (!t.flooded && !isPeak(t)) {
+      if (t.star === 'crater') crater(d, t, t.terrain === 'peak' ? 0.33 : 0, feat === 'uranium');
+      else if (feat === 'uranium') starStones(d, t, 0, 1, true); // reclaimed sea bed or legacy seam
+    }
     if (t.sapling > 0) trees(plants, t, 0.08, feat); // planted, and not yet a forest
     if (t.v.kind === 'ash') burntGround(plants, t, feat);
     else if (t.terrain === 'hill' || t.terrain === 'meadow') groundCover(plants, t, feat);
@@ -4167,36 +4210,132 @@
     }
     animShip(time, dt);
     for (const m of stars) {
+      if (m.sea) m.mesh.position.y = seaHeight(time);
+      if (m.splash) {
+        drawSpray(m, (time - m.born) / 0.88);
+        continue;
+      }
       const k = eventMotion.matches ? 1 : Math.min(1, (time - m.born) / 1.1);
-      // The stones follow the same curved descent, separated along the path.
+      // With survey, fall from the point that was glowing above the target.
       m.mesh.children.forEach((rock, i) => {
         const u = 1 - k + 0.022 * i;
-        rock.position.set(7 * u, 0.18 + u * u * 16, -5 * u);
+        rock.position.set(m.seen ? 0 : 7 * u, 0.18 + u * u * (m.seen ? 4.8 : 16), m.seen ? 0 : -5 * u);
       });
-      if (k >= 1) {
+      if (k < 1) continue;
+      snd('bad');
+      decorate(m.t);
+      for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
+      if (m.sea) {
+        m.splash = true;
+        m.born = time;
+        m.mesh.clear();
+        const ring = new THREE.Mesh(SEEP_RING, foamBright);
+        m.mesh.add(ring);
+        for (let j = 0; j < 16; j++)
+          part(m.mesh, j < 5 ? 'cone' : 'puff', glow(j % 2 ? 0xc7f6ff : 0x81d6ef), 1, 1, 1, 0, 0, 0).castShadow = false;
+        drawSpray(m, 0);
+      } else {
         m.hit = true;
-        snd('bad');
         pulse(m.t, 0xffcf86);
         pulse(m.t, 0xff8a4a, 0.15);
         pulse(m.t, 0xffcf86, 0.3);
-        decorate(m.t);
-        for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
         world.remove(m.mesh);
       }
     }
     if (stars.length) stars = stars.filter(m => !m.hit);
   }
-  // a falling star: a light that comes down out of the sky onto its tile
-  let stars = [];
-  function meteorFx(t) {
+  const foamBright = sheet(0xddffff, 0.94), foamMid = sheet(0xddffff, 0.52), foamEnd = sheet(0xddffff, 0.23);
+  // A widening foam ring and a burst of spray that falls back to sea level.
+  function drawSpray(m, k) {
+    if (k >= 1) {
+      world.remove(m.mesh);
+      m.hit = true;
+      return;
+    }
+    const still = eventMotion.matches;
+    m.mesh.children.forEach((drop, i) => {
+      if (!i) {
+        const r = still ? 0.73 : 0.25 + k * (2 - k);
+        drop.scale.set(r, 1, r);
+        drop.position.y = 0.047;
+        drop.material = k < 0.55 ? foamBright : k < 0.82 ? foamMid : foamEnd;
+        drop.renderOrder = 3;
+        return;
+      }
+      const a = i * 2.4,
+        u = still ? 0.18 : k * (1 + 0.09 * (i % 4)),
+        arc = 4 * u * (1 - u);
+      drop.visible = u < 1 && (!still || k < 0.64);
+      if (!drop.visible) return;
+      if (i <= 5) {
+        // Keep the feet of the lifted sheets in the water.
+        const h = (i === 1 ? 1.94 : 0.69 + (i % 3) * 0.37) * arc,
+          w = (i === 1 ? 0.37 : 0.22) * (1 - u),
+          r = i === 1 ? 0 : 0.21 + u * 0.14;
+        drop.scale.set(w, h + 0.001, w);
+        drop.position.set(Math.sin(a) * r, h * 0.43, Math.cos(a) * r);
+        drop.rotation.set(0.3 * Math.cos(a), 0, -0.3 * Math.sin(a));
+      } else {
+        const r = 0.16 + 0.9 * u, w = 0.103 * (1 - u);
+        drop.position.set(Math.sin(a) * r, (0.81 + (i % 3) * 0.32) * arc, Math.cos(a) * r);
+        drop.scale.set(w, w * 1.68, w);
+      }
+    });
+  }
+  let stars = [], skyLight = null, skyShift = null;
+  // One camera-facing glint. State supplies the target even on mid-countdown
+  // restore. Only a live nudge needs a short-lived interpolation.
+  function showIncoming(fall, wy) {
+    if (!fall) {
+      if (skyLight) skyLight.visible = false;
+      skyShift = null;
+      return;
+    }
+    if (!skyLight) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      const c = canvas.getContext('2d'), halo = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+      halo.addColorStop(0, '#ffffff');
+      halo.addColorStop(0.13, '#fff9ae');
+      halo.addColorStop(0.26, '#ffaf454d');
+      halo.addColorStop(1, '#ffad4200');
+      c.fillStyle = halo;
+      c.fillRect(0, 0, 96, 96);
+      c.fillStyle = '#ffffcc';
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(44, 48);
+        c.lineTo(48, i % 2 ? 22 : 7);
+        c.lineTo(52, 48);
+        c.fill();
+        c.translate(48, 48);
+        c.rotate(Math.PI / 2);
+        c.translate(-48, -48);
+      }
+      skyLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
+      skyLight.renderOrder = 5;
+    }
+    if (skyLight.parent !== world) world.add(skyLight);
+    const t = fall.tile, strength = 1 - Math.min(1, fall.left / fall.secs);
+    skyLight.visible = true;
+    skyLight.scale.setScalar(1.55 + 1.13 * strength);
+    skyLight.material.opacity = 0.64 + 0.36 * strength;
+    skyLight.position.set(t.x, Math.max(wy, topY(t)) + 5, t.z);
+    if (skyShift) {
+      const u = eventMotion.matches ? 1 : Math.min(1, (time - skyShift.born) / 0.56);
+      skyLight.position.lerp(skyShift.start, 1 - u * u * (3 - 2 * u));
+      if (u === 1) skyShift = null;
+    }
+  }
+  function meteorFx(t, sea) {
     const mesh = new THREE.Group();
-    mesh.position.set(t.x, topY(t), t.z);
+    mesh.position.set(t.x, sea ? seaHeight(time) : topY(t), t.z);
     for (let i = 0; i < 9; i++) {
       const r = 0.29 - 0.029 * i;
       part(mesh, 'rock', glow(i < 2 ? 0xfff2b3 : i < 5 ? 0xffae44 : 0xdf5327), r, r, r, 0, 0, 0).castShadow = false;
     }
     world.add(mesh);
-    stars.push({ t, mesh, born: time });
+    stars.push({ t, mesh, sea, seen: skyLight?.visible, born: time });
   }
   // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
@@ -5600,16 +5739,22 @@
     } else if (ty === 'umine') {
       // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
       // through their lids, a vent, and a fence to keep people off
-      part(g, 'box', 0x77736d, 0.74, 0.06, 0.66, 0, 0.03, 0);
-      part(g, 'box', 0xb7b3a8, 0.36, 0.22, 0.3, -0.12, 0.17, -0.06);
-      for (let i = 0; i < 6; i++) part(g, 'box', i % 2 ? 0x2b2927 : 0xe2c23a, 0.06, 0.04, 0.305, -0.27 + i * 0.06, 0.26, -0.06); // the stripe
+      part(g, 'chamfer', 0x77736d, 0.74, 0.06, 0.66, 0, 0.03, 0);
+      part(g, 'chamfer', 0xb7b3a8, 0.36, 0.22, 0.3, -0.12, 0.17, -0.06);
+      part(g, 'box', DIORAMA.tar, 0.4, 0.05, 0.34, -0.12, 0.295, -0.06);
+      for (let i = 0; i < 3; i++) part(g, 'box', 0xffcf39, 0.066, 0.062, 0.347, -0.25 + i * 0.13, 0.295, -0.06);
       part(g, 'box', 0x2b2927, 0.12, 0.16, 0.02, -0.12, 0.14, 0.096);
       part(g, 'box', glow(0xb6f06a), 0.06, 0.05, 0.02, -0.24, 0.17, 0.096).castShadow = false;
       for (const z of [0.12, 0.28]) {
         beam(g, 0x6f7a80, 0.14, 0.06, z, 0.22, 0.72, 0.2, 0.03);
         beam(g, 0x6f7a80, 0.32, 0.06, z, 0.24, 0.72, 0.2, 0.03);
       }
-      part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, 0.23, 0.74, 0.2).rotation.x = Math.PI / 2;
+      for (const h of [0.27, 0.49]) {
+        part(g, 'box', DIORAMA.zinc, 0.146, 0.021, 0.14, 0.23, h, 0.2);
+        beam(g, DIORAMA.iron, 0.19, h, 0.16, 0.27, h + 0.2, 0.18, 0.015);
+      }
+      part(g, 'cyl', 0x2b2927, 0.087, 0.042, 0.087, 0.23, 0.74, 0.2).rotation.x = Math.PI / 2;
+      part(g, 'cyl', DIORAMA.signal, 0.051, 0.051, 0.051, 0.23, 0.74, 0.2).rotation.x = Math.PI / 2;
       beam(g, 0x2b2927, 0.23, 0.7, 0.2, 0.23, 0.08, 0.2, 0.007);
       for (let i = 0; i < 3; i++) {
         const x = -0.26 + (i % 2) * 0.1,
@@ -5621,7 +5766,9 @@
       part(g, 'cyl', 0x9aa0a3, 0.03, 0.3, 0.03, 0.02, 0.4, -0.16);
       for (let i = 0; i < 6; i++)
         part(g, 'box', 0x55524c, 0.012, 0.1, 0.012, Math.cos(i * 1.047 + 0.52) * 0.42, 0.11, Math.sin(i * 1.047 + 0.52) * 0.38);
-      for (const c of g.children) c.position.y += 0.33; // it stands on the levelled top of its peak
+      // Only a mountain needs the raised footing. The shared platform
+      // pass lifts the shaft house once for an offshore mine.
+      if (!b.tile.flooded && b.tile.terrain === 'peak') for (const c of g.children) c.position.y += 0.33;
     } else if (ty === 'burner') {
       // a steam engine: a brick engine house, a boiler lying beside it, a flywheel that turns while it runs, and a
       // chimney at the back
@@ -6395,6 +6542,16 @@
       }
     } else if (v.b.type === 'habitat') {
       HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
+    } else if (v.b.type === 'umine') {
+      // Crushing tanks sit on the slab. A generic annex would hang off
+      // a marine platform or disappear into the terraced mountain.
+      for (let i = 0; i < n - 1; i++) {
+        const x = 0.235, z = -0.21 + i * 0.175, h = 0.36 + 0.16 * i;
+        part(v.extras, 'drum', DIORAMA.zinc, 0.084, h, 0.084, x, 0.06 + h / 2, z);
+        part(v.extras, 'drum', DIORAMA.signal, 0.088, 0.046, 0.088, x, h - 0.033, z);
+        part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
+      }
+      v.extras.position.y = v.afloat ? 0.455 : v.b.tile.terrain === 'peak' ? 0.33 : 0;
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -6468,6 +6625,7 @@
     refreshDiscoveries(null);
     clearSchools();
     stars.length = 0;
+    showIncoming(null);
     clearDecisionView();
     if (world) {
       for (const f of clusterLights) endClusterLight(f);
@@ -7347,10 +7505,11 @@
         snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
-        meteorFx(e.tile);
+        meteorFx(e.tile, e.sea);
         direct(e.tile, false, EVENTS.meteor.name);
         if (nudging) endNudge();
       } else if (e.type === 'incoming') {
+        if (e.from && skyLight?.visible) skyShift = { start: skyLight.position.clone(), born: time };
         direct(e.tile, false, EVENTS.meteor.name);
       } else if (e.type === 'wrecked') {
         if (e.b) {
@@ -14251,6 +14410,7 @@
     placeInsp();
     if (dm) beacon(dm, 0.5, EVENTS[st.dilemma.id].name, true); // a decision keeps its pointer for as long as it is open
     const fall = started && !st.over ? S.starComing(st) : null;
+    showIncoming(fall, wy);
     if (fall)
       beacon(fall.tile, 0.5, EVENTS.meteor.name, true); // so does a falling star, until it lands
     else if (nudging) endNudge();
@@ -14567,7 +14727,7 @@
         shadowDirty = true;
       }
       // Keep the platform the same distance from the running line at every level.
-      const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
+      const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'umine' || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
       const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
       if (b.fame || v.honor) showHonor(v, size);
