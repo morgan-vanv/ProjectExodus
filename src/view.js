@@ -6465,6 +6465,7 @@
   }
   let horizon = [];
   function buildWorld() {
+    refreshDiscoveries(null);
     clearSchools();
     stars.length = 0;
     clearDecisionView();
@@ -7361,6 +7362,7 @@
         floater(e.tile, 'Rebuilt', 'good');
         pulse(e.tile, 0x8fd16a);
       } else if (e.type === 'found') {
+        if (e.kind === 'cache') uncoverCache(e.tile);
         snd('good');
         floater(e.tile, FIND[e.kind][0], 'slam');
         pulse(e.tile, 0xffcf86);
@@ -14319,7 +14321,7 @@
             fits.add(t);
     }
     const surgeY = st.surge ? surgeLevel(wy) : wy;
-    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0;
+    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0, giveCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
@@ -14564,22 +14566,13 @@
         }
         shadowDirty = true;
       }
-      if ((b.fame || 0) !== (v.fame || 0)) {
-        // renown: a gold band on the ground about it, one for each mark
-        v.fame = b.fame || 0;
-        if (v.star) g.remove(v.star);
-        v.star = new THREE.Group();
-        for (let i = 0; i < Math.min(3, v.fame); i++) {
-          const m = part(v.star, 'hoop', glow(0xffcf86), 0.78 + i * 0.07, 1, 0.78 + i * 0.07, 0, 0.03, 0);
-          m.castShadow = false;
-        }
-        g.add(v.star);
-        if (v.wrecked) v.star.visible = false;
-      }
       // Keep the platform the same distance from the running line at every level.
       const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
         b.type === 'farm' || b.type === 'pasture';
       const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
+      if (b.fame || v.honor) showHonor(v, size);
+      if (giving && S.canRenown(st, b.tile).ok)
+        hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
       if (v.born < 1) {
         v.born = Math.min(1, v.born + dt * 3.5);
         const s = 1 + Math.sin(v.born * Math.PI) * 0.18;
@@ -14667,12 +14660,14 @@
     animCables(time);
     animFolk(time);
     finishHazards('idle', idleCount);
+    finishHazards('renown', giveCount);
     syncPips(wy, surgeY);
     if (clusterLights.size) animateClusterLights(live);
 
     // overlay numbers, neighbour chips, pulses and floating numbers
     for (const o of overlay) place2d(o.el, o.t.x, topY(o.t) + (o.t.b ? 1.05 : 0.12), o.t.z);
     for (const c of chips) place2d(c.el, c.t.x, topY(c.t) + 1.15, c.t.z);
+    if (discoveries.size) refreshDiscoveries(performance.now());
     fxList = fxList.filter(f => {
       f.t += dt;
       if (f.t < 0) return true;
