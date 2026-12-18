@@ -57,7 +57,6 @@ function studio() {
     levee: 1,
     ruin: 1,
     wreck: 1,
-    cache: 1,
     trader: 1,
     train: 1,
     people: 1,
@@ -88,7 +87,7 @@ function studio() {
   const waterEvents = {
     dock: ['castaways', 'scholars'],
     coast: ['castaways', 'scholars'],
-    sea: ['whales', 'wreck'],
+    sea: ['whales'],
     river: ['spill'],
     levee: ['levee'],
   };
@@ -101,12 +100,14 @@ function studio() {
     if (DEFS[name]) states.push('idle', 'wrecked');
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
+    if (name === 'uranium') states.push('peak', 'sunk', 'before Fission', 'spent', 'hidden bed');
+    if (name === 'habitat') states.push('old foundations');
     if (name === 'pasture') states.push('thinned');
     if (name === 'boat') states.push('depleted');
     if (name === 'train') states.push('passengers', 'mixed');
     if (name === 'trader') states.push('at anchor');
     if (name === 'dock') states.push('walled', 'rail', 'walled rail', 'offshore platform');
-    if (name === 'forest') states.push('upland', 'spring', 'cache', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
+    if (name === 'forest') states.push('upland', 'spring', 'ruin', 'oil', 'walled', 'rail', 'yellowing', 'stripped', 'cleared');
     if (name === 'meadow') states.push('yellowing', 'withered', 'cleanup', 'treated scar');
     if (name === 'forest') states.push('smoke', 'controlled', 'escaped', 'tended');
     if (name === 'meadow' || name === 'farm' || name === 'plantation') states.push('fresh ash', 'cold ash', 'shoots');
@@ -154,7 +155,8 @@ function studio() {
     st.home = t.i;
     const sea =
       DEFS[name]?.on[0] === 'water' ||
-      ['sea', 'shoal', 'trader', 'kelp', 'platform'].includes(name) ||
+      ['sea', 'shoal', 'trader', 'kelp', 'platform', 'wreck'].includes(name) ||
+      ['sunk', 'hidden bed'].includes(state) ||
       (name === 'oil' && level === 2) ||
       state === 'platform';
     if (!sea) land(t, MAPCOL[name] ? name : 'meadow');
@@ -176,7 +178,7 @@ function studio() {
       t.stand = (level - 1) / 8;
       if (state === 'upland') t.elev = 5;
       if (state === 'spring') t.spring = true;
-      if (state === 'cache') t.find = 'cache';
+      if (state === 'ruin') t.find = 'ruin';
       if (state === 'oil') t.feat = 'oil';
       if (state === 'walled') t.levee = true;
       if (state === 'yellowing') t.poll = 0.6;
@@ -190,11 +192,15 @@ function studio() {
     if (name === 'marsh') t.marsh = ((level - 1) / 3) * S.MARSH_GROW;
     if (name === 'spring') t.spring = true;
     if (name === 'helium' || name === 'tunnel') t.terrain = 'peak';
-    if (name === 'uranium') {
-      t.terrain = 'peak';
-      t.elev = 7;
+    if (name === 'uranium' || name === 'umine') {
+      if (!sea) land(t, state === 'peak' ? 'peak' : 'barren');
+      if (state === 'peak') t.elev = 7;
+      t.star = sea ? 'sunk' : 'crater';
+      t.feat = state === 'spent' ? null : 'uranium';
+      t.ore = t.feat ? S.STAR[t.star] : 0;
+      if (state === 'before Fission' || state === 'hidden bed') delete st.tech.fission;
     }
-    if (['coal', 'vein', 'uranium', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
+    if (['coal', 'vein', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
     if (name === 'pasture') t.feat = 'herd';
     if (name === 'boat' && state !== 'depleted') t.feat = 'shoal';
     if (name === 'dock') {
@@ -211,7 +217,8 @@ function studio() {
     if (state === 'thinned' || (['herd', 'shoal'].includes(name) && level === 2)) t.stock = 0;
     if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
     if (name === 'kelp' || name === 'levee') t[name] = 1;
-    if (FOUND[name]) t.find = name;
+    if (name === 'ruin' || name === 'wreck') t.find = name;
+    if (name === 'wreck') land(left);
     const stop = name === 'station' || name === 'storehouse';
     if (stop || ['rail', 'train', 'tunnel'].includes(name) || (name === 'forest' && state === 'rail')) {
       land(left);
@@ -242,12 +249,13 @@ function studio() {
     // Permanent flooding removes the dock. An anchored boat survives and
     // can work the shoal again as soon as the storm passes.
     if (DEFS[name] && !(name === 'dock' && state === 'flood')) {
-      if (DEFS[name].drains) t.ore = 100;
+      if (DEFS[name].drains && name !== 'umine') t.ore = 100;
       for (const key in DEFS[name].inp) st.res[key] = (st.keep[key] || 0) + 100;
       const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || name === 'boat');
       t.b = {
         id: 1,
         type: name,
+        found: state === 'old foundations',
         level,
         tile: t,
         out: +active,
@@ -278,7 +286,6 @@ function studio() {
     if (state === 'fire') t.burn = 5;
     if (EVENTS[state]?.decision) {
       if (state === 'richvein') t.ore = 500;
-      if (state === 'wreck') land(left);
       st.dilemma = { id: state, ti: t.i, expires: st.t + 60, secs: 60 };
     }
     if (state === 'smoke' || state === 'controlled' || state === 'escaped')

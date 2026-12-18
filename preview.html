@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-5ae895415212","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-d864631a4f1b","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -13401,7 +13401,7 @@ function stockFinish(piece, x, y, z) {
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
       const [x, z] = groveRoot(t, i, turn, clear),
         a = turn + i * 2.4;
-      // Leave a window onto caches, wrecks, ruins and revealed deposits.
+      // Leave a window onto wrecks, ruins and revealed deposits.
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
       if (t.spring && Math.hypot(x - 0.3, z - 0.3) < 0.48) continue;
       if (i >= count) {
@@ -16594,12 +16594,12 @@ function arrivalWater(t) {
 
 function arrivalDecision(id, t, group) {
   if (id === 'castaways' || id === 'scholars') return landSkiff(group, t, id === 'scholars');
-  if (id !== 'wreck' && id !== 'whales') return null;
+  if (id !== 'whales') return null;
   const water = new THREE.Group();
   group.add(water);
   const busy = t.b || t.platform;
   if (busy) {
-    // A wreck may fall on a working site. Fit it parallel to the outer
+    // If a platform occupies the marked site, fit the pod along the outer
     // edge of the same hex, away from the platform and any nearby shore.
     const sea = arrivalWater(t);
     const edge = sea.find(merchantWater) || sea[0];
@@ -16609,18 +16609,8 @@ function arrivalDecision(id, t, group) {
     water.scale.set(0.397, 0.58, 0.62);
   } else {
     water.rotation.y = 1.35;
-    // Show the broad side beyond the cliff lip. Keep the keel in the
-    // marked hex and move back only if there is open water behind it.
-    if (id === 'wreck') {
-      const ns = S.nbrs(st, t);
-      const i = ns.findIndex(n => n && !n.flooded && n.z > t.z && n.x > t.x);
-      if (i >= 0 && merchantWater(ns[(i + 3) % 6])) {
-        water.rotation.y = 2 * Math.PI / 3;
-        water.position.set(-0.247, 0, -0.428);
-      }
-    }
   }
-  const move = id === 'wreck' ? driftingHulk(water) : passingPod(water);
+  const move = passingPod(water);
   return (time, wy) => {
     water.position.y = wy - topY(t);
     move(time);
@@ -16701,38 +16691,6 @@ function landSkiff(group, t, scholars) {
   };
 }
 
-function driftingHulk(group) {
-  const P = DIORAMA,
-    wreck = new THREE.Group();
-  group.add(wreck);
-  hull(wreck, 0, 0, 0, 0.453, 0.284, 1.23, 0, 0x77332c);
-  part(wreck, 'chamfer', P.linen, 0.318, 0.215, 0.27, 0, 0.25, -0.402);
-  part(wreck, 'chamfer', P.tar, 0.358, 0.049, 0.302, 0, 0.374, -0.397).rotation.x = 0.113;
-  for (const x of [-0.085, 0, 0.085]) part(wreck, 'box', P.tar, 0.052, 0.068, 0.01, x, 0.275, -0.539);
-  for (const x of [-0.1, 0.087]) {
-    part(wreck, 'box', P.cedar, 0.157, 0.169, 0.202, x, 0.244, -0.118);
-    part(wreck, 'box', P.sandstone, 0.164, 0.177, 0.038, x, 0.244, -0.118);
-  }
-  beam(wreck, P.pine, 0, 0.144, 0.118, -0.19, 0.82, 0.123, 0.068);
-  beam(wreck, P.sandstone, -0.21, 0.804, 0.127, -0.248, 0.914, 0.141, 0.028);
-  beam(wreck, P.pine, -0.17, 0.78, 0.116, 0.389, -0.019, 0.412, 0.048);
-  beam(wreck, P.cedar, -0.19, 0.757, 0.114, -0.16, 0.702, -0.39, 0.032);
-  for (let i = 0; i < 4; i++) {
-    const h = [0.36, 0.25, 0.32, 0.16][i];
-    part(wreck, 'box', P.chalk, 0.024, h, 0.108, -0.181 + 0.27 * h, 0.72 - h * 0.42, 0.047 - 0.106 * i).rotation.z = 0.54;
-  }
-  beam(wreck, P.tar, -0.18, 0.163, -0.268, 0.027, 0.521, 0.104, 0.014);
-  beam(wreck, P.pine, 0.018, 0.191, 0.294, 0.436, 0.127, 0.222, 0.038);
-  part(wreck, 'jib', P.chalk, 0.38, 0.307, 0.273, 0.022, 0.195, 0.228).rotation.x = -0.32;
-  bake(wreck, []);
-  return time => {
-    wreck.position.y = -0.028 + 0.018 * Math.sin(time * 1.7);
-    wreck.rotation.set(0.363 + 0.039 * Math.sin(time * 1.4), 0, -0.669 + 0.049 * Math.sin(time * 1.9));
-  };
-}
-
-// A tapering peduncle rises to two swept flukes. The other back stays in
-// sight as the calf dips, and the spray follows the surfacing adult.
 function passingPod(group) {
   const skin = 0x18294a,
     silver = 0x8aacc2;
@@ -16816,7 +16774,7 @@ function passingPod(group) {
       site = views.get(t.b.id);
       anchor = site?.g;
       make = siteDecision;
-    } else if (id === 'castaways' || id === 'scholars' || id === 'wreck' || id === 'whales') {
+    } else if (id === 'castaways' || id === 'scholars' || id === 'whales') {
       const ns = S.nbrs(st, t);
       const landing = id === 'castaways' || id === 'scholars';
       if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))

@@ -7,7 +7,7 @@ import { launch } from './shot.mjs';
 const {
   PREVIEW = 'preview.html',
   OUT = 'dist/decisions',
-  EVENTS = 'spill,levee,blight,blowout,core,landslide,richvein,fever,castaways,scholars,wreck,whales,traders',
+  EVENTS = 'spill,levee,blight,blowout,core,landslide,richvein,fever,castaways,scholars,whales,traders',
   TIERS = 'balanced,low,high,reduced',
   SEEDS = '3645,505',
 } = process.env;
@@ -167,25 +167,9 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     cam.target.set(t.x, T.topY(t) + 0.25, t.z);
     Object.assign(cam, { dist, theta: 0.55, phi: dist === 56 ? 0.9 : 0.7 });
   }
-  function hitAt(t, offset = 0) {
-    const pos = new THREE.Vector3(t.x - offset * 0.5, T.topY(t), t.z - (offset * Math.sqrt(3)) / 2).project(camera);
-    return T.rayPick({ clientX: ((1 + pos.x) * innerWidth) / 2, clientY: ((1 - pos.y) * innerHeight) / 2 });
-  }
-  function pick(t, turned = false) {
-    const hit = hitAt(t);
-    // The near cliff hides the seabed center in both baseline wreck views. Verify the visible
-    // obstruction, then turn seaward and require a direct center hit at the same distance.
-    if (!turned && T.st.dilemma?.id === 'wreck' && hit && hit.i === { 62: 63, 34: 35 }[t.i]) {
-      // A strip of the seaward edge remains clickable without turning the camera.
-      check(hitAt(t, 0.81) === t, 'exposed wreck edge ' + t.i + ' did not pick');
-      picks++;
-      cam.theta += Math.PI;
-      window.step(2);
-      pick(t, true);
-      cam.theta -= Math.PI;
-      window.step(2);
-      return;
-    }
+  function pick(t) {
+    const pos = new THREE.Vector3(t.x, T.topY(t), t.z).project(camera);
+    const hit = T.rayPick({ clientX: ((1 + pos.x) * innerWidth) / 2, clientY: ((1 - pos.y) * innerHeight) / 2 });
     check(hit === t, 'pick ' + t.i + ' hit ' + hit?.i);
     picks++;
   }
@@ -278,7 +262,6 @@ async function study({ seed, map, sites, river, tier, reduced, baseline, ids }) 
     capture(id + '-play-' + ti, effect(id, ti));
     if (tier === 'balanced') await window.withPin(id);
     focus(t, 8);
-    if (id === 'wreck') cam.theta += Math.PI;
     window.step(3);
     pick(t);
     capture(id + '-close-' + ti, effect(id, ti));

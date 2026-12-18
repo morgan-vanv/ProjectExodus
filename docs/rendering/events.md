@@ -17,7 +17,7 @@ Run `node tools/check-event-coverage.js` after each sync. Compare the actual rul
 | fever | decision | 4 | A sheltered amber lamp with a readable pool of light at the home. |
 | castaways | decision | 3 | A pulled-up skiff with a loose sail at the landing or tied beside the dock. |
 | scholars | decision | 4 | A landing boat with covered bundles and a distinct pennant. |
-| wreck | decision | 3 | A listing offshore hulk with a snapped mast. |
+| wreck | strike | - | A storm leaves a persistent shallow-water hull. Salvage or reef succession replaces the old decision. |
 | whales | decision | 3 | Curved backs, flukes, breathing spray and surface rings. Keep a back visible between breaths. |
 | traders | decision | 1 | Retain the existing brig, anchoring and wake. Avoid duplicate boats. |
 | rains | weather | - | Rain streaks and ripples without obscuring placement. |

@@ -997,7 +997,7 @@
     for (let i = 0; i < (t.rail ? 4 : GROVE.length); i++) {
       const [x, z] = groveRoot(t, i, turn, clear),
         a = turn + i * 2.4;
-      // Leave a window onto caches, wrecks, ruins and revealed deposits.
+      // Leave a window onto wrecks, ruins and revealed deposits.
       if (clear && x * 0.5 + z * 0.86 > 0.2) continue;
       if (t.spring && Math.hypot(x - 0.3, z - 0.3) < 0.48) continue;
       if (i >= count) {
@@ -4015,7 +4015,7 @@
       site = views.get(t.b.id);
       anchor = site?.g;
       make = siteDecision;
-    } else if (id === 'castaways' || id === 'scholars' || id === 'wreck' || id === 'whales') {
+    } else if (id === 'castaways' || id === 'scholars' || id === 'whales') {
       const ns = S.nbrs(st, t);
       const landing = id === 'castaways' || id === 'scholars';
       if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
