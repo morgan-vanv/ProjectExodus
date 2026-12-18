@@ -57,9 +57,9 @@ async function boot(file, save, output) {
 }
 
 const snapshot = () => {
-  const { seed, map, t, res, bld, tech, list } = window.__tidefall.st;
-  const terrain = list.map(tile => [tile.i, tile.depth, tile.wither]);
-  return { seed, map, t, res, terrain, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
+  const { seed, map, t, res, bld, tech, list, dilemma } = window.__tidefall.st;
+  const terrain = list.map(tile => [tile.i, tile.depth, tile.wither, tile.burn, tile.ctl, tile.escaped, tile.ash, tile.stand]);
+  return { seed, map, t, res, terrain, dilemma, masonry: tech.masonry, sites: bld.map(b => [b.id, b.type, b.tile.i, b.level, !!b.wreck]) };
 };
 
 async function saveAndClose(page) {
@@ -94,11 +94,17 @@ try {
     const tile = st.bld[0].tile;
     if (!S.upgrade(st, tile)) throw Error('Home upgrade failed');
     S.wreckTile(st, tile);
+    if (!S.place(st, 'camp', st.list[49]) || !S.burnOff(st, st.list[36])) throw Error('Stock controlled burn failed');
+    if (!S.startEvent(st, 'wildfire')) throw Error('Stock wildfire failed');
+    st.list.find(t => !t.b && !t.river && !t.wither && t.terrain === 'meadow').ash = S.ASH.secs / 2;
   });
   const before = await saveAndClose(stock);
   assert.deepEqual(before.state.sites[0].slice(3), [2, true]);
   assert(before.state.terrain.some(([, depth]) => depth > 1), 'Stock fixture needs deep water');
   assert(before.state.terrain.some(([, , wither]) => wither === 0.4), 'Stock fixture needs partial withering');
+  assert.equal(before.state.dilemma.id, 'wildfire');
+  assert(before.state.terrain.some(([, , , burn, ctl]) => burn > 0 && ctl), 'Stock fixture needs a controlled burn');
+  assert(before.state.terrain.some(([, , , , , , ash]) => ash > 0), 'Stock fixture needs ash');
   const journal = JSON.parse(before.raw).notes.journal;
   assert(journal?.length, 'Expected a stock journal entry before transfer');
   for (const name of ['index.html', 'Tidefall.html']) {

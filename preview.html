@@ -864,7 +864,7 @@ body.paused #pauseTag{display:inline-flex;animation:pz 1.6s ease-in-out infinite
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-24a20e709b80","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-942f02ca6424","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -11870,6 +11870,7 @@ const Ground = (() => {
   scene.fog = new THREE.Fog(0xa7cfdb);
   const fair = { sky: new THREE.Color(0xdaefff), key: new THREE.Color(0xffe4bb), air: new THREE.Color(0xa7cfdb) },
     hot = { sky: new THREE.Color(0xffbb92), key: new THREE.Color(0xff925f), air: new THREE.Color(0xf1ad84) },
+    twilight = { sky: new THREE.Color(0xbecfff), key: new THREE.Color(0x91baff), air: new THREE.Color(0x475784) },
     rain = { sky: new THREE.Color(0xb1caff), key: new THREE.Color(0xc5dcff), air: new THREE.Color(0x7794aa) };
   let heat = 0;
   function lightIsland(storm, flash) {
@@ -11879,6 +11880,14 @@ const Ground = (() => {
     hemi.intensity = daylight.sky * (1 - 0.2 * storm) + flash;
     sun.intensity = daylight.key * (1 - 0.78 * storm);
     scene.fog.color.copy(fair.air).lerp(hot.air, heat).lerp(rain.air, storm);
+    if (darkK > 0.004) {
+      hemi.color.lerp(twilight.sky, darkK);
+      sun.color.lerp(twilight.key, darkK);
+      scene.fog.color.lerp(twilight.air, darkK);
+      // Keep the shaded slopes readable through the existing eclipse veil.
+      hemi.intensity *= 1 + 0.35 * darkK;
+      sun.intensity *= 1 - 0.35 * darkK;
+    }
     scene.fog.near = Math.max(0, cam.dist - 2);
     scene.fog.far = cam.dist + 57 - 11 * heat - 17 * storm;
   }
@@ -13058,7 +13067,7 @@ function stockFinish(piece, x, y, z) {
         tri(root, tip, leaf(-0.21), tint, 3);
       }
     }
-    function finish(walled) {
+    function finish(walled, grass) {
       if (!positions.length) return;
       // Prune the outer tips against the six wall planes. The inner posts
       // sit at 0.705, leaving room for storm sway up to the capstones.
@@ -13079,6 +13088,7 @@ function stockFinish(piece, x, y, z) {
       geo.setAttribute('aFlex', new THREE.Uint8BufferAttribute(flex, 1, true));
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, PAINT);
+      mesh.userData.grass = grass;
       mesh.userData.baked = true;
       mesh.castShadow = mesh.receiveShadow = true;
       d.add(mesh);
@@ -14307,6 +14317,8 @@ function stockFinish(piece, x, y, z) {
       scale = pen?.verge || verge?.scale || 1,
       dx = pen ? pen.g.position.x - t.x : verge?.x || 0,
       dz = pen ? pen.g.position.z - t.z : verge?.z || 0;
+    const arrival = t.v.herdArrival;
+    if (arrival != null && (fenced || eventMotion.matches || time - arrival > 2.7)) delete t.v.herdArrival;
     herd.forEach((g, i) => {
       g.visible = i < n;
       if (!g.visible) return;
@@ -14315,7 +14327,10 @@ function stockFinish(piece, x, y, z) {
         age = (s % 1) * every,
         u = Math.min(1, age / HERD.walk),
         phase = Math.PI * (Math.floor(s) + u * u * (3 - 2 * u)),
-        stride = Math.sin(u * Math.PI),
+        // Enter in staggered pairs from the perimeter of this meadow.
+        // No route or source tile is recorded in the game.
+        joining = t.v.herdArrival == null ? 1 : THREE.MathUtils.smoothstep(time - arrival - 0.13 * i, 0, 2),
+        stride = joining < 1 ? Math.sin(joining * Math.PI) : Math.sin(u * Math.PI),
         step = Math.sin(time * 9 + i) * stride;
       if (fenced) {
         // Two ranks in front of the byre, clear of the trough, hay and open gate.
@@ -14326,17 +14341,22 @@ function stockFinish(piece, x, y, z) {
       } else {
         // Travel within separate sectors. Turn before setting off in the opposite direction.
         const a = i * Math.PI / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
-          r = (0.425 + 0.04 * Math.sin(phase)) * scale,
+          r = (0.425 + 0.04 * Math.sin(phase) + 0.24 * (1 - joining)) * scale,
           turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
         g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
         g.rotation.y = a - Math.PI / 2 + Math.PI * (Math.floor(s) + turn * turn * (3 - 2 * turn));
+      }
+      if (joining < 1) {
+        const inward = Math.atan2(dx - g.position.x, dz - g.position.z);
+        const turn = inward - g.rotation.y;
+        g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - joining ** 3);
       }
       const size = scale * (fenced ? 0.58 : 0.88),
         down = Math.min(1, Math.max(0, (age - HERD.walk) / 0.8), (every - age) / 0.7);
       g.scale.setScalar(size);
       g.position.y = Math.abs(step) * 0.009 * size;
       g.userData.stride[0] = step;
-      g.userData.neck.rotation.x = down * (0.91 + Math.sin(time * 5 + i * 2) * 0.08);
+      g.userData.neck.rotation.x = joining * down * (0.91 + Math.sin(time * 5 + i * 2) * 0.08);
     });
   }
   // A school of fish. The school swims a wandering path about its tile, never the same loop twice running, and each
@@ -14498,6 +14518,19 @@ function stockFinish(piece, x, y, z) {
     const id = t.v.worked.id,
       k = WORKED_LEFT[(t.v.worked.step = workedStep(t))];
     if (!k) return;
+    if (id === 'meteor') {
+      // A fresh rim around the exposed rock. Only the strike leaves this
+      // temporary mark. A restored hill keeps its actual vein and neighbours.
+      if (t.terrain !== 'hill' || t.feat !== 'vein' || t.rail || t.levee) return;
+      for (let i = 0; i < 15; i++) {
+        const a = i * Math.PI * 2 / 15,
+          r = 0.45 + 0.11 * hash(t, 381 + i),
+          h = 0.07 + 0.1 * hash(t, 405 + i);
+        plants.slab(r * Math.sin(a), r * Math.cos(a), -a, 0.265 * k, 0.22 * k, h * k,
+          0x412e32, i % 3 === 1 ? 0xce7344 : 0x63423b);
+      }
+      return;
+    }
     if (id === 'felled') {
       // Pale crosscuts and split wood weather away at the old roots.
       const turn = hash(t, 125) * Math.PI * 2;
@@ -14963,16 +14996,25 @@ function stockFinish(piece, x, y, z) {
   // The same small displacement is applied in the colour and shadow passes.
   // Its phase follows the paused world clock, not the camera clock.
   const breeze = { value: 1 },
+    parched = { value: 0 },
     leafPaint = PAINT.clone(),
     leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   leafPaint.onBeforeCompile = leafDepth.onBeforeCompile = shader => {
     shader.uniforms.uBreeze = breeze;
+    shader.uniforms.uDry = parched;
     shader.uniforms.uTime = surfClock;
     shader.vertexShader =
-      'attribute float aFlex; uniform float uBreeze,uTime;\n' +
+      'attribute float aFlex, aGrass; uniform float uBreeze,uTime,uDry;\n' +
       shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+        #ifdef USE_COLOR
+          vColor.rgb = mix(vColor.rgb,vec3(0.84,0.56,0.19),uDry * min(aGrass * 8.0,0.72));
+        #endif`,
+      ).replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+      transformed.y -= uDry * aGrass * 0.52;
       if (uBreeze > 0.0 && aFlex > 0.0) {
         float front = dot(position.xz,vec2(0.95,0.57));
         float gust = 0.62 + 0.38*sin(front*0.74-uTime*1.45);
@@ -15036,14 +15078,19 @@ function stockFinish(piece, x, y, z) {
         }
         const moving = pieces.some(m => m.geometry.attributes.aFlex);
         if (moving) {
-          const flex = new Uint8Array(size / 3);
+          const flex = new Uint8Array(size / 3), grass = new Uint8Array(size / 3);
           let start = 0;
           for (const m of pieces) {
             const { position, aFlex } = m.geometry.attributes;
             if (aFlex) flex.set(aFlex.array, start);
+            // Preserve local heights so a dry spell can flatten just the
+            // meadow grass, with no rebuild of the island or moving roots.
+            if (m.userData.grass)
+              for (let i = 0; i < position.count; i++) grass[start + i] = Math.round(255 * Math.max(0, Math.min(1, position.getY(i))));
             start += position.count;
           }
           geo.setAttribute('aFlex', new THREE.BufferAttribute(flex, 1, true));
+          geo.setAttribute('aGrass', new THREE.BufferAttribute(grass, 1, true));
         }
         const mesh = new THREE.Mesh(geo, moving ? leafPaint : PAINT);
         if (moving) mesh.customDepthMaterial = leafDepth;
@@ -15690,7 +15737,7 @@ function stockFinish(piece, x, y, z) {
       if (t.rail) offsetFind(d, start, t);
     }
     if (t.v.worked && !t.b && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh') workedGround(d, t, plants);
-    plants.finish(t.levee && t.terrain === 'forest');
+    plants.finish(t.levee && t.terrain === 'forest', t.terrain === 'meadow' && !t.river && !t.sapling && !t.ash);
     bake(d, (t.v.flow ? t.v.flow.m : []).concat(t.v.seep ? [t.v.seep] : []));
     shadowDirty = true;
   }
@@ -16654,13 +16701,10 @@ function passingPod(group) {
       if (funnel) funnel.visible = false;
       setMarks('cyclone', []);
     }
-    // a red tide: the water it has taken
+    // Keep the original rings around the source. The broken red bands
+    // below reach the full affected sea, including a global tide.
     const bloom = a && a.id === 'redtide' && a.ti >= 0 ? st.list[a.ti] : null;
-    if (animEvents.bloomAt !== bloom) {
-      animEvents.bloomAt = bloom;
-      animEvents.bloom = bloom ? st.list.filter(t => t.terrain === 'sea' && S.hexDist(t, bloom) <= 2) : [];
-    }
-    setMarks('bloom', animEvents.bloom || []);
+    drawBloom(a?.id === 'redtide' && (bloom || a.ti < 0), bloom, time);
     // an eclipse: the light goes
     darkK += ((a && a.id === 'eclipse' ? 1 : 0) - darkK) * Math.min(1, dt * 0.8);
     {
@@ -16674,29 +16718,37 @@ function passingPod(group) {
     }
     animShip(time, dt);
     for (const m of stars) {
-      m.k += dt / 1.1;
-      const k = Math.min(1, m.k);
-      m.mesh.position.set(m.t.x + (1 - k) * 7, topY(m.t) + 0.2 + (1 - k) * (1 - k) * 16, m.t.z - (1 - k) * 5);
-      if (m.k >= 1 && !m.hit) {
+      const k = eventMotion.matches ? 1 : Math.min(1, (time - m.born) / 1.1);
+      // The stones follow the same curved descent, separated along the path.
+      m.mesh.children.forEach((rock, i) => {
+        const u = 1 - k + 0.022 * i;
+        rock.position.set(7 * u, 0.18 + u * u * 16, -5 * u);
+      });
+      if (k >= 1) {
         m.hit = true;
         snd('bad');
         pulse(m.t, 0xffcf86);
         pulse(m.t, 0xff8a4a, 0.15);
         pulse(m.t, 0xffcf86, 0.3);
+        if (!m.t.flooded && !m.t.b && m.t.feat === 'vein') markWorked(m.t, 'meteor');
         decorate(m.t);
         for (const n of S.nbrs(st, m.t)) if (n) decorate(n);
         world.remove(m.mesh);
       }
     }
-    stars = stars.filter(m => !m.hit);
+    if (stars.length) stars = stars.filter(m => !m.hit);
   }
   // a falling star: a light that comes down out of the sky onto its tile
   let stars = [];
   function meteorFx(t) {
-    const mesh = new THREE.Mesh(GEO.ball, glow(0xffd9a0));
-    mesh.scale.setScalar(0.22);
+    const mesh = new THREE.Group();
+    mesh.position.set(t.x, topY(t), t.z);
+    for (let i = 0; i < 9; i++) {
+      const r = 0.29 - 0.029 * i;
+      part(mesh, 'rock', glow(i < 2 ? 0xfff2b3 : i < 5 ? 0xffae44 : 0xdf5327), r, r, r, 0, 0, 0).castShadow = false;
+    }
     world.add(mesh);
-    stars.push({ t, mesh, k: 0 });
+    stars.push({ t, mesh, born: time });
   }
   // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
@@ -17134,7 +17186,7 @@ function passingPod(group) {
       merchantPose(s, s.distance, s.power);
       s.lastDistance = s.distance;
     }
-    const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
+    const wy = seaHeight(time);
     if (s.wake.visible) s.wake.position.y = wy + 0.006;
     s.g.position.y = wy + 0.012 + Math.sin(time * 1.7) * 0.015;
     s.g.rotation.z = Math.sin(time * 1.3) * 0.04;
@@ -17150,19 +17202,117 @@ function passingPod(group) {
       setMarks('dock', d ? s.docks : []);
     }
   }
+  const seaHeight = t => seaVis * H - 0.015 + (st.fx.calm ? 0 : Math.sin(t * 1.3) * 0.012);
+  // The reach in redTideAt is private to the rules. verify-weather checks
+  // the rendered membership against it. A missing source has no local pin.
+  const BLOOM_REACH = 4;
+  let bloomMesh;
+  // Colour in world coordinates so bands of algae cross the tile joins.
+  // Only the affected hexes run this shader. The existing bloom rings sit above.
+  function bloomLayer() {
+    const water = new THREE.CircleGeometry(1, 6, Math.PI / 2).rotateX(-Math.PI / 2),
+      mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false }),
+      mesh = new THREE.InstancedMesh(water, mat, st.list.length);
+    mesh.userData.baked = true;
+    mesh.userData.drift = { value: 0 };
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 2.7;
+    mat.onBeforeCompile = shader => {
+      const vary = 'varying vec2 vBloom;\n';
+      shader.uniforms.uDrift = mesh.userData.drift;
+      shader.vertexShader = vary + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n vBloom = position.xz + instanceMatrix[3].xz;',
+      );
+      shader.fragmentShader = vary + 'uniform float uDrift;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec2 p = vBloom;
+         float bend = sin(1.5 * p.x + 0.8 * p.y + uDrift);
+         float lace = sin(6.7 * p.x + 5.1 * p.y + 1.6 * bend) + 0.49 * cos(12.2 * p.x - 8.0 * p.y - uDrift);
+         float tidePatch = cos(2.6 * p.x - 1.8 * p.y + 1.3 * bend + uDrift);
+         float wave = sin(4.7 * p.y + 1.6 * p.x + 1.4 * bend - uDrift + 0.26 * lace);
+         float bloom = wave + 0.56 * tidePatch + 0.42 * lace;
+         diffuseColor.rgb = mix(vec3(0.64,0.04,0.16), vec3(0.97,0.35,0.22), smoothstep(0.5,1.8,bloom));
+         diffuseColor.a *= 0.09 + 0.91 * smoothstep(0.13,1.05,bloom);`,
+      );
+    };
+    world.add(mesh);
+    return mesh;
+  }
+  function drawBloom(active, mouth, time) {
+    if (!active) {
+      if (bloomMesh) bloomMesh.visible = false;
+      setMarks('bloom', []);
+      return;
+    }
+    if (!bloomMesh || bloomMesh.parent !== world) bloomMesh = bloomLayer();
+    const data = bloomMesh.userData;
+    if (!bloomMesh.visible || data.mouth !== mouth || data.coast !== coastline) {
+      data.mouth = mouth;
+      data.coast = coastline;
+      data.band = st.list.filter(t => (t.terrain === 'sea' || t.flooded) && (!mouth || S.hexDist(t, mouth) <= BLOOM_REACH));
+      data.rings = mouth ? data.band.filter(t => S.hexDist(t, mouth) <= 2) : [];
+      data.band.forEach((t, i) => bloomMesh.setMatrixAt(i, _pm.makeTranslation(t.x, 0, t.z)));
+      syncEffect(bloomMesh, data.band.length);
+    }
+    data.drift.value = eventMotion.matches ? 0 : time * 0.23;
+    bloomMesh.position.y = seaHeight(time) + 0.017;
+    setMarks('bloom', data.rings);
+  }
+
   // ---- storms ----
   // While a storm is on the island (a storm or a cyclone, or any building knocked out by weather) it rains: slanting streaks
   // over the whole board, the light goes down, and now and then lightning throws it up again for an instant. A building
   // the storm has put out of action has its own dark cloud over it.
   const RAIN = { drops: 420, reach: 13, top: 9, fall: 14, flashEvery: 6.5 };
   let rainMesh = null,
+    splashMesh = null,
     stormK = 0; // 0 fair, 1 full storm: it comes on and clears over a second or two
   const stormOn = () => !!(st.fx && (st.fx.storm || st.fx.cyclone)) || st.bld.some(b => b.storm > 0);
+  // Fine rain leaves expanding rings on standing water. Skip the dry
+  // cells and narrower river channels so none of the rings touch turf.
+  function rainRings(t) {
+    if (!splashMesh || splashMesh.parent !== world) {
+      splashMesh = new THREE.InstancedMesh(
+        new THREE.RingGeometry(0.91, 1, 14).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xe2faff, transparent: true, opacity: 0.67, depthWrite: false }),
+        st.list.length,
+      );
+      splashMesh.userData.baked = true;
+      splashMesh.frustumCulled = false;
+      splashMesh.renderOrder = 3;
+      world.add(splashMesh);
+    }
+    if (splashMesh.visible && splashMesh.userData.at === t && splashMesh.userData.coast === coastline) return;
+    splashMesh.userData.at = t;
+    splashMesh.userData.coast = coastline;
+    let n = 0;
+    for (const tile of st.list) {
+      const lake = !tile.flooded && tile.terrain === 'lake';
+      if (!lake && tile.terrain !== 'sea' && !tile.flooded) continue;
+      const k = (t * 0.95 + hash(tile, 274)) % 1,
+        a = hash(tile, 277) * 6.28,
+        y = lake ? topY(tile) + SHORE.surface + SHORE.swell : seaHeight(t);
+      if (k >= 0.81) continue;
+      _pm.compose(
+        _pp.set(tile.x + Math.cos(a) * 0.28, y + 0.012, tile.z + Math.sin(a) * 0.28),
+        _pq,
+        _ps.setScalar(0.057 + 0.34 * k),
+      );
+      splashMesh.setMatrixAt(n++, _pm);
+    }
+    syncEffect(splashMesh, n);
+  }
   function animStorm(time, dt) {
     stormK += ((stormOn() ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
-    const flash = !paused && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
-    lightIsland(stormK, flash);
-    if (stormK < 0.02) {
+    const shower = !!st.fx.rains,
+      flash = !paused && !eventMotion.matches && stormK > 0.5 && time % RAIN.flashEvery < 0.12 ? 1.6 : 0;
+    lightIsland(Math.max(stormK, shower ? 0.36 : 0), flash);
+    if (eventMotion.matches) time = 0;
+    if (shower) rainRings(time);
+    else if (splashMesh) splashMesh.visible = false;
+    if (stormK < 0.02 && !shower) {
       if (rainMesh) rainMesh.visible = false;
       return;
     }
@@ -17177,22 +17327,25 @@ function passingPod(group) {
       rainMesh.renderOrder = 6;
       world.add(rainMesh);
     }
-    rainMesh.visible = true;
-    rainMesh.material.opacity = 0.5 * stormK;
-    _pq.setFromEuler(_stormLean);
-    for (let i = 0; i < RAIN.drops; i++) {
+    const count = shower ? Math.floor(0.69 * RAIN.drops) : RAIN.drops;
+    rainMesh.material.opacity = shower ? 0.68 : 0.5 * stormK;
+    if (rainMesh.visible && rainMesh.userData.at === time && rainMesh.count === count) return;
+    rainMesh.userData.at = time;
+    _pq.setFromEuler(shower ? _rainLean : _stormLean);
+    for (let i = 0; i < count; i++) {
       const h1 = Math.sin(i * 127.1) * 43758.5453,
         h2 = Math.sin(i * 311.7) * 43758.5453,
         a = (h1 - Math.floor(h1)) * 6.2832,
         r = Math.sqrt(h2 - Math.floor(h2)) * RAIN.reach,
         y = RAIN.top - ((time * RAIN.fall + i * 0.37) % RAIN.top);
-      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * 0.18, y, Math.sin(a) * r), _pq, _ps.set(0.012, 0.42, 0.012));
+      const lean = shower ? 0.086 : 0.18;
+      _pm.compose(_pp.set(Math.cos(a) * r + (RAIN.top - y) * lean, y, Math.sin(a) * r), _pq, _ps.set(shower ? 0.023 : 0.012, shower ? 0.38 : 0.42, shower ? 0.023 : 0.012));
       rainMesh.setMatrixAt(i, _pm);
     }
-    rainMesh.instanceMatrix.needsUpdate = true;
+    syncEffect(rainMesh, count);
     _pq.set(0, 0, 0, 1);
   }
-  const _stormLean = new THREE.Euler(0, 0, -0.18);
+  const _stormLean = new THREE.Euler(0, 0, -0.18), _rainLean = new THREE.Euler(0, 0, -0.086);
   function addSmoke(v, g, x, y, z) {
     v.smokeAt = [x, y, z];
   }
@@ -19603,6 +19756,7 @@ function brokenSite(g, type) {
   let horizon = [];
   function buildWorld() {
     clearSchools();
+    stars.length = 0;
     clearDecisionView();
     if (world) {
       for (const f of clusterLights) endClusterLight(f);
@@ -19697,6 +19851,8 @@ function brokenSite(g, type) {
     hazardMeshes = {};
     seaPrev = st.sea;
     seaVis = st.sea + (st.surge || 0);
+    darkK = st.ev.active?.id === 'eclipse' ? 1 : 0;
+    stormK = stormOn() ? 1 : 0;
     seaSpeed = 0;
     sel = null;
     hover = null;
@@ -20405,6 +20561,9 @@ function brokenSite(g, type) {
       } else if (e.type === 'scrapped') {
         decorate(e.tile);
       } else if (e.type === 'redraw') {
+        // A newly arrived herd has a pulsed redraw. A normal reload or a
+        // change of pasture keeps the animals in their grazing positions.
+        if (e.pulse && e.tile.feat === 'herd' && !e.tile.v.herd) e.tile.v.herdArrival = time;
         reshape(e.tile);
         reshore(e.tile);
         if (e.pulse) pulse(e.tile, 0xffcf86);
@@ -27133,20 +27292,22 @@ function brokenSite(g, type) {
     }
     if (droughtOn !== !!st.fx.drought) {
       droughtOn = !!st.fx.drought;
+      parched.value = droughtOn ? 1 : 0;
       fallMat.opacity = droughtOn ? 0 : 0.8;
     }
 
     // water
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, live * 3);
-    const wy = seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012;
+    const wy = seaHeight(time);
+    const waves = st.fx.calm ? 0 : time;
     if (swellTex) {
       swellTex.repeat.set(3.5, 3.5);
-      swellTex.offset.set(time * 0.006, 0); // the whole sheet drifts along slowly
+      swellTex.offset.set(waves * 0.006, 0); // the whole sheet drifts along slowly
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
     if (waterTex.in) waterTex.in.offset.y -= live * (droughtOn ? 0.02 : 0.16);
-    if (waterTex.pond) waterTex.pond.offset.set(time * 0.004, 0);
+    if (waterTex.pond) waterTex.pond.offset.set(waves * 0.004, 0);
     water.scale.set(13.6 * WIDE * FAR_SEA, wy - BOT, 13.6 * WIDE * FAR_SEA);
     water.position.y = (wy + BOT) / 2;
 
@@ -27185,7 +27346,7 @@ function brokenSite(g, type) {
     animDirect();
     syncClusters();
     animRail(time);
-    animSlick(time, seaVis * H - 0.015 + Math.sin(time * 1.3) * 0.012);
+    animSlick(time, wy);
     animFire(time);
     animStorm(time, dt);
     animEvents(time, dt);
@@ -27243,6 +27404,8 @@ function brokenSite(g, type) {
       if (v.wet > 0) tintToward(T, base, WET, v.wet * (t.terrain === 'sea' ? 0.2 : 0.88)); // drowned land goes dark; the sea floor keeps its own colour
       if (v.kind === 'ash') tintToward(T, base, kindCol('meadow'), 0.14 * v.ashStage);
       else if (v.tended) tintToward(T, base, kindCol('meadow'), 0.56);
+      if (droughtOn && v.kind !== 'ash' && !t.flooded && !t.river && (t.terrain === 'meadow' || t.terrain === 'forest'))
+        tintToward(T, base, PARCH, t.terrain === 'meadow' ? 0.72 : 0.35);
       if (dry > 0 && v.kind !== 'ash' && !t.flooded && !t.river && t.terrain !== 'lake' && t.terrain !== 'marsh')
         tintToward(T, base, PARCH, dry * (t.terrain === 'meadow' ? 0.55 : t.terrain === 'forest' ? 0.3 : 0.18));
       if (v.tide) {
@@ -27294,7 +27457,7 @@ function brokenSite(g, type) {
             if (m.map) m.color.multiplyScalar(255 / SEA_TONE.base);
             m.opacity = m.userData.fall ? (droughtOn ? 0 : 0.92) : FRESH.clear + Math.min(0.12, foul * 0.6); // fouled water is cloudy: the bed goes out of sight
           }
-          v.fresh.mesh.position.y = SHORE.surface + Math.sin(time * 1.4) * SHORE.swell;
+          v.fresh.mesh.position.y = SHORE.surface + Math.sin((v.fresh.lake ? waves : time) * 1.4) * SHORE.swell;
           if (v.fresh.outlet) {
             // Pin the crest to the river and the landing to the actual sea.
             // Once the surge overtops the mouth there is no falling sheet.
@@ -27494,9 +27657,9 @@ function brokenSite(g, type) {
         if (v.born === 1 && !live) shadowDirty = true; // construction can finish while paused
       } else if (g.scale.x !== size) g.scale.setScalar(size);
       if (v.afloat) {
-        const bob = Math.sin(time * 1.6 + b.tile.i) * 0.025;
+        const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
-        if (b.type === 'boat') g.rotation.z = Math.sin(time * 1.3 + b.tile.i) * 0.05;
+        if (b.type === 'boat') g.rotation.z = st.fx.calm ? 0 : Math.sin(time * 1.3 + b.tile.i) * 0.05;
       }
       const active = siteWorking(b);
       if (!active && !v.wrecked && !b.down && !(b.storm > 0) && !v.afloat && !b.tile.flooded && !b.tile.rail &&
@@ -27526,7 +27689,7 @@ function brokenSite(g, type) {
         for (const m of v.lit) m.visible = v.on;
       }
       if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
-      if (v.spin && active) {
+      if (v.spin && active && !(b.type === 'turbine' && st.fx.calm)) {
         const wind = b.type === 'turbine' && st.fx.storm ? 1.5 : 1;
         v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
       }
@@ -27629,7 +27792,7 @@ function brokenSite(g, type) {
     }
     {
       const p0 = performance.now();
-      paintSea(time);
+      paintSea(waves);
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
