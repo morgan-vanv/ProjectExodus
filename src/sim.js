@@ -2453,6 +2453,7 @@
     { at: COLLAPSE, name: 'Collapse', desc: 'Farms begin to fail, losing up to a further third.' },
   ];
   // The world answers early, in small steps that undo themselves if the warming comes back down.
+  const EARLY_BACK = 2; // how far under its line the warming must fall before an early answer is undone
   const EARLY = [
     { at: 5, name: 'Dry spells', desc: 'Farms lose up to a tenth of their yield.' },
     { at: 10, name: 'Thin shoals', desc: 'Docks land up to 15% less. Boats, further out, are not touched yet.' },
@@ -7172,7 +7173,11 @@
       st.closed = false;
       st.events.push({ type: 'reopen' });
     } // dragged back from the brink
-    const early = EARLY.filter(e => st.warm >= e.at).length;
+    // An answer comes as the warming crosses its line, and is undone only once the warming is EARLY_BACK under it again, so a
+    // world hovering at a line does not have it come and go every few seconds.
+    let early = st.early || 0;
+    while (early < EARLY.length && st.warm >= EARLY[early].at) early++;
+    while (early > 0 && st.warm < EARLY[early - 1].at - EARLY_BACK) early--;
     if (early !== (st.early || 0)) {
       st.events.push({ type: 'early', i: Math.max(early, st.early || 0) - 1, up: early > (st.early || 0) });
       st.early = early;
@@ -7510,6 +7515,7 @@
     grownMarsh,
     sourcesFor,
     EARLY,
+    EARLY_BACK,
     SEED,
     REOPEN,
     canSeed,

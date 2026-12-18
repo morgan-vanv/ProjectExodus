@@ -121,7 +121,7 @@ Yield = base × neighbours × storehouse × cluster × 0.8 × the share of its c
 
 ## The world
 
-- **Warming.** People and industry warm the world; forests, marsh and groves cool it (a plantation does not). Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone if the warming comes back down. No return can be undone by bringing the warming back under 55.
+- **Warming.** People and industry warm the world; forests, marsh and groves cool it (a plantation does not). Past three thresholds it feeds itself. The world answers early: dry spells at 5, thin shoals at 10, storms at 15, king tides at 20, each undone once the warming falls 2 under its line again (`EARLY_BACK`), so a world hovering at a line does not have it come and go. No return can be undone by bringing the warming back under 55.
 - **The sea** rises in half levels and takes the lowest tiles first. A river bed is taken when its banks are, not sooner. Boats, rigs, tidal mills and anything on a platform cannot be drowned.
 - **Pollution** (`POLLUTE` and each site's `polluted` in `src/sim.js`) is separate from warming. Every site warms, pollutes, or both, by what it does: digging pollutes and does not warm; burning warms; refining and electronics polluted most.
   - **Ground.** A working site lays pollution on its own tile and on the ground around it, falling off with distance as 1 / (1 + (d / 1.5)²) out to its range (one to three tiles). Ground climbs toward what is laid on it and never falls on its own. Forest or marsh beside it soaks it up. Ground polluted past 0.8 is scarred: forest and marsh bring it back to 0.4 and no further.

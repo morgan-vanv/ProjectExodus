@@ -4,6 +4,7 @@ What was settled or cut, and why, newest first. One line each. Before proposing 
 
 ## December 2026
 
+- **18 Dec** An early answer (dry spells, thin shoals, rough weather, high tides) is undone only once the warming is 2 under its line, not the moment it dips under (Morgan, #119). At the line they came and went within seconds, each time with a notice. Their effects on farms and docks already ramp smoothly and are unchanged.
 - **18 Dec** Playtest records (#122, Morgan): every run keeps a tape (its start and every rules call, on its step) in the run file, so a playtest plays back exactly in dev mode, with a trail of clicks and keys stamped with the clock for lining up a call transcript. Watched sessions get a transcript, not a video; no Discord bot for now, and sessions are filed in Drive by hand. Saves now keep sea depth and withering, which they had dropped since 13 Dec (#123).
 - **18 Dec** Notices, step 4 (#119): a notice is a bold headline (its first sentence) over the rest in small type, with a mark for its kind shared with the journal. The headline is cut from the text, not typed separately, so there is still one string per notice; the longest ones were shortened. A full `NOTICE` table of every message was not built: with one place for each kind it would add a layer without changing what players see.
 - **18 Dec** Notices, step 3 (#119): the chronicle becomes the journal, a panel on J with the whole run, kinds, filters and Show me, saved with the run. Not a tab of the Colony drawer (Morgan didn't want it buried there).
