@@ -29,7 +29,7 @@ Use a clean tree derived from the reviewed Morgan SHA. Apply selected source cha
 - Carry relevant renderer assertions from tools/check-budget.mjs, check-events.mjs, check-homes.mjs and check-pips.mjs after review. Preserve Morgan's interface tests. Optional development kit includes the build.js gallery path, corresponding package scripts, tools/gallery.js and tools/verify-gallery.mjs. For verify-coast, crossing, harbor, joins, rail, vegetation and vessels use production HTML through PREVIEW where supported and verify compatibility before transfer. Keep tools/compare.mjs preview-only until its historical preview dependency is removed.
 - Exclude preview.html, tools/preview.mjs, .github/workflows/render-preview.yml, AGENTS.md, all review images, study pages with image links, generated builds, captures and preview-specific publishing or storage changes. Transfer text-only notes selectively.
 - Rehearse npm run build, npm test and LANES=4 npm run check in the clean tree without excluded files. Boot dist/index.html and dist/Tidefall.html, test a Morgan save round trip, confirm no missing modules or review asset requests and record the exact transferred file list. Never push the rehearsal branch.
-- The optional QA driver `tools/verify-readability.mjs` takes `MORGAN` and `PREVIEW` paths to separately built portable games. Use `dist/Tidefall.html` for the candidate in a rehearsal. It does not need a historical checkout of preview.html. Keep reports under ignored `dist/`. Preserve the matching game source, including its UI, in both builds.
+- The optional QA drivers `tools/verify-readability.mjs` and `tools/verify-pacing.mjs` take `MORGAN` and `PREVIEW` paths to separately built portable games. Use `dist/Tidefall.html` for the candidate in a rehearsal. Neither needs a historical checkout of preview.html. Keep reports under ignored `dist/`. Preserve the matching game source, including its UI, in both builds.
 
 ## T6 verification ledger · 18 December 2026
 
@@ -46,4 +46,27 @@ Run `CHROME=/usr/bin/chromium NATIVE_GL=1 MORGAN=../exodus-rm6-morgan/dist/Tidef
 - Per build, 64 frames and 100 real browser picks split evenly between Balanced mouse at 1280 × 720 and Low emulated touch at 915 × 380 DPR 2. Both seeds matched at play and close zoom, including an oblique view. Checked empty ground and the dock, home, farms and lab. Centers and both sides of the boundary agreed. On 3645 the inland camera sees 149 in front of 148. From seaward, 148 and 129 both select directly.
 - Farm placement and upgrade labels agreed with the simulation before and after building (101 to 98 on 3645, 79 to 76 on 505). The blocked preview, selection, wreck status, 13 and 16 surge markers, 26 and 27 course markers and the trading dock matched. On 505 touch, the temporary wreck reward crosses a crew badge in both games. It clears before the occupied preview.
 - Reviewed the 18 terrain, find and resource examples per map at opposite angles without hover. The cache at 132 and uranium at 153 on 3645 and the coal at 79 on 505 need an orbit in both games. Shoals and the green uranium fragments remain small. Check resource contrast at play distance in T7.
-- Four browser lanes passed all 52 checks in 136 seconds. The first steel notification needed the suite's independent retry. The short full-resolution 4× run on 3645 measured 479–483 draws, 173,030 triangles and 9.50 ms script per frame over 357 frames. The longer paired desktop runs are still open.
+- Four browser lanes passed all 52 checks in 136 seconds. The first steel notification needed the suite's independent retry. The short full-resolution 4× run on 3645 measured 479–483 draws, 173,030 triangles and 9.50 ms script per frame over 357 frames. See below for frame intervals on the separate 720p orbit.
+
+### Desktop timing and reproducibility
+
+Readability checks and the recovery audit shipped in `82e3b89`. The served HTML matched after deployment substitutions. Only tests and text changed from the measured `56955ff` game. Use a fresh output directory for each experiment. If interrupted, `RESUME=1` skips completed samples for an identical pair of files and driver. `SMOKE=1` runs a separate four-second sanity check.
+
+```sh
+export CHROME=/usr/bin/chromium NATIVE_GL=1
+export MORGAN=../exodus-rm6-morgan/dist/Tidefall.html
+PREVIEW=dist/Tidefall.html OUT=dist/roadmap/pace node tools/verify-pacing.mjs
+```
+
+Each run uses a fresh context and full 1280 × 720 drawing buffer at DPR 1. Seed 3645 follows the dense benchmark order. After a four-second orbit to warm the renderer, start the clock at 1×, place the 90th site (substation on 206) at six seconds, clear the tool at twelve and start a storm at 24. Sample the counters at 33%, 80% and 98% of the orbit. Measure consecutive animation frame timestamps for 60 seconds. Save and reload five times after timing. The middle round reverses the order of the two builds. No simultaneous browser suites.
+
+Native Chromium, ANGLE OpenGL ES 3.2 on GeForce RTX 3070. All twelve runs completed 240 ticks with the same build on the same tile. The median interval was 16.7 ms in each run. Both storm samples agreed. The last column gives geometries and textures on **each** of five reloads in all three runs.
+
+| Build and tier | p95 ms in run order | Stalls >50 ms | Fair draws / tris | Storm draws / tris | Reload counts |
+| --- | --- | --- | --- | --- | --- |
+| Morgan Low | 16.8, 16.7, 16.8 | 1, 0, 0 | 586 / 136384 | 603 / 142728 | 272 / 10 |
+| T6 Low | 16.8, 16.8, 16.7 | 0, 0, 0 | 478 / 171026 | 494 / 177250 | 267 / 10 |
+| Morgan Balanced | 16.8, 16.7, 16.8 | 0, 0, 0 | 588 / 138316 | 605 / 144660 | 274 / 10 |
+| T6 Balanced | 16.7, 16.7, 16.8 | 0, 0, 0 | 480 / 172958 | 496 / 179182 | 269 / 10 |
+
+The preview saves 109 submissions in the storm but adds 34,522 triangles on either tier. Treat secondary geometry as an optimization candidate. The desktop is near its 60 Hz frame limit. Integrated laptop performance remains unverified and blocks T13 sign-off.
