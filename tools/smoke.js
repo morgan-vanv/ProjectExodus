@@ -3916,7 +3916,7 @@ for (const id of Object.keys(S.EVENTS)) {
     size = x => x.rows.reduce((a, r) => a + r[1].length, 0) + (x.every || []).length,
     all = tray.flatMap(x => x.rows.flatMap(r => r[1]).concat(x.every || [])); // a tab's `every` is listed once, shown in each group
   check(
-    tray.map(x => x.name).join() === 'Food,Materials,Industry,Power,Town,Land,Nature',
+    tray.map(x => x.name).join() === 'Town,Food,Materials,Power,Industry,Land,Nature',
     `tray: the tabs in order (${tray.map(x => x.name).join()})`,
   );
   check(
