@@ -1,5 +1,9 @@
 # Tidefall rendering roadmap
 
+**Second transfer, 18 Dec 2026.** Codex's full overhaul (T1 to T13, island events E1 to E3, remnants, renown, falling stars and a polish sweep) came across from renderer `b94188f` on `morgan-cooking-slop`, built against morgan-cooking `0395bdd`. The handoff report, with the transfer manifest, the sweep and the verification record, is `docs/rendering/demo.md` on that branch. Its ledger is `docs/rendering/roadmap.md` there. Its images, gallery, QA drivers (`tools/verify-*.mjs`) and single-file preview stayed on the branch. Open: the volcano (E4, #128), laptop performance (deferred to the Godot port), and a cliff that can hide a mast or herd from some bearings.
+
+The notes below are from the first transfer.
+
 This work was done on the `morgan-cooking-slop` branch and merged into `morgan-cooking` at `b4dbb71`. The branch's single-file preview build and its workflow were not brought across; the Pages previews serve this branch as before.
 
 ## Visual comparison

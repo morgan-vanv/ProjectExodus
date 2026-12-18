@@ -12,6 +12,8 @@ export default async function (p, expect) {
     for (const k of Object.keys(S.TECH)) st.tech[k] = true;
     st.tech.medicine = false;
     st.tech.simulacrum = false;
+    // Prevent a neighbouring ruin from awarding a technology under test.
+    for (const t of st.list) if (t.find === 'ruin') t.find = null;
     for (const k of Object.keys(st.res)) st.res[k] = 5000;
     st.res.know = 0;
     const nb = t => S.nbrs(st, t).filter(Boolean),

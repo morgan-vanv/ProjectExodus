@@ -19,13 +19,21 @@ const BUILD = {
   date: git('log -1 --format=%cs') || new Date().toISOString().slice(0, 10),
 };
 const CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';
-const html = src('page.html')
+const view = src('view.js')
+  .replace('/*JOURNAL*/', () => src('journal.js'))
+  .replace('/*COAST*/', () => src('coast.js'))
+  .replace('/*KIT*/', () => src('kit.js'))
+  .replace('/*HABITATS*/', () => src('habitats.js'))
+  .replace('/*HARBOR*/', () => src('harbor.js'))
+  .replace('/*SITE_EVENTS*/', () => src('site-events.js'))
+  .replace('/*ARRIVALS*/', () => src('arrivals.js'))
+  .replace('/*WORKS*/', () => src('works.js'));
+const page = src('page.html')
   .replace('/*BUILD*/', () => `window.BUILD = ${JSON.stringify(BUILD)};`)
   .replace('/*SIM*/', () => src('sim.js'))
   .replace('/*TAPE*/', () => src('tape.js'))
-  .replace('/*GROUND*/', () => src('ground.js'))
-  .replace('/*AUDIO*/', () => src('audio.js'))
-  .replace('/*VIEW*/', () => src('view.js').replace('/*JOURNAL*/', () => src('journal.js')));
+  .replace('/*GROUND*/', () => src('ground.js'));
+const html = page.replace('/*AUDIO*/', () => src('audio.js')).replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
 if (!html.includes('window.BUILD = ')) throw new Error('the /*BUILD*/ mark is missing from page.html');
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
