@@ -4128,9 +4128,9 @@
       const ns = S.nbrs(st, t);
       const landing = id === 'castaways' || id === 'scholars';
       if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
-                  : t.terrain === 'sea' && t.flooded && !t.feat && (id !== 'whales' || !t.b)) {
+                  : t.terrain === 'sea' && t.flooded && !S.knownFeat(st, t) && !t.b) {
         // A newly occupied berth or raised shore changes the mooring.
-        anchor = [t.b?.id, t.rail, t.levee, t.platform, t.terrain, t.elev, t.feat, t.find,
+        anchor = [t.b?.id, t.rail, t.levee, t.platform, t.terrain, t.elev, S.knownFeat(st, t), t.find,
           t.river, ...ns.map(n => n?.flooded ? (n.b || n.platform ? 2 : 1) : 0)].join();
         make = arrivalDecision;
       }

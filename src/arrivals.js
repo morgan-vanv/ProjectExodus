@@ -47,7 +47,7 @@ function landSkiff(group, t, scholars) {
   landing.rotation.y = n ? toward(n) : dock?.turn || 0;
   // A clear shelf supports the keel on two hauling skids. Where the bank
   // is steep, wooded or crossed by rail, lay alongside on a short painter.
-  const up = !n || (!t.b && !t.rail && !t.river && !t.levee && !t.find && !t.feat && t.terrain === 'meadow');
+  const up = !n || (!t.b && !t.rail && !t.river && !t.levee && !t.find && !S.knownFeat(st, t) && t.terrain === 'meadow');
   const tight = n && !merchantWater(n);
   const x = up ? 0.718 : tight ? 1.115 : pier ? dock.end + 0.254 : 1.39;
   const z = tight && !up ? 0.37 : 0;
