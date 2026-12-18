@@ -2614,7 +2614,7 @@
   $('sndLevels').innerHTML =
     Sound.BUSES.map(
       b =>
-        `<label class="sndRow"><span>${SND_NAMES[b]}</span><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></label>`,
+        `<div class="sndRow"><span>${SND_NAMES[b]}</span><span class="sndCtl"><button class="busMute" data-mute="${b}" aria-label="Mute ${SND_NAMES[b]}"></button><input type="range" min="0" max="100" step="5" data-bus="${b}" aria-label="${SND_NAMES[b]} volume"></span></div>`,
     ).join('') +
     `<div class="sndRow"><span>Vibe</span><button id="vibeBtn" title="Which music plays. The world: it follows the warming, from Garden to Drift to Storm. Or keep one, to compare."></button></div>`;
   // the vibe: one music sketch or another, for playtests to compare (#80)
@@ -2629,6 +2629,24 @@
     r.value = Math.round(Sound.level(r.dataset.bus) * 100);
     r.oninput = () => Sound.setLevel(r.dataset.bus, r.value / 100);
     r.onchange = () => r.dataset.bus === 'fx' && snd('tick');
+  }
+  // each bus has its own mute beside its slider; it keeps the slider where it was, and is kept between visits
+  const syncBus = b => {
+    const m = $('sndLevels').querySelector(`[data-mute="${b}"]`),
+      on = Sound.busOff(b);
+    m.textContent = on ? '🔇' : '🔊';
+    m.title = on ? `${SND_NAMES[b]} muted: click to hear it` : `Mute ${SND_NAMES[b].toLowerCase()}`;
+    m.setAttribute('aria-pressed', on);
+    m.closest('.sndRow').classList.toggle('busOff', on);
+  };
+  for (const m of $('sndLevels').querySelectorAll('[data-mute]')) {
+    m.onclick = () => {
+      const b = m.dataset.mute;
+      Sound.setBusOff(b, !Sound.busOff(b));
+      syncBus(b);
+      if (b === 'fx' && !Sound.busOff(b)) snd('tick');
+    };
+    syncBus(m.dataset.mute);
   }
   function syncMute() {
     $('muteBtn').textContent = Sound.muted() ? 'Sound off' : 'Sound on';
