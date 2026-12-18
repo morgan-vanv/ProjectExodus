@@ -1,0 +1,37 @@
+# T7+ · Island events
+
+This extends the first-play readability gate through T13. Baseline Morgan d2c9392. These are intended cues, not completion claims. Run `node tools/check-event-coverage.js` after each sync. Compare the actual rules diff too, including placement, timing, option effects, save migration and targeting. Update this table and the renderer together. The numbers count choices. A dash means no choice.
+
+| ID | Kind | Choices | At default zoom |
+| --- | --- | --- | --- |
+| wildfire | decision | 3 | A drifting column of smoke first. Flames only on a burning tile. |
+| spill | decision | 3 | Broken iridescent sheen following the river through the marked reach. |
+| levee | decision | 3 | A wet fissure with a trickle down the actual wall face, distinct from overtopping. |
+| blight | decision | 3 | A wedge of grey, drooping rows on the affected plot. |
+| blowout | decision | 3 | A dark gusher breaking into droplets above the rig. |
+| core | decision | 2 | Steam and a hot red seam at the reactor housing. |
+| landslide | decision | 3 | A broken face and angular fall of rubble at a mine, pit or quarry. |
+| richvein | decision | 2 | A bright mineral band catching light in an intact mine. |
+| fever | decision | 4 | A sheltered amber lamp with a readable pool of light at the home. |
+| castaways | decision | 3 | A pulled-up skiff with a loose sail at the landing or tied beside the dock. |
+| scholars | decision | 4 | A landing boat with covered bundles and a distinct pennant. |
+| wreck | decision | 3 | A listing offshore hulk with a snapped mast. |
+| whales | decision | 3 | Curved backs, flukes, breathing spray and surface rings. Keep a back visible between breaths. |
+| traders | decision | 1 | Retain the existing brig, anchoring and wake. Avoid duplicate boats. |
+| rains | weather | - | Rain streaks and ripples without obscuring placement. |
+| drought | weather | - | Dry ground and thinning cover, distinct from fire and ash. |
+| redtide | weather | - | Broken red bands at sea, distinct from a river spill. |
+| storm | weather | - | Existing standing surge water and white crests. Protected ground stays dry. |
+| cyclone | weather | - | Trace the affected corridor and preserve the forecast. |
+| eclipse | weather | - | Cool light with legible terrain silhouettes. |
+| calm | weather | - | Stilled water and wind-driven structures where rules agree. |
+| meteor | strike | - | A short arrival trail and a readable impact site. |
+| herdcome | strike | - | A visible group arriving at the actual pasture. |
+
+## Delivery and exit checks
+
+- E1. Resolve the active decision from current simulation state, including restore. Start with smoke, river and wall. Reuse the existing decision beacon and its lifetime, including retirement on resolution. No new pin or notice. Never invent a location for an absent target. Show effects while deciding without implying a choice has already been made.
+- E2. Complete the farm, industry, mine and housing group, then coastal arrivals, wreck and whales. Check each option, expiry, invalid target and reload. Inspect overlap with docks, trains, cliffs and shore. Recheck all nine non-decision events against their affected area or global state.
+- E3. Follow Morgan's actual tending rule. Neater forest floors and fewer dead branches near eligible camps, denser dry litter elsewhere. Rebuild neighbours when tending changes. Controlled burns use low ground flames and little smoke. While t.ash > 0 show charcoal grey, pale flecks and black stumps, with faint smoke only at the start and shoots near expiry. Show saplings only on confirmed reseeding. Do not substitute pollution scars or infer controlled burning from duration. Pending rules remain separate from shipped coverage.
+- E4. Await authoritative volcano location, phase, flow path and clocks. One crater and wisp per designated island peak from the start. Thicker steam and ground rings on waking. Follow the downhill course in order, cooling from glow to black crust with steam on water contact. Green over the black rock after ten simulation minutes and restore the warmer, dimmer sky after five. Check weather overlap, interrupted flows, reload and expiry. Never pick the peak or path in the renderer.
+- Acceptance. Apply roadmap gates on both maps and all tiers. A reviewer should locate the affected tile at the default camera without reading a notice. Check a still frame with reduced motion and without the beacon in a diagnostic capture only. Restore the real beacon for play checks. Confirm exact target picks, status and placement clarity, expiry, replacement, repeated reloads and no accumulating geometry or idle uploads. Keep images local. Record tested revisions and unimplemented states. Repeat clean transfer and affected final checks before T13 sign-off.
