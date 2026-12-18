@@ -3755,6 +3755,16 @@ for (const id of Object.keys(S.EVENTS)) {
       `soil: a pasture beside a farm keeps its soil, and a farm alone wears (${kept.soil.toFixed(2)} against ${lone.soil.toFixed(2)})`,
     );
     check(S.effect(st, 'pasture', herd, 1).val > S.effect(st, 'farm', lone, 1).val, 'pasture: a herd makes more food than a field');
+    // a herd drinks: a pond beside the pasture adds what it adds to a farm (#127)
+    const dry = S.effect(st, 'pasture', herd, 1).val,
+      pondTile = nb(herd).find(n => !n.flooded && !n.river && n.terrain !== 'lake' && n !== kept);
+    if (pondTile) {
+      const was = pondTile.terrain;
+      pondTile.terrain = 'lake';
+      const wet = S.effect(st, 'pasture', herd, 1).val;
+      pondTile.terrain = was;
+      check(wet > dry * 1.05, `pasture: a pond beside it adds what it adds to a farm (${dry.toFixed(3)} to ${wet.toFixed(3)})`);
+    } else check(false, 'pasture: found open ground beside the herd for a pond');
   } else check(false, 'soil: found a herd with open ground beside it');
   // forest: worked, it thins to a floor; rested, it grows back; a sawmill beside the camp halves the thinning
   let woodsDone = false;

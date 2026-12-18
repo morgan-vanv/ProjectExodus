@@ -133,7 +133,7 @@
       out: 'food',
       on: ['meadow'],
       blurb:
-        'Goes on a herd. Half as much food again as a farm, for as long as you keep the herd, and a farm beside a pasture never wears out its soil.',
+        'Goes on a herd. Half as much food again as a farm, for as long as you keep the herd, and more beside fresh water: a river gives it twice what a pond does. A farm beside a pasture never wears out its soil.',
     },
     dock: {
       name: 'Fishing dock',
@@ -3446,6 +3446,8 @@
       pips.push(
         tile.feat === 'herd' ? { good: true, text: `herd at ${Math.round(tile.stock * 100)}%` } : { good: false, text: 'no herd here' },
       );
+      // a herd drinks: fresh water beside a pasture counts as it does for a farm, and dries up with it in a dry spell
+      watered(freshTiles(st, tile, !(st.fx.drought && tier < 1 && !has(st, 'lifesupport'))));
       dirt();
       if (st.fx.rains) mult *= 1.3;
     } else if (type === 'dock') {
