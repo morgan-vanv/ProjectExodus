@@ -1355,6 +1355,7 @@
   // edge or on the tile that shares the corner, and taper away where it meets dry ground. Where the beach carries on to
   // the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, so the beaches meet along it.
   function shoreOf(t) {
+    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
     const ns = S.nbrs(st, t),
       out = [],
       face = n => Math.atan2(n.x - t.x, n.z - t.z),
@@ -7620,14 +7621,25 @@
     }
   }
   function drainEvents0() {
-    let floods = 0;
+    let floods = 0,
+      banks;
     const lost = [];
     for (const e of st.events) {
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       evKind = kindOf[e.type] || 'colony';
       if (e.type === 'flood') {
-        decorate(e.tile);
-        for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
+        const t = e.tile;
+        decorate(t); // removes the dry props and updates the sand on both sides
+        // A single rise can consume a whole inlet. Rebuild each surviving
+        // bank once, keeping existing sea life and unrelated river meshes.
+        banks ??= new Set();
+        for (const n of S.nbrs(st, t)) {
+          if (!n?.v || n.flooded) continue;
+          // Water geometry changes at links and outlets. Walls, rails and
+          // docks can also turn to face a newly opened edge.
+          const link = t.river || t.terrain === 'lake' || n.down === t.i;
+          if (!freshAt(n) || link || n.levee || n.rail || railStop(n) || n.b?.type === 'dock') banks.add(n);
+        }
         snd('flood');
         if (e.b) {
           lost.push(e.b);
@@ -7943,6 +7955,7 @@
         setTimeout(showEnd, st.over.win ? 600 : 900);
       }
     }
+    if (banks) for (const t of banks) decorate(t);
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad'),
         homes = lost.some(b => b.type === 'habitat');
