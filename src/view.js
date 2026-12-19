@@ -3798,13 +3798,6 @@
         }
       }
     }
-    if (t.kelp) {
-      for (let i = 0; i < 11; i++) {
-        const a = i * 2.4,
-          r = 0.16 + hash(t, i + 111) * 0.38;
-        plants.tuft(Math.cos(a) * r, Math.sin(a) * r, a, 0.38 + hash(t, 209 + i) * 0.26, i % 3 ? 0x4f823b : 0x6c984b);
-      }
-    }
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       if (feat === 'herd') {
@@ -4187,6 +4180,150 @@
       instanceColor.needsUpdate = true;
     }
   }
+
+  // One bed of folded ribbons shared by all planted tiles. Position.y is
+  // relief in world units. aFrond.x carries a point from root (0) to float
+  // (1), so even a submerged shelf keeps its canopy at the surface.
+  const kelpUniforms = { surface: { value: 0 }, health: { value: 1 }, browning: { value: false }, clock: { value: 0 } },
+    kelpPose = new THREE.Matrix4();
+  let kelpMesh;
+  function makeKelp() {
+    const vertices = [],
+      colors = [],
+      frond = [],
+      indices = [];
+    const tint = new THREE.Color();
+    let sparse;
+    // Join five rows of three points across a ribbon (edge, rib, edge).
+    // The fold keeps an edge-on plant visible as the camera turns.
+    function ribbon(row) {
+      let p = vertices.length / 3;
+      for (let j = 0; j <= 4; j++) {
+        row(j / 4, j);
+        if (j) for (let k = p; k < p + 2; k++) indices.push(k - 3, k, k - 2, k - 2, k, k + 1);
+        p += 3;
+      }
+    }
+    // Start with two surviving plants at opposite ends of the patch.
+    const plants = [
+      [-0.32, -0.21, 0.38],
+      [0.26, 0.24, 0.81],
+      [-0.14, 0.27, 0.63],
+      [0.21, -0.34, 0.38],
+      [-0.44, 0.12, 0.62],
+      [-0.04, -0.045, 0.29],
+      [0.39, -0.08, 0.71],
+    ];
+    plants.forEach(([x, z, a], i) => {
+      const vertex = (px, py, pz, height, color, light) => {
+        vertices.push(px, py, pz);
+        colors.push(...tint.setHex(color).multiplyScalar(light).toArray());
+        frond.push(height, i * 2.4);
+      };
+      // A curved stem rises to a small air bladder. The broad blades
+      // spread from that joint, folding lengthwise along a lighter rib.
+      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13);
+      ribbon(u => {
+        for (const side of [-1, 0, 1])
+          vertex(stem(u) + (side ? -0.016 : 0.026), -0.012 + 0.045 * u, z + side * 0.027, u, 0x396733, side ? 0.82 : 1.17);
+      });
+      // Two submerged blades curve up the stem. Their tips follow the
+      // same fraction of the water column as the stem in deep water.
+      for (const side of [-1, 1]) {
+        const u = side < 0 ? 0.25 : 0.5,
+          base = stem(u) + 0.026,
+          p = vertices.length / 3;
+        vertex(base, -0.012 + 0.045 * u, z, u, 0x26693f, 0.8);
+        vertex(base + 0.13, 0.004, z + side * 0.066, u + 0.18, 0x53903c, 1);
+        vertex(base + 0.097, 0.014, z + side * 0.162, u + 0.09, 0x378043, 0.8);
+        vertex(base + 0.21, 0.012, z + side * 0.118, u + 0.24, 0x7ca448, 1);
+        vertex(base + 0.245, 0.003, z + side * 0.214, u + 0.28, 0x77ad48, 1);
+        indices.push(p, p + 1, p + 2, p + 2, p + 1, p + 3, p + 2, p + 3, p + 4);
+      }
+      const blade = (angle, len, width, rise, color) => {
+        const c = Math.cos(angle),
+          s = Math.sin(angle);
+        ribbon((u, j) => {
+          const curl = Math.sin(u * Math.PI),
+            twist = Math.sin(i + angle + 7 * u);
+          for (const side of [-1, 0, 1]) {
+            const cross = width * (0.5 * curl * twist + side * [0.24, 0.89, 1, 0.8, 0.08][j]),
+              h = 0.029 + curl * (rise + 0.022 * (side * twist - Math.abs(side)) + 0.022 * twist) - 0.027 * u;
+            vertex(x + c * len * u - s * cross, h, z + s * len * u + c * cross, 1, color, (side ? 0.85 : 1.14) * (0.72 + u * 0.39));
+          }
+        });
+      };
+      blade(a, 0.38 + 0.044 * (i % 3), 0.082, 0.058, i % 2 ? 0x81bc42 : 0x52a549);
+      blade(a + 1.12, 0.3, 0.073, 0.067, 0x408039);
+      blade(a + 3.84, 0.275, 0.069, 0.016, 0x326634);
+      const p = vertices.length / 3;
+      vertex(x, 0.091, z, 1, 0xd7d965, 1);
+      for (let j = 0; j < 5; j++) {
+        const theta = (2 * Math.PI * j) / 5;
+        vertex(x + 0.047 * Math.cos(theta), 0.014, z + 0.047 * Math.sin(theta), 1, 0x8eaa42, 1);
+        indices.push(p, p + 1 + ((j + 1) % 5), p + 1 + j);
+      }
+      if (i === 1) sparse = indices.length;
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
+    geometry.computeVertexNormals();
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    paint.onBeforeCompile = shader => {
+      shader.uniforms.uSurface = kelpUniforms.surface;
+      shader.uniforms.uHealth = kelpUniforms.health;
+      shader.uniforms.uBrowning = kelpUniforms.browning;
+      shader.uniforms.uClock = kelpUniforms.clock;
+      shader.vertexShader =
+        'attribute vec2 aFrond; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float along = aFrond.x;
+          vec3 bed = instanceMatrix[3].xyz;
+          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.23;
+          float tide = sin(1.3 * uClock + phase - along * 0.86 - position.x * 2.8);
+          transformed.xz += along * vec2(0.064 * tide, 0.036 * sin(0.86 * uClock + phase));
+          transformed.y += along * (uSurface - bed.y + tide * 0.019);
+          float brown = uBrowning ? mix(0.69,1.0,clamp(2.0-4.0*uHealth,0.0,1.0)) : 0.0;
+          vColor = mix(vColor, vec3(0.85,0.48,0.23) * (0.09 + 0.81 * color.g), brown);`,
+        );
+    };
+    const mesh = new THREE.InstancedMesh(geometry, paint, st.list.length);
+    mesh.name = 'kelp';
+    mesh.userData.sparse = sparse;
+    mesh.userData.baked = true; // buildWorld retires the geometry, material and instance buffer together.
+    world.add(mesh);
+    return mesh;
+  }
+  // Pack in tile order. Planting, loss and raising the bed can move a slot.
+  // The swell and changes to health never require an instance upload.
+  function kelpAt(t, i) {
+    const mesh = (kelpMesh ??= makeKelp()),
+      a = mesh.instanceMatrix.array,
+      k = i * 16,
+      bed = topY(t);
+    if (a[k + 15] && a[k + 12] === Math.fround(t.x) && a[k + 13] === Math.fround(bed) && a[k + 14] === Math.fround(t.z)) return;
+    mesh.setMatrixAt(i, kelpPose.makeRotationY(hash(t, 118) * Math.PI * 2).setPosition(t.x, bed, t.z));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  function finishKelp(count, wy, waves) {
+    if (!kelpMesh) return;
+    kelpMesh.count = count;
+    kelpMesh.visible = count > 0;
+    if (!count) return;
+    const health = S.kelpHealth(st);
+    kelpUniforms.surface.value = wy;
+    kelpUniforms.clock.value = eventMotion.matches ? 0 : waves;
+    kelpUniforms.health.value = health;
+    // Compare before uploading. A value just under 0.5 rounds up in a float uniform.
+    kelpUniforms.browning.value = health < 0.5;
+    kelpMesh.geometry.setDrawRange(0, health < 0.25 ? kelpMesh.userData.sparse : kelpMesh.geometry.index.count);
+  }
+
   // ---- oil on the water ----
   // A slick is black patches of no fixed shape lying on the sea, bigger and more of them the more oil there is, with a
   // thin sheen of colour moving over them. They turn and drift slowly, and where two tiles beside each other both
@@ -7152,6 +7289,7 @@
         });
       world.clear();
     }
+    kelpMesh = null;
     regions.clear();
     dirtyMargins.clear();
     dirtyRegions.clear();
@@ -15090,6 +15228,7 @@
     }
     const surgeY = st.surge ? surgeLevel(wy) : wy;
     let crestCount = 0,
+      kelpCount = 0,
       pollutionCount = 0,
       cleanupCount = 0,
       railCleanupCount = 0,
@@ -15183,6 +15322,7 @@
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
+      if (t.kelp && t.terrain === 'sea') kelpAt(t, kelpCount++);
       if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
@@ -15257,6 +15397,7 @@
       ground.light(v.gi, T, GLOW);
     }
     ground.flush();
+    finishKelp(kelpCount, wy, waves);
     finishHazards('pollution', pollutionCount);
     finishHazards('cleanup', cleanupCount);
     finishHazards('railCleanup', railCleanupCount);
