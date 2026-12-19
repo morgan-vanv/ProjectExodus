@@ -7,7 +7,7 @@ import { launch } from './shot.mjs';
 const { PREVIEW = 'preview.html', OUT = 'dist/life', TIERS = 'low,balanced' } = process.env;
 const html = readFileSync(PREVIEW, 'utf8').replace(
   'window.__tidefall = {',
-  `window.__tidefall = { topY, drainEvents, graze, animFolk, walkers:()=>folk, tunics:()=>folkMesh?.tunic,
+  `window.__tidefall = { topY, drainEvents, pickAt:pick, graze, animFolk, walkers:()=>folk, tunics:()=>folkMesh?.tunic,
     rolling:()=>trains, hold:()=>{speed=0;camGo=null;}, paused:()=>paused,`,
 );
 mkdirSync(OUT, { recursive: true });
@@ -87,6 +87,29 @@ function study({ seed, map, tier, home, farm, line }) {
       window.step(n);
     },
     snap = name => (shots[name] = byId('view').toDataURL('image/webp', 0.94));
+  // A free herd on a meadow below a steep bank needs room for every animal.
+  const bank = st.list[seed === 3645 ? 54 : 83];
+  frame(3, bank);
+  for (const [name, dist, theta] of [
+    ['play', 56, 0.55],
+    ['cliff', 8, seed === 3645 ? 2.64 : Math.PI],
+    ['side', 8, -0.9],
+  ]) {
+    Object.assign(cam, { dist, theta, phi: 0.9 });
+    window.step(3);
+    snap('herd-' + name);
+    const herd = bank.v.herd.filter(g => g.visible);
+    const reachable = herd.filter(g => {
+      const { x, z } = g.position;
+      const [clientX, clientY] = T.screen({ ...bank, x: bank.x + x, z: bank.z + z });
+      return T.pickAt({ clientX, clientY }) === bank;
+    });
+    check(reachable.length > 0, 'herd wholly behind cliff ' + name);
+    check(
+      herd.every(g => Math.hypot(g.position.x, g.position.z) < 0.68),
+      'herd left meadow',
+    );
+  }
   const h = st.list[home],
     f = st.list[farm],
     crew = S.place(st, 'farm', f),
@@ -156,7 +179,8 @@ function study({ seed, map, tier, home, farm, line }) {
   check(thin > 0 && thin < full, 'missing stock response');
   snap('thin');
   // Keep the very same stretch of rail through passenger, freight and mixed service.
-  const wind = st.list[seed === 3645 ? 83 : 63], stop = st.list[seed === 3645 ? 55 : 82];
+  const wind = st.list[seed === 3645 ? 83 : 63],
+    stop = st.list[seed === 3645 ? 55 : 82];
   for (const k in st.res) st.res[k] = k === 'food' ? 40 : 5000;
   if (!S.place(st, 'turbine', wind)) throw Error('Cannot power warehouses');
   for (const end of [a, b]) {
@@ -165,7 +189,8 @@ function study({ seed, map, tier, home, farm, line }) {
   }
   const service = (stage, people, goods) => {
     frame(25, p);
-    const lines = S.liveTrack(st), rolling = T.rolling();
+    const lines = S.liveTrack(st),
+      rolling = T.rolling();
     check(lines.length === +(people || goods) && rolling.length === lines.length, stage + ' line count');
     for (const line of [...lines, ...rolling]) check(line.people === people && line.goods === goods, stage + ' train type');
     snap(stage);

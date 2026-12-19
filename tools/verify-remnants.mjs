@@ -8,7 +8,7 @@ mkdirSync(OUT, { recursive: true });
 const game = readFileSync(PREVIEW, 'utf8').replace(
   'window.__tidefall = {',
   `window.__tidefall = {
-    drainEvents, loadGame, topY, decorate, pickAt:pick, FOUND, offsetFind,
+    drainEvents, loadGame, topY, decorate, pickAt:pick, coast:()=>foreshore, FOUND, offsetFind,
     hold(){ speed=0; camGo=null },
     waterY:()=>seaHeight(time), viewOf:b=>views.get(b.id),`,
 );
@@ -132,12 +132,29 @@ function cycle({ map, tier }) {
   const hull = t => {
     const m = t.v.hulk;
     check(m?.parent === t.v.decor && m.children.length === 1, 'one welded hull ' + t.i);
+    const p = new THREE.Vector3(),
+      pos = m.children[0].geometry.attributes.position;
+    const ray = new THREE.Raycaster(),
+      down = new THREE.Vector3(0, -1, 0);
+    for (let i = 0; i < pos.count; i += 3) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(m.children[0].matrixWorld);
+      ray.set(p.setY(T.waterY() + 2), down);
+      if (ray.intersectObject(T.coast()).some(hit => hit.point.y > T.waterY() - 0.04)) {
+        failures.push('hulk grounded ' + t.i);
+        break;
+      }
+    }
     check(Math.abs(T.topY(t) + m.position.y - T.waterY() + 0.1) < 1e-4, 'wreck waterline ' + t.i);
   };
   for (const t of ruins) shot(t, 'ruin-' + t.i);
   for (const t of wrecks) {
     shot(t, 'wreck-' + t.i, 7);
     hull(t);
+    const pose = m => [m.position.x, m.position.z, m.rotation.y, m.scale.x].join('/');
+    const before = pose(t.v.hulk);
+    const water = S.nbrs(st, t).find(n => n?.flooded);
+    shot(t, 'oblique-' + t.i, 12, Math.atan2(water.x - t.x, water.z - t.z));
+    check(pose(t.v.hulk) === before, 'orbit moved wreck ' + t.i);
     check(S.reefIn(st, t) === null, 'old wreck timer');
   }
   shot(a, 'ruin-play', 56);

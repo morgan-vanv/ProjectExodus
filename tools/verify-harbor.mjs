@@ -7,7 +7,7 @@ import { launch } from './shot.mjs';
 const out = process.env.OUT || 'dist/harbor',
   html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace(
     'window.__tidefall = {',
-    'window.__tidefall = { H, topY, rayPick: pick, drainEvents, loadGame, ' +
+    'window.__tidefall = { H, topY, seaY:()=>seaHeight(time), coast:()=>foreshore, rayPick: pick, drainEvents, loadGame, ' +
       'hold: () => { speed = 0; camGo = null; }, rolling: () => trains, viewOf: b => views.get(b.id),',
   ),
   fixtures = [
@@ -125,11 +125,34 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
       });
       return meshes;
     };
+  // Test the hull itself against the real beach and rock draw, independently
+  // of the low-water berth search. Check the line reaches both ends.
+  function tender(name) {
+    const { tender: boat, painter, dock: plan } = view(dock);
+    check(boat?.visible && painter?.visible, name + ' missing moored tender');
+    if (!boat?.visible) return;
+    const wy = T.seaY(),
+      p = new THREE.Vector3(),
+      mesh = boat.children[0],
+      pos = mesh.geometry.attributes.position;
+    check(Math.abs(boat.position.y + plan.top - wy - 0.018) < 1e-4, name + ' tender off waterline');
+    for (let i = 0; i < pos.count; i += 3) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      ray.set(p.setY(wy + 2), down);
+      if (ray.intersectObject(T.coast()).some(hit => hit.point.y > wy - 0.04)) {
+        issues.push(name + ' tender grounded on rock or beach');
+        break;
+      }
+    }
+    const end = p.set(0, 0.5, 0).applyMatrix4(painter.matrix);
+    check(Math.abs(end.y - plan.deck - 0.048) < 1e-4 && Math.abs(end.x - plan.end + 0.065) < 1e-4, name + ' painter detached');
+  }
   // Inspect the transformed model, including the shift to make room for a train.
   // An isolated lamp projecting over the water is no substitute for supporting piles.
   function pier(name) {
+    tender(name);
     const t = tile(dock),
-      meshes = visible(),
+      meshes = visible().filter(m => m.parent !== view(dock).tender && m !== view(dock).painter),
       dx = Math.sin(water),
       dz = Math.cos(water),
       pt = new THREE.Vector3();
@@ -263,6 +286,7 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
     'missing damage',
   );
   clear('wreck');
+  check(!view(dock).tender.visible && !view(dock).painter.visible, 'wrecked dock kept its tender');
   snap('wreck');
   T.save();
   const repair = () => {
@@ -305,6 +329,7 @@ function study({ seed, map, dock, boat, first, stops, tier }) {
   check(T.st.surge > 0.49 && tile(boat).b.down && !view(boat).on, 'boat still fishing in storm');
   check(view(boat).reef[0] === 1, 'storm sail still up');
   const high = view(boat).g.position.y;
+  tender('storm');
   snap('storm');
   T.st.ev.active.t = tile(boat).b.storm = 0.01;
   S.tick(T.st, 0.25);

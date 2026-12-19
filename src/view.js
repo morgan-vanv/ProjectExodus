@@ -2205,9 +2205,10 @@
       } else {
         // Travel within separate sectors. Turn before setting off in the opposite direction.
         const a = (i * Math.PI) / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
-          r = (0.425 + 0.04 * Math.sin(phase) + 0.24 * (1 - joining)) * scale,
+          meadow = t.v.grazing,
+          r = ((meadow ? 0.367 : 0.425) + 0.04 * Math.sin(phase) + (meadow ? 0.09 : 0.24) * (1 - joining)) * scale,
           turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
-        g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
+        g.position.set(dx + (meadow?.x || 0) + r * Math.sin(a), 0, dz + (meadow?.z || 0) + r * Math.cos(a));
         g.rotation.y = a - Math.PI / 2 + Math.PI * (Math.floor(s) + turn * turn * (3 - 2 * turn));
       }
       if (joining < 1) {
@@ -2950,21 +2951,60 @@
       }
       bake(wreck, []);
       wreck.rotation.set(0.41, 1.26, -0.59, 'YXZ');
-      // On an inland-facing bank, shift the mast out of the cliff shadow.
-      const ns = S.nbrs(st, t);
-      if (ns.some(n => n && !n.flooded && n.z > t.z && n.x > t.x)) {
-        wreck.rotation.y = (2 * Math.PI) / 3;
-        wreck.position.set(-0.13, 0, -0.225);
-      }
       floatWreck(t, seaHeight(time));
     },
   };
+  // Set the long side across the bank, with the broken spar over the
+  // open side of the channel. A narrow inlet can take a smaller hulk.
+  function berthWreck(t, wreck) {
+    let dx = 0,
+      dz = 0;
+    for (const n of S.nbrs(st, t))
+      if (n && !n.flooded) {
+        const rise = topY(n) - S.SEA0 * H + 0.4;
+        dx += (t.x - n.x) * rise;
+        dz += (t.z - n.z) * rise;
+      }
+    const across = Math.atan2(-dz, dx);
+    const options = [0, 1, -1, 2, -2, 3].map(step => ({ yaw: across + (step * Math.PI) / 6 }));
+    for (const size of [1, 0.9, 0.8, 0.7, 0.6]) {
+      for (const option of options) {
+        const { yaw } = option,
+          c = Math.cos(yaw),
+          s = Math.sin(yaw);
+        for (const shift of [0.31, 0.24, 0.16, 0.08, 0]) {
+          const w = 0.35 * size,
+            d = 0.72 * size;
+          if (
+            HEX_SIDES.some(e => {
+              const normal = e.x * c - e.z * s;
+              return normal * shift + Math.abs(normal) * w + Math.abs(e.x * s + e.z * c) * d > HEX_IN;
+            })
+          )
+            continue;
+          // Most hulls fit across the inlet on the first bearing.
+          option.free ??= harborBank(t, yaw);
+          if (!option.free(shift, 0, w + 0.045, d + 0.045)) continue;
+          // Keep the sheer side and the torn sail visible from the opening orbit.
+          wreck.rotation.y = yaw + (0.523 * c - 0.853 * s > 0 ? Math.PI : 0);
+          wreck.position.x = c * shift;
+          wreck.position.z = -s * shift;
+          wreck.scale.setScalar(size);
+          return;
+        }
+      }
+    }
+  }
   // Sink and dissolve just before the simulation replaces the wreck
   // with fish. The queue survives a reload. Salvage removes it immediately.
   function floatWreck(t, wy) {
     const wreck = t.v.hulk,
       left = S.reefIn(st, t),
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
+    if (!coastDirty && foreshore && wreck.userData.coast !== foreshore.id) {
+      wreck.userData.coast = foreshore.id;
+      berthWreck(t, wreck);
+    }
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
     const m = wreck.children[0];
     if (fade > 0) {
@@ -3211,7 +3251,7 @@
     t.v.pipLift = 0;
     t.v.wallFace = null;
     if (t.b?.type === 'dock') t.v.dockDirty = true;
-    const occupied = !!t.platform || t.b?.type === 'tidal';
+    const occupied = !!t.platform || t.b?.type === 'tidal' || t.b?.type === 'dock';
     if (!!t.v.occupiedChannel !== occupied) {
       t.v.occupiedChannel = occupied;
       for (const n of S.nbrs(st, t)) if (n?.b?.type === 'dock' && n.v) n.v.dockDirty = true;
@@ -3242,6 +3282,7 @@
     t.v.hulk = null;
     t.v.herd = null;
     t.v.herdVerge = null;
+    t.v.grazing = null;
     t.v.flow = null;
     if (t.v.fresh)
       for (const m of t.v.fresh.m) {
@@ -3666,6 +3707,20 @@
     }
     if (feat === 'herd') {
       // a herd: sheep and a cow or two, each a group of its own so it can wander and graze (see graze)
+      // Pull the wild grazing circle away from steep faces. Stay on the
+      // actual meadow and leave fenced and rail-side pitches unchanged.
+      if (!t.rail && !t.b && !t.levee) {
+        let x = 0,
+          z = 0;
+        for (const n of S.nbrs(st, t))
+          if (n && !n.flooded) {
+            const weight = Math.max(0, topY(n) - topY(t) - 0.47);
+            x += (t.x - n.x) * weight;
+            z += (t.z - n.z) * weight;
+          }
+        const distance = Math.hypot(x, z);
+        if (distance > 0.1) t.v.grazing = { x: (x * 0.205) / distance, z: (z * 0.205) / distance };
+      }
       t.v.herd = [];
       for (let i = 0; i < HERD.most; i++) {
         const g = new THREE.Group(),
@@ -15054,6 +15109,7 @@
         g.scale.set(size, size * (0.09 + 0.91 * lift), size);
         if (v.born === 1 && !live) shadowDirty = true;
       } else if (g.scale.x !== size || g.scale.y !== size) g.scale.setScalar(size);
+      if (v.tender && !v.wrecked) moorTender(v, wy);
       if (v.afloat) {
         const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
@@ -15204,7 +15260,12 @@
     }
     {
       const p0 = performance.now();
+      const reshored = coastDirty;
       paintSea(waves);
+      if (reshored) {
+        for (const t of st.list) if (t.v.hulk) floatWreck(t, wy);
+        for (const v of views.values()) if (v.tender && !v.wrecked && !v.dying) moorTender(v, wy);
+      }
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
