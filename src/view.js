@@ -3506,7 +3506,7 @@
       d.add(deck);
     }
     if (feat === 'shoal') {
-      if (t.reef && t.terrain === 'sea') coralGarden(d, t);
+      if (t.terrain === 'sea' && S.reefState(st, t) === 'living') coralGarden(d, t);
       t.v.shoal = createSchool(t);
     }
     if (feat === 'oil') {
@@ -15465,13 +15465,16 @@
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded || wash ? surface : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
-          lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
+          // The dead-water film already represents the shared ocean floor.
+          // Avoid drawing a second olive hex over every patch of open sea.
+          local = wet && deadSea.value ? Math.max(0, t.poll - st.ocean) : t.poll,
+          lvl = Math.min(STAIN_STEPS - 1, Math.floor(local * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
         if (v.atSea !== wet) {
           v.atSea = wet;
           coastDirty = true;
         }
-        f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
+        f.visible = local > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
           const foul = v.fresh.lake ? t.poll : Math.min(1, Math.max(t.poll, (t.carry || 0) / (S.POLLUTE.rise * 1.667)));
