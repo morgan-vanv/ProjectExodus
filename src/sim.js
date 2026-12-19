@@ -1248,7 +1248,8 @@
       pre: ['drilling', 'electronics'],
       pay: ['steel', 'elec'],
       gives: [['Sea-bed oil', 'shown under the open water']],
-      blurb: 'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it.',
+      blurb:
+        'Finds the oil under the sea bed. Build a platform on open water: an oil rig, a wind turbine or a substation can stand on it, and later a dredge or a uranium mine.',
     },
     propulsion: {
       name: 'Propulsion',
@@ -2722,7 +2723,7 @@
   // when the ground is worked; it holds a mark of renown for the player to give.
   const landOf = n => n && !n.flooded && n.terrain !== 'sea';
   const wreckSpot = (st, t) =>
-    t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf);
+    t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.reef && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf); // not on a dead reef's rubble either
   // A shoal swims whole from one tile to another: its stock goes with it. `why` is 'warm', 'foul' or 'back' (#143).
   const shoalRoom = t =>
     openShallow(t) || (!!t && t.terrain === 'sea' && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && !t.reef && !t.star);
@@ -5931,8 +5932,10 @@
       if (pf < 0.99) b.status = plugged ? 'nopower' : 'unplugged';
       else if ((b.type === 'camp' && effect(st, 'camp', b.tile, b.level).val === 0) || (b.type === 'pasture' && b.tile.feat !== 'herd'))
         b.status = 'nothing';
-      else if (DRAINS.includes(b.type) && b.tile.ore <= 0) b.status = 'spent';
-      else if (b.issue) b.status = b.issue;
+      else if (DRAINS.includes(b.type) && b.tile.ore <= 0) {
+        b.status = 'spent';
+        b.out = 0; // a spent site stands idle: no work, no pollution (a dredge kept silting the sea, #143)
+      } else if (b.issue) b.status = b.issue;
     }
     // storehouses come last: a warehouse needs one power, and a logistics hub then swallows whatever is left in its reach
     const takePower = (b, want) => {
@@ -8200,6 +8203,7 @@
     CATALYST,
     OIL,
     NODULES,
+    wreckSpot,
     plumeOf,
     WITHER,
     SOIL_SITES,
