@@ -3330,7 +3330,8 @@
     // no longer forest or has just gone under water.
     const spills = SPILLS(t);
     if (t.v.spills !== undefined && t.v.spills !== spills)
-      for (const n of S.nbrs(st, t)) if (n && !n.flooded && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
+      for (const n of S.nbrs(st, t))
+        if (n && !n.flooded && !n.river && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
     t.v.spills = spills;
     // Building, removing or drowning a camp changes its neighbours' floor.
     const camp = t.b?.type === 'camp' && !t.flooded;

@@ -17,8 +17,8 @@ const html = readFileSync(process.env.PREVIEW || 'preview.html', 'utf8').replace
 const browser = await launch();
 try {
   for (const fixture of [
-    { seed: 3645, map: 'island', wall: 129, open: 148, kiln: 130, shallows: 165, yaw: 3.36 },
-    { seed: 505, map: 'ridge', wall: 176, open: 193, kiln: 140, shallows: 223, yaw: -0.25 },
+    { seed: 3645, map: 'island', wall: 129, open: 148, kiln: 130, shallows: 165, yaw: 3.36, river: 50, lake: 56, shoal: 43 },
+    { seed: 505, map: 'ridge', wall: 176, open: 193, kiln: 140, shallows: 223, yaw: -0.25, river: 37, lake: 52, shoal: 26 },
   ]) {
     const label = fixture.seed;
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -67,7 +67,7 @@ try {
   await browser.close();
 }
 
-async function study({ seed, map, wall, open, kiln, shallows, yaw, tiers, prefilter }) {
+async function study({ seed, map, wall, open, kiln, shallows, yaw, river, lake, shoal, tiers, prefilter }) {
   document.getElementById('beginBtn').click();
   document.querySelector('#mapCards [data-m="' + map + '"]').click();
   document.getElementById('mapGo').click();
@@ -386,10 +386,32 @@ async function study({ seed, map, wall, open, kiln, shallows, yaw, tiers, prefil
   pause.click();
   recede();
   capture('recession');
+  // In both fixtures the sea takes the last bend and several adjacent
+  // plots at once. Only the new mouth needs a different water surface.
+  const reach = tile(river),
+    mouth = tile(reach.down),
+    bend = tile(mouth.down),
+    upstream = reach.v.fresh,
+    oldMouth = mouth.v.fresh,
+    pond = tile(lake).v.fresh,
+    school = tile(shoal).v.shoal;
+  check(upstream && oldMouth && !oldMouth.outlet && bend.v.fresh && pond?.lake && school, 'missing river or shoal fixture');
   raise(1.35);
+  const losses = T.st.events.filter(e => e.type === 'flood').map(e => e.tile);
+  check(losses.includes(bend) && losses.length > 1, 'no multi-tile flood at river mouth');
+  for (const t of [reach, tile(lake), tile(shoal)])
+    check(
+      S.nbrs(T.st, t).some(n => losses.includes(n)),
+      'fixture misses the flood margin at ' + t.i,
+    );
   capture('lost', { loss: 1 });
+  check(!bend.v.fresh && !oldMouth.mesh.parent && mouth.v.fresh?.outlet?.curtain.parent, 'stale mouth after flood');
+  check(T.water.wet(mouth, bend) && T.water.wet(mouth, reach) && T.water.wet(reach, mouth), 'broken river at new outlet');
+  check(reach.v.fresh === upstream && tile(lake).v.fresh === pond, 'rebuilt disconnected water');
+  check(tile(shoal).v.shoal === school, 'restarted an existing school on a bank change');
   reload();
   capture('restored', { loss: 1 });
+  check(tile(mouth.i).v.fresh?.outlet?.curtain.parent && !tile(bend.i).v.fresh, 'new outlet lost on reload');
   T.st.res.steel = 5000;
   if (!S.work(T.st, 'platform', tile(open))) throw Error('Cannot add platform');
   capture('platform', { loss: 1, platform: true });
