@@ -1,6 +1,8 @@
 # Rendering delivery plan and transfer manifest
 
-For the post-transfer graphics run, see the [Ocean A audit and four-file manifest](ocean-a.md) and [desktop results](desktop.md). This replaces the earlier source list for the next Morgan pull request.
+**Current handoff** · [Ocean B and its two-file transfer manifest](ocean-b.md) covers the four ocean stages on Morgan `1cdb199`. Keep the gallery, tests, workflow and review images on slop.
+
+Morgan accepted [Ocean A](ocean-a.md) in PR #150 at `6007c57`. Its [desktop results](desktop.md) document the previous round.
 
 T1–T13 are complete for the desktop demo against Morgan `0395bdd`. Start with the [demo handoff and polish sweep](demo.md). It supersedes the earlier manifests and hardware gates. The [23 island events](events.md) include the new storm wreck and falling stars. Laptop measurements are deferred to the Godot port. E4 stays on hold for #128.
 
