@@ -311,7 +311,8 @@
       img = g.createImageData(size, size);
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
-        let v = 0, slope = 0;
+        let v = 0,
+          slope = 0;
         for (const [kx, ky, ph, w] of terms) {
           const angle = ((kx * x + ky * y) / size) * Math.PI * 2 + ph;
           v += w * Math.sin(angle);
@@ -347,9 +348,7 @@
         ],
         // Light the windward slope only. Leave broad, quiet troughs
         // so the seabed and fishing grounds stay readable at play distance.
-        (v, slope) => slope > 2 && Math.abs(v - 0.85) < 0.27
-          ? SEA_TONE.crest
-          : Math.max(SEA_TONE.trough, SEA_TONE.base + 5 * v),
+        (v, slope) => (slope > 2 && Math.abs(v - 0.85) < 0.27 ? SEA_TONE.crest : Math.max(SEA_TONE.trough, SEA_TONE.base + 5 * v)),
       );
     return swellTex;
   }
@@ -1260,7 +1259,8 @@
         if (part === b.part) continue;
         q.copy(p).addScaledVector(normal, 0.045).applyMatrix4(b.inverse);
         const size = b.part.scale;
-        const dy = b.part.geometry === GEO.gable || b.part.geometry === GEO.hip ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
+        const dy =
+          b.part.geometry === GEO.gable || b.part.geometry === GEO.hip ? Math.max(-q.y, q.y + 2 * Math.abs(q.x) - 1) : Math.abs(q.y) - 0.5;
         const gap = Math.max(0, (Math.abs(q.x) - 0.5) * size.x, dy * size.y, (Math.abs(q.z) - 0.5) * size.z);
         shade = Math.max(shade, 0.17 * (1 - gap / 0.075));
       }
@@ -2164,8 +2164,7 @@
     for (let i = 0; i < stride.count; i++) {
       const z = stride.getZ(i);
       // The tail and tuft share the existing stride, pivoting just below the rump.
-      if (cow && z < -0.12 * k && Math.abs(stride.getX(i)) < 0.02 * k)
-        stride.setX(i, stride.getX(i) + 0.32 * (0.213 * k - stride.getY(i)));
+      if (cow && z < -0.12 * k && Math.abs(stride.getX(i)) < 0.02 * k) stride.setX(i, stride.getX(i) + 0.32 * (0.213 * k - stride.getY(i)));
       if (stride.getY(i) > 0.001) continue;
       stride.setZ(i, z + Math.sign(stride.getX(i) * z) * 0.038 * k);
     }
@@ -2205,7 +2204,7 @@
         g.rotation.y = (i % 2 ? 1 : -1) * Math.PI * 0.5 + Math.cos(phase) * 0.32;
       } else {
         // Travel within separate sectors. Turn before setting off in the opposite direction.
-        const a = i * Math.PI / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
+        const a = (i * Math.PI) / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
           r = (0.425 + 0.04 * Math.sin(phase) + 0.24 * (1 - joining)) * scale,
           turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
         g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
@@ -2231,7 +2230,8 @@
   // A dark spine against silver flanks reads through the surface even on Low.
   // One shared body and forked tail for all schools. Nose points along +z.
   function fishStock(tail) {
-    const pos = [], col = [];
+    const pos = [],
+      col = [];
     function face(tint, a, b, c) {
       pos.push(...a, ...b, ...c);
       const rgb = new THREE.Color(tint).toArray();
@@ -2243,8 +2243,12 @@
         face(0xffc85b, [0, 0, 0.02], tip, [0, 0, -0.052]);
         face(0x143548, [0, 0, 0.02], [s * 0.047, 0, -0.046], tip);
       } else {
-        const nose = [0, 0, 0.155], root = [0, 0, -0.126], ridge = [0, 0.04, 0.029],
-          fin = [s * 0.049, 0.03, 0.034], side = [s * 0.07, 0, 0.032], belly = [0, -0.04, 0.024];
+        const nose = [0, 0, 0.155],
+          root = [0, 0, -0.126],
+          ridge = [0, 0.04, 0.029],
+          fin = [s * 0.049, 0.03, 0.034],
+          side = [s * 0.07, 0, 0.032],
+          belly = [0, -0.04, 0.024];
         face(0x031b30, nose, ridge, fin);
         face(0x031b30, root, fin, ridge);
         face(0xfffacd, nose, fin, side);
@@ -2260,7 +2264,8 @@
     return geo;
   }
   const FISH = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    fishBody = fishStock(false), fishTail = fishStock(true),
+    fishBody = fishStock(false),
+    fishTail = fishStock(true),
     SCHOOL = { most: 8, least: 3, reach: 0.42, pace: 1.8, gap: 0.94, deep: 0.06 };
   function schoolAt(t, s, out) {
     // where the school's path is at time s: two slow turns of different lengths, so it does not repeat for minutes
@@ -2684,7 +2689,11 @@
       const r = impact ? 0.294 : 0.24 + hash(t, 30 + k) * 0.08,
         a = Math.atan2(w.z, w.x) + (hash(t, 40 + k) - 0.5) * 0.5;
       inner.push(
-        add(Math.cos(a) * r * D, impact ? shelf : tall * (up ? 0.74 + hash(t, 50 + k) * 0.12 : 0.42 + hash(t, 50 + k) * 0.26), Math.sin(a) * r * D),
+        add(
+          Math.cos(a) * r * D,
+          impact ? shelf : tall * (up ? 0.74 + hash(t, 50 + k) * 0.12 : 0.42 + hash(t, 50 + k) * 0.26),
+          Math.sin(a) * r * D,
+        ),
       );
     }
     const pos = [],
@@ -2779,10 +2788,13 @@
       size = barePeak ? 0.69 : 1,
       low = t.rail || t.b,
       rim = low ? 0.035 : 0.157,
-      pos = [], col = [], tint = new THREE.Color(),
-      n = 16, rings = [];
+      pos = [],
+      col = [],
+      tint = new THREE.Color(),
+      n = 16,
+      rings = [];
     for (let i = 0; i < n; i++) {
-      const a = i * 2 * Math.PI / n,
+      const a = (i * 2 * Math.PI) / n,
         stretch = size * (0.91 + hash(t, i + 342) * 0.15),
         h = rim * (0.7 + hash(t, i + 360) * 0.5),
         at = (r, lift) => [Math.cos(a) * stretch * r, y + lift, Math.sin(a) * stretch * r];
@@ -2794,7 +2806,8 @@
       for (let i = 0; i < 3; i++) col.push(tint.r, tint.g, tint.b);
     }
     for (let i = 0; i < n; i++) {
-      const a = rings[i], b = rings[(i + 1) % n],
+      const a = rings[i],
+        b = rings[(i + 1) % n],
         colors = i % 3 ? [0x362f36, 0x533c38, 0x995f42, 0x805134] : [0x42333a, 0x3f353a, 0xc38455, 0x624844];
       for (let j = 0; j < colors.length; j++) {
         face(a[j], b[j + 1], a[j + 1], colors[j]);
@@ -2819,13 +2832,13 @@
     for (let i = 0; i < 5; i++) {
       const a = i * 2.4 + hash(t, 128) * 6.28,
         r = size * (t.b && !t.rail ? 0.62 : i * 0.072),
-        x = r * Math.cos(a), z = r * Math.sin(a),
+        x = r * Math.cos(a),
+        z = r * Math.sin(a),
         k = size * (t.b && !t.rail ? 0.083 : 0.148 - i * 0.015),
         h = k * (1.4 + hash(t, 517 + i));
       const lift = t.flooded ? 0.31 : 1;
       part(d, 'puff', visibleOre ? 0x446043 : 0x494957, k, h * lift, k, x, y + 0.02, z).rotation.y = a;
-      if (visibleOre)
-        part(d, 'puff', glow(0xb6f06a), k * 0.75, h * 0.58 * lift, k * 0.75, x, y + h * 0.69 * lift, z).rotation.y = a;
+      if (visibleOre) part(d, 'puff', glow(0xb6f06a), k * 0.75, h * 0.58 * lift, k * 0.75, x, y + h * 0.69 * lift, z).rotation.y = a;
     }
     if (t.rail) offsetFind(d, start, t);
   }
@@ -2917,7 +2930,7 @@
       // On an inland-facing bank, shift the mast out of the cliff shadow.
       const ns = S.nbrs(st, t);
       if (ns.some(n => n && !n.flooded && n.z > t.z && n.x > t.x)) {
-        wreck.rotation.y = 2 * Math.PI / 3;
+        wreck.rotation.y = (2 * Math.PI) / 3;
         wreck.position.set(-0.13, 0, -0.225);
       }
       floatWreck(t, seaHeight(time));
@@ -2976,15 +2989,17 @@
     shader.uniforms.uTime = surfClock;
     shader.vertexShader =
       'attribute float aFlex, aGrass; uniform float uBreeze,uTime,uDry;\n' +
-      shader.vertexShader.replace(
-        '#include <color_vertex>',
-        `#include <color_vertex>
+      shader.vertexShader
+        .replace(
+          '#include <color_vertex>',
+          `#include <color_vertex>
         #ifdef USE_COLOR
           vColor.rgb = mix(vColor.rgb,vec3(0.84,0.56,0.19),uDry * min(aGrass * 8.0,0.72));
         #endif`,
-      ).replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
       transformed.y -= uDry * aGrass * 0.52;
       if (uBreeze > 0.0 && aFlex > 0.0) {
         float front = dot(position.xz,vec2(0.95,0.57));
@@ -2993,7 +3008,7 @@
         float sway = aFlex*uBreeze*(0.035*gust + 0.012*flutter);
         transformed.xz += vec2(sway,0.4*sway);
       }`,
-      );
+        );
   };
   // Keep per-tile CPU geometry for edits, but submit the static painted pieces in
   // small regions. Animals, water and lights stay independent.
@@ -3049,7 +3064,8 @@
         }
         const moving = pieces.some(m => m.geometry.attributes.aFlex);
         if (moving) {
-          const flex = new Uint8Array(size / 3), grass = new Uint8Array(size / 3);
+          const flex = new Uint8Array(size / 3),
+            grass = new Uint8Array(size / 3);
           let start = 0;
           for (const m of pieces) {
             const { position, aFlex } = m.geometry.attributes;
@@ -3157,8 +3173,7 @@
     if (t.v.walkKey !== walkKey) {
       // Refresh the sightline after the player raises or lowers the bank.
       if (t.v.walkKey !== undefined)
-        for (const n of S.nbrs(st, t))
-          if (n?.v && (n.terrain === 'forest' || n.sapling) && n.x > t.x && n.z > t.z) dirtyMargins.add(n);
+        for (const n of S.nbrs(st, t)) if (n?.v && (n.terrain === 'forest' || n.sapling) && n.x > t.x && n.z > t.z) dirtyMargins.add(n);
       t.v.walkKey = walkKey;
       folkLand++;
     }
@@ -3175,14 +3190,12 @@
     // no longer forest or has just gone under water.
     const spills = SPILLS(t);
     if (t.v.spills !== undefined && t.v.spills !== spills)
-      for (const n of S.nbrs(st, t))
-        if (n && !n.flooded && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
+      for (const n of S.nbrs(st, t)) if (n && !n.flooded && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
     t.v.spills = spills;
     // Building, removing or drowning a camp changes its neighbours' floor.
     const camp = t.b?.type === 'camp' && !t.flooded;
     if (t.v.camp !== undefined && t.v.camp !== camp)
-      for (const n of S.nbrs(st, t))
-        if (n?.v && n.terrain === 'forest' && n.v.tended !== S.tended(st, n)) dirtyMargins.add(n);
+      for (const n of S.nbrs(st, t)) if (n?.v && n.terrain === 'forest' && n.v.tended !== S.tended(st, n)) dirtyMargins.add(n);
     t.v.camp = camp;
     t.v.tended = S.tended(st, t);
     dirtyRegions.add(t.v.region);
@@ -3388,8 +3401,7 @@
       // Keep the waterway, mill site and mouth of every tributary open.
       for (let i = 0; i < (lake ? 6 : 4) && margins.length; i++) {
         const { x, z, nx, nz } = margins[Math.floor(hash(t, 374 + i) * margins.length)];
-        for (let j = margins.length - 1; j >= 0; j--)
-          if (Math.hypot(margins[j].x - x, margins[j].z - z) < 0.32) margins.splice(j, 1);
+        for (let j = margins.length - 1; j >= 0; j--) if (Math.hypot(margins[j].x - x, margins[j].z - z) < 0.32) margins.splice(j, 1);
         if ((t.b && Math.hypot(x, z) < 0.53) || F(x + nx * 0.1, z + nz * 0.1) < 0.067) continue;
         const a = hash(t, 389 + i) * 6.28,
           size = 0.072 + hash(t, 401 + i) * 0.052;
@@ -3506,8 +3518,7 @@
               [k * 0.95, reach + 0.125 + glint * 0.06, pool - 0.014, 0.76],
             ];
           if (prev)
-            for (let j = 1; j < row.length; j++)
-              for (const v of [prev[j - 1], row[j - 1], prev[j], prev[j], row[j - 1], row[j]]) put(v);
+            for (let j = 1; j < row.length; j++) for (const v of [prev[j - 1], row[j - 1], prev[j], prev[j], row[j - 1], row[j]]) put(v);
           prev = row;
         }
         const curtain = mesh(sheet, fm);
@@ -4166,7 +4177,9 @@
   function syncDecisionView(t, time, wy) {
     if (!t) return clearDecisionView();
     const id = st.dilemma.id;
-    let anchor, site, make = waterDecision;
+    let anchor,
+      site,
+      make = waterDecision;
     if (decisionSites[id]?.includes(t.b?.type) && !t.b.wreck && (!t.flooded || id === 'blowout')) {
       site = views.get(t.b.id);
       anchor = site?.g;
@@ -4174,11 +4187,24 @@
     } else if (id === 'castaways' || id === 'scholars' || id === 'whales') {
       const ns = S.nbrs(st, t);
       const landing = id === 'castaways' || id === 'scholars';
-      if (landing ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
-                  : t.terrain === 'sea' && t.flooded && !S.knownFeat(st, t) && !t.b) {
+      if (
+        landing
+          ? !t.flooded && (t.b?.type === 'dock' || ns.some(n => n?.terrain === 'sea'))
+          : t.terrain === 'sea' && t.flooded && !S.knownFeat(st, t) && !t.b
+      ) {
         // A newly occupied berth or raised shore changes the mooring.
-        anchor = [t.b?.id, t.rail, t.levee, t.platform, t.terrain, t.elev, S.knownFeat(st, t), t.find,
-          t.river, ...ns.map(n => n?.flooded ? (n.b || n.platform ? 2 : 1) : 0)].join();
+        anchor = [
+          t.b?.id,
+          t.rail,
+          t.levee,
+          t.platform,
+          t.terrain,
+          t.elev,
+          S.knownFeat(st, t),
+          t.find,
+          t.river,
+          ...ns.map(n => (n?.flooded ? (n.b || n.platform ? 2 : 1) : 0)),
+        ].join();
         make = arrivalDecision;
       }
     } else if (!t.flooded) {
@@ -4240,12 +4266,7 @@
       k = kind === 'course' ? 0.35 : 1;
     tiles
       .slice(0, 96)
-      .forEach((t, i) =>
-        m.mesh.setMatrixAt(
-          i,
-          M.compose(new THREE.Vector3(t.x, height(t) + 0.07, t.z), q, new THREE.Vector3(k, k, k)),
-        ),
-      );
+      .forEach((t, i) => m.mesh.setMatrixAt(i, M.compose(new THREE.Vector3(t.x, height(t) + 0.07, t.z), q, new THREE.Vector3(k, k, k))));
     m.mesh.count = Math.min(96, tiles.length);
     m.mesh.instanceMatrix.needsUpdate = true;
   }
@@ -4370,7 +4391,9 @@
     }
     if (stars.length) stars = stars.filter(m => !m.hit);
   }
-  const foamBright = sheet(0xddffff, 0.94), foamMid = sheet(0xddffff, 0.52), foamEnd = sheet(0xddffff, 0.23);
+  const foamBright = sheet(0xddffff, 0.94),
+    foamMid = sheet(0xddffff, 0.52),
+    foamEnd = sheet(0xddffff, 0.23);
   // A widening foam ring and a burst of spray that falls back to sea level.
   function drawSpray(m, k) {
     if (k >= 1) {
@@ -4402,13 +4425,16 @@
         drop.position.set(Math.sin(a) * r, h * 0.43, Math.cos(a) * r);
         drop.rotation.set(0.3 * Math.cos(a), 0, -0.3 * Math.sin(a));
       } else {
-        const r = 0.16 + 0.9 * u, w = 0.103 * (1 - u);
+        const r = 0.16 + 0.9 * u,
+          w = 0.103 * (1 - u);
         drop.position.set(Math.sin(a) * r, (0.81 + (i % 3) * 0.32) * arc, Math.cos(a) * r);
         drop.scale.set(w, w * 1.68, w);
       }
     });
   }
-  let stars = [], skyLight = null, skyShift = null;
+  let stars = [],
+    skyLight = null,
+    skyShift = null;
   // One camera-facing glint. State supplies the target even on mid-countdown
   // restore. Only a live nudge needs a short-lived interpolation.
   function showIncoming(fall, wy) {
@@ -4420,7 +4446,8 @@
     if (!skyLight) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 96;
-      const c = canvas.getContext('2d'), halo = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+      const c = canvas.getContext('2d'),
+        halo = c.createRadialGradient(48, 48, 0, 48, 48, 48);
       halo.addColorStop(0, '#ffffff');
       halo.addColorStop(0.13, '#fff9ae');
       halo.addColorStop(0.26, '#ffaf454d');
@@ -4442,7 +4469,8 @@
       skyLight.renderOrder = 5;
     }
     if (skyLight.parent !== world) world.add(skyLight);
-    const t = fall.tile, strength = 1 - Math.min(1, fall.left / fall.secs);
+    const t = fall.tile,
+      strength = 1 - Math.min(1, fall.left / fall.secs);
     skyLight.visible = true;
     skyLight.scale.setScalar(1.55 + 1.13 * strength);
     skyLight.material.opacity = 0.64 + 0.36 * strength;
@@ -4515,9 +4543,14 @@
   })();
   // A triangular jib bellying out between the mast and the end of the boom.
   GEO.jib = (() => {
-    const luff = [0, 0, 0], peak = [0, 1, 0], clew = [1, 0.036, 0.46],
-      belly = [0.31, 0.34, 0.47], foot = [0.5, 0.018, 0.36], edge = [0.5, 0.518, 0.33];
-    const rim = [luff, foot, clew, edge, peak], faces = [];
+    const luff = [0, 0, 0],
+      peak = [0, 1, 0],
+      clew = [1, 0.036, 0.46],
+      belly = [0.31, 0.34, 0.47],
+      foot = [0.5, 0.018, 0.36],
+      edge = [0.5, 0.518, 0.33];
+    const rim = [luff, foot, clew, edge, peak],
+      faces = [];
     rim.forEach((a, i) => {
       const b = rim[(i + 1) % rim.length];
       faces.push(a, b, belly, b, a, belly);
@@ -4933,13 +4966,15 @@
     mat.onBeforeCompile = shader => {
       const vary = 'varying vec2 vBloom;\n';
       shader.uniforms.uDrift = mesh.userData.drift;
-      shader.vertexShader = vary + shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n vBloom = position.xz + instanceMatrix[3].xz;',
-      );
-      shader.fragmentShader = vary + 'uniform float uDrift;\n' + shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      shader.vertexShader =
+        vary +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBloom = position.xz + instanceMatrix[3].xz;');
+      shader.fragmentShader =
+        vary +
+        'uniform float uDrift;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
          vec2 p = vBloom;
          float bend = sin(1.5 * p.x + 0.8 * p.y + uDrift);
          float lace = sin(6.7 * p.x + 5.1 * p.y + 1.6 * bend) + 0.49 * cos(12.2 * p.x - 8.0 * p.y - uDrift);
@@ -4948,7 +4983,7 @@
          float bloom = wave + 0.56 * tidePatch + 0.42 * lace;
          diffuseColor.rgb = mix(vec3(0.64,0.04,0.16), vec3(0.97,0.35,0.22), smoothstep(0.5,1.8,bloom));
          diffuseColor.a *= 0.09 + 0.91 * smoothstep(0.13,1.05,bloom);`,
-      );
+        );
     };
     world.add(mesh);
     return mesh;
@@ -5009,11 +5044,7 @@
         a = hash(tile, 277) * 6.28 + Math.floor(phase) * 2.4,
         y = lake ? topY(tile) + SHORE.surface + SHORE.swell : seaHeight(t);
       if (k >= 0.81) continue;
-      _pm.compose(
-        _pp.set(tile.x + Math.cos(a) * 0.28, y + 0.012, tile.z + Math.sin(a) * 0.28),
-        _pq,
-        _ps.setScalar(0.057 + 0.34 * k),
-      );
+      _pm.compose(_pp.set(tile.x + Math.cos(a) * 0.28, y + 0.012, tile.z + Math.sin(a) * 0.28), _pq, _ps.setScalar(0.057 + 0.34 * k));
       splashMesh.setMatrixAt(n++, _pm);
     }
     syncEffect(splashMesh, n);
@@ -5064,7 +5095,8 @@
     syncEffect(rainMesh, count);
     _pq.set(0, 0, 0, 1);
   }
-  const _stormLean = new THREE.Euler(0, 0, -0.18), _rainLean = new THREE.Euler(0, 0, -0.086);
+  const _stormLean = new THREE.Euler(0, 0, -0.18),
+    _rainLean = new THREE.Euler(0, 0, -0.086);
   function addSmoke(v, g, x, y, z) {
     v.smokeAt = [x, y, z];
   }
@@ -5263,7 +5295,12 @@
         part(g, 'box', 0xca9459, 0.037, 0.008, 0.229, side * 0.641, 0.032, 0.103).rotation.y = -side * 0.24;
         part(g, 'box', 0xc58d57, 0.298, 0.009, 0.034, side * 0.157, 0.033, 0.608).rotation.y = side * 0.019;
       }
-      for (const [x, z] of [[-0.553, -0.274], [0.504, -0.382], [0.464, 0.461], [-0.342, 0.597]]) {
+      for (const [x, z] of [
+        [-0.553, -0.274],
+        [0.504, -0.382],
+        [0.464, 0.461],
+        [-0.342, 0.597],
+      ]) {
         for (const sign of [-1, 1])
           part(g, 'spray', sign < 0 ? 0x668441 : 0x9fad49, 0.038, 0.136, 0.035, x + sign * 0.023, 0.077, z).rotation.z = -sign * 0.45;
       }
@@ -5285,13 +5322,19 @@
             lean = hash(b.tile, 660 + i * 20 + k) - 0.5,
             dz = z + 0.038 * (r - 0.5);
           if (grain) {
-            part(g, 'wheat', r > 0.5 ? 0xffcf54 : 0xffdb71, 0.059, h + 0.085, 0.07, x, 0.067, dz)
-              .rotation.set(0.18 * lean, 0.5 + lean * 1.2, lean * 0.42);
+            part(g, 'wheat', r > 0.5 ? 0xffcf54 : 0xffdb71, 0.059, h + 0.085, 0.07, x, 0.067, dz).rotation.set(
+              0.18 * lean,
+              0.5 + lean * 1.2,
+              lean * 0.42,
+            );
           } else {
             // Paired leaves spread to either side of the drill.
             for (const sign of [-1, 1])
-              part(g, 'spray', sign < 0 ? 0x7bac37 : 0xa0c946, 0.057, h, 0.041, x, 0.059 + h / 2, dz + sign * 0.023)
-                .rotation.set(sign * 0.42, lean, lean * 0.47);
+              part(g, 'spray', sign < 0 ? 0x7bac37 : 0xa0c946, 0.057, h, 0.041, x, 0.059 + h / 2, dz + sign * 0.023).rotation.set(
+                sign * 0.42,
+                lean,
+                lean * 0.47,
+              );
           }
         }
       }
@@ -5604,7 +5647,7 @@
         part(g, 'cyl', i === 2 ? 0x9a6a3a : 0x8a6238, 0.055, 0.11, 0.055, 0.4 + (i === 2 ? 0.045 : i * 0.1), i === 2 ? 0.165 : 0.055, -0.1); // barrels
       if (b.level >= 2) {
         for (const side of [-1, 1]) {
-          const put = seat(g, 0.183 * side, 0.038, side * Math.PI / 2);
+          const put = seat(g, 0.183 * side, 0.038, (side * Math.PI) / 2);
           put('box', 0xe3c69b, 0.196, 0.156, 0.194, 0, 0.485, 0);
           put('gable', 0x95492f, 0.238, 0.104, 0.248, 0, 0.563, 0);
           put('box', DIORAMA.slate, 0.142, 0.12, 0.015, 0, 0.485, 0.098);
@@ -6235,8 +6278,7 @@
       const carriage = (v.carriage = new THREE.Group());
       g.add(carriage);
       part(carriage, 'box', p.signal, 0.235, 0.105, 0.092, 0.511, 0, 0.186);
-      for (const x of [0.45, 0.51, 0.57])
-        part(carriage, 'box', p.tar, 0.025, 0.091, 0.01, x, 0, 0.234).rotation.z = -0.38;
+      for (const x of [0.45, 0.51, 0.57]) part(carriage, 'box', p.tar, 0.025, 0.091, 0.01, x, 0, 0.234).rotation.z = -0.38;
       bake(carriage, [], true);
       // A cradle supports unfinished hulls even when propulsion comes last.
       for (const s of [-1, 1]) {
@@ -6365,7 +6407,7 @@
     const top = v.body.position.y + v.body.scale.y;
     for (let i = 0; i < v.cabins.length; i++) {
       const cabin = v.cabins[i];
-      if (cabin.visible !== (i < rings)) shadowDirty = true;
+      if (cabin.visible !== i < rings) shadowDirty = true;
       cabin.visible = i < rings;
       cabin.position.y = top + pitch * i;
     }
@@ -6691,7 +6733,9 @@
       // Crushing tanks sit on the slab. A generic annex would hang off
       // a marine platform or disappear into the terraced mountain.
       for (let i = 0; i < n - 1; i++) {
-        const x = 0.235, z = -0.21 + i * 0.175, h = 0.36 + 0.16 * i;
+        const x = 0.235,
+          z = -0.21 + i * 0.175,
+          h = 0.36 + 0.16 * i;
         part(v.extras, 'drum', DIORAMA.zinc, 0.084, h, 0.084, x, 0.06 + h / 2, z);
         part(v.extras, 'drum', DIORAMA.signal, 0.088, 0.046, 0.088, x, h - 0.033, z);
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
@@ -7807,7 +7851,8 @@
     spans = 10;
   let cableRuns = [];
   function cableAnchor(out, v, other, j) {
-    const x = other.position.x - v.g.position.x, z = other.position.z - v.g.position.z,
+    const x = other.position.x - v.g.position.x,
+      z = other.position.z - v.g.position.z,
       turn = v.g.rotation.y,
       side = x * Math.cos(turn) - z * Math.sin(turn) >= 0 ? 1 : -1;
     out.set(side * (0.33 - j * 0.05), PYLON.arms[j] - 0.08 + (v.fixed ? DECK_TOP : 0), 0).applyMatrix4(v.g.matrix);
@@ -7819,7 +7864,8 @@
     if (!cableRuns.length) return;
     const pos = cableObj.geometry.attributes.position;
     for (const r of cableRuns) {
-      const a = views.get(r.a.id), b = views.get(r.b.id);
+      const a = views.get(r.a.id),
+        b = views.get(r.b.id);
       const up = a && b && !a.wrecked && !b.wrecked && !r.a.gone && !r.b.gone;
       r.m.visible = !!up && carrying(r.a) && carrying(r.b);
       if (up) {
@@ -7840,7 +7886,8 @@
         const end = start + 2 * spans - 1;
         if (r.from.equals(cablePoint.fromBufferAttribute(pos, start)) && r.to.equals(cablePoint.fromBufferAttribute(pos, end))) continue;
         for (let k = 0; k <= spans; k++) {
-          const f = k / spans, index = start + k * 2;
+          const f = k / spans,
+            index = start + k * 2;
           cablePoint.lerpVectors(r.from, r.to, f);
           if (up) cablePoint.y -= 0.2 * Math.sin(Math.PI * f);
           if (k) pos.setXYZ(index - 1, cablePoint.x, cablePoint.y, cablePoint.z);
@@ -7849,7 +7896,8 @@
         pos.needsUpdate = true;
       }
       if (r.m.visible) {
-        const u = (time * 0.45 + r.off) % 2, f = 1 - Math.abs(1 - u);
+        const u = (time * 0.45 + r.off) % 2,
+          f = 1 - Math.abs(1 - u);
         r.m.position.lerpVectors(r.from, r.to, f);
         r.m.position.y -= 0.2 * Math.sin(Math.PI * f);
         r.m.scale.setScalar(0.03 + 0.012 * Math.sin(time * 9 + r.off * 20));
@@ -7870,7 +7918,8 @@
     cableObj = null;
     cableRuns = [];
     if (!pairs.length || !world) return;
-    const g = new THREE.BufferGeometry(), count = spans * 2 * PYLON.arms.length;
+    const g = new THREE.BufferGeometry(),
+      count = spans * 2 * PYLON.arms.length;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pairs.length * count * 3), 3).setUsage(THREE.DynamicDrawUsage));
     cableObj = new THREE.LineSegments(g, WIRE);
     cableObj.frustumCulled = false;
@@ -8197,7 +8246,8 @@
     const cost = new Map([[from, 0]]),
       came = new Map([[from, null]]),
       todo = [from],
-      ok = n => n && !n.flooded && !n.rail && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
+      ok = n =>
+        n && !n.flooded && !n.rail && (n === to || (n.terrain !== 'sea' && n.terrain !== 'lake' && n.terrain !== 'peak' && !n.river));
     while (todo.length) {
       todo.sort((a, b) => cost.get(a) - cost.get(b));
       const t = todo.shift();
@@ -10059,8 +10109,13 @@
       if (!ids.some(i => f.tiles.has(i))) continue;
       // A demolition and rebuild can legitimately form a new group in the
       // same places before the next frame. Compare the actual sites too.
-      if (f.fam === fam && f.tier === tier && f.tiles.size === tiles.size &&
-          ids.every(i => f.anchors.get(st.list[i])?.site === st.list[i].b)) return;
+      if (
+        f.fam === fam &&
+        f.tier === tier &&
+        f.tiles.size === tiles.size &&
+        ids.every(i => f.anchors.get(st.list[i])?.site === st.list[i].b)
+      )
+        return;
       endClusterLight(f); // a merge or a higher tier replaces the earlier contour
     }
     // A quick succession of placements can leave earlier build rings running.
@@ -10075,11 +10130,15 @@
       members = ids.map(i => st.list[i]),
       span = a => Math.max(...a) - Math.min(...a),
       wide = span(members.map(t => t.x)) >= span(members.map(t => t.z)),
-      along = (x, z) => wide ? 0.95 * x + 0.31 * z : 0.95 * z - 0.31 * x,
+      along = (x, z) => (wide ? 0.95 * x + 0.31 * z : 0.95 * z - 0.31 * x),
       centers = members.map(t => along(t.x, t.z)),
       start = Math.min(...centers) - 1,
       rate = reduced ? 0 : travel / (span(centers) + 2),
-      positions = [], delays = [], lights = [], glints = [], indices = [],
+      positions = [],
+      delays = [],
+      lights = [],
+      glints = [],
+      indices = [],
       anchors = new Map(members.map(t => [t, { site: t.b, slots: [] }]));
     function point(t, x, z, flash, rim, dx = 0, dy = 0) {
       const i = delays.length;
@@ -10094,14 +10153,33 @@
     // The bright core follows only exterior edges. The softer wash also
     // crosses interior edges, then falls away to leave the group outlined.
     const r = Math.sqrt(0.75),
-      corners = [[r, 0.5], [r, -0.5], [0, -1], [-r, -0.5], [-r, 0.5], [0, 1]],
-      outside = [[0.28, 0, 0], [0.72, 0.56, 0.08], [0.89, 1, 0.95], [0.99, 1, 1], [1, 0.4, 0.45]],
-      inside = [[0.28, 0, 0], [0.84, 0.69, 0.06], [1, 0.95, 0.15]];
+      corners = [
+        [r, 0.5],
+        [r, -0.5],
+        [0, -1],
+        [-r, -0.5],
+        [-r, 0.5],
+        [0, 1],
+      ],
+      outside = [
+        [0.28, 0, 0],
+        [0.72, 0.56, 0.08],
+        [0.89, 1, 0.95],
+        [0.99, 1, 1],
+        [1, 0.4, 0.45],
+      ],
+      inside = [
+        [0.28, 0, 0],
+        [0.84, 0.69, 0.06],
+        [1, 0.95, 0.15],
+      ];
     for (const t of members) {
       const ring = S.nbrs(st, t);
       let gleam = tier > 1 && !reduced;
       ring.forEach((n, k) => {
-        const [x, z] = corners[k], [u, v] = corners[(k + 1) % 6], shared = anchors.has(n);
+        const [x, z] = corners[k],
+          [u, v] = corners[(k + 1) % 6],
+          shared = anchors.has(n);
         let a, b;
         for (const [radius, flash, rim] of shared ? inside : outside) {
           const c = point(t, t.x + x * radius, t.z + z * radius, flash, rim),
@@ -10112,7 +10190,10 @@
         }
         if (shared && t.i < n.i) {
           // Carry the contour down a step only at an exposed corner.
-          for (const [px, pz, side] of [[x, z, 5], [u, v, 1]]) {
+          for (const [px, pz, side] of [
+            [x, z, 5],
+            [u, v, 1],
+          ]) {
             if (anchors.has(ring[(k + side) % 6])) continue;
             const at = (site, s) => point(site, t.x + px + (n.x - t.x) * s, t.z + pz + (n.z - t.z) * s, 1, 0.9);
             quad(at(t, -0.033), at(t, 0.033), at(n, -0.033), at(n, 0.033));
@@ -10133,7 +10214,9 @@
     geometry.setAttribute('aLight', new THREE.Float32BufferAttribute(lights, 2));
     geometry.setAttribute('aGlint', new THREE.Float32BufferAttribute(glints, 2));
     const material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
       uniforms: {
         uAge: { value: reduced ? 0.36 : 0 },
         uTravel: { value: reduced ? 0 : travel },
@@ -13523,9 +13606,14 @@
   };
   function startLaunch(pad) {
     launching = {
-      t: 0, pad, v: pad && views.get(pad.id),
+      t: 0,
+      pad,
+      v: pad && views.get(pad.id),
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-      target: new THREE.Vector3(), eye: new THREE.Vector3(), pose: new THREE.Matrix4(), tint: new THREE.Color(),
+      target: new THREE.Vector3(),
+      eye: new THREE.Vector3(),
+      pose: new THREE.Matrix4(),
+      tint: new THREE.Color(),
     };
     if (launching.v) ignite(launching);
   }
@@ -13542,9 +13630,12 @@
     let best = Infinity;
     for (const theta of [-0.61, 0.61, -2.53, 2.53]) {
       let cost = theta < -2 || theta > 2 ? 0.2 : 0;
-      const c = Math.cos(theta), s = Math.sin(theta);
+      const c = Math.cos(theta),
+        s = Math.sin(theta);
       for (const t of st.list) {
-        const x = t.x - f.origin.x, z = t.z - f.origin.z, d = x * s + z * c;
+        const x = t.x - f.origin.x,
+          z = t.z - f.origin.z,
+          d = x * s + z * c;
         if (d < 0.5 || d > 6 || Math.abs(x * c - z * s) > 1.35) continue;
         const height = topY(t) + (t.b ? 1.45 : t.terrain === 'peak' ? 1 : t.terrain === 'forest' ? 0.8 : 0);
         cost += Math.max(0, height - f.origin.y - 0.48 * d);
@@ -13591,13 +13682,18 @@
     const { t, plume, pose, tint } = f;
     let count = 0;
     for (let i = 0; i < plume.instanceMatrix.count; i++) {
-      const born = 0.36 + i * 0.03, age = t - born;
+      const born = 0.36 + i * 0.03,
+        age = t - born;
       if (age < 0) break;
-      const y = liftAt(born), ground = y < 0.6, life = ground ? 1.65 : 1.1;
+      const y = liftAt(born),
+        ground = y < 0.6,
+        life = ground ? 1.65 : 1.1;
       if (age >= life) continue;
       // Deflect the low jet outwards. Higher up its wake broadens and
       // lags behind the accelerating ship, drifting with the wind.
-      const k = age / life, a = i * 2.39996, spread = Math.sin(i * 31.7),
+      const k = age / life,
+        a = i * 2.39996,
+        spread = Math.sin(i * 31.7),
         radius = (0.13 + (ground ? 0.49 : 0.64) * Math.sqrt(k)) * (1 - k ** 3) * (1 + 0.18 * spread),
         lateral = ground ? 0.16 + (1.05 + 0.26 * spread) * (1 - (1 - k) ** 3) : 0.04 + k * 0.32,
         h = ground ? 0.1 + 0.59 * k * k : y - 0.53 - Math.min(y - 0.64, 1.1 * age) + 0.26 * k * k;
@@ -13612,9 +13708,11 @@
   function flyRocket(f, live) {
     if (!f.v && f.pad && (f.v = views.get(f.pad.id))) ignite(f);
     if (!live) return;
-    const t = (f.t += live), v = f.v;
+    const t = (f.t += live),
+      v = f.v;
     if (v) {
-      const height = liftAt(t), throttle = THREE.MathUtils.smoothstep(t, 0.34, 0.78);
+      const height = liftAt(t),
+        throttle = THREE.MathUtils.smoothstep(t, 0.34, 0.78);
       v.umbilical.rotation.y = -Math.PI * 0.5 * THREE.MathUtils.smoothstep(t, 0.07, 0.57);
       v.rocket.position.y = f.lift + height;
       v.rflame.visible = throttle > 0;
@@ -14642,7 +14740,12 @@
             fits.add(t);
     }
     const surgeY = st.surge ? surgeLevel(wy) : wy;
-    let crestCount = 0, pollutionCount = 0, cleanupCount = 0, railCleanupCount = 0, idleCount = 0, giveCount = 0;
+    let crestCount = 0,
+      pollutionCount = 0,
+      cleanupCount = 0,
+      railCleanupCount = 0,
+      idleCount = 0,
+      giveCount = 0;
     const heatK = Math.min(1, Math.pow(st.warm / 70, 0.8));
     for (const t of st.list) {
       // The tile's top is a painting, so the weather does not recolour it: it tints it. Each step moves the tint toward
@@ -14902,8 +15005,16 @@
       }
       if (v.wrecked && v.rubble.scale.y > 1) v.rubble.scale.y = eventMotion.matches ? 1 : Math.max(1, v.rubble.scale.y - live * 4);
       // Keep the platform the same distance from the running line at every level.
-      const fixedPlot = v.dock || v.reef || v.rocket || b.type === 'umine' || b.type === 'habitat' || b.type === 'station' || b.type === 'storehouse' ||
-        b.type === 'farm' || b.type === 'pasture';
+      const fixedPlot =
+        v.dock ||
+        v.reef ||
+        v.rocket ||
+        b.type === 'umine' ||
+        b.type === 'habitat' ||
+        b.type === 'station' ||
+        b.type === 'storehouse' ||
+        b.type === 'farm' ||
+        b.type === 'pasture';
       const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
@@ -14922,8 +15033,16 @@
         if (b.type === 'boat') g.rotation.z = st.fx.calm ? 0 : Math.sin(time * 1.3 + b.tile.i) * 0.05;
       }
       const active = siteWorking(b);
-      if (!active && !v.wrecked && !b.down && !(b.storm > 0) && !v.afloat && !b.tile.flooded && !b.tile.rail &&
-          (b.type === 'farm' || b.type === 'pasture' || b.type === 'pump' || FAMILY[b.type] === 'industry'))
+      if (
+        !active &&
+        !v.wrecked &&
+        !b.down &&
+        !(b.storm > 0) &&
+        !v.afloat &&
+        !b.tile.flooded &&
+        !b.tile.rail &&
+        (b.type === 'farm' || b.type === 'pasture' || b.type === 'pump' || FAMILY[b.type] === 'industry')
+      )
         hazardAt('idle', idleCount++, b.tile, Math.max(topY(b.tile), wy) + 0.025);
       if (v.nod) v.nod.rotation.z = active ? Math.sin(time * 2.2) * 0.28 : 0.2;
       // One rule for every building. Working: lit and moving. Short of what it needs: lit, and slower by as much as it
@@ -14966,8 +15085,12 @@
       // A repair or outage can change status while visual time is frozen.
       // Recompute replaces the power snapshot even if a flooded site's status
       // stays the same after a repair, a new supply or a change in crew cap.
-      if (v.czStatus !== b.status || v.czWreck !== b.wreck ||
-          (b.status === 'awash' && v.czPower !== st.power) || time - (v.czAt ?? -9) >= 0.5) {
+      if (
+        v.czStatus !== b.status ||
+        v.czWreck !== b.wreck ||
+        (b.status === 'awash' && v.czPower !== st.power) ||
+        time - (v.czAt ?? -9) >= 0.5
+      ) {
         v.czAt = time + (b.id % 10) * 0.01;
         v.czStatus = b.status;
         v.czWreck = b.wreck;

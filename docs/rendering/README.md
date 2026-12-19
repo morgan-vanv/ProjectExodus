@@ -1,12 +1,12 @@
 # Tidefall rendering roadmap
 
-**Current sprint** · [The Living Diorama checkpoints, review images and reproduction](diorama.md) · [Model inventory](inventory.md)
+[Live preview](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Branch checks](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml) · [Transfer ledger](roadmap.md) · [Inventory](inventory.md)
 
-The measurements and images below describe the preceding rendering pass.
+**Second transfer, 18 Dec 2026.** Codex's full overhaul (T1 to T13, island events E1 to E3, remnants, renown, falling stars and a polish sweep) came across from renderer `b94188f` on `morgan-cooking-slop`, built against morgan-cooking `0395bdd`. The handoff report, with the transfer manifest, the sweep and the verification record, is `docs/rendering/demo.md` on that branch. Its ledger is `docs/rendering/roadmap.md` there. Its images, gallery, QA drivers (`tools/verify-*.mjs`) and single-file preview stayed on the branch. Open: the volcano (E4, #128), laptop performance (deferred to the Godot port), and a cliff that can hide a mast or herd from some bearings.
 
-[Play the branch](https://morgan-vanv.github.io/ProjectExodus/slop/) · [Branch builds](https://github.com/morgan-vanv/ProjectExodus/actions/workflows/render-preview.yml)
+The notes below are from the first transfer.
 
-The preview follows `morgan-cooking-slop`. The public proxy may ask you to select **Open the page**. Download the workflow artifact and open preview.html locally to skip the proxy. Saves use a separate key prefix. The original Pages workflow only serves the named branches configured on main and remains unchanged.
+This work was done on the `morgan-cooking-slop` branch and merged into `morgan-cooking` at `b4dbb71`. The branch's single-file preview build and its workflow were not brought across; the Pages previews serve this branch as before.
 
 ## Visual comparison
 
@@ -48,8 +48,7 @@ The isolated shoal check compared 8,200 body and tail transforms with maximum ab
 
 ## Validation
 
-The rules suite passed with 41 decision options exercised. The 42 browser checks passed in 153 seconds on native Chromium at sketch resolution. Separate full-resolution runs covered the three quality tiers, the events sequence, matched portraits and the benchmark. The hosted game opened and started a 271-tile island. [GitHub Actions](https://github.com/morgan-vanv/ProjectExodus/actions/runs/49724771571) verified the portable build and published the artifact.
-
+The rules suite passed with 41 decision options exercised. The 42 browser checks passed in 153 seconds on native Chromium at sketch resolution. Separate full-resolution runs covered the three quality tiers, the events sequence, matched portraits and the benchmark.
 Two test assumptions surfaced in review. The event fixture now inspects a ruin before dock construction can claim it. A synthetic touch rotation can consume the next tap in Chromium on both builds, so the touch check separates those gestures. No simulation rules changed.
 
 ## Reproduction
@@ -58,7 +57,6 @@ Run from the repository root. Set CHROME to the installed Chromium executable. L
 
 ```sh
 npm ci
-node tools/preview.mjs
 export CHROME=/usr/bin/chromium NATIVE_GL=1
 npm test
 LANES=4 npm run check
@@ -66,8 +64,6 @@ FULL=1 ISLAND_SEED=3645 node tools/shot.mjs portrait.mjs
 FULL=1 CAPTURE_TIERS=1 node tools/shot.mjs check-quality.mjs
 FULL=1 ISLAND_SEED=3645 npm run perf
 ```
-
-Regenerate preview.html with every source change. Branch CI verifies the generated file, tests rules and selected browser paths, and uploads the self-contained game. The preview proxy can cache branch content, so use a revision query when verifying a push.
 
 ## Follow-up
 

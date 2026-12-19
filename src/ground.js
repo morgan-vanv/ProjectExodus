@@ -71,8 +71,7 @@ const Ground = (() => {
           const w = 18 + r() * 31;
           B.blob(0, 5, w, shadow, 0.34, 14);
           B.blob(0, -4, w * 0.87, leaf, 0.5, 13);
-          for (let j = 0; j < 9; j++)
-            B.blob((r() - 0.5) * w * 1.7, -w * (0.4 + r() * 0.7), 2 + r() * 6, light, 0.35, 5);
+          for (let j = 0; j < 9; j++) B.blob((r() - 0.5) * w * 1.7, -w * (0.4 + r() * 0.7), 2 + r() * 6, light, 0.35, 5);
           g.restore();
         }
       },
@@ -399,11 +398,11 @@ const Ground = (() => {
     // Draw across the repeat boundaries, including the partial slabs at the bottom.
     const edge = (x, i) => {
       const p = (x * Math.PI * 2) / w;
-      return levels[i] + 4 * Math.sin(3 * p) + 2.3 * Math.sin(7 * p) + 1.3 * Math.cos(14 * p + i * Math.PI / 2);
+      return levels[i] + 4 * Math.sin(3 * p) + 2.3 * Math.sin(7 * p) + 1.3 * Math.cos(14 * p + (i * Math.PI) / 2);
     };
     for (let i = 0; i < beds.length; i++) {
       const start = -B.r() * 56;
-      for (let x = start; x < start + w; ) {
+      for (let x = start; x < start + w;) {
         let end = Math.min(x + 19 + B.r() * 55, start + w);
         if (start + w - end < 13) end = start + w;
         const cut = 2 + B.r() * 6,
@@ -456,7 +455,7 @@ const Ground = (() => {
       slope = [0.023, 0.058, 0.034, 0.072, 0.027, 0.046],
       notch = [0.881, 0.962, 0.872, 0.95, 0.889, 0.937];
     const vertex = (u, r, drop) => {
-      const a = Math.floor(u) * Math.PI / 3,
+      const a = (Math.floor(u) * Math.PI) / 3,
         b = a + Math.PI / 3,
         t = u % 1;
       pos.push((Math.sin(a) * (1 - t) + Math.sin(b) * t) * r, 0.5 - drop, (Math.cos(a) * (1 - t) + Math.cos(b) * t) * r);
@@ -515,10 +514,7 @@ const Ground = (() => {
       // Both halves of a wrap use the same profile, measured from their shared seaward tip.
       const u = x / (W - 1),
         w = ends === 5 ? 1 - u : u,
-        taper =
-          ends >= 4
-            ? ease(1 - w / SAND_TAPER)
-            : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
+        taper = ends >= 4 ? ease(1 - w / SAND_TAPER) : (ends & 1 ? ease(u / SAND_TAPER) : 1) * (ends & 2 ? ease((1 - u) / SAND_TAPER) : 1),
         t = w * 2 * Math.PI,
         bay = Math.sin(t / 2) ** 2,
         ripple = 0.022 * Math.sin(5 * t) + 0.014 * Math.sin(9 * t) + 0.009 * Math.sin(19 * t),
@@ -581,16 +577,14 @@ const Ground = (() => {
     }
     const m = new THREE.MeshStandardMaterial({ map: sand, transparent: true, depthWrite: false, roughness: 0.95 });
     m.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader
-        .replace('void main() {', 'attribute vec2 aSand; varying vec4 vBeach; void main() {')
-        .replace(
-          '#include <uv_vertex>',
-          `#include <uv_vertex>
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec2 aSand; varying vec4 vBeach; void main() {').replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
           vec2 coast = instanceMatrix[3].xz + instanceMatrix[2].xz;
           vec2 shape = fract(vec2(dot(coast, vec2(0.31831, 0.75487)), dot(coast, vec2(0.6357, -0.3835)))) - 0.5;
           vBeach = vec4(uv, shape);
           vUv = aSand + uv * 0.25;`,
-        );
+      );
       // Let the dunes widen or recede from edge to edge. Pin all four sides of the UV rectangle
       // so the next strip starts at the same tide line, with no new atlas cells or texture reads.
       sh.fragmentShader = sh.fragmentShader
@@ -675,14 +669,17 @@ const Ground = (() => {
         .replace('void main() {', `varying vec3 vGlow; varying float vShelter, vRim;\n${lid ? 'varying vec4 vGround;' : ''}void main() {`)
         .replace(
           '#include <map_fragment>',
-          '#include <map_fragment>' + (lid ? `
+          '#include <map_fragment>' +
+            (lid
+              ? `
           // Let the painted flecks break through the shared wash. Apply
           // weather, pollution, and the player's highlight afterwards.
           // Multisample interpolation can extrapolate across a narrow triangle.
           // Keep the denominator inside the wash's support, even off the edge.
           vec3 soilWash = clamp(vGround.rgb / max(0.38, vGround.a), 0., 1.);
           float fringe = vGround.a + 0.21 * (diffuseColor.g - soilWash.g);
-          diffuseColor.rgb = mix(diffuseColor.rgb, soilWash, 0.69 * smoothstep(0.49,0.88,fringe));` : ''),
+          diffuseColor.rgb = mix(diffuseColor.rgb, soilWash, 0.69 * smoothstep(0.49,0.88,fringe));`
+              : ''),
         )
         .replace(
           '#include <color_fragment>',
@@ -797,8 +794,7 @@ const Ground = (() => {
         joinB.setXYZ(i, join(-2), join(-stride - 1), join(-stride + 1));
         if (dirty.matrix) {
           masks[i] = 0;
-          for (let j = 0; j < 6; j++)
-            if (heights.get(key + steps[(turns[i] + j) % 6]) === h) masks[i] |= 1 << j;
+          for (let j = 0; j < 6; j++) if (heights.get(key + steps[(turns[i] + j) % 6]) === h) masks[i] |= 1 << j;
         }
       }
       rise.needsUpdate = fall.needsUpdate = joinA.needsUpdate = joinB.needsUpdate = true;

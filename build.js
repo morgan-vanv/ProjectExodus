@@ -33,9 +33,7 @@ const page = src('page.html')
   .replace('/*SIM*/', () => src('sim.js'))
   .replace('/*TAPE*/', () => src('tape.js'))
   .replace('/*GROUND*/', () => src('ground.js'));
-const html = page
-  .replace('/*AUDIO*/', () => src('audio.js'))
-  .replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
+const html = page.replace('/*AUDIO*/', () => src('audio.js')).replace('/*VIEW*/', () => view.replace('  /*STUDIO*/\n', ''));
 if (!html.includes('window.BUILD = ')) throw new Error('the /*BUILD*/ mark is missing from page.html');
 if (!html.includes(CDN)) throw new Error('three.js script tag not found in page.html');
 const dist = path.join(__dirname, 'dist');
