@@ -268,7 +268,7 @@ function setup({ seed, map, tier, touch, dock, home, around, yaw, angle }) {
     window.step(8);
     const badge = T.badge(b.b),
       surge = S.surgeTiles(st);
-    check(b.b.status === 'wreck' && badge?.textContent === 'wrecked' && badge.checkVisibility(), 'no damage indicator');
+    check(b.b.status === 'wreck' && badge?.textContent === 'damaged' && badge.checkVisibility(), 'no damage indicator');
     check(surge.includes(a) && surge.includes(b), 'fixture above flood');
     rings('surge', surge);
   };

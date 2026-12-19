@@ -175,9 +175,9 @@ function setup(fixture) {
           v.g.children.every(c => c === v.rubble || !c.visible),
           'live parts over rubble ' + t.i,
         );
-        check(shown && v.badge.textContent === 'wrecked', 'missing wreck badge ' + t.i);
+        check(shown && v.badge.textContent === 'damaged', 'missing wreck badge ' + t.i);
       } else {
-        check(!b.wreck && !v.rubble?.visible && v.extras.visible && !v.badge?.textContent.includes('wrecked'), 'stale wreck ' + t.i);
+        check(!b.wreck && !v.rubble?.visible && v.extras.visible && !v.badge?.textContent.includes('damaged'), 'stale wreck ' + t.i);
         if (phase === 'idle') check(b.status === (i ? 'idle' : 'storm') && b.out === 0 && shown, 'idle marker ' + t.i);
         else check(b.status === 'ok' && b.out > 0, 'not operating ' + t.i);
       }
