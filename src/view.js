@@ -2418,7 +2418,9 @@
       shoal.cycle = cycle;
       shoal.breach = t.stock >= 0.88 && hash(t, 655 + cycle) < health;
     }
-    if (t.b || t.platform || eventMotion.matches) shoal.breach = false;
+    // A migrating school must wait for a fresh leap, even if it arrives
+    // in the middle of the destination's splash window.
+    if (shoal.trip || t.b || t.platform || eventMotion.matches) shoal.breach = false;
     return shoal.breach && age < LEAP + SPRAY ? age : -1;
   }
   const swimTime = (t, time) => time * SCHOOL.pace + Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2;
@@ -4163,15 +4165,8 @@
         }
       }
     }
-    if (feat === 'nodules') {
-      // OCEAN PLACEHOLDERS (#143): a nodule field as dark lumps on the bed, fewer as the field is dredged
-      const n = Math.max(2, Math.round(9 * Math.min(1, t.ore / S.NODULES.ore)));
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.4 + hash(t, i + 400),
-          r = 0.12 + hash(t, i + 410) * 0.45;
-        part(d, 'box', i % 2 ? 0x2f2c2a : 0x4a4038, 0.07, 0.04, 0.07, Math.cos(a) * r, 0.02, Math.sin(a) * r).castShadow = false;
-      }
-    }
+    t.v.nodules = noduleCount(t, feat);
+    if (t.v.nodules) noduleField(d, t, t.v.nodules);
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       if (feat === 'herd') {
@@ -6842,10 +6837,8 @@
       }
       addSmoke(v, g, 0.24, 0.88, -0.14);
     } else if (ty === 'dredge') {
-      // OCEAN PLACEHOLDERS (#143): a dredge as a winch house, a crane arm and a pipe down to the bed. Codex draws the real one.
-      part(g, 'box', 0x8a6a3a, 0.36, 0.2, 0.3, -0.12, 0.1, 0);
-      part(g, 'box', 0xc9a23a, 0.6, 0.04, 0.04, 0.12, 0.42, 0).rotation.z = 0.5;
-      part(g, 'cyl', 0x5a554e, 0.05, 0.5, 0.05, 0.36, 0.05, 0);
+      turn = 0; // keep the pipe clear of the platform and level pips
+      dredgeModel(v);
     } else if (ty === 'umine') {
       // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
       // through their lids, a vent, and a fence to keep people off
@@ -7654,6 +7647,8 @@
       }
     } else if (v.b.type === 'habitat') {
       HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
+    } else if (v.b.type === 'dredge') {
+      dredgeUpgrade(v.extras, n);
     } else if (v.b.type === 'umine') {
       // Crushing tanks sit on the slab. A generic annex would hang off
       // a marine platform or disappear into the terraced mountain.
@@ -15904,6 +15899,9 @@
         const growth = S.kelpOf(t);
         if (growth > 0) kelpAt(t, kelpCount++, growth);
       }
+      // Survey can reveal several fields at once. Refresh a bed only when
+      // the number of visible stones changes, never for every ore tick.
+      if ((v.nodules || (t.terrain === 'sea' && t.ore > 0)) && noduleCount(t) !== v.nodules) decorate(t);
       if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
@@ -16013,6 +16011,7 @@
       const b = v.b,
         g = v.g;
       if (v.dying) {
+        if (v.silt) v.silt.mesh.visible = false;
         if (v.lampEnds) v.lit[0].visible = false;
         // A flood runs on world time. A demolition is a direct response
         // to a click and still clears the plot while play is paused.
@@ -16037,6 +16036,7 @@
         return;
       }
       if (b.gone) {
+        if (v.silt) v.silt.mesh.visible = false;
         v.dying = 0.001;
         return;
       }
@@ -16084,6 +16084,7 @@
         v.dock ||
         v.reef ||
         v.rocket ||
+        b.type === 'dredge' ||
         b.type === 'umine' ||
         b.type === 'habitat' ||
         b.type === 'station' ||
@@ -16112,6 +16113,7 @@
         if (b.type === 'boat') g.rotation.z = st.fx.calm ? 0 : Math.sin(time * 1.3 + b.tile.i) * 0.05;
       }
       const active = siteWorking(b);
+      if (v.dragHead) dredgePose(v, waves);
       if (
         !active &&
         !v.wrecked &&
