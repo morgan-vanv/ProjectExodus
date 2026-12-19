@@ -2347,6 +2347,7 @@ for (const id of Object.keys(S.EVENTS)) {
   st.ocean = L[0] + 0.05;
   st.oceanPeak = st.ocean;
   for (const x of seaT) x.poll = st.ocean;
+  for (const x of st.list) x.kelp = x.reef = false; // on its own: a storm's wreck may have become a reef by now, and a reef cleans
   run(20);
   check(Math.abs(st.ocean - (L[0] + 0.05)) < 1e-6, 'pollution: above it the ocean does not heal on its own');
   st.ocean = L[1] + 0.01;
@@ -5336,13 +5337,36 @@ for (const id of Object.keys(S.EVENTS)) {
       S.place(st, 'dock', shore2);
       check(S.salvage(st, w2, true) && S.reefIn(st, w2) === S.WRECK.reef, 'wrecks: left to the sea, it will be a reef');
       run(st, S.WRECK.reef + 2);
-      check(!w2.find && w2.feat === 'shoal', 'wrecks: and it is: a reef with a shoal on it');
+      check(!w2.find && w2.feat === 'shoal' && w2.reef && w2.wreckReef, 'wrecks: and it is: a true reef, with a shoal on it');
+      check(S.deserialize(S.serialize(st)).list[w2.i].wreckReef === true, 'wrecks: a reef that grew on a wreck says so after a save');
     }
     // a storm leaves a fresh wreck, which turns to reef by itself if nobody works it
     const st2 = mk(5);
     check(!S.devEvent(st2, 'wreck'), 'wrecks: a storm can leave one');
     const fresh = st2.list.filter(t => t.find === 'wreck' && S.reefIn(st2, t) !== null);
     check(fresh.length === 1 && fresh[0].terrain === 'sea', 'wrecks: a storm wreck lies in the sea, and the clock runs on it');
+    // nothing can be built on a wreck, so its choices are never hidden (#138)
+    for (const k of Object.keys(st2.tech)) st2.tech[k] = true;
+    for (const k of Object.keys(st2.res)) st2.res[k] = 5000;
+    const sunk = Object.keys(S.DEFS).filter(ty => S.canPlace(st2, ty, fresh[0]).ok);
+    check(!sunk.length && /wreck/.test(S.canPlace(st2, 'tidal', fresh[0]).why), `wrecks: nothing stands on one (${sunk.join(', ')})`);
+    // a star picked before the storm can still come down on the wreck it left: the hull is broken up, and no reef comes
+    st2.star = { next: 0.5, ti: fresh[0].i, steer: false };
+    const e0 = st2.events.length;
+    run(st2, 1);
+    check(
+      !fresh[0].find && fresh[0].star === 'sunk' && st2.events.slice(e0).some(e => e.type === 'wreckLost'),
+      'wrecks: a falling star breaks one up',
+    );
+    run(st2, S.WRECK.reef + 2);
+    check(fresh[0].feat === 'uranium' && !fresh[0].reef, 'wrecks: and its reef never comes');
+    // the renderer's gallery stages the sea without playing to it
+    const st3 = mk(7);
+    const dw = S.devOcean(st3, 'wreck'),
+      dr = S.devOcean(st3, 'wreckReef');
+    check(dw && dw.find === 'wreck' && S.reefIn(st3, dw) === S.WRECK.reef, 'devOcean: a wreck on the reef clock');
+    check(dr && dr !== dw && !dr.find && dr.reef && dr.wreckReef && dr.feat === 'shoal', 'devOcean: a reef grown on a wreck');
+    check(S.devOcean(st3, 'nothing') === null, 'devOcean: an unknown stage does nothing');
     const back = S.deserialize(S.serialize(st));
     check(
       back.marks === st.marks &&

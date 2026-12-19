@@ -7711,7 +7711,7 @@
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
-          floater(e.tile, 'Wrecked', 'bad');
+          floater(e.tile, 'Damaged', 'bad');
         }
         pulse(e.tile, 0xe2664a);
       } else if (e.type === 'rebuilt') {
@@ -10528,7 +10528,7 @@
     [
       'cyclone',
       /\bcyclones?\b/i,
-      'Follows a storm once the world has tipped. It comes off the sea in a straight line, wrecks what it crosses and stops at high ground. A wreck is rebuilt for half its cost.',
+      'Follows a storm once the world has tipped. It comes off the sea in a straight line, damages what it crosses and stops at high ground. A damaged site is rebuilt for half its cost.',
     ],
     [
       'renown',
@@ -10543,7 +10543,7 @@
     [
       'star',
       /\bfalling stars?\b/i,
-      'Comes down every few minutes on any tile, built on or not. It wrecks what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
+      'Comes down every few minutes on any tile, built on or not. It damages what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
     ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
@@ -10739,7 +10739,7 @@
       pct = Math.round(Math.min(1, c.left / c.secs) * 100),
       sea = t.flooded || t.terrain === 'sea',
       what = t.b
-        ? `It will wreck the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
+        ? `It will damage the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
         : '',
       pad = st.pad && !st.pad.wreck,
       can = S.canNudge(st, null),
@@ -11021,7 +11021,7 @@
       case 'awash':
         return 'Awash. It will work again when the water falls back.';
       case 'wreck':
-        return 'Wrecked by the cyclone. It keeps its level, and stands idle until it is rebuilt.';
+        return 'Damaged. It keeps its level, and stands idle until it is rebuilt.';
       case 'off':
         return 'Switched off in Colony. No one is sent here.';
       case 'unplugged':
@@ -12521,7 +12521,7 @@
         '</div>' +
         `<div class="caps" style="margin-top:16px">Things that happen</div><p class="dim gnote">Everything that happens, happens somewhere on the island, and the camera will show you where.</p><ul class="gfacts">` +
         `<li><b>Storms</b> cross the island. While one passes the sea stands half a step higher, so the lowest ground is awash; boats stay in port and turbines turn harder. Build homes a step up, or wall them.</li>` +
-        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
+        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and damages what it crosses; hills and peaks stop it. A damaged site keeps its level and is rebuilt for half its cost.</li>` +
         `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
         `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
         `<li>${tick(!!(st && st.stats.finds), 'a remnant')}<b>Remnants</b> are what the people before you left. A wreck in the shallows is salvaged by a dock or boat within two tiles, or left to become a reef. A home built on a ruin stands on its old foundations and starts as a block. Caches lie buried, most near a ruin, and turn up when you build, fell, lower or dig there.</li>` +
@@ -14293,7 +14293,7 @@
     idle: ['no crew', 'No crew', 'bad'],
     storm: ['out of action', 'Out of action', 'bad'],
     awash: ['awash', 'Awash', 'bad'],
-    wreck: ['wrecked', 'Wrecked', 'bad'],
+    wreck: ['damaged', 'Damaged', 'bad'],
     nofuel: ['needs', 'Out of fuel', 'bad'],
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
@@ -14391,7 +14391,7 @@
           text: BADGE[s0][1],
           fix:
             s0 === 'wreck'
-              ? `A cyclone wrecked it. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
+              ? `It is damaged. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
               : s0 === 'awash'
                 ? 'The sea is over it. Raise the ground, wall it, or move.'
                 : 'It comes back when the weather passes.',
