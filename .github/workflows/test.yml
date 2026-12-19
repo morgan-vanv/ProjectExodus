@@ -1,45 +1,28 @@
 name: Test
 
-# A push to a cooking branch: the rules test, the build and the quick tier of browser checks (a few minutes).
-# A pull request, into main or a cooking branch: the same with every browser check.
-# The rules test must pass. The browser checks draw in software and can be slow, so they report and do not block a merge.
+# THROWAWAY: measures how many lanes the full browser suite should use on GitHub's runner. Not to be merged.
 
 on:
-  push:
-    branches: [morgan-cooking, charles-cooking]
   pull_request:
 
 permissions:
   contents: read
 
-concurrency:
-  group: test-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  rules:
+  lanes:
+    name: lanes ${{ matrix.lanes }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lanes: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: nproc; lscpu | grep -E 'Model name|Thread|Core|Socket'; free -m
       - run: npm ci
       - run: npm run build
-      - run: npm test
-
-  browser:
-    name: browser (${{ github.event_name == 'pull_request' && 'every check' || 'quick tier' }})
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      # (an empty string counts as false in these expressions, so the test is written the other way round)
-      - run: node tools/checks.mjs ${{ github.event_name != 'pull_request' && '--quick' || '' }}
+      - run: LANES=${{ matrix.lanes }} node tools/checks.mjs
