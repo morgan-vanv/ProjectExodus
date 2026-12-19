@@ -8641,8 +8641,6 @@
             : `${n > 1 ? `${n} homes are` : 'A home is'} ${e.band}: ${e.cause}. People are ${e.band === 'bad' ? 'very slow' : 'slow'} to move in.`,
           e.band === 'bad' ? 'bad' : 'warn',
         );
-      } else if (e.type === 'thinned') {
-        note('A forest is worked thin. The camp beside it gets half the timber now; a sawmill by the camp slows the thinning.', 'warn');
       } else if (e.type === 'combo') {
         snd('combo');
         logLine(`${e.name}: ${e.perk}.`);
@@ -10533,10 +10531,8 @@
     tunnel: () => 'Track through a peak, where ordinary track cannot go. It carries on from track.',
     station: () =>
       `The heart of a town. Habitats in range hold ×${S.STN.rooms[0]} and share a pub; people who can walk to it ride the track to work.`,
-    camp: () =>
-      'Steady timber from the forest beside it: put it where three or more forest tiles touch it. Worked without rest, the forest thins and gives less.',
-    sawmill: () =>
-      `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level, and a camp beside it thins its forest half as fast. Needs a crew.`,
+    camp: () => 'Steady timber from the forest beside it, without wearing it down: put it where three or more forest tiles touch it.',
+    sawmill: () => `Boosts the timber sites touching it: +${S.CATALYST.sawmill.pct}% each, per level. Needs a crew.`,
     quarry: () => 'Steady stone from a hill. It never runs out.',
     mine: () =>
       `Goes on an ore vein or a coal seam. On a vein: ${pm(S.MINE_ORE)} ore a minute a level, and it never runs out. On a seam it is a coal mine, and digs fuel until the seam is gone.`,
@@ -13310,7 +13306,6 @@
     const pic = k => `<i class="hi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k] || EXTRA_ICON[k] || ''}"/></svg></i>`;
     const tab = (k, name) =>
       `<button class="gtab${guideTab === k ? ' on' : ''}" data-tab="${k}" role="tab" aria-selected="${guideTab === k}">${name}</button>`;
-    const floor = Math.round(S.THIN.floor * 100);
     let h = `<div class="gtabs" role="tablist">${tab('start', 'Start here')}${tab('place', 'Placement')}${tab('world', 'The world')}${tab('guide', 'Field guide')}${tab('words', 'Words')}</div>`;
     // A tick means one thing everywhere in this window: you have this on your island now.
     const tick = (on, what) =>

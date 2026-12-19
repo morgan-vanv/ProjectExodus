@@ -339,7 +339,7 @@
       on: LAND,
       tech: 'carpentry',
       blurb:
-        'Every foresters camp, plantation and grove it touches makes +50% timber for each level of the sawmill. A camp beside it also wastes less, so its forest thins half as fast, and a kiln it touches makes +25% fuel. It needs a crew. A storehouse carries the timber bonus to the sites around the storehouse too.',
+        'Every foresters camp, plantation and grove it touches makes +50% timber for each level of the sawmill. A kiln it touches makes +25% fuel. It needs a crew. A storehouse carries the timber bonus to the sites around the storehouse too.',
     },
     crane: {
       name: 'Crane',
@@ -866,9 +866,6 @@
   };
   const ARRIVE = 4,
     RATIONS = 50; // who moves into the first habitat, and the food they bring
-  // A forest that is worked thins, down to a floor, and grows back when it is left alone: a camp is endless, and gives
-  // less the harder its forest is pressed. A working sawmill beside the camp wastes less of each tree.
-  const THIN = { rate: 0.0008, floor: 0.5, sawmill: 0.5 };
   // Fire as a cycle (#126). Forest beside a foresters camp is tended and never catches. Burnt forest is ash for `secs`: a
   // farm or plantation on it makes `crop` times as much, and left unbuilt beside forest it seeds itself when the ash is
   // spent. A wildfire tile warms the world `wild`, a controlled burn `ctl`, which gets away in a dry spell `escape` of the time.
@@ -1056,8 +1053,7 @@
       row: 0,
       pre: [],
       pay: ['timber'],
-      blurb:
-        'Unlocks the sawmill: with a crew, every foresters camp it touches makes +50% timber for each level of the sawmill, and thins its forest half as fast.',
+      blurb: 'Unlocks the sawmill: with a crew, every foresters camp it touches makes +50% timber for each level of the sawmill.',
     },
     rotation: {
       name: 'Crop rotation',
@@ -7663,20 +7659,9 @@
           kept = t.terrain === 'hill' || nbrs(st, t).some(n => n && n.b && !n.flooded && n.b.type === 'pasture'); // terraces hold their soil, and a pasture beside the farm manures it
         t.soil = Math.max(0, Math.min(1, t.soil + (rest - (kept ? 0 : SOIL.wear) * frac) * dt));
         t.worked = true;
-      } else if (b.type === 'camp' && frac > 0) {
-        const spare = nbrs(st, t).some(n => n && n.b && !n.flooded && n.b.type === 'sawmill' && n.b.out > 0) ? THIN.sawmill : 1;
-        for (const n of nbrs(st, t))
-          if (liveForest(n)) {
-            n.worked = true; // it does not grow back while it is being cut
-            if (n.stand > THIN.floor) {
-              n.stand = Math.max(THIN.floor, n.stand - THIN.rate * spare * frac * dt);
-              if (n.stand <= THIN.floor && !b.thinTold) {
-                b.thinTold = true; // said once for a camp, the first time its forest is worked as thin as it goes
-                st.events.push({ type: 'thinned', tile: t });
-              }
-            }
-          }
       }
+      // A camp does not wear its forest down (playtest, 19 Dec): new players starved for timber while their stands thinned.
+      // Forest still thins from pollution, fire, stars and felling, and grows back when left alone.
       made[d.out] += e;
       flow('made', d.out, b.type, e);
     }
@@ -8176,7 +8161,6 @@
     CUT_PEAK,
     NEAR,
     LIFT,
-    THIN,
     SOIL,
     WATERED,
     SEASIDE,
