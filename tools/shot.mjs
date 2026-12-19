@@ -61,7 +61,7 @@ export async function run(browser, script, given) {
     return !!ok;
   };
   // Chrome drawing in software is slow, and the game's clock follows the frames: the checks ask for a sketch
-  if (!process.env.FULL) await page.addInitScript(() => (window.TIDEFALL_SKETCH = true));
+  if (process.env.FULL !== '1') await page.addInitScript(() => (window.TIDEFALL_SKETCH = true));
   page.on('console', m => {
     if (m.type() === 'error' && !/net::ERR_/.test(m.text())) errors.push(m.text()); // blocked fonts are not the game's fault
   });

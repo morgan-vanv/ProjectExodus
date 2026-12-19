@@ -23,10 +23,6 @@ concurrency:
   group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # every check, or the quick tier
-  FULL: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-
 jobs:
   rules:
     runs-on: ubuntu-latest
@@ -71,7 +67,9 @@ jobs:
       # Side by side bought nothing and made checks fail at random (14 of them on PR 141's 35-minute run).
       - if: steps.new.outputs.skip != '1'
         id: checks
-        run: node tools/checks.mjs ${{ env.FULL != 'true' && '--quick' || '' }}
+        # (not an env variable named FULL: tools/shot.mjs reads FULL as "draw every pixel", and a FULL of "false" made every check
+        # draw at full size, five times slower)
+        run: node tools/checks.mjs ${{ !((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--quick' || '' }}
         env:
           LANES: 1
 
