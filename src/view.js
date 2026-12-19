@@ -3981,22 +3981,6 @@
         }
       }
     }
-    if (t.kelp && S.kelpOf(t) < 1) {
-      // OCEAN PLACEHOLDERS (#143), for Codex to replace outright: a young or cut bed is short and sparse
-      const grow = S.kelpOf(t),
-        n = grow >= 1 ? 11 : grow >= 0.5 ? 7 : 4;
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.4,
-          r = 0.16 + hash(t, i + 111) * 0.38;
-        plants.tuft(
-          Math.cos(a) * r,
-          Math.sin(a) * r,
-          a,
-          (0.38 + hash(t, 209 + i) * 0.26) * (0.3 + 0.7 * grow),
-          i % 3 ? 0x4f823b : 0x6c984b,
-        );
-      }
-    }
     {
       // OCEAN PLACEHOLDERS (#143): a reef as a few coral heads on the bed, warm when living, white when bleached, grey rubble
       // when dead. Plain on purpose: Codex draws the real thing to the contract.
@@ -4424,7 +4408,8 @@
 
   // One bed of folded ribbons shared by all planted tiles. Position.y is
   // relief in world units. aFrond.x carries a point from root (0) to float
-  // (1), so even a submerged shelf keeps its canopy at the surface.
+  // (1). Each plant unfurls about its root (aFrond.zw). A growing
+  // bed updates just one scalar per simulation tick in this same draw.
   const kelpUniforms = { surface: { value: 0 }, health: { value: 1 }, browning: { value: false }, clock: { value: 0 } },
     kelpPose = new THREE.Matrix4();
   let kelpMesh;
@@ -4459,11 +4444,12 @@
       const vertex = (px, py, pz, height, color, light) => {
         vertices.push(px, py, pz);
         colors.push(...tint.setHex(color).multiplyScalar(light).toArray());
-        frond.push(height, i * 2.4);
+        frond.push(height, i, root, z);
       };
       // A curved stem rises to a small air bladder. The broad blades
       // spread from that joint, folding lengthwise along a lighter rib.
-      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13);
+      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13),
+        root = stem(0);
       ribbon(u => {
         for (const side of [-1, 0, 1])
           vertex(stem(u) + (side ? -0.016 : 0.026), -0.012 + 0.045 * u, z + side * 0.027, u, 0x396733, side ? 0.82 : 1.17);
@@ -4510,7 +4496,11 @@
     geometry.setIndex(indices);
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
+    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 4));
+    geometry.setAttribute(
+      'aGrowth',
+      new THREE.InstancedBufferAttribute(new Float32Array(st.list.length), 1).setUsage(THREE.DynamicDrawUsage),
+    );
     geometry.computeVertexNormals();
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
     paint.onBeforeCompile = shader => {
@@ -4519,16 +4509,25 @@
       shader.uniforms.uBrowning = kelpUniforms.browning;
       shader.uniforms.uClock = kelpUniforms.clock;
       shader.vertexShader =
-        'attribute vec2 aFrond; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
+        'attribute vec4 aFrond; attribute float aGrowth; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          float along = aFrond.x;
+          // Four short crowns survive the cut. The others join one at
+          // a time as the older blades open and reach the surface.
+          float start = max(0.0, (aFrond.y - 3.0) * 0.16);
+          float growth = max(0.0, (aGrowth - start) / (1.0 - start));
+          float spread = min(1.0, 1.64 * sqrt(growth) - 0.64 * growth);
+          float along = aFrond.x * growth;
           vec3 bed = instanceMatrix[3].xyz;
-          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.23;
+          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.552;
           float tide = sin(1.3 * uClock + phase - along * 0.86 - position.x * 2.8);
+          transformed.xz = mix(aFrond.zw, position.xz, spread);
           transformed.xz += along * vec2(0.064 * tide, 0.036 * sin(0.86 * uClock + phase));
-          transformed.y += along * (uSurface - bed.y + tide * 0.019);
+          transformed.y = spread * position.y + along * (uSurface - bed.y + tide * 0.019);
+          // Pale spring tips keep the folded blades legible below water.
+          float bud = (1.0 - growth) * aFrond.x;
+          vColor += vec3(0.62,0.72,0.07) * bud * smoothstep(0.30,0.62,color.g);
           float brown = uBrowning ? mix(0.69,1.0,clamp(2.0-4.0*uHealth,0.0,1.0)) : 0.0;
           vColor = mix(vColor, vec3(0.85,0.48,0.23) * (0.09 + 0.81 * color.g), brown);`,
         );
@@ -4542,13 +4541,20 @@
   }
   // Pack in tile order. Planting, loss and raising the bed can move a slot.
   // The swell and changes to health never require an instance upload.
-  function kelpAt(t, i) {
+  function kelpAt(t, i, growth) {
     const mesh = (kelpMesh ??= makeKelp()),
       a = mesh.instanceMatrix.array,
       k = i * 16,
-      bed = topY(t);
+      bed = topY(t),
+      attr = mesh.geometry.attributes.aGrowth;
+    if (attr.array[i] !== Math.fround(growth)) {
+      attr.array[i] = growth;
+      attr.updateRange.count = i + 1;
+      attr.needsUpdate = true;
+    }
     if (a[k + 15] && a[k + 12] === Math.fround(t.x) && a[k + 13] === Math.fround(bed) && a[k + 14] === Math.fround(t.z)) return;
     mesh.setMatrixAt(i, kelpPose.makeRotationY(hash(t, 118) * Math.PI * 2).setPosition(t.x, bed, t.z));
+    mesh.instanceMatrix.updateRange.count = k + 16;
     mesh.instanceMatrix.needsUpdate = true;
   }
   function finishKelp(count, wy, waves) {
@@ -4563,6 +4569,68 @@
     // Compare before uploading. A value just under 0.5 rounds up in a float uniform.
     kelpUniforms.browning.value = health < 0.5;
     kelpMesh.geometry.setDrawRange(0, health < 0.25 ? kelpMesh.userData.sparse : kelpMesh.geometry.index.count);
+  }
+
+  // One batch for floating seeds, cut blades and fragments sinking through
+  // the silt. Only the current effect per tile survives an overlapping loss.
+  const kelpDrifts = new Map(),
+    kelpChip = new THREE.Object3D(),
+    kelpTint = new THREE.Color();
+  let kelpChips, kelpDriftTime;
+  function loosenKelp(e) {
+    if (eventMotion.matches) return;
+    const spread = e.type === 'kelpSpread',
+      cut = e.type === 'kelpCut';
+    kelpDriftTime = null;
+    kelpDrifts.set(e.tile, { born: time, from: e.from, cut, dredge: e.dredge, life: spread ? 1.85 : cut ? 1.12 : 1.46 });
+  }
+  function driftKelp(wy) {
+    if (!kelpDrifts.size && !kelpChips?.visible) return;
+    if (eventMotion.matches) kelpDrifts.clear();
+    else if (time === kelpDriftTime) return;
+    kelpDriftTime = time;
+    if (!kelpChips) {
+      kelpChips = new THREE.InstancedMesh(GEO.puff, new THREE.MeshStandardMaterial({ flatShading: true }), 24 * 7);
+      kelpChips.name = 'drifting kelp';
+      // The first seeding frame has no visible flecks. Allocate instance
+      // colours at full capacity before syncEffect reduces the live count.
+      kelpChips.setColorAt(0, kelpTint);
+      kelpChips.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      kelpChips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      world.add(kelpChips);
+    }
+    let count = 0;
+    for (const [t, drift] of kelpDrifts) {
+      const { born, life, from, cut, dredge } = drift,
+        age = (time - born) / life,
+        alive = cut || !!from;
+      if (age >= 1 || t.terrain !== 'sea' || !!t.kelp !== alive) {
+        kelpDrifts.delete(t);
+        continue;
+      }
+      if (count + 7 > kelpChips.instanceMatrix.count) continue;
+      const depth = Math.max(0, wy - topY(t));
+      for (let j = 0; j < 7; j++) {
+        const u = Math.min(1, Math.max(0, age * 1.24 - j * 0.04)),
+          arc = u * (1 - u) * 4,
+          angle = j * 2.4 + t.i,
+          r = from ? 0.24 * arc : 0.17 + 0.08 * (j % 3) + u * (cut ? 0.35 : 0.19),
+          x = from ? from.x + (t.x - from.x) * u : t.x,
+          z = from ? from.z + (t.z - from.z) * u : t.z,
+          y = from ? 0.06 * arc - depth * u ** 6 : cut ? (0.19 + 0.1 * (j % 3)) * arc : 0.045 - depth * u * u,
+          w = from ? 0.063 * arc : 0.082 * (1 - u * u),
+          silt = dredge && j % 2;
+        if (w <= 0) continue;
+        kelpChip.position.set(x + r * Math.cos(angle), wy + y, z + r * Math.sin(angle));
+        kelpChip.rotation.set(angle + u * 3, angle + u * 4, arc * 0.8);
+        kelpChip.scale.set(w * (silt ? 1.36 : 2.2), w * (silt ? 0.84 : 0.33), w * 0.74);
+        kelpChip.updateMatrix();
+        kelpTint.setHex(alive ? (j % 2 ? 0xd7ed78 : 0x77c043) : silt ? 0xa66b42 : 0xb58232);
+        kelpChips.setColorAt(count, kelpTint);
+        kelpChips.setMatrixAt(count++, kelpChip.matrix);
+      }
+    }
+    syncEffect(kelpChips, count);
   }
 
   // ---- oil on the water ----
@@ -7535,7 +7603,8 @@
         });
       world.clear();
     }
-    kelpMesh = null;
+    kelpMesh = kelpChips = null;
+    kelpDrifts.clear();
     regions.clear();
     dirtyMargins.clear();
     dirtyRegions.clear();
@@ -8359,7 +8428,10 @@
           pulse(e.to, 0x7fb8d8);
           note('A shoal leaves polluted water for cleaner water beside it.', 'warn');
         }
+      } else if (e.type === 'kelpSpread' || e.type === 'kelpCut') {
+        loosenKelp(e);
       } else if (e.type === 'kelpDied') {
+        loosenKelp(e);
         decorate(e.tile);
         note(e.dredge ? 'Silt from the dredge smothers the kelp beside it.' : 'A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
@@ -15653,7 +15725,10 @@
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
-      if (t.terrain === 'sea' && S.kelpOf(t) >= 1) kelpAt(t, kelpCount++);
+      if (t.terrain === 'sea' && t.kelp) {
+        const growth = S.kelpOf(t);
+        if (growth > 0) kelpAt(t, kelpCount++, growth);
+      }
       if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
@@ -15729,6 +15804,7 @@
     }
     ground.flush();
     finishKelp(kelpCount, wy, waves);
+    driftKelp(wy);
     finishHazards('pollution', pollutionCount);
     finishHazards('cleanup', cleanupCount);
     finishHazards('railCleanup', railCleanupCount);
