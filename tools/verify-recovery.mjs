@@ -278,7 +278,7 @@ function setup(fixture) {
       replace();
       check(S.work(st, 'levee', plots()[1]), 'wall on farm');
     };
-    const shore = () => T.st.list[seed === 3645 ? 128 : 85];
+    const shore = () => T.st.list[seed === 3645 ? 147 : 85];
     const wet = () => {
       check(shore().flooded, 'expected open water');
       shore().poll = 0.6;

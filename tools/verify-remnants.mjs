@@ -8,7 +8,7 @@ mkdirSync(OUT, { recursive: true });
 const game = readFileSync(PREVIEW, 'utf8').replace(
   'window.__tidefall = {',
   `window.__tidefall = {
-    drainEvents, loadGame, topY, decorate, pickAt:pick, coast:()=>foreshore, FOUND, offsetFind,
+    drainEvents, loadGame, topY, decorate, camera, pickAt:pick, coast:()=>foreshore, FOUND, offsetFind,
     hold(){ speed=0; camGo=null },
     waterY:()=>seaHeight(time), viewOf:b=>views.get(b.id),`,
 );
@@ -87,10 +87,20 @@ function cycle({ map, tier }) {
       return T.pickAt({ clientX, clientY });
     };
     const center = hit(t);
-    if (center !== t && center?.i === { 62: 63, 77: 78, 215: 216 }[t.i]) {
+    if (center !== t && center?.i === { 62: 63, 77: 78, 110: 111, 215: 216 }[t.i]) {
       // Terrain is authoritative. The edge away from the foreground bank
       // remains pickable, as does the center from the opposite shore.
       check(hit({ ...t, x: t.x - 0.294, z: t.z - 0.509 }) === t, 'edge pick ' + name + ' on ' + t.i);
+      if (t.v.hulk) {
+        // The centre of the bed is behind the bank. Also project the actual
+        // waterline at the translated hull and pick its visible side.
+        const m = t.v.hulk,
+          q = new THREE.Vector3(t.x + m.position.x, T.waterY() + 0.13, t.z + m.position.z).project(T.camera),
+          box = $('view').getBoundingClientRect();
+        const picked = T.pickAt({ clientX: box.left + (box.width * (q.x + 1)) / 2, clientY: box.top + (box.height * (1 - q.y)) / 2 });
+        check(picked === t, 'visible hull ' + t.i + ' hit ' + picked?.i);
+        picks++;
+      }
       shots[name + '-bank'] = $('view').toDataURL('image/webp', 0.94);
       picks++;
       cam.theta += Math.PI;

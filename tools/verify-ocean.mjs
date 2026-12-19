@@ -151,6 +151,7 @@ function run({ map, tier }) {
   for (const t of T.st.list) if (t.flooded) t.poll = T.st.ocean;
   step();
   const after = T.perf().calls;
+  records[0].floorDraws = { before, after };
   check(after === before, 'shared tint draws ' + before + ' to ' + after);
   check(!a.v.foul.visible, 'double tint on ocean floor');
   T.st.ocean = 0;
@@ -200,7 +201,9 @@ function run({ map, tier }) {
     );
   }
   const group = a.v.shoal,
-    base = (1 - group.phase) * group.period;
+    // Enter a fresh cycle after the warming sample. Revisiting that same
+    // cycle would correctly retain its launch decision.
+    base = (4 - group.phase) * group.period;
   T.seek(base + 0.34);
   capture(a, 'leap', 9);
   check(group.jump > 0.3 && group.jump < 0.4, 'jump apex');
