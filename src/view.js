@@ -3539,10 +3539,37 @@
       }
     }
     if (t.kelp) {
-      for (let i = 0; i < 11; i++) {
+      // OCEAN PLACEHOLDERS (#143), for Codex to replace outright: a young or cut bed is short and sparse
+      const grow = S.kelpOf(t),
+        n = grow >= 1 ? 11 : grow >= 0.5 ? 7 : 4;
+      for (let i = 0; i < n; i++) {
         const a = i * 2.4,
           r = 0.16 + hash(t, i + 111) * 0.38;
-        plants.tuft(Math.cos(a) * r, Math.sin(a) * r, a, 0.38 + hash(t, 209 + i) * 0.26, i % 3 ? 0x4f823b : 0x6c984b);
+        plants.tuft(
+          Math.cos(a) * r,
+          Math.sin(a) * r,
+          a,
+          (0.38 + hash(t, 209 + i) * 0.26) * (0.3 + 0.7 * grow),
+          i % 3 ? 0x4f823b : 0x6c984b,
+        );
+      }
+    }
+    {
+      // OCEAN PLACEHOLDERS (#143): a reef as a few coral heads on the bed, warm when living, white when bleached, grey rubble
+      // when dead. Plain on purpose: Codex draws the real thing to the contract.
+      const rs = S.reefState(st, t);
+      if (rs) {
+        const tint = {
+          living: [0xe07a5f, 0xf2a65a, 0xc8553d],
+          bleached: [0xf2efe6, 0xe8e4d8, 0xfaf8f2],
+          dead: [0x8a8780, 0x77746e, 0x9a968e],
+        }[rs];
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.05 + hash(t, i + 300),
+            r = 0.15 + hash(t, i + 310) * 0.4,
+            h = rs === 'dead' ? 0.03 : 0.06 + hash(t, i + 320) * 0.06;
+          part(d, 'box', tint[i % 3], 0.09, h, 0.09, Math.cos(a) * r, h / 2, Math.sin(a) * r).castShadow = false;
+        }
       }
     }
     if ((t.rail || railStop(t)) && !t.flooded) {
@@ -7653,7 +7680,16 @@
         note('A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
         decorate(e.tile);
-        note(e.heat ? 'The sea is too warm. A shoal is gone.' : 'A shoal dies in polluted water.', 'bad');
+        note(
+          e.tile.reef
+            ? e.heat
+              ? 'The sea is too warm. A reef has died, and its fish with it. Its rubble can be sunk again for half.'
+              : 'A reef dies in polluted water. Its rubble can be sunk again for half.'
+            : e.heat
+              ? 'The sea is too warm. A shoal is gone.'
+              : 'A shoal dies in polluted water.',
+          'bad',
+        );
       } else if (e.type === 'spill') {
         pulse(e.tile, 0x2b2420);
         pulse(e.tile, 0x2b2420, 0.3);
@@ -9540,7 +9576,8 @@
     mill: () => `Boosts the farms and pastures touching it: +${S.CATALYST.mill.pct}% food each, per level. Needs a crew.`,
     greenhouse: () =>
       'A great deal of food under glass. It likes what a farm likes, and no dry spell or warming touches it. Costly, and it draws more power the warmer the world gets.',
-    reef: () => 'Sinks a reef in open water. Fish gather on it: a new shoal to fish.',
+    reef: () =>
+      'Sinks a reef in open water. Fish gather on it, the shoals beside it come back faster, and the shore beside it is sheltered from storms.',
     lab: () => 'Makes knowledge for research. Every person in it counts the same, so bigger labs want more crew and much more power.',
     storehouse: () =>
       `Holds +${S.STORE_BY[0]} of every stock, makes every producer touching it ×1.35, and joins the sites around it as neighbours.`,
@@ -9604,7 +9641,7 @@
     irrigate: () => 'Turns bare, dry ground into meadow. Needs a river or pond within three tiles.',
     plant: () => 'Saplings on open ground. They are slow to become forest, and cool the world little until then.',
     marsh: () => 'Reeds on the shore. Grown, they hold the sea back, cool the world, and help docks and boats beside them.',
-    kelp: () => 'A kelp forest on open sea. It cleans the water around it and the ocean as a whole.',
+    kelp: () => 'A kelp forest in the shallows. It cleans the water, spreads by itself, and can be cut for food.',
     treat: () => 'Catches part of the pollution from the sites around it before it reaches the ground.',
     remediate: () => 'Digs out polluted ground on one empty tile. Slow and costly; scarred ground never fully heals.',
     capture: () => 'Pulls heat out of the sky: the only cooling strong enough to turn a runaway world. Needs a great deal of power.',
@@ -11213,7 +11250,10 @@
     const note = {
       forest: 'By hand, roots and all. The forest is gone for good and the world warms a little.',
       herd: `All at once. The herd is gone for good${t.b ? ', and the pasture with it' : ''}.`,
-      shoal: 'All at once. The shoal is gone for good, and any dock beside it has less to fish.',
+      shoal: t.reef
+        ? 'All at once. The reef stays, and fish come back to it in time.'
+        : 'All at once. The shoal is gone for good, and any dock beside it has less to fish.',
+      kelp: 'Cut to stubs. It grows back in a few minutes, and cools less until it does.',
       vein: 'Blasted out in one go. The vein is gone for good and the world warms a good deal.',
       field: 'One last harvest. The farm is gone and the ground is left parched.',
     }[c.kind];
@@ -11227,6 +11267,27 @@
         d === 1
           ? 'Reeds will take here beside firm land (Raise marsh).'
           : 'Too deep for reeds: the sea bed must be raised first (Raise ground), working out from the shore.'
+      }</p>`;
+    }
+    {
+      const rs = S.reefState(st, t);
+      if (rs === 'living')
+        h += `<p class="good">A living reef${t.wreckReef ? ', grown on an old wreck' : ''}. Wild shoals beside it come back half as fast again, and the land beside it stays dry in a storm.</p>`;
+      else if (rs === 'bleached')
+        h += `<p class="bad">A bleached reef: ${st.warm >= S.TIP2 ? 'the sea is too warm' : 'the water is polluted'}. Until the water is fit again it is no nursery and no shelter from a storm. If its shoal dies, so does the reef.</p>`;
+      else if (rs === 'dead') h += `<p class="bad">A dead reef: rubble on the bed. It can be sunk again for half the price (Reef).</p>`;
+    }
+    if (t.kelp) {
+      const g = S.kelpOf(t),
+        kh = S.kelpHealth(st);
+      h += `<p class="${kh < S.KELP.well ? 'bad' : 'good'}">${
+        g < 1 ? `Young kelp, ${Math.round(g * 100)}% grown.` : 'A kelp forest.'
+      } It cools the world, breaks down what pollutes the water, and docks and boats beside it catch more. ${
+        kh < S.KELP.well
+          ? 'The sea is too polluted or too warm for it to spread.'
+          : g < 1
+            ? 'Once grown it spreads into the open shallows near it.'
+            : 'It spreads into the open shallows near it every few minutes.'
       }</p>`;
     }
     if (t.heal > 0) h += `<p class="good">Being cleaned: ${fmtT(t.heal)} to go. Nothing can stand here meanwhile.</p>`;
@@ -11601,6 +11662,7 @@
             forest: 'You fell a forest by hand.',
             herd: 'The herd is taken for meat.',
             shoal: 'The shoal is fished out.',
+            kelp: 'The kelp is cut.',
             vein: 'The vein is blasted out.',
             field: 'The stubble is burned for one last harvest.',
           }[c.kind],

@@ -2313,7 +2313,10 @@ for (const id of Object.keys(S.EVENTS)) {
     );
   } else check(false, 'pollution: found a river to test');
   // the sea spreads it, and thins it into the ocean
-  for (const x of st.list) x.poll = 0;
+  for (const x of st.list) {
+    x.poll = 0;
+    x.kelp = x.reef = false; // with nothing to clean it: a wild reef breaks down what reaches it
+  }
   st.ocean = 0;
   st.oceanPeak = 0;
   const deep = st.list.find(x => x.terrain === 'sea' && S.nbrs(st, x).filter(n => n && n.terrain === 'sea').length === 6);
@@ -5129,7 +5132,7 @@ for (const id of Object.keys(S.EVENTS)) {
     let path = null;
     for (let k = 0; k < 200 && !path; k++) {
       const p = S.cyclonePath(st);
-      if (p && p.path.length >= 3 && p.path.every(i => !st.list[i].b && !st.list[i].feat)) path = p;
+      if (p && p.path.length >= 3 && p.path.every(i => !st.list[i].b && !st.list[i].feat && !st.list[i].find)) path = p; // a home on old foundations starts as a block
     }
     const tiles = path.path.map(i => st.list[i]);
     check(
@@ -5375,6 +5378,108 @@ for (const id of Object.keys(S.EVENTS)) {
         back.list.filter(t => t.find).length === st.list.filter(t => t.find).length,
       'remnants: marks, renown, ruins, wrecks and buried caches survive a save',
     );
+  }
+  // Ocean step 2 (#143): reefs are wild at the start, a nursery, a breakwater, bleach and die; kelp grows, spreads, is cut
+  {
+    for (const [map, n] of Object.entries({ island: 2, archipelago: 2, crescent: 3, ridge: 1 })) {
+      const st = S.create(11, map),
+        rs = st.list.filter(t => t.reef);
+      check(
+        rs.length === n &&
+          rs.every(t => S.reefState(st, t) === 'living' && S.depthOf(t) === 1 && S.nbrs(st, t).some(x => x && x.terrain !== 'sea')),
+        `reefs: ${map} starts with ${n} wild reefs in the shallows by the shore (${rs.length})`,
+      );
+    }
+    const st = mk(12);
+    st.dev = { full: true };
+    st.warm = 0;
+    const open = t => S.openShallow(t);
+    // the nursery: a wild shoal beside a living reef comes back half as fast again
+    const sh = st.list.find(t => t.feat === 'shoal' && !t.reef && !S.nbrs(st, t).some(S.livingReef) && S.nbrs(st, t).some(open));
+    const regrow = () => {
+      sh.stock = 0.5;
+      run(st, 10);
+      return sh.stock - 0.5;
+    };
+    const g0 = regrow();
+    const beside = S.devOcean(st, 'reef', S.nbrs(st, sh).find(open));
+    const g1 = regrow();
+    check(
+      beside && Math.abs(g1 / g0 - (1 + S.REEF.nursery)) < 0.05,
+      `reefs: a nursery for the shoals beside it (${g0.toFixed(4)} to ${g1.toFixed(4)})`,
+    );
+    // the breakwater: land beside a living reef is not awash in a storm, unless the reef is bleached
+    const low = st.list.find(
+      t =>
+        t.terrain !== 'sea' && !t.flooded && !t.b && st.sea + S.SURGE >= S.floodLevel(t) && S.nbrs(st, t).some(open) && !S.sheltered(st, t),
+    );
+    if (low) {
+      st.surge = S.SURGE;
+      const was = S.awash(st, low);
+      const r = S.devOcean(st, 'reef', S.nbrs(st, low).find(open));
+      const dry = !S.awash(st, low);
+      r.bleach = true;
+      check(was && dry && S.awash(st, low), 'reefs: a living reef keeps the surge off the land beside it, a bleached one does not');
+      r.bleach = false;
+      st.surge = 0;
+    } else check(false, 'reefs: no low shore to test the breakwater on');
+    // bleaching: past the second tipping point, or in fouled water; it comes back when the water is fit
+    st.warm = S.TIP2 + 1;
+    run(st, 1);
+    check(S.reefState(st, beside) === 'bleached' && !S.livingReef(beside), 'reefs: they bleach in a warm sea');
+    st.warm = 0;
+    run(st, 1);
+    check(S.reefState(st, beside) === 'living', 'reefs: and come back when it cools');
+    // fished out by hand, the reef stays and the fish come back; dead of foul water, it is rubble sunk again for half
+    const c = S.consumable(st, beside);
+    check(
+      c && c.kind === 'shoal' && S.consume(st, beside) && beside.feat === 'shoal' && beside.reef && beside.stock === 0,
+      'reefs: fished out, the reef stays',
+    );
+    beside.poll = 1;
+    run(st, 3);
+    check(S.reefState(st, beside) === 'dead', 'reefs: a reef whose shoal dies is dead');
+    beside.poll = 0;
+    const half = S.workCost(st, 'reef', beside),
+      full = S.LANDWORK.reef.cost;
+    check(
+      Object.keys(full).every(r => half[r] === Math.ceil(full[r] / 2)),
+      'reefs: its rubble is sunk again for half',
+    );
+    rich(st);
+    check(S.canWork(st, 'reef', beside).ok && S.work(st, 'reef', beside) && S.reefState(st, beside) === 'living', 'reefs: and lives again');
+    // kelp: shallows only; planted grown; spreads near its bed and no further; cut to stubs for food
+    const deep = st.list.find(t => t.terrain === 'sea' && S.depthOf(t) > 1 && !t.feat && !t.b && !t.find);
+    check(!S.canWork(st, 'kelp', deep).ok, 'kelp: not in deep water');
+    const bed = st.list.find(t => open(t) && S.nbrs(st, t).filter(open).length >= 4);
+    rich(st);
+    check(S.work(st, 'kelp', bed) && S.kelpOf(bed) === 1, 'kelp: planted grown');
+    run(st, S.KELP.seed + 2);
+    const kids = st.list.filter(t => t.kelp && t !== bed);
+    check(
+      kids.length === 1 && kids[0].kelpGrow < 0.1 + 0.02 && kids[0].kelpRoot === bed.i,
+      `kelp: a grown bed seeds the shallows beside it (${kids.length})`,
+    );
+    check(!S.consumable(st, kids[0]), 'kelp: a young bed is not worth cutting');
+    run(st, S.KELP.seed * 12);
+    const all = st.list.filter(t => t.kelp);
+    check(
+      all.length > 3 && all.every(t => S.hexDist(t, bed) <= S.KELP.reach),
+      `kelp: it spreads, never past ${S.KELP.reach} of its bed (${all.length} beds)`,
+    );
+    const cut = S.consumable(st, bed);
+    check(
+      cut.kind === 'kelp' && cut.res.food === S.KELP.cut && S.consume(st, bed) && S.kelpOf(bed) === S.KELP.stub,
+      'kelp: cut to stubs by hand, for food',
+    );
+    const back = S.deserialize(S.serialize(st));
+    check(back.list[bed.i].kelpGrow === bed.kelpGrow && back.list[beside.i].reef, 'kelp and reefs: survive a save');
+    // a dock beside kelp lands more, as a boat does
+    const shore = st.list.find(t => S.canPlace(st, 'dock', t).ok && S.nbrs(st, t).some(open));
+    const before = S.effect(st, 'dock', shore, 1).val;
+    rich(st);
+    S.devOcean(st, 'kelp', S.nbrs(st, shore).find(open));
+    check(S.effect(st, 'dock', shore, 1).val > before * 1.1, 'kelp: a dock beside it lands more');
   }
   // the trading ship: no dock, no trade; three docks about the island land it more often than not, on every map
   {
