@@ -2413,10 +2413,18 @@
   const EARLY_BACK = 2; // how far under its line the warming must fall before an early answer is undone
   const EARLY = [
     { at: 5, name: 'Dry spells', desc: 'Farms lose up to a tenth of their yield.' },
-    { at: 10, name: 'Thin shoals', desc: 'Docks land up to 15% less. Boats, further out, are not touched yet.' },
+    {
+      at: 10,
+      name: 'Fish move out',
+      desc: 'Shoals beside the shore swim a tile out to sea, out of reach of the docks. Boats can follow them.',
+    },
     { at: 15, name: 'Rough weather', desc: 'Storms begin to reach the island.' },
     { at: 20, name: 'High tides', desc: 'King tides begin to wash over the lowest shore, and drain away again.' },
   ];
+  // Fish that move (ocean step 3, #143). As the warming passes each of these lines, every wild shoal beside the shore swims
+  // a tile out to sea; when it falls EARLY_BACK under the line again, the ones that left at that line swim back. A reef's
+  // fish stay. The first line is the early answer above, which the docks feel as shoals leaving, not as a smaller number.
+  const FISH_OUT = [10, 20, 30];
   const SEED = { cost: 60, lasts: 300, wait: 900 },
     REOPEN = TIP2 - 5;
   const LINK = [1, 1, 1],
@@ -2692,6 +2700,56 @@
   const landOf = n => n && !n.flooded && n.terrain !== 'sea';
   const wreckSpot = (st, t) =>
     t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf);
+  // A shoal swims whole from one tile to another: its stock goes with it. `why` is 'warm', 'foul' or 'back' (#143).
+  const shoalRoom = t =>
+    openShallow(t) || (!!t && t.terrain === 'sea' && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && !t.reef && !t.star);
+  function moveShoal(st, from, to, why) {
+    to.feat = 'shoal';
+    to.stock = from.stock;
+    from.feat = null;
+    from.stock = 0;
+    st.events.push({ type: 'shoalMoved', from, to, why });
+    st.events.push({ type: 'redraw', tile: from });
+    st.events.push({ type: 'redraw', tile: to });
+  }
+  const landSide = (st, t) => nbrs(st, t).filter(landOf).length;
+  // The warming passes FISH_OUT[step] (out) or falls back under it (back).
+  function fishOut(st, step, out) {
+    const moves = (st.fishMoves = st.fishMoves || {});
+    let n = 0;
+    if (out) {
+      moves[step] = [];
+      for (const t of st.list) {
+        if (t.feat !== 'shoal' || t.reef || !landSide(st, t)) continue;
+        const here = landSide(st, t),
+          to = nbrs(st, t)
+            .filter(x => shoalRoom(x) && landSide(st, x) < here)
+            .sort((a, b) => landSide(st, a) - landSide(st, b) || a.i - b.i)[0];
+        if (!to) continue;
+        moveShoal(st, t, to, 'warm');
+        moves[step].push([t.i, to.i]);
+        n++;
+      }
+      if (n && step > 0)
+        st.events.push({
+          type: 'note',
+          kind: 'warn',
+          text: `The sea warms again: ${n} shoal${n > 1 ? 's' : ''} by the shore swim further out.`,
+        });
+    } else {
+      for (const [a, b] of (moves[step] || []).slice().reverse()) {
+        const from = st.list[b],
+          to = st.list[a];
+        if (from.feat === 'shoal' && !from.reef && shoalRoom(to)) {
+          moveShoal(st, from, to, 'back');
+          n++;
+        }
+      }
+      delete moves[step];
+      if (n)
+        st.events.push({ type: 'note', kind: 'good', text: `The sea cools: ${n} shoal${n > 1 ? 's' : ''} swim back toward the shore.` });
+    }
+  }
   // A kelp bed grows to full, then seeds the open shallows beside it, as far as KELP.reach from the bed it grew from (#143).
   // It grows and spreads only while kelp works well; in a ruined sea it dies (tickPollution).
   function tendKelp(st, t, dt) {
@@ -5325,7 +5383,6 @@
     let m = (1 - 0.5 * st.hunger) * (0.75 + 0.5 * st.mood);
     for (const b of activeBuffs(st)) m *= (b.mods.all || 1) * (b.mods[type] || 1);
     if (type === 'farm') m *= (1 - 0.1 * past(st, EARLY[0].at)) * (1 - 0.25 * past(st, TIP1)) * (1 - 0.33 * past(st, COLLAPSE));
-    if (type === 'dock') m *= 1 - 0.15 * past(st, EARLY[1].at);
     return m;
   }
   const vetBonus = (st, b) => 1 + (has(st, 'guilds') ? 0.9 : 0.3) * Math.min(1, b.xp);
@@ -6009,6 +6066,13 @@
           t.feat = null;
           st.events.push({ type: 'herdSick', tile: t });
         }
+      }
+      if (t.feat === 'shoal' && t.poll > 0.2 && !t.reef) {
+        // a wild shoal leaves fouled water for the cleanest open water beside it, if any is fit; a reef's fish stay with it
+        const to = nbrs(st, t)
+          .filter(x => shoalRoom(x) && x.poll <= 0.2)
+          .sort((a, b) => a.poll - b.poll || a.i - b.i)[0];
+        if (to) moveShoal(st, t, to, 'foul');
       }
       if (t.feat === 'shoal' && t.poll > 0.2) {
         t.stock -= t.poll * 0.01 * dt;
@@ -7084,6 +7148,17 @@
     kelp: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, 1) },
     kelpYoung: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, 0.3) },
     kelpCut: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, KELP.stub) },
+    // Fish that move (step 3): the wild shoal nearest the tile swims a tile out, as at a warming line
+    shoalMove: {
+      fits: (st, t) => t.feat === 'shoal' && !t.reef && nbrs(st, t).some(x => shoalRoom(x) && landSide(st, x) <= landSide(st, t)),
+      put(st, t) {
+        const to = nbrs(st, t)
+          .filter(x => shoalRoom(x) && landSide(st, x) <= landSide(st, t))
+          .sort((a, b) => landSide(st, a) - landSide(st, b) || a.i - b.i)[0];
+        moveShoal(st, t, to, 'warm');
+        return to;
+      },
+    },
     // a storm at its height, with a living reef breaking it off the shore beside it
     surge: {
       fits: (st, t) => openShallow(t) && nbrs(st, t).some(landOf),
@@ -7111,7 +7186,8 @@
     const home = st.list[st.home] || st.list[0];
     if (!t) t = st.list.filter(n => S.fits(st, n)).sort((a, b) => hexDist(a, home) - hexDist(b, home))[0];
     if (!t || !S.fits(st, t)) return null;
-    S.put(st, t);
+    const moved = S.put(st, t); // a stage that moves something gives the tile it ends on
+    if (moved) t = moved;
     st.events.push({ type: 'redraw', tile: t, pulse: true });
     return t;
   }
@@ -7626,6 +7702,10 @@
       st.events.push({ type: 'early', i: Math.max(early, st.early || 0) - 1, up: early > (st.early || 0) });
       st.early = early;
     }
+    let out = st.fishOut || 0;
+    while (out < FISH_OUT.length && st.warm >= FISH_OUT[out]) fishOut(st, out++, true);
+    while (out > 0 && st.warm < FISH_OUT[out - 1] - EARLY_BACK) fishOut(st, --out, false);
+    st.fishOut = out;
     if (!st.collapsed && st.warm >= COLLAPSE) {
       st.collapsed = true;
       st.events.push({ type: 'tip', n: 3 });
@@ -8105,6 +8185,9 @@
     REEF,
     KELP,
     reefState,
+    FISH_OUT,
+    fishOut,
+    moveShoal,
     livingReef,
     sheltered,
     kelpOf,

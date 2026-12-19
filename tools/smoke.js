@@ -562,8 +562,8 @@ for (const id of Object.keys(S.EVENTS)) {
   st.early = 0;
   st.events.length = 0;
   S.tick(st, 0.25);
-  check(st.early === 2 && st.events.some(x => x.type === 'early' && x.up), 'early: dry spells and thin shoals arrive');
-  st.warm = 10 - S.EARLY_BACK / 2; // just under the thin shoals' line
+  check(st.early === 2 && st.events.some(x => x.type === 'early' && x.up), 'early: dry spells arrive and the fish move out');
+  st.warm = 10 - S.EARLY_BACK / 2; // just under the fish line
   st.events.length = 0;
   S.tick(st, 0.25);
   check(st.early === 2 && !st.events.some(x => x.type === 'early'), 'early: a world just under a line keeps its answer');
@@ -5480,6 +5480,85 @@ for (const id of Object.keys(S.EVENTS)) {
     rich(st);
     S.devOcean(st, 'kelp', S.nbrs(st, shore).find(open));
     check(S.effect(st, 'dock', shore, 1).val > before * 1.1, 'kelp: a dock beside it lands more');
+  }
+  // Ocean step 3 (#143): shoals by the shore swim a tile out at each warming line and back as it cools; fouled water drives
+  // a wild shoal to the cleanest water beside it, and kills it only with nowhere to go; a reef's fish stay with the reef
+  {
+    const st = mk(13);
+    st.warm = 0;
+    S.tick(st, 0.25);
+    const land = t => S.nbrs(st, t).filter(x => x && x.terrain !== 'sea' && !x.flooded).length;
+    const shoals = () => st.list.filter(t => t.feat === 'shoal');
+    const n0 = shoals().length,
+      reefs0 = st.list
+        .filter(t => t.reef && t.feat === 'shoal')
+        .map(t => t.i)
+        .join();
+    st.events.length = 0;
+    st.warm = S.FISH_OUT[0] + 0.5;
+    S.tick(st, 0.25);
+    const moved = st.events.filter(e => e.type === 'shoalMoved' && e.why === 'warm');
+    check(
+      moved.length > 0 &&
+        st.fishOut === 1 &&
+        moved.every(e => !e.from.reef && land(e.to) < land(e.from) && e.to.feat === 'shoal' && !e.from.feat),
+      `fish: at the first line shoals by the shore swim a tile out (${moved.length})`,
+    );
+    check(
+      shoals().length === n0 &&
+        st.list
+          .filter(t => t.reef && t.feat === 'shoal')
+          .map(t => t.i)
+          .join() === reefs0,
+      'fish: none is lost on the way, and a reef keeps its fish',
+    );
+    const back = S.deserialize(S.serialize(st));
+    check(JSON.stringify(back.fishMoves) === JSON.stringify(st.fishMoves) && back.fishOut === 1, 'fish: where they swam survives a save');
+    st.warm = S.FISH_OUT[0] - S.EARLY_BACK / 2;
+    S.tick(st, 0.25);
+    check(st.fishOut === 1, 'fish: a world just under the line keeps them out');
+    st.events.length = 0;
+    st.warm = S.FISH_OUT[0] - S.EARLY_BACK - 0.5;
+    S.tick(st, 0.25);
+    check(
+      st.fishOut === 0 &&
+        moved.every(e => e.from.feat === 'shoal' && !e.to.feat) &&
+        st.events.some(e => e.type === 'note' && /swim back/.test(e.text)),
+      'fish: and they swim back once the warming is well under it',
+    );
+    // fouled water: a wild shoal leaves for the cleanest water beside it
+    st.warm = 0;
+    for (const t of st.list) t.poll = 0;
+    const wild = st.list.find(t => t.feat === 'shoal' && !t.reef && S.nbrs(st, t).some(x => x && S.openShallow(x)));
+    wild.poll = 0.5;
+    st.events.length = 0;
+    S.tick(st, 0.25);
+    const fled = st.events.find(e => e.type === 'shoalMoved' && e.why === 'foul');
+    check(
+      fled && fled.from === wild && !wild.feat && fled.to.feat === 'shoal' && fled.to.poll <= 0.2,
+      'fish: a shoal leaves fouled water for clean',
+    );
+    // with nowhere clean beside it, it thins and dies where it is
+    const trap = fled.to,
+      around = [trap, ...S.nbrs(st, trap).filter(Boolean)];
+    let gone = false;
+    for (let k = 0; k < 4 * 400 && !gone; k++) {
+      for (const x of around) x.poll = 0.9;
+      rich(st); // a colony that starves ends the game, and the sea stops with it
+      S.tick(st, 0.25);
+      gone = st.events.some(e => e.type === 'poisoned' && e.tile === trap);
+      st.events.length = 0;
+    }
+    check(gone && !trap.feat, 'fish: and dies only with nowhere to go');
+    // a reef's fish stay with it in fouled water
+    const reef = st.list.find(t => t.reef && t.feat === 'shoal');
+    reef.poll = 0.5;
+    S.tick(st, 0.25);
+    check(reef.feat === 'shoal', 'fish: a reef keeps its fish in fouled water');
+    // the dev hook moves the wild shoal nearest home a tile out
+    const st2 = mk(14),
+      to = S.devOcean(st2, 'shoalMove');
+    check(to && to.feat === 'shoal' && st2.events.some(e => e.type === 'shoalMoved' && e.to === to), 'devOcean: a shoal swims a tile out');
   }
   // the trading ship: no dock, no trade; three docks about the island land it more often than not, on every map
   {

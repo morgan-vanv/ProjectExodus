@@ -7600,7 +7600,7 @@
   // What kind of thing each event of the rules is, for the journal's filters. Anything not named is the colony's.
   const KIND_OF = {
     world:
-      'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied poisoned tip silted reclaimed felled',
+      'flood parched burned spread grown reseeded landwork early reopen seeded spill meltdown hot withered dieback herdSick herdGone fishedOut healed kelpDied shoalMoved poisoned tip silted reclaimed felled',
     research: 'researched',
     events: 'decision forecast weather meteor incoming wrecked rebuilt found renown mark sail resolved log note',
   };
@@ -8267,6 +8267,12 @@
         decorate(e.tile);
         pulse(e.tile, 0x9be08a);
         note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
+      } else if (e.type === 'shoalMoved') {
+        // the redraws move the fish; only a shoal driven off by fouled water is told (a warming line has its own notice)
+        if (e.why === 'foul') {
+          pulse(e.to, 0x7fb8d8);
+          note('A shoal leaves fouled water for cleaner water beside it.', 'warn');
+        }
       } else if (e.type === 'kelpDied') {
         decorate(e.tile);
         note('A kelp forest dies in the polluted sea.', 'bad');
