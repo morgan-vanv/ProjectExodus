@@ -1,5 +1,5 @@
 1 island       ok   4m  45 sites 40 tech a30f95e35cb4
-1 archipelago  ok   4m  44 sites 40 tech 33ef4a54def0
+1 archipelago  ok   4m  44 sites 40 tech 6b739a4308d7
 1 crescent     ok   4m  44 sites 41 tech 322ac9e9290d
 1 ridge        ok   4m  47 sites 40 tech f88dc5b783bf
 2 island       ok   4m  69 sites 46 tech f775241ebb0f

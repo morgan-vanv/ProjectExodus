@@ -166,6 +166,36 @@ for (const id of Object.keys(S.EVENTS)) {
   check(c && c.kind === 'forest' && c.res.timber === Math.round(S.WOOD * f.stand * S.HAND), 'felling by hand offers 60% of the stand');
   check(S.consume(st, f) && f.terrain === 'meadow' && st.res.timber > had, 'felling by hand clears the stand and pays timber');
 }
+// a camp does not wear its forest down (19 Dec playtest): after ten minutes of work its stands are whole, and it makes what it made on day one
+{
+  const st = S.create(7);
+  S.settle(st);
+  st.res.timber = 300;
+  S.place(
+    st,
+    'habitat',
+    st.list.find(t => S.canPlace(st, 'habitat', t).ok && t.terrain === 'meadow'),
+  );
+  const spot = st.list.find(
+    t =>
+      t.terrain === 'meadow' &&
+      !t.b &&
+      S.nbrs(st, t).filter(n => n && n.terrain === 'forest' && !n.b).length >= 3 &&
+      S.canPlace(st, 'camp', t).ok,
+  );
+  const camp = S.place(st, 'camp', spot),
+    woods = S.nbrs(st, spot).filter(n => n && n.terrain === 'forest');
+  st.pop = 6;
+  for (let i = 0; i < 4 * 600; i++) {
+    st.res.food = 300;
+    st.res.timber = 0; // an empty store, so the camp never stops for want of room
+    S.tick(st, 0.25);
+  }
+  check(
+    camp.workers > 0 && woods.every(n => n.stand === 1) && st.rates.timber.made > 0,
+    `camp: ten minutes of work leave its ${woods.length} forest tiles whole (${woods.map(n => n.stand.toFixed(2)).join(', ')})`,
+  );
+}
 // nothing is hauled to the ship until a part is commissioned, and the research queue's next cost is left alone
 {
   const st = S.create(2);
@@ -3792,7 +3822,7 @@ for (const id of Object.keys(S.EVENTS)) {
       check(wet > dry * 1.05, `pasture: a pond beside it adds what it adds to a farm (${dry.toFixed(3)} to ${wet.toFixed(3)})`);
     } else check(false, 'pasture: found open ground beside the herd for a pond');
   } else check(false, 'soil: found a herd with open ground beside it');
-  // forest: worked, it thins to a floor; rested, it grows back; a sawmill beside the camp halves the thinning
+  // forest: a camp never thins it, and a stand thinned by something else grows back even while the camp beside it works
   let woodsDone = false;
   for (const seed of [4, 1, 2, 3, 5, 6, 7, 8]) {
     const g = S.create(seed);
@@ -3806,42 +3836,20 @@ for (const id of Object.keys(S.EVENTS)) {
     const run = n => {
       for (let i = 0; i < n; i++) (fat(), (g.res.timber = 10), S.tick(g, 0.5)); // never a full store: an idle crew cuts nothing
     };
-    const gnb = t => S.nbrs(g, t).filter(Boolean),
-      woods = t => gnb(t).filter(n => n.terrain === 'forest'),
-      spots = g.list.filter(t => S.canPlace(g, 'camp', t).ok && t.terrain !== 'forest' && woods(t).length >= 1),
-      saw = (t, a) => gnb(t).find(n => n !== a && n.terrain !== 'forest' && S.canPlace(g, 'sawmill', n).ok && !gnb(n).includes(a));
+    const woods = t => S.nbrs(g, t).filter(n => n && n.terrain === 'forest');
     fat();
-    let a = null,
-      b = null;
-    for (const x of spots) {
-      b = spots.find(t => t !== x && !gnb(t).includes(x) && !woods(t).some(n => woods(x).includes(n)) && saw(t, x));
-      if (b) {
-        a = x;
-        break;
-      }
-    }
+    const a = g.list.find(t => S.canPlace(g, 'camp', t).ok && t.terrain !== 'forest' && woods(t).length >= 2);
     if (!a) continue;
     woodsDone = true;
-    const mill = saw(b, a);
     S.place(g, 'camp', a);
-    fat();
-    S.place(g, 'camp', b);
-    fat();
-    S.place(g, 'sawmill', mill);
-    run(300);
-    const stand = t => Math.min(...woods(t).map(n => n.stand));
-    check(
-      stand(a) < 0.95 && 1 - stand(b) < (1 - stand(a)) * 0.6,
-      `forest: a camp thins it, and half as fast beside a working sawmill (${stand(a).toFixed(3)} against ${stand(b).toFixed(3)})`,
-    );
-    run(3000);
-    check(Math.abs(stand(a) - S.THIN.floor) < 1e-6, `forest: it thins to a floor and no further (${stand(a).toFixed(3)})`);
-    S.demolish(g, a.b);
+    const [cut, whole] = woods(a);
+    cut.stand = 0.5;
     run(400);
-    check(stand(a) > S.THIN.floor + 0.1, `forest: left alone it grows back (${stand(a).toFixed(3)})`);
+    check(a.b.workers > 0 && whole.stand === 1, `forest: a working camp leaves its forest whole (${whole.stand.toFixed(3)})`);
+    check(cut.stand > 0.6, `forest: a thinned stand grows back beside a working camp (0.5 to ${cut.stand.toFixed(3)})`);
     break;
   }
-  check(woodsDone, 'forest: found two stands to work apart');
+  check(woodsDone, 'forest: found a camp with forest beside it');
   // research: the merges
   check(
     !S.TECH.sawmills && !S.TECH.kelp && S.DEFS.sawmill.tech === 'carpentry' && S.TECH.carpentry.era === 0,
