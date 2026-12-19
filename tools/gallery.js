@@ -205,6 +205,8 @@ function studio() {
       if (state === 'before Fission' || state === 'hidden bed') delete st.tech.fission;
     }
     if (['coal', 'vein', 'oil', 'helium', 'shoal', 'herd'].includes(name)) t.feat = name;
+    const deposit = { mine: 'vein', pit: 'coal', bore: 'helium', well: 'oil', rig: 'oil' }[name];
+    if (deposit) t.feat = deposit;
     if (name === 'pasture') t.feat = 'herd';
     if (name === 'boat' && state !== 'depleted') t.feat = 'shoal';
     if (name === 'dock') {

@@ -70,7 +70,6 @@ try {
           hash,
           fixture: createHash('sha256').update(raw).digest('hex'),
           gpu: boot.gpu,
-          pixels: boot.pixels,
           ...sample,
         };
         assert.deepEqual(errors, []);
@@ -111,7 +110,7 @@ function prepare(tier) {
   for (const key in st.res) st.res[key] = 5000;
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl'),
     ext = gl.getExtension('WEBGL_debug_renderer_info');
-  return { gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL), pixels: [canvas.width, canvas.height], dense: S.serialize(st, []) };
+  return { gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL), dense: S.serialize(st, []) };
 }
 
 async function measure({ raw, scene, warm, duration }) {
@@ -148,6 +147,7 @@ async function measure({ raw, scene, warm, duration }) {
   const avg = k => +(m[k] / m.frames).toFixed(3);
   return {
     sha: window.BUILD.sha,
+    pixels: [document.getElementById('view').width, document.getElementById('view').height],
     sites,
     start,
     warm,

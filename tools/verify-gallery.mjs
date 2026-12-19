@@ -61,6 +61,7 @@ try {
     for (let level = 1; level <= n; level++) {
       sample = await render(name, level, null, 'balanced');
       stages++;
+      if (out) await page.screenshot({ path: out + '/' + name + '-' + level + '.png' });
       if (Sim.DEFS[name] && process.env.SITES) {
         for (const state of ['idle', ...(name === 'reactor' ? ['meltdown'] : ['wrecked', 'repaired']), 'flood', 'storm']) {
           const changed = await render(name, level, state, 'balanced');
@@ -68,7 +69,6 @@ try {
           siteStates++;
         }
       }
-      if (out) await page.screenshot({ path: out + '/' + name + '-' + level + '.png' });
     }
     if (process.env.VARIANTS)
       for (const state of sample.conditions.slice(1)) {

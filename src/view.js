@@ -2277,41 +2277,89 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  // Keep each school under its own tile so fog, flooding and tile redraws
-  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  // Keep ownership per tile. Pack only the schools inside the camera
+  // into a single pair of world-space instance buffers. Neither casts shadows.
   const schools = new Set(),
     fishPose = new THREE.Object3D(),
     tailPose = new THREE.Object3D(),
-    fishMatrix = new THREE.Matrix4();
+    fishMatrix = new THREE.Matrix4(),
+    schoolBounds = new THREE.Sphere(new THREE.Vector3(), 0.92),
+    schoolFrustum = new THREE.Frustum();
+  let fishBatch;
   function createSchool(t) {
-    const g = new THREE.Group(),
-      bodies = new THREE.InstancedMesh(fishBody, FISH, SCHOOL.most),
-      tails = new THREE.InstancedMesh(fishTail, FISH, SCHOOL.most);
-    for (const mesh of [bodies, tails]) {
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      g.add(mesh);
-    }
     const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
-    const shoal = { g, bodies, tails, sizes };
+    const shoal = { t, sizes };
     schools.add(shoal);
-    t.v.decor.add(g);
     return shoal;
   }
-  function disposeSchool(shoal) {
-    if (!schools.delete(shoal)) return;
-    shoal.bodies.dispose();
-    shoal.tails.dispose();
+  function freeFishBuffers() {
+    if (!fishBatch) return;
+    for (const m of fishBatch.children) m.dispose();
+    if (fishBatch.parent) fishBatch.parent.remove(fishBatch);
+    fishBatch = null;
   }
   function clearSchools() {
-    for (const shoal of schools) disposeSchool(shoal);
+    schools.clear();
+    freeFishBuffers();
   }
-  function school(t, { g, bodies, tails, sizes }, time, y) {
-    const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
-      dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
+  function drawSchools(time, wy) {
+    if (!schools.size) {
+      if (fishBatch) {
+        fishBatch.visible = false;
+        fishBatch.userData.slots.length = 0;
+      }
+      return;
+    }
+    const required = schools.size * SCHOOL.most;
+    if (!fishBatch || fishBatch.children[0].instanceMatrix.count < required) {
+      freeFishBuffers();
+      fishBatch = new THREE.Group();
+      const capacity = THREE.MathUtils.ceilPowerOfTwo(required);
+      for (const geo of [fishBody, fishTail]) {
+        const m = new THREE.InstancedMesh(geo, FISH, capacity);
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        m.frustumCulled = false;
+        fishBatch.add(m);
+      }
+      world.add(fishBatch);
+    }
+    camera.updateMatrixWorld();
+    schoolFrustum.setFromProjectionMatrix(fishMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const slots = (fishBatch.userData.slots ??= []);
+    let count = 0, group = 0, changed = false;
+    const [bodies, tails] = fishBatch.children;
+    for (const shoal of schools) {
+      const { t } = shoal;
+      schoolBounds.center.set(t.x, wy, t.z);
+      if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
+      const stock = Math.max(0, Math.min(1, t.stock ?? 1));
+      const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock);
+      // A paused orbit can replace one visible school with another, or
+      // repack the same school at a different offset after work on a tile.
+      if (slots[group] !== shoal || shoal.frame !== time || shoal.start !== count || shoal.count !== n) {
+        school(t, shoal.sizes, time, count, n, bodies, tails);
+        slots[group] = shoal;
+        shoal.frame = time;
+        shoal.start = count;
+        shoal.count = n;
+        changed = true;
+      }
+      group++;
+      count += n;
+    }
+    slots.length = group;
+    fishBatch.visible = count > 0;
+    fishBatch.position.y = wy - SCHOOL.deep;
+    for (const mesh of fishBatch.children) {
+      mesh.count = count;
+      if (!changed) continue;
+      mesh.instanceMatrix.updateRange.count = count * 16;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  function school(t, sizes, time, first, n, bodies, tails) {
+    const dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2,
       s0 = time * SCHOOL.pace + dart;
-    g.position.y = y;
-    bodies.count = tails.count = n;
     for (let i = 0; i < n; i++) {
       const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
@@ -2324,18 +2372,19 @@
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
+      fishPose.position.x += t.x;
+      fishPose.position.z += t.z;
       fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
       fishPose.scale.setScalar(sz);
       fishPose.updateMatrix();
-      bodies.setMatrixAt(i, fishPose.matrix);
+      bodies.setMatrixAt(first + i, fishPose.matrix);
 
       // Apply the tail motion around its own pivot before following the body.
       tailPose.position.z = -0.117;
       tailPose.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
       tailPose.updateMatrix();
-      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+      tails.setMatrixAt(first + i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
     }
-    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -3277,7 +3326,7 @@
       disposeBaked(c);
       d.remove(c);
     }
-    if (t.v.shoal) disposeSchool(t.v.shoal);
+    if (t.v.shoal) schools.delete(t.v.shoal);
     t.v.shoal = null;
     t.v.hulk = null;
     t.v.herd = null;
@@ -6466,6 +6515,20 @@
       for (const x of Object.values(v)) {
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
+      }
+      // The hub is the only moving joint. Weld the rigid spokes and
+      // blades in its local space, retaining their original plain paint.
+      if (v.spin) {
+        for (const spoke of v.spin.children.slice()) {
+          if (!spoke.isGroup) continue;
+          spoke.updateMatrix();
+          for (const part of spoke.children.slice()) {
+            part.applyMatrix4(spoke.matrix);
+            v.spin.add(part);
+          }
+          v.spin.remove(spoke);
+        }
+        bake(v.spin, []);
       }
       bake(g, keep, true);
       if (v.reef) v.reef = harborTarget(g, reefJib);
@@ -14943,9 +15006,6 @@
         if (v.cap.visible) v.cap.position.y = wy + 0.02;
       }
       if (v.herd) graze(t, v.herd, time);
-      if (v.shoal) {
-        school(t, v.shoal, time, wy - topY(t) - SCHOOL.deep);
-      }
       let e = 0,
         flick = 1;
       const near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
@@ -15261,6 +15321,7 @@
 
     if (launching && !launching.done && started && launching.v) launchCamera(launching);
     else placeCam();
+    drawSchools(time, wy);
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
