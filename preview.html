@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-42e90d8b1a33","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-2d5b0a601574","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -14639,9 +14639,10 @@ function stockFinish(piece, x, y, z) {
       } else {
         // Travel within separate sectors. Turn before setting off in the opposite direction.
         const a = (i * Math.PI) / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
-          r = (0.425 + 0.04 * Math.sin(phase) + 0.24 * (1 - joining)) * scale,
+          meadow = t.v.grazing,
+          r = ((meadow ? 0.367 : 0.425) + 0.04 * Math.sin(phase) + (meadow ? 0.09 : 0.24) * (1 - joining)) * scale,
           turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
-        g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
+        g.position.set(dx + (meadow?.x || 0) + r * Math.sin(a), 0, dz + (meadow?.z || 0) + r * Math.cos(a));
         g.rotation.y = a - Math.PI / 2 + Math.PI * (Math.floor(s) + turn * turn * (3 - 2 * turn));
       }
       if (joining < 1) {
@@ -14774,7 +14775,7 @@ function stockFinish(piece, x, y, z) {
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
   // A puddle: a flat shape with a wandering edge, different on every tile. Oil lies in these.
   const OIL_STAIN = new THREE.MeshStandardMaterial({ color: 0x4b3a27, roughness: 1 }),
-    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x4a4658 });
+    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x887899 });
   function blob(t, seed, r) {
     const N = 22,
       p1 = hash(t, seed) * 6.28,
@@ -15063,7 +15064,25 @@ function stockFinish(piece, x, y, z) {
     const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  function range(d, t) {
+  // Seat each vent in an actual shoulder of the surveyed mountain. Vents
+  // placed at tile level disappear inside the rock on a shared ridge.
+  function heliumVent(d, [x, y, z], size) {
+    const put = (geo, color, w, h, depth, dy, dx = 0, dz = 0) =>
+      part(d, geo, color, w * size, h * size, depth * size, x + dx * size, y + dy * size, z + dz * size);
+    put('rock', 0x263f58, 0.207, 0.214, 0.189, -0.092);
+    put('rock', 0x238699, 0.157, 0.087, 0.15, 0.078);
+    put('cyl', 0x14283b, 0.098, 0.034, 0.096, 0.146);
+    for (let i = 0; i < 3; i++) {
+      const r = 0.094 - i * 0.019,
+        dx = [0, 0.066, 0.023][i],
+        dz = [0.023, -0.037, 0.012][i],
+        dy = 0.236 + i * 0.178;
+      put('puff', glow(0x58f2ff), r, r, r, dy, dx, dz).castShadow = false;
+      put('puff', 0xffffff, r * 0.51, r * 0.48, r * 0.49, dy + r * 0.58, dx - r * 0.33, dz + r * 0.23);
+    }
+  }
+
+  function range(d, t, helium) {
     const near = S.nbrs(st, t),
       some = near.find(Boolean),
       D = Math.hypot(some.x - t.x, some.z - t.z),
@@ -15212,6 +15231,11 @@ function stockFinish(piece, x, y, z) {
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
+    if (helium) {
+      heliumVent(d, P[C], 1.1);
+      heliumVent(d, P[inner[1]], 0.76);
+      heliumVent(d, P[inner[4]], 0.76);
+    }
     return shelf;
   }
 
@@ -15361,21 +15385,60 @@ function stockFinish(piece, x, y, z) {
       }
       bake(wreck, []);
       wreck.rotation.set(0.41, 1.26, -0.59, 'YXZ');
-      // On an inland-facing bank, shift the mast out of the cliff shadow.
-      const ns = S.nbrs(st, t);
-      if (ns.some(n => n && !n.flooded && n.z > t.z && n.x > t.x)) {
-        wreck.rotation.y = (2 * Math.PI) / 3;
-        wreck.position.set(-0.13, 0, -0.225);
-      }
       floatWreck(t, seaHeight(time));
     },
   };
+  // Set the long side across the bank, with the broken spar over the
+  // open side of the channel. A narrow inlet can take a smaller hulk.
+  function berthWreck(t, wreck) {
+    let dx = 0,
+      dz = 0;
+    for (const n of S.nbrs(st, t))
+      if (n && !n.flooded) {
+        const rise = topY(n) - S.SEA0 * H + 0.4;
+        dx += (t.x - n.x) * rise;
+        dz += (t.z - n.z) * rise;
+      }
+    const across = Math.atan2(-dz, dx);
+    const options = [0, 1, -1, 2, -2, 3].map(step => ({ yaw: across + (step * Math.PI) / 6 }));
+    for (const size of [1, 0.9, 0.8, 0.7, 0.6]) {
+      for (const option of options) {
+        const { yaw } = option,
+          c = Math.cos(yaw),
+          s = Math.sin(yaw);
+        for (const shift of [0.31, 0.24, 0.16, 0.08, 0]) {
+          const w = 0.35 * size,
+            d = 0.72 * size;
+          if (
+            HEX_SIDES.some(e => {
+              const normal = e.x * c - e.z * s;
+              return normal * shift + Math.abs(normal) * w + Math.abs(e.x * s + e.z * c) * d > HEX_IN;
+            })
+          )
+            continue;
+          // Most hulls fit across the inlet on the first bearing.
+          option.free ??= harborBank(t, yaw);
+          if (!option.free(shift, 0, w + 0.045, d + 0.045)) continue;
+          // Keep the sheer side and the torn sail visible from the opening orbit.
+          wreck.rotation.y = yaw + (0.523 * c - 0.853 * s > 0 ? Math.PI : 0);
+          wreck.position.x = c * shift;
+          wreck.position.z = -s * shift;
+          wreck.scale.setScalar(size);
+          return;
+        }
+      }
+    }
+  }
   // Sink and dissolve just before the simulation replaces the wreck
   // with fish. The queue survives a reload. Salvage removes it immediately.
   function floatWreck(t, wy) {
     const wreck = t.v.hulk,
       left = S.reefIn(st, t),
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
+    if (!coastDirty && foreshore && wreck.userData.coast !== foreshore.id) {
+      wreck.userData.coast = foreshore.id;
+      berthWreck(t, wreck);
+    }
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
     const m = wreck.children[0];
     if (fade > 0) {
@@ -15577,6 +15640,14 @@ function stockFinish(piece, x, y, z) {
         const a = i * 1.257 + hash(t, 6) * 3;
         part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
       }
+      // Oil stays legible between pulses. Bake the slick and its two
+      // reflected crescents before adding the independent survey rings.
+      for (const s of [-1, 1]) {
+        const glint = part(g, 'dome', OIL_SHINE, 0.079, 0.012, 0.029, 0.065 * s, 0.031, -0.066 * s);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
+      bake(g, []);
       for (let i = 0; i < 2; i++) {
         const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
         r.castShadow = false;
@@ -15614,7 +15685,7 @@ function stockFinish(piece, x, y, z) {
     t.v.pipLift = 0;
     t.v.wallFace = null;
     if (t.b?.type === 'dock') t.v.dockDirty = true;
-    const occupied = !!t.platform || t.b?.type === 'tidal';
+    const occupied = !!t.platform || t.b?.type === 'tidal' || t.b?.type === 'dock';
     if (!!t.v.occupiedChannel !== occupied) {
       t.v.occupiedChannel = occupied;
       for (const n of S.nbrs(st, t)) if (n?.b?.type === 'dock' && n.v) n.v.dockDirty = true;
@@ -15645,6 +15716,7 @@ function stockFinish(piece, x, y, z) {
     t.v.hulk = null;
     t.v.herd = null;
     t.v.herdVerge = null;
+    t.v.grazing = null;
     t.v.flow = null;
     if (t.v.fresh)
       for (const m of t.v.fresh.m) {
@@ -15696,30 +15768,13 @@ function stockFinish(piece, x, y, z) {
           t.v.pipLift = 0.2;
         } else part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       } else {
-        const shelf = range(d, t);
+        const shelf = range(d, t, feat === 'helium');
         if (t.star === 'crater') crater(d, t, shelf, feat === 'uranium');
       }
-      if (feat === 'helium')
-        // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
-        for (let i = 0; i < 3; i++) {
-          const a = i * 2.1 + hash(t, 6) * 2,
-            x = Math.cos(a) * 0.74,
-            z = Math.sin(a) * 0.74;
-          part(d, 'cyl', 0xd8dfea, 0.07, 0.1, 0.07, x, 0.05, z);
-          part(d, 'cyl', 0x5d6474, 0.045, 0.02, 0.045, x, 0.1, z);
-          for (let k = 0; k < 3; k++)
-            part(
-              d,
-              'puff',
-              glow(k % 2 ? 0xdff4ff : 0xa9dcf5),
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              x + (hash(t, i * 3 + k) - 0.5) * 0.06,
-              0.2 + k * 0.13,
-              z,
-            ).castShadow = false;
-        }
+      if (t.b && feat === 'helium') {
+        // A bore replaces the range with a low rock dome.
+        for (const sign of [-1, 1]) heliumVent(d, [sign * 0.631, 0.204, sign * 0.288], 0.74);
+      }
     } else if (t.terrain === 'barren' && !t.b && !t.rail) {
       const a = hash(t, 1) * 6.28,
         x = Math.cos(a) * 0.54,
@@ -16086,6 +16141,20 @@ function stockFinish(piece, x, y, z) {
     }
     if (feat === 'herd') {
       // a herd: sheep and a cow or two, each a group of its own so it can wander and graze (see graze)
+      // Pull the wild grazing circle away from steep faces. Stay on the
+      // actual meadow and leave fenced and rail-side pitches unchanged.
+      if (!t.rail && !t.b && !t.levee) {
+        let x = 0,
+          z = 0;
+        for (const n of S.nbrs(st, t))
+          if (n && !n.flooded) {
+            const weight = Math.max(0, topY(n) - topY(t) - 0.47);
+            x += (t.x - n.x) * weight;
+            z += (t.z - n.z) * weight;
+          }
+        const distance = Math.hypot(x, z);
+        if (distance > 0.1) t.v.grazing = { x: (x * 0.205) / distance, z: (z * 0.205) / distance };
+      }
       t.v.herd = [];
       for (let i = 0; i < HERD.most; i++) {
         const g = new THREE.Group(),
@@ -16104,16 +16173,22 @@ function stockFinish(piece, x, y, z) {
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
         k = R ? 0.7 : 1;
-      part(d, 'rock', 0x5e5450, 0.3 * k, 0.1 * k, 0.26 * k, ox, 0.04, oz).rotation.y = a0;
-      [
-        [0, 0, 0.2, ORE.mid],
-        [0.17, 0.05, 0.13, ORE.lit],
-        [-0.13, 0.1, 0.11, ORE.dark],
-        [-0.02, -0.16, 0.09, ORE.lit],
-      ].forEach(([x, z, sz, c], i) => {
-        const b = part(d, 'box', c, sz * k, sz * k, sz * k, ox + x * k, 0.07 + sz * k * 0.42, oz + z * k);
-        b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
-      });
+      // Split host rock with cut copper faces. The square grain is
+      // distinct from the layered black coal beds even in deep shadow.
+      part(d, 'rock', 0x594947, 0.359 * k, 0.135 * k, 0.293 * k, ox, 0.054 * k, oz).rotation.y = a0;
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + i * Math.PI / 2,
+          r = i ? 0.202 * k : 0,
+          x = ox + Math.cos(a) * r,
+          z = oz + Math.sin(a) * r,
+          w = (i ? 0.133 + 0.043 * hash(t, i + 50) : 0.224) * k,
+          h = (i ? 0.141 + 0.126 * hash(t, i + 60) : 0.368) * k,
+          crystal = part(d, 'chamfer', i % 2 ? ORE.dark : ORE.mid, w, h, w, x, 0.051 * k + h / 2, z);
+        crystal.rotation.set(0.26, a, i ? -0.358 : 0.139);
+        const cap = part(d, 'box', i === 1 || i === 4 ? ORE.mid : ORE.lit, w * 0.86, 0.029 * k, w * 0.86, x, crystal.position.y, z);
+        cap.rotation.copy(crystal.rotation);
+        cap.translateY(h * 0.49);
+      }
     }
     if (feat === 'oil' && !t.flooded && t.terrain !== 'sea') {
       // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
@@ -16131,7 +16206,12 @@ function stockFinish(piece, x, y, z) {
         };
       pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
       pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
-      pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
+      // A pair of broken reflections ties the seeps to offshore oil.
+      for (const [x, z, w] of [[-0.061, -0.111, 0.116], [0.095, -0.016, 0.05], [-0.115, 0.108, 0.076]]) {
+        const glint = part(d, 'dome', OIL_SHINE, w * k, 0.009, 0.03 * k, ox + x * k, 0.017, oz + z * k);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
       for (let i = 0; i < 3; i++) {
         const a = a0 + 0.8 + i * 0.5,
           r = (0.44 + i * 0.07) * k;
@@ -16139,30 +16219,31 @@ function stockFinish(piece, x, y, z) {
       }
     }
     if (feat === 'coal') {
-      // coal: a heap of black lumps, a few of them catching the light
-      const R = t.b ? 0.64 : 0,
-        a0 = hash(t, 6) * 6.28,
-        ox = Math.cos(a0) * R,
-        oz = Math.sin(a0) * R,
-        k = R ? 0.7 : 1;
-      part(d, 'cyl', 0x423834, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
-      for (let i = 0; i < 9; i++) {
-        const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
-          n = [5, 3, 1][tier],
-          a = (i / n) * 6.28 + a0 + tier,
-          r = [0.19, 0.09, 0][tier] * k,
-          sz = ([0.12, 0.105, 0.09][tier] + hash(t, i + 30) * 0.02) * k;
-        part(
-          d,
-          'rock',
-          i === 8 || i === 2 ? 0x586176 : i % 3 === 0 ? 0x37394a : 0x212332,
-          sz,
-          sz * 0.85,
-          sz,
-          ox + Math.cos(a) * r,
-          0.06 * k + tier * 0.1 * k,
-          oz + Math.sin(a) * r,
-        ).rotation.set(i, a, i * 2);
+      // Splintered anthracite. Parallel cuts expose a cold, blue-grey
+      // edge along each bed above the loose black chips.
+      const a = hash(t, 6) * 6.28,
+        r = t.b ? 0.64 : 0,
+        k = r ? 0.68 : 1,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r;
+      part(d, 'rock', 0x342f35, 0.384 * k, 0.088 * k, 0.317 * k, x, 0.032 * k, z).rotation.y = a;
+      for (const i of [-1, 0, 1]) {
+        const h = (i ? 0.139 + 0.127 * hash(t, 38 + i) : 0.327) * k,
+          w = (i ? 0.292 : 0.501) * k,
+          slab = part(d, 'chamfer', i ? 0x20212c : 0x161927, w, h, 0.163 * k,
+            x + i * Math.sin(a) * 0.172 * k, h * 0.5 + 0.046 * k, z + i * Math.cos(a) * 0.172 * k);
+        slab.rotation.set(0, a, 0);
+        slab.rotateZ(0.263).rotateX(-0.213);
+        const edge = part(d, 'chamfer', i ? 0x48495e : 0x62718a, w * 0.88, 0.027 * k, 0.078 * k, 0, 0, 0);
+        edge.position.copy(slab.position);
+        edge.rotation.copy(slab.rotation);
+        edge.translateY(h * 0.481).translateZ(0.039 * k);
+      }
+      for (let i = 0; i < 5; i++) {
+        const turn = a + i * 2.4,
+          size = (0.061 + hash(t, 30 + i) * 0.033) * k;
+        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k,
+          z + Math.sin(turn) * 0.27 * k).rotation.set(i, turn, 2 * i);
       }
     }
     if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
@@ -16651,15 +16732,18 @@ function vein(g) {
   for (let i = 0; i < 8; i++) {
     const x = -0.48 + 0.077 * i,
       y = 0.355 + 0.12 * Math.sin(0.43 * i) + i * 0.014;
-    part(g, 'rock', 0x4b3431, 0.1, 0.095, 0.172, x, y, -0.107);
-    part(g, 'rock', i % 2 ? 0xf89b32 : 0xffc447, 0.089, 0.081, 0.151, x, y + 0.045, -0.088).rotation.z = 0.53;
-    part(g, 'chamfer', glow(0xfff18e), 0.099, 0.038, 0.235, x, y + 0.107, -0.076).rotation.z = 0.48 - i * 0.067;
+    // Continue the rock face down to the shaft. Leave dark fractures
+    // between the nuggets so the sunlit seam reads against the mine.
+    const crown = i % 3 === 1 ? 0.135 : i % 2 ? 0.095 : 0.064;
+    part(g, 'rock', 0x4b3431, 0.137, 0.183, 0.183, x, y - 0.071, -0.122);
+    part(g, 'rock', i % 2 ? 0xf89b32 : 0xffc447, 0.099, crown, 0.154, x, y + 0.049, -0.082).rotation.z = 0.53;
+    part(g, 'chamfer', glow(0xfff18e), 0.071, 0.054, 0.118, x, y + crown, -0.019).rotation.z = i % 2 ? 0.48 : -0.34;
   }
   bake(g, []);
   const gem = part(g, 'puff', glow(0xffffef), 1, 1, 1, 0, 0, 0);
   return time => {
     const u = (time * 0.48 + 0.36) % 1;
-    gem.position.set(-0.48 + 0.54 * u, 0.49 + 0.12 * Math.sin(3 * u) + 0.098 * u, -0.057);
+    gem.position.set(-0.48 + 0.54 * u, 0.528 + 0.12 * Math.sin(3 * u) + 0.098 * u, -0.024);
     const r = 0.118 * Math.sin(Math.PI * u) ** 2;
     gem.scale.set(r, r * 1.48, r);
   };
@@ -16724,9 +16808,17 @@ function feverLamp(g) {
 function vent(g, oil) {
   const x = oil ? 0.16 : -0.2,
     z = 0.12;
+  // Near-black metallic oil loses its highlights against a dark sea.
+  // Paint a broken reflection up the column where the jet fans out.
+  const crude = 0x241d32;
   if (oil) {
-    part(g, 'cyl', oilMat, 0.068, 1.31, 0.068, x, 1.136, z);
-    part(g, 'spray', oilMat, 0.178, 0.69, 0.178, x, 1.574, z).rotation.z = Math.PI;
+    part(g, 'cyl', crude, 0.068, 1.31, 0.068, x, 1.136, z);
+    part(g, 'spray', crude, 0.178, 0.69, 0.178, x, 1.574, z).rotation.z = Math.PI;
+    for (const a of [0.53, 3.67]) {
+      const dx = Math.cos(a), dz = Math.sin(a);
+      beam(g, 0x9387ad, x + dx * 0.065, 1.044, z + dz * 0.065, x + dx * 0.066, 1.412, z + dz * 0.066, 0.018);
+      beam(g, 0x675f84, x + dx * 0.064, 1.472, z + dz * 0.064, x + dx * 0.154, 1.833, z + dz * 0.154, 0.026);
+    }
   } else {
     for (const [y, r, h, c] of [
       [0.392, 0.236, 0.092, 0xd12712],
@@ -16736,7 +16828,7 @@ function vent(g, oil) {
       part(g, 'cyl', glow(c), r, h, r, x, y, z);
   }
   bake(g, []);
-  const drops = new THREE.InstancedMesh(oil ? GEO.puff : GEO.ball, oil ? oilMat : mat(0xe4f5f6), oil ? 12 : 8);
+  const drops = new THREE.InstancedMesh(oil ? GEO.puff : GEO.ball, mat(oil ? crude : 0xe4f5f6), oil ? 12 : 8);
   drops.frustumCulled = false;
   g.add(drops);
   const m = new THREE.Object3D();
@@ -18414,20 +18506,105 @@ function jetty(g, plan, broken) {
   }
 }
 
+// The beach slopes beyond the hex lip. Use the built apron (including rock
+// outcrops) to fit hulls to the low-water channel. Only refit after a change
+// to the coast. Keep the berth fixed through waves, orbits and storms.
+function harborBank(t, turn) {
+  const c = Math.cos(turn),
+    s = Math.sin(turn),
+    geo = foreshore?.geometry,
+    bank = [],
+    pts = [];
+  if (geo) {
+    const p = geo.attributes.position,
+      index = geo.index.array;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) - t.x,
+        z = p.getZ(i) - t.z;
+      if (x * x + z * z < 6) pts[i] = new THREE.Vector3(c * x - s * z, p.getY(i), s * x + c * z);
+    }
+    for (let i = 0; i < index.length; i += 3) {
+      const a = pts[index[i]],
+        b = pts[index[i + 1]],
+        d = pts[index[i + 2]];
+      if (a && b && d) bank.push(new THREE.Triangle(a, b, d));
+    }
+  }
+  const box = new THREE.Box3();
+  return (x, z, w, d) => {
+    box.min.set(x - w, S.SEA0 * H - 0.075, z - d);
+    box.max.set(x + w, S.SEA0 * H + 0.5, z + d);
+    return !bank.some(face => box.intersectsTriangle(face));
+  };
+}
+
+// A small working tender alongside the outer piles, with the painter
+// running from the gunwale to the bollard. Neither joins the crane weld.
+function tender(v) {
+  const g = (v.tender = new THREE.Group());
+  v.g.add(g);
+  hull(g, 0, 0, 0, 0.145, 0.091, 0.334, 0, DIORAMA.patina);
+  for (const z of [-0.088, 0, 0.082]) part(g, 'box', DIORAMA.cedar, 0.118, 0.012, 0.023, 0, 0.062, z);
+  bake(g, []);
+  v.painter = part(v.g, 'box', DIORAMA.linen, 0.009, 1, 0.009, 0, 0, 0);
+  v.painter.castShadow = false;
+}
+function moorTender(v, wy) {
+  const { tender: g, painter, dock } = v;
+  if (g.userData.coast !== foreshore?.id || g.userData.berth === undefined) {
+    g.userData.coast = foreshore?.id;
+    const free = harborBank(v.b.tile, dock.turn);
+    // On a shared shoal leave the middle lane open for the trawler.
+    // A neighbour's platform can grow to the very edge of its own tile.
+    const c = Math.cos(dock.turn),
+      s = Math.sin(dock.turn);
+    const sides = S.nbrs(st, v.b.tile)
+      .filter(n => n && (n.platform || n.b?.type === 'tidal' || n.b?.type === 'dock'))
+      .map(n => (n.x - v.b.tile.x) * s + (n.z - v.b.tile.z) * c);
+    g.userData.berth = false;
+    outer: for (const far of [false, true])
+      for (const size of [1, 0.82, 0.68]) {
+        const width = 0.078 * size,
+          length = 0.196 * size;
+        for (const x of far ? [1.31, 1.37] : [1.15, 1.18, 1.11, 1.298 - width])
+          for (const gap of [0.21, 0.27, 0.33])
+            for (const sign of [1, -1]) {
+              const z = sign * (gap + length);
+              if (sides.some(side => side * sign > 1) || (far && sides.length)) continue;
+              if (!free(x, z, width + 0.014, length + 0.01)) continue;
+              g.position.set(x, 0, z);
+              g.scale.setScalar(size);
+              g.rotation.y = sign > 0 ? Math.PI : 0;
+              g.userData.berth = true;
+              break outer;
+            }
+      }
+  }
+  g.visible = painter.visible = !!g.userData.berth;
+  if (!g.visible) return;
+  g.position.y = wy - dock.top + 0.018;
+  const { x, y, z } = g.position,
+    sign = Math.sign(z);
+  const bow = z - sign * 0.16 * g.scale.x,
+    gunwale = y + 0.056 * g.scale.x;
+  _dir.set(dock.end - 0.065 - x, dock.deck + 0.048 - gunwale, sign * 0.146 - bow);
+  painter.scale.y = _dir.length();
+  painter.position.set(x, gunwale, bow).addScaledVector(_dir, 0.5);
+  painter.quaternion.setFromUnitVectors(_up, _dir.normalize());
+}
+
 function fishingDock(v) {
   const g = v.g,
     plan = (v.dock = dockPlan(v.b.tile));
   const { rail, wall, deck, dry } = plan;
   jetty(g, plan, false);
-  const { pine, cedar, iron, signal, patina } = DIORAMA;
+  const { pine, cedar, iron, signal } = DIORAMA;
   if (!rail) {
     cottage(g, -0.32, 0, 0.37, 0.326, 0.217, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
-    for (const x of [0.16, 0.38]) part(g, 'box', pine, 0.043, 0.076, 0.21, x, 0.038, 0.342);
-    hull(g, 0.27, 0.1, 0.342, 0.16, 0.082, 0.39, Math.PI / 2, patina);
-    for (const x of [0.18, 0.28, 0.38]) part(g, 'box', pine, 0.023, 0.012, 0.115, x, 0.157, 0.342);
     for (let i = 0; i < v.b.level; i++) part(g, 'chamfer', i % 2 ? cedar : 0xcb9855, 0.123, 0.114, 0.12, -0.22 + i * 0.142, 0.057, -0.36);
   }
   if (dry || plan.blocked) return;
+  tender(v);
   const x = wall || rail ? 0.79 : 0.556,
     z = -0.116,
     h = deck + 0.39 + v.b.level * 0.053;
@@ -18450,7 +18627,8 @@ function fishingDock(v) {
 
 // Weld the cable and load last. Shorten only the cable as the winch winds in.
 function cargoLift(v, x, z, high, low, fish) {
-  const g = v.g, start = g.children.length;
+  const g = v.g,
+    start = g.children.length;
   const { iron, signal, pine, linen } = DIORAMA;
   beam(g, iron, x, high, z, x, low, z, 0.01);
   if (fish) {
@@ -18465,8 +18643,7 @@ function cargoLift(v, x, z, high, low, fish) {
   v.lift = { count, high, travel: high - low - 0.096, phase: 0 };
 }
 function windCable(p, lift) {
-  for (let i = p.count - lift.count; i < p.count; i++)
-    if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
+  for (let i = p.count - lift.count; i < p.count; i++) if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
 }
 
 // The fishing fleet anchors on its own shoal. Outfit the same hull at each
@@ -18817,9 +18994,89 @@ function finishHazards(kind, count) {
   }
 }
 
+// Equipment is welded with each level's fittings. The pads occupy the
+// service corners, leaving the main building and the plot edge visible.
+function workshopBay(g, type, high) {
+  const p = DIORAMA;
+  const x = high ? 0.51 : -0.51,
+    z = high ? -0.38 : 0.38;
+  const put = seat(g, x, z, high ? Math.PI : 0);
+  put('box', p.iron, 0.253, 0.044, 0.234, 0, 0.022, 0);
+  if (type === 'well' || type === 'refinery' || type === 'still' || type === 'greenhouse') {
+    // Additional storage. A fill line and the valve cap distinguish liquids.
+    const fuel = type === 'well' || type === 'refinery',
+      h = high ? 0.41 : 0.265;
+    put('hex', fuel ? p.tar : p.patina, 0.124, h, 0.124, 0, 0.04 + h / 2, 0);
+    put('hex', fuel ? p.signal : p.chalk, 0.128, 0.041, 0.128, 0, h - 0.023, 0);
+    put('cone', p.zinc, 0.124, 0.073, 0.124, 0, h + 0.076, 0);
+    put('hex', p.copper, 0.044, 0.059, 0.044, 0, h + 0.111, 0);
+    beam(g, p.copper, x, 0.098, z, x * 0.49, 0.098, z * 0.55, 0.037);
+  } else if (['mine', 'pit', 'quarry', 'drill'].includes(type)) {
+    // A loaded hopper on trestles. The cargo follows the site's product.
+    const ore = { mine: 0x85b5b8, pit: 0x332d3a, quarry: 0xe0ccaa, drill: 0xc28f60 }[type];
+    const h = high ? 0.387 : 0.244;
+    for (const sign of [-1, 1]) put('box', p.pine, 0.043, h, 0.137, sign * 0.085, h / 2, 0);
+    put('hip', p.slate, 0.241, 0.136, 0.21, 0, h, 0).rotateX(Math.PI);
+    put('box', p.signal, 0.251, 0.041, 0.218, 0, h, 0);
+    for (const sign of [-1, 1]) put('puff', ore, 0.075, sign < 0 ? 0.084 : 0.056, 0.101, sign * 0.056, h + 0.017, 0);
+    put('box', p.iron, 0.25, 0.037, 0.074, 0.179, h - 0.104, 0).rotateZ(-0.21);
+  } else if (type === 'sawmill' || type === 'crane' || type === 'camp') {
+    // Covered timber racks or a second pallet of strapped cargo.
+    const h = high ? 0.332 : 0.207;
+    for (let i = 0; i < (high ? 5 : 3); i++) put('box', i % 2 ? p.sandstone : p.cedar, 0.238, 0.056, 0.201, 0, 0.071 + i * 0.059, 0);
+    for (const sign of [-1, 1]) put('box', p.tar, 0.023, h, 0.209, sign * 0.069, 0.04 + h / 2, 0);
+    if (type !== 'crane') put('gable', 0x456846, 0.279, 0.102, 0.251, 0, h + 0.04, 0);
+  } else if (type === 'factory') {
+    // Electronics works extend the same stepped, north-lit workshop roof.
+    const h = high ? 0.45 : 0.261;
+    put('chamfer', p.slate, 0.234, h, 0.212, 0, h / 2, 0);
+    put('box', p.patina, 0.238, 0.079, 0.218, 0, h - 0.055, 0);
+    put('box', p.ice, 0.178, 0.043, 0.018, 0, h - 0.053, 0.106);
+    put('box', p.tar, 0.27, 0.032, 0.25, 0, h + 0.022, 0).rotateX(0.24);
+  } else {
+    // A lined flue on the two hot metal shops.
+    const h = high ? 0.71 : 0.455;
+    put('hex', type === 'arc' ? p.iron : 0x8b4730, 0.092, h, 0.092, 0, h / 2, 0);
+    put('hex', p.linen, 0.095, 0.046, 0.095, 0, h - 0.101, 0);
+    put('hex', p.slate, 0.109, 0.044, 0.109, 0, h, 0);
+    put('hex', p.tar, 0.07, 0.011, 0.07, 0, h + 0.026, 0);
+    put('box', p.iron, 0.216, 0.093, 0.098, 0.155, 0.134, 0);
+  }
+}
+
+function treeNursery(g, high) {
+  const x = high ? 0.553 : -0.553;
+  const put = seat(g, x, -0.424, 0);
+  put('box', DIORAMA.pine, 0.195, 0.15, 0.196, 0, 0.077, 0);
+  put('box', DIORAMA.sandstone, 0.211, 0.038, 0.211, 0, 0.151, 0);
+  for (const side of [-1, 1]) {
+    const h = high ? 0.34 : 0.212;
+    put('cone', side > 0 ? 0x80bc4e : 0x4c904d, 0.08, h, 0.08, 0.041 * side, 0.16 + h / 2, 0.036 * side);
+  }
+}
+
+// The copper head feeds a condenser through a sloped neck. Both valves
+// stay attached when the status lamp goes dark.
+function distillery(g) {
+  const p = DIORAMA;
+  part(g, 'chamfer', p.slate, 0.881, 0.056, 0.675, 0, 0.028, 0);
+  part(g, 'drum', 0x547d42, 0.226, 0.36, 0.226, -0.167, 0.231, -0.029);
+  for (const y of [0.102, 0.351]) part(g, 'hex', p.linen, 0.252, 0.036, 0.252, -0.167, y, -0.029);
+  part(g, 'dome', p.copper, 0.221, 0.156, 0.221, -0.167, 0.388, -0.029);
+  part(g, 'hex', p.copper, 0.058, 0.144, 0.058, -0.167, 0.559, -0.029);
+  beam(g, p.copper, -0.167, 0.609, -0.029, 0.252, 0.506, 0.062, 0.045);
+  beam(g, p.copper, 0.252, 0.506, 0.062, 0.252, 0.31, 0.062, 0.044);
+  part(g, 'drum', p.patina, 0.134, 0.301, 0.134, 0.252, 0.197, 0.062);
+  for (const y of [0.113, 0.219, 0.307]) part(g, 'cyl', p.copper, 0.14, 0.032, 0.14, 0.252, y, 0.062);
+  part(g, 'box', p.tar, 0.148, 0.165, 0.071, -0.167, 0.144, 0.208);
+  part(g, 'box', glow(p.ember), 0.111, 0.081, 0.016, -0.167, 0.142, 0.249);
+  for (const dx of [-0.029, 0.029]) part(g, 'box', p.tar, 0.012, 0.104, 0.012, dx - 0.167, 0.141, 0.257);
+  for (const x of [-0.29, -0.145, 0]) part(g, 'box', p.sandstone, 0.129, 0.122, 0.142, x, 0.113, -0.257);
+}
+
 // Retain one identifying remnant in the existing rubble weld.
 function brokenSite(g, type) {
-  const { chalk, clay, cedar, iron, slate, patina, zinc, signal } = DIORAMA;
+  const { chalk, clay, cedar, iron, slate, patina, zinc, signal, pine, linen } = DIORAMA;
   if (type === 'habitat') {
     part(g, 'box', chalk, 0.394, 0.235, 0.085, 0, 0.114, -0.24);
     part(g, 'box', clay, 0.113, 0.37, 0.114, -0.14, 0.185, -0.217).rotation.z = -0.12;
@@ -18833,6 +19090,85 @@ function brokenSite(g, type) {
     beam(g, patina, 0.18, 0.023, -0.115, 0.18, 0.217, -0.115, 0.13);
     beam(g, patina, 0.18, 0.217, -0.115, -0.213, 0.095, -0.28, 0.12);
     part(g, 'cyl', clay, 0.083, 0.028, 0.083, 0.18, 0.226, -0.115);
+  } else if (type === 'turbine' || type === 'mill' || type === 'wheel') {
+    // A toppled rotor lies across the yard. One sail hangs from a broken spar.
+    const wind = type === 'turbine';
+    beam(g, wind ? chalk : pine, -0.34, 0.051, -0.25, 0.012, 0.209, 0.06, 0.077);
+    part(g, 'hex', wind ? clay : slate, 0.085, 0.071, 0.085, 0.012, 0.232, 0.06);
+    const arms = wind ? 3 : 4;
+    for (let i = 0; i < arms; i++) {
+      const put = seat(g, 0.012, 0.06, (i * 2 * Math.PI) / arms + 0.31);
+      put('box', wind ? chalk : pine, 0.054, 0.035, 0.37, 0, 0.198, 0.195).rotateX(0.29);
+      put(
+        'box',
+        wind ? clay : type === 'wheel' ? cedar : chalk,
+        wind ? 0.064 : 0.115,
+        0.043,
+        wind ? 0.062 : 0.192,
+        0,
+        0.159,
+        0.326,
+      ).rotateX(0.29);
+    }
+  } else if (type === 'plantation' || type === 'camp' || type === 'grove' || type === 'sawmill') {
+    for (let i = 0; i < 3; i++) {
+      const put = seat(g, -0.24 + 0.163 * i, -0.21 + i * 0.087, 0.52 + i * 0.32);
+      put('hex', pine, 0.065, 0.445, 0.065, 0, 0.098, 0).rotateX(1.41);
+      put('hex', linen, 0.059, 0.018, 0.059, 0, 0.133, 0.219).rotateX(1.41);
+    }
+    part(g, 'gable', type === 'sawmill' ? clay : 0x456846, 0.372, 0.129, 0.307, 0.217, 0.131, 0.164).rotation.set(0.29, 0.36, -0.34);
+  } else if (type === 'crane' || type === 'bore' || type === 'drill' || type === 'mine' || type === 'pit' || type === 'quarry') {
+    // Bent headframe and an identifiable piece of the cargo.
+    const frame = type === 'pit' || type === 'quarry' ? cedar : signal;
+    for (const z of [-0.087, 0.087]) {
+      beam(g, frame, -0.409, 0.095, z, 0.219, 0.258, z + 0.15, 0.043);
+      beam(g, iron, 0.219, 0.258, z + 0.15, 0.38, 0.061, z + 0.15, 0.034);
+    }
+    for (let i = 0; i < 4; i++)
+      beam(
+        g,
+        frame,
+        -0.407 + i * 0.148,
+        0.096 + i * 0.038,
+        -0.087 + i * 0.037,
+        -0.327 + i * 0.148,
+        0.122 + i * 0.038,
+        0.108 + i * 0.037,
+        0.023,
+      );
+    part(g, 'box', type === 'pit' ? DIORAMA.tar : type === 'quarry' ? chalk : iron, 0.218, 0.15, 0.166, 0.184, 0.148, -0.182).rotation.z =
+      -0.53;
+  } else if (type === 'factory' || type === 'greenhouse' || type === 'pub' || type === 'capture' || type === 'dam') {
+    const tint = type === 'pub' ? clay : type === 'dam' ? zinc : patina;
+    for (const sign of [-1, 1]) {
+      const put = seat(g, 0.192 * sign, 0.087 * sign, 0.41 * sign);
+      put('box', slate, 0.323, 0.237, 0.09, 0, 0.133, 0).rotateZ(sign * 0.26);
+      put('box', tint, 0.342, 0.053, 0.267, -sign * 0.017, 0.246, 0.044).rotateZ(sign * 0.26);
+      for (const x of [-0.06, 0.06])
+        put('box', type === 'pub' ? linen : 0x89b6ba, 0.08, 0.082, 0.101, x, 0.181 + x * sign * 0.25, 0).rotateZ(sign * 0.26);
+    }
+  } else if (
+    type === 'still' ||
+    type === 'well' ||
+    type === 'refinery' ||
+    type === 'cryo' ||
+    type === 'treat' ||
+    type === 'lab' ||
+    type === 'reactor'
+  ) {
+    const tint = type === 'still' ? DIORAMA.copper : type === 'well' ? DIORAMA.tar : type === 'treat' ? patina : chalk;
+    part(g, 'hex', slate, 0.173, 0.23, 0.173, -0.191, 0.123, -0.125).rotation.x = -0.209;
+    part(g, 'dome', tint, 0.19, 0.153, 0.19, -0.191, 0.212, -0.15).rotation.z = -0.553;
+    const tank = seat(g, 0.171, 0.159, 0.349);
+    tank('hex', tint, 0.102, 0.451, 0.102, 0, 0.136, 0).rotateZ(1.38);
+    for (const x of [-0.14, 0.14]) tank('hex', iron, 0.108, 0.037, 0.108, x, 0.136 - x * 0.193, 0).rotateZ(1.38);
+  } else if (type === 'pad' || type === 'fusion' || type === 'hole' || type === 'substation' || type === 'kiln') {
+    part(g, 'hex', slate, 0.223, 0.172, 0.223, 0, 0.086, 0);
+    part(g, 'hex', DIORAMA.tar, 0.187, 0.06, 0.187, 0, 0.181, 0);
+    for (const x of [-0.236, 0.236]) {
+      beam(g, type === 'kiln' ? pine : iron, x, 0.051, -0.192, x * 0.65, 0.313, -0.046, 0.058);
+      beam(g, type === 'kiln' ? cedar : DIORAMA.copper, x * 0.65, 0.313, -0.046, x * 1.46, 0.061, 0.285, 0.039);
+    }
   } else if (FAMILY[type] === 'industry' || FAMILY[type] === 'power') {
     part(g, 'cyl', iron, 0.134, 0.26, 0.134, -0.172, 0.125, -0.194);
     part(g, 'cyl', slate, 0.093, 0.269, 0.093, -0.172, 0.126, -0.194);
@@ -19186,9 +19522,13 @@ function refreshDiscoveries(now) {
       part(g, 'cyl', 0x7a5a38, 0.06, 0.08, 0.06, -0.06, 0.04, 0.3); // the block
       beam(g, 0x8a6238, -0.06, 0.08, 0.3, 0.04, 0.2, 0.3, 0.014);
       part(g, 'box', 0x8f979b, 0.05, 0.04, 0.012, -0.05, 0.1, 0.3);
-      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.28, 0.012, -0.36); // the seed bed
+      for (const x of [0.152, 0.471]) {
+        part(g, 'box', DIORAMA.pine, 0.039, 0.024, 0.409, x, 0.015, 0.231);
+        part(g, 'box', DIORAMA.tar, 0.018, 0.018, 0.321, x, 0.208, 0.264);
+      }
+      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.245, 0.012, -0.36); // the seed bed
       for (let i = 0; i < 8; i++)
-        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.16 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
+        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.12 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
     } else if (ty === 'wheel') {
       // The wheel stands in the stream with its rim along the flow, so the water turns it; the mill house is on the bank
       // beside it, on the end of the axle. The stream runs toward the tile this one drains to.
@@ -19242,6 +19582,7 @@ function refreshDiscoveries(now) {
       g.add(v.spin);
       part(v.spin, 'cyl', 0xd0a23a, 0.06, 0.9, 0.06, 0, 0, 0);
       part(v.spin, 'box', 0xd0a23a, 0.2, 0.05, 0.05, 0, -0.3, 0);
+      bake(v.spin, [], true);
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
       part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
@@ -19375,9 +19716,9 @@ function refreshDiscoveries(now) {
             0.045,
             0.18,
             0.05 + Math.floor(i / 3) * 0.08,
-            0.6 + (i % 3) * 0.085 + Math.floor(i / 3) * 0.04,
+            0.529 + (i % 3) * 0.071 + Math.floor(i / 3) * 0.04,
           ).rotation.z = Math.PI / 2;
-        cottage(g, -0.6, 0.34, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
+        cottage(g, -0.507, 0.296, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
       }
     } else if (ty === 'fusion') {
       // a fusion plant: the ring of the machine itself, bound with magnet coils and glowing from inside, a column
@@ -19443,7 +19784,12 @@ function refreshDiscoveries(now) {
       // side, logs waiting on the other and sawdust underfoot
       part(g, 'cyl', 0xd9c08a, 0.5, 0.012, 0.42, 0, 0.006, 0.05).castShadow = false; // sawdust
       for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) part(g, 'box', 0x6b4a2e, 0.04, 0.34, 0.04, x, 0.17, z);
-      part(g, 'gable', 0x7a5236, 0.72, 0.18, 0.56, 0, 0.34, 0);
+      part(g, 'gable', 0x824536, 0.769, 0.18, 0.582, 0, 0.34, 0);
+      part(g, 'box', DIORAMA.copper, 0.044, 0.037, 0.61, 0, 0.51, 0);
+      for (const side of [-1, 1]) {
+        part(g, 'box', DIORAMA.pine, 0.782, 0.029, 0.036, 0, 0.344, side * 0.288);
+        for (const dx of [-1, 1]) beam(g, DIORAMA.cedar, dx * 0.3, 0.168, side * 0.22, dx * 0.168, 0.357, side * 0.22, 0.031);
+      }
       part(g, 'box', 0x8a6238, 0.5, 0.04, 0.14, 0.02, 0.12, 0.0); // the bench
       part(g, 'cyl', 0xa87440, 0.055, 0.36, 0.055, 0.1, 0.19, 0.0).rotation.z = Math.PI / 2; // the log on it
       for (let i = 0; i < 4; i++) part(g, 'box', i % 2 ? 0xe2c79a : 0xd0a079, 0.4, 0.025, 0.11, 0.08, 0.02 + i * 0.027, 0.42); // planks
@@ -19773,14 +20119,13 @@ function refreshDiscoveries(now) {
       v.flame = part(g, 'cone', glow(0xffb44a), 0.06, 0.2, 0.06, 0.38, 1.24, -0.26);
       addSmoke(v, g, 0.38, 1.3, -0.26);
     } else if (ty === 'still') {
-      part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0);
-      part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
-      part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0;
-      part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
+      distillery(g);
     } else if (ty === 'turbine') {
       // a wind turbine: a tower that narrows upward, a housing at the top, and three long blades that come to a point
       turn = 0;
-      part(g, 'cyl', 0x9a968c, 0.11, 0.05, 0.11, 0, 0.025, 0);
+      part(g, 'drum', DIORAMA.slate, 0.145, 0.07, 0.145, 0, 0.035, 0);
+      part(g, 'box', DIORAMA.iron, 0.044, 0.098, 0.029, 0, 0.114, 0.045);
+      for (const y of [0.22, 0.29]) part(g, 'hex', DIORAMA.clay, 0.063, 0.046, 0.063, 0, y, 0);
       part(g, 'cyl', 0xeeeae0, 0.05, 0.6, 0.05, 0, 0.33, 0);
       part(g, 'cyl', 0xf5f2ea, 0.036, 0.56, 0.036, 0, 0.9, 0);
       part(g, 'box', 0xf5f2ea, 0.08, 0.08, 0.2, 0, 1.2, 0.0);
@@ -19842,7 +20187,7 @@ function refreshDiscoveries(now) {
     } else if (ty === 'well') {
       // an oil well: a pump that nods on its post, the weights that balance it, the engine that drives it, and a
       // tank for what comes up
-      part(g, 'box', 0x55524c, 0.66, 0.05, 0.44, 0, 0.025, 0);
+      part(g, 'chamfer', 0x55524c, 0.79, 0.06, 0.598, 0, 0.025, 0);
       for (const z of [-0.1, 0.1]) {
         beam(g, 0x8f979b, -0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035); // the post: two legs each side, meeting at the top
         beam(g, 0x8f979b, 0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035);
@@ -19854,7 +20199,9 @@ function refreshDiscoveries(now) {
       part(arm, 'box', 0xb23b2e, 0.66, 0.05, 0.06, 0, 0, 0);
       part(arm, 'box', 0x2b2927, 0.1, 0.2, 0.1, 0.33, -0.05, 0); // the head
       part(arm, 'box', 0x2b2927, 0.12, 0.12, 0.14, -0.3, -0.02, 0); // the weights
-      part(g, 'cyl', 0x2b2927, 0.02, 0.34, 0.02, 0.33, 0.2, 0); // the rod going down
+      part(arm, 'box', DIORAMA.signal, 0.108, 0.039, 0.11, 0.33, -0.069, 0);
+      bake(arm, [], true);
+      part(g, 'cyl', 0x2b2927, 0.02, 0.417, 0.02, 0.33, 0.245, 0); // the rod going down
       part(g, 'cyl', 0x6f7a80, 0.05, 0.06, 0.05, 0.33, 0.07, 0);
       part(g, 'box', 0x3f4448, 0.14, 0.12, 0.14, -0.24, 0.11, 0.12); // the engine
       part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, -0.24, 0.16, 0.2).rotation.x = Math.PI / 2;
@@ -19880,7 +20227,9 @@ function refreshDiscoveries(now) {
     } else if (ty === 'bore') {
       // a deep bore: a tall derrick over the hole, a tank for the gas it brings up, and frost on the pipe
       turn = 0;
-      const y0 = 0.36;
+      const y0 = b.tile.terrain === 'peak' ? 0.36 : 0.083;
+      part(g, 'chamfer', DIORAMA.slate, 0.834, 0.108, 0.612, 0.085, y0 - 0.016, 0);
+      part(g, 'box', DIORAMA.signal, 0.851, 0.023, 0.046, 0.085, y0, 0.304);
       for (let k = 0; k < 4; k++) {
         const y = y0 + 0.05 + k * 0.2,
           w = 0.16 - k * 0.03;
@@ -20202,8 +20551,8 @@ function refreshDiscoveries(now) {
   }))
     for (const ty of types) FAMILY[ty] = fam;
   const GROW_AT = [
-    [-0.52, 0.42],
-    [0.54, -0.42],
+    [-0.492, 0.368],
+    [0.496, -0.368],
   ];
   const GROWS = {
     // food and timber: a thatched store, then a second with the harvest stacked by it
@@ -20213,19 +20562,6 @@ function refreshDiscoveries(now) {
         cottage(g, x, z, 0.2, 0.22, 0.14, -0.4, 0xc9b28a, 0xcdb26a, false);
         for (let i = 0; i < 3; i++)
           part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, x - 0.18 + (i % 2) * 0.07, 0.04 + (i === 2 ? 0.05 : 0), z + 0.12);
-      },
-    ],
-    // industry: a second stack, then a taller one with a shed at its foot
-    industry: [
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.1, 0.6, 0.1, x, 0.3, z);
-        part(g, 'box', 0x5d3a2c, 0.125, 0.03, 0.125, x, 0.61, z);
-      },
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.11, 0.85, 0.11, x, 0.425, z);
-        part(g, 'box', 0x5d3a2c, 0.135, 0.03, 0.135, x, 0.86, z);
-        part(g, 'box', 0xd8d2c4, 0.112, 0.06, 0.112, x, 0.7, z);
-        cottage(g, x - 0.2, z + 0.04, 0.16, 0.18, 0.12, 0, 0x9c5a44, 0x4b443f, false);
       },
     ],
     // power: a transformer, then another and a short mast to carry the line off
@@ -20513,6 +20849,16 @@ function refreshDiscoveries(now) {
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
       }
       if (!v.afloat && v.b.tile.terrain === 'peak') v.extras.position.y = 0.33;
+    } else if (v.b.type === 'plantation' || v.b.type === 'grove') {
+      for (let i = 1; i < n; i++) treeNursery(v.extras, i === 2);
+    } else if (FAMILY[v.b.type] === 'industry' || ['greenhouse', 'camp', 'still'].includes(v.b.type)) {
+      for (let i = 1; i < n; i++) workshopBay(v.extras, v.b.type, i === 2);
+    } else if (v.b.type === 'turbine' && !v.afloat) {
+      for (let i = 1; i < n; i++) {
+        const x = i === 1 ? -0.315 : 0.315;
+        transformer(v.extras, x, -0.154);
+        beam(v.extras, DIORAMA.iron, x, 0.083, -0.154, 0, 0.083, 0, 0.04);
+      }
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -20521,6 +20867,7 @@ function refreshDiscoveries(now) {
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
     if (v.fixed) v.extras.position.y = DECK_TOP;
+    else if (v.b.type === 'bore' && v.b.tile.terrain === 'peak') v.extras.position.y = 0.29;
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
@@ -28707,7 +29054,8 @@ function refreshDiscoveries(now) {
         // whenever you are looking for somewhere to drill. The dark upwelling itself stays.
         const calling = !t.b && (time - v.seep.userData.born < 20 || tool === 'rig' || tool === 'platform' || hover === t);
         v.seep.userData.rings.forEach((r, i) => {
-          const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
+          const phase = time * 0.35 + i * 0.5 + t.q * 0.13,
+            p = phase - Math.floor(phase);
           r.scale.setScalar(0.22 + p * 0.55);
           r.visible = calling && p < 0.92;
         });
@@ -28855,7 +29203,7 @@ function refreshDiscoveries(now) {
           }
           // The structure is lost, but the rock shelf or platform remains.
           if (v.fixed) mountOnDeck(v.rubble);
-          else if (b.type === 'umine' && b.tile.terrain === 'peak') v.rubble.position.y = 0.33;
+          else if (b.tile.terrain === 'peak') v.rubble.position.y = b.type === 'bore' ? 0.363 : 0.33;
           bake(v.rubble, []);
           g.add(v.rubble);
         }
@@ -28882,7 +29230,10 @@ function refreshDiscoveries(now) {
         b.type === 'storehouse' ||
         b.type === 'farm' ||
         b.type === 'pasture';
-      const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
+      // Land sites gain visible equipment at each tier. A 30% enlargement
+      // also pushed the bays over the site boundary and buried level marks.
+      const growth = v.afloat || b.type === 'tidal' || b.type === 'turbine' ? 0.15 : 0.02;
+      const size = v.verge || (fixedPlot ? 1 : 1 + growth * (b.level - 1));
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
         hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
@@ -28894,6 +29245,7 @@ function refreshDiscoveries(now) {
         g.scale.set(size, size * (0.09 + 0.91 * lift), size);
         if (v.born === 1 && !live) shadowDirty = true;
       } else if (g.scale.x !== size || g.scale.y !== size) g.scale.setScalar(size);
+      if (v.tender && !v.wrecked) moorTender(v, wy);
       if (v.afloat) {
         const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
@@ -28937,7 +29289,9 @@ function refreshDiscoveries(now) {
       if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
       if (v.spin && active && !(b.type === 'turbine' && st.fx.calm)) {
         const wind = b.type === 'turbine' && st.fx.storm ? 1.5 : 1;
-        v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
+        // A drilling string runs vertically between the head and the bore.
+        const axis = b.type === 'drill' ? 'y' : 'z';
+        v.spin.rotation[axis] += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
       }
       if (v.lift && active && live) {
         const lift = v.lift;
@@ -29044,7 +29398,12 @@ function refreshDiscoveries(now) {
     }
     {
       const p0 = performance.now();
+      const reshored = coastDirty;
       paintSea(waves);
+      if (reshored) {
+        for (const t of st.list) if (t.v.hulk) floatWreck(t, wy);
+        for (const v of views.values()) if (v.tender && !v.wrecked && !v.dying) moorTender(v, wy);
+      }
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;

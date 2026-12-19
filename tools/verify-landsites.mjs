@@ -67,8 +67,10 @@ function audit({ type, levels, tier, save }) {
     const key = type + ' ' + level;
     function sample(label, col) {
       const v = s.model(),
-        n = count(v);
-      if (!(v.level === level && n.triangles > 0 && Number.isFinite(n.reach))) errors.push(key + ' ' + label + ' invalid geometry');
+        lost = label === 'flood' || label === 'meltdown';
+      const n = v ? count(v) : { triangles: 0 };
+      if (lost ? !!v : !(v?.level === level && n.triangles > 0 && Number.isFinite(n.reach)))
+        errors.push(key + ' ' + label + ' invalid geometry');
       if (save) {
         const x = canvas.width * col,
           y = canvas.height * (level - 1);
@@ -86,18 +88,26 @@ function audit({ type, levels, tier, save }) {
     if (main.reach > Math.sqrt(3) / 2 + 0.00005) errors.push(key + ' exceeds hex ' + main.reach);
     s.show(type, level, 'idle', tier);
     const idle = sample('idle', 1);
-    const v = s.model(),
-      b = v.b;
-    b.wreck = true;
-    b.status = 'wreck';
-    for (let i = 0; i < 3; i++) s.draw(0.1);
-    const wreck = sample('damaged', 2);
-    if (!v.rubble?.visible || v.g.children.some(c => c !== v.rubble && c.visible)) errors.push(key + ' debris visibility');
-    Object.assign(b, { wreck: false, status: 'ok', out: 1, res: 4, lit: true });
-    for (let i = 0; i < 4; i++) s.draw(0.1);
-    const repaired = sample('repaired', 3);
-    if (v.rubble.visible || repaired.triangles !== main.triangles)
-      errors.push(key + ' repair ' + repaired.triangles + ' vs ' + main.triangles);
+    let wreck;
+    if (type === 'reactor') {
+      s.show(type, level, 'meltdown', tier);
+      wreck = sample('meltdown', 2);
+      s.show(type, level, 'working', tier);
+      sample('intact reference', 3);
+    } else {
+      const v = s.model(),
+        b = v.b;
+      b.wreck = true;
+      b.status = 'wreck';
+      for (let i = 0; i < 3; i++) s.draw(0.1);
+      wreck = sample('damaged', 2);
+      if (!v.rubble?.visible || v.g.children.some(c => c !== v.rubble && c.visible)) errors.push(key + ' debris visibility');
+      Object.assign(b, { wreck: false, status: 'ok', out: 1, res: 4, lit: true });
+      for (let i = 0; i < 4; i++) s.draw(0.1);
+      const repaired = sample('repaired', 3);
+      if (v.rubble.visible || repaired.triangles !== main.triangles)
+        errors.push(key + ' repair ' + repaired.triangles + ' vs ' + main.triangles);
+    }
     s.show(type, level, 'storm', tier);
     sample('storm', 4);
     s.show(type, level, 'flood', tier);
