@@ -362,7 +362,7 @@ async function study({ seed, map, wall, open, kiln, shallows, yaw, river, lake, 
       check(tile(kiln).b.status === 'awash' && tile(open).b.status === (fixed ? 'awash' : 'wreck'), 'incorrect mixed state');
       if (fixed) check(!fire && !field, 'stale badges after repair and restock');
       else {
-        check(field?.checkVisibility() && field.textContent === 'wrecked', 'lost wreck badge');
+        check(field?.checkVisibility() && field.textContent === 'damaged', 'lost damaged badge');
         check(
           fire?.checkVisibility() &&
             !fire.textContent &&
@@ -417,7 +417,14 @@ async function study({ seed, map, wall, open, kiln, shallows, yaw, river, lake, 
   capture('platform', { loss: 1, platform: true });
   reload();
   capture('platform-reload', { loss: 1, platform: true });
+  // Island's wild reef now shelters the walled farm. Let the rules
+  // bleach it before this second storm exercises the wall on its own.
+  if (seed === 3645) {
+    check(S.sheltered(T.st, tile(wall)), 'missing natural reef shelter');
+    T.st.warm = S.TIP2 + 1;
+  }
   raise(1.95);
+  check(!S.sheltered(T.st, tile(wall)), 'wall still sheltered from overtopping');
   forecast();
   capture('wall-warning', { storm: wall, loss: 1, platform: true });
   peak();
