@@ -207,16 +207,16 @@ export default async function (p, expect) {
     S.wreckTile(st, st.list[window.__home]);
     select(st.list[window.__home]);
   });
-  await cardSays(p, await T(() => window.__home), /Wrecked by the cyclone/);
-  await shows(p, '#badges .badge', /wrecked/);
+  await cardSays(p, await T(() => window.__home), /Damaged\. It keeps its level/);
+  await shows(p, '#badges .badge', /damaged/);
   const card = await T(() => document.getElementById('insp').innerText.replace(/\s+/g, ' '));
   expect(
-    /Wrecked by the cyclone/.test(card) && /Rebuild/.test(card) && !/A good home/.test(card),
+    /Damaged\. It keeps its level/.test(card) && /Rebuild/.test(card) && !/A good home/.test(card),
     `a wreck's card says so and offers to rebuild (${card.slice(0, 200)})`,
   );
   expect(
-    /wrecked/.test(await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'))),
-    'and it wears a wrecked mark',
+    /damaged/.test(await T(() => [...document.querySelectorAll('#badges .badge')].map(e => e.innerText).join('|'))),
+    'and it wears a damaged mark',
   );
   await T(() => window.__rich());
   await p.click('#insp [data-a="rebuild"]');

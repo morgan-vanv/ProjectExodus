@@ -1702,7 +1702,7 @@
     cyclone: {
       name: 'Cyclone',
       warn: 'A cyclone is forming off the coast. It will come ashore in a straight line and stop at high ground.',
-      now: 'The cyclone is ashore. Whatever it crosses is wrecked.',
+      now: 'The cyclone is ashore. Whatever it crosses is damaged.',
       dur: 24,
       lead: 15,
       fore: 60,
@@ -2326,6 +2326,8 @@
         t.find = null;
         t.feat = 'shoal';
         t.stock = 0.6;
+        t.reef = true; // a true reef: it stands warm seas and cleans the ocean as a sunk one does
+        t.wreckReef = true; // and it grew on a hull, which can still be seen
         st.events.push({ type: 'redraw', tile: t, pulse: true });
         st.events.push({ type: 'note', kind: 'good', text: 'The wreck you left has become a reef, and a shoal has gathered on it.' });
       }
@@ -4272,6 +4274,7 @@
     const d = DEFS[type];
     if (!tile) return { ok: false, why: 'Nowhere' };
     if (tile.b) return { ok: false, why: 'Occupied' };
+    if (tile.find === 'wreck') return { ok: false, why: 'A wreck lies here' }; // its choices are on its tile: nothing may hide it (#138)
     const kf = knownFeat(st, tile);
     if (d.on[0] === 'water') {
       if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
@@ -4417,7 +4420,7 @@
   function canUpgrade(st, tile) {
     const b = tile && tile.b;
     if (!b) return { ok: false, why: 'Nothing to add to' };
-    if (b.wreck) return { ok: false, why: 'Wrecked. Rebuild it first' };
+    if (b.wreck) return { ok: false, why: 'Damaged. Rebuild it first' };
     if (tile.flooded && !atSea(b)) return { ok: false, why: 'Under water' };
     if (b.type === 'mine' && tile.feat !== 'vein') return { ok: false, why: 'No vein under it: this mine cannot grow' }; // a mine from before mines needed a vein
     if (b.level >= topLevel(st, b))
@@ -5886,6 +5889,7 @@
           t.stock = 0;
           t.feat = null;
           t.reef = false;
+          t.wreckReef = false;
           st.events.push({ type: 'poisoned', tile: t, heat: true });
         }
       }
@@ -6266,8 +6270,18 @@
     t.stand = 0;
     t.ash = 0;
     if (t.feat === 'herd') t.feat = null;
-    if (sea) t.kelp = false;
-    else if (t.terrain !== 'peak') t.terrain = 'barren';
+    if (sea) {
+      t.kelp = false;
+      t.reef = false;
+      t.wreckReef = false;
+    } else if (t.terrain !== 'peak') t.terrain = 'barren';
+    // A star picked before a storm can come down on the wreck that storm left: it breaks the hull up for good (#138)
+    const hulk = t.find === 'wreck';
+    if (hulk) {
+      t.find = null;
+      st.events.push({ type: 'wreckLost', tile: t });
+      st.events.push({ type: 'redraw', tile: t });
+    }
     t.star = sea ? 'sunk' : 'crater';
     t.feat = 'uranium';
     t.ore = sea ? STAR.sunk : STAR.crater;
@@ -6288,7 +6302,7 @@
     st.stats.stars = (st.stats.stars || 0) + 1;
     st.netMemo = null;
     st.events.push({ type: 'meteor', tile: t, sea });
-    const what = t.b ? ` It has wrecked the ${nameOf(t.b).toLowerCase()} there.` : '';
+    const what = t.b ? ` It has damaged the ${nameOf(t.b).toLowerCase()} there.` : hulk ? ' The wreck there is broken up.' : '';
     st.events.push({
       type: 'note',
       kind: t.b ? 'bad' : 'warn',
@@ -6547,7 +6561,7 @@
             type: 'note',
             kind: 'bad',
             tile: t,
-            text: `The wrecked ${nameOf(b).toLowerCase()} has spilled what it held over the ground about it.`,
+            text: `The damaged ${nameOf(b).toLowerCase()} has spilled what it held over the ground about it.`,
           });
         }
         b.wreck = true;
@@ -6561,7 +6575,7 @@
   const rebuildCost = b => scale(DEFS[b.type].cost, b.level * 0.5);
   function canRebuild(st, tile) {
     const b = tile && tile.b;
-    if (!b || !b.wreck) return { ok: false, why: 'Nothing here is wrecked' };
+    if (!b || !b.wreck) return { ok: false, why: 'Nothing here is damaged' };
     const why = missing(st, rebuildCost(b));
     return why ? { ok: false, why } : { ok: true, why: '' };
   }
@@ -6918,6 +6932,37 @@
       fireWeather(st, id, p);
     }
     return '';
+  }
+  // Dev mode and the renderer's gallery: put a state of the sea on a tile without playing until it comes up (the ocean
+  // contract). Each stage names what it needs; with no tile given, the hook picks the nearest one to home that fits.
+  // Returns the tile, or null when nothing fits. It is a dev tool, like devEvent, so it is not on the run tape.
+  const OCEAN_STAGES = {
+    // a wreck in the shallows, on the reef clock as a storm's wreck is
+    wreck: {
+      fits: (st, t) => wreckSpot(st, t),
+      put(st, t) {
+        t.find = 'wreck';
+        later(st, WRECK.reef, 'reef', t.i);
+      },
+    },
+    // a reef that grew on a wreck, as if it had been left to the sea long ago
+    wreckReef: {
+      fits: (st, t) => wreckSpot(st, t),
+      put(st, t) {
+        t.find = 'wreck';
+        FOLLOW.reef(st, t.i);
+      },
+    },
+  };
+  function devOcean(st, what, t) {
+    const S = OCEAN_STAGES[what];
+    if (!S) return null;
+    const home = st.list[st.home] || st.list[0];
+    if (!t) t = st.list.filter(n => S.fits(st, n)).sort((a, b) => hexDist(a, home) - hexDist(b, home))[0];
+    if (!t || !S.fits(st, t)) return null;
+    S.put(st, t);
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    return t;
   }
   function tickEvents(st, dt) {
     const ev = st.ev;
@@ -7629,6 +7674,7 @@
       rail: t.rail,
       pumped: t.pumped,
       reef: t.reef,
+      wreckReef: t.wreckReef,
       platform: t.platform,
       slick: t.slick,
       scar: t.scar,
@@ -7899,6 +7945,8 @@
     devFill,
     devFinish,
     devEvent,
+    devOcean,
+    OCEAN_STAGES,
     maxLevel,
     canPlace,
     place,

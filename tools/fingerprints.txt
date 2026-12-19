@@ -2,11 +2,11 @@
 1 archipelago  ok   4m  48 sites 45 tech cc7d088eb802
 1 crescent     ok   4m  46 sites 46 tech 1246da023368
 1 ridge        ok   4m  52 sites 40 tech 6b6a06372d51
-2 island       ok   4m  62 sites 39 tech d5eb31f857da
-2 archipelago  ok   4m  57 sites 39 tech 847d6a1ac9c9
+2 island       ok   4m  62 sites 39 tech f9f1dd11d147
+2 archipelago  ok   4m  57 sites 39 tech f4ffbd503241
 2 crescent     ok   4m  50 sites 37 tech 62d51c4e8c2d
-2 ridge        ok   4m  58 sites 38 tech fa3f54abfa98
+2 ridge        ok   4m  58 sites 38 tech 883f9c315afd
 3 island       ok   4m  54 sites 42 tech 6d669b15db63
-3 archipelago  ok   4m  54 sites 40 tech c5246ece1684
-3 crescent     ok   4m  57 sites 41 tech dbc413caf651
+3 archipelago  ok   4m  54 sites 40 tech ae7d03410628
+3 crescent     ok   4m  57 sites 41 tech 83132baed3d2
 3 ridge        ok   4m  59 sites 42 tech d23169ab5330
