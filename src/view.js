@@ -2489,7 +2489,7 @@
     for (const shoal of schools) {
       const { t } = shoal;
       let trip = t.v.crossing;
-      if (trip && (eventMotion.matches || time - trip.born >= (trip.route.length - 1) * SWIM_LEG)) trip = t.v.crossing = null;
+      if (trip && (t.reef || eventMotion.matches || time - trip.born >= (trip.route.length - 1) * SWIM_LEG)) trip = t.v.crossing = null;
       const flock = trip ? 0 : gullsOver(shoal, health);
       if (trip) {
         const leg = Math.floor((time - trip.born) / SWIM_LEG),
@@ -14924,7 +14924,7 @@
     for (const t of st.list) {
       if (!t.platform) continue;
       const v = t.b && views.get(t.b.id);
-      const root = v?.fixed ? v.g : t.v.deck;
+      const root = v?.g || t.v.deck;
       if (!root) continue;
       root.traverseVisible(solid);
       for (const hit of hits) {
