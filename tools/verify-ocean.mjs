@@ -142,6 +142,19 @@ function run({ map, tier }) {
   const cold = capture(a, 'coral');
   step(2);
   check(cold.version === T.sea().version, 'stationary upload');
+  // Use the same global minimum as tickPollution. A wide, fixed frame
+  // should cost the same before and after tinting the entire ocean.
+  cam.dist = 56;
+  step();
+  const before = T.perf().calls;
+  T.st.ocean = 0.15;
+  for (const t of T.st.list) if (t.flooded) t.poll = T.st.ocean;
+  step();
+  const after = T.perf().calls;
+  check(after === before, 'shared tint draws ' + before + ' to ' + after);
+  check(!a.v.foul.visible, 'double tint on ocean floor');
+  T.st.ocean = 0;
+  for (const t of T.st.list) if (t.flooded) t.poll = 0;
   const green = capture(b, 'healthy');
   check(green.kelp === 1 && green.health === 1, 'healthy canopy');
   T.st.warm = 60;
@@ -153,6 +166,7 @@ function run({ map, tier }) {
   check(thin.health === S.kelpHealth(T.st) && thin.health < 0.25 && thin.blades < brown.blades, 'sparse');
   T.st.warm = 88;
   T.st.ocean = 0.3;
+  for (const t of T.st.list) if (t.flooded) t.poll = T.st.ocean;
   const warm = capture(a, 'warm');
   check(!warm.dead && warm.alpha > cold.alpha && warm.color !== cold.color, 'warm tint and threshold');
   a.poll = 0.9;
@@ -190,9 +204,11 @@ function run({ map, tier }) {
   T.seek(base + 0.34);
   capture(a, 'leap', 9);
   check(group.jump > 0.3 && group.jump < 0.4, 'jump apex');
+  a.stock = 0.87; // A tick during the leap cannot cancel the splash.
   T.seek(base + 0.84);
   check(capture(a, 'splash', 9).splashes > 0 && group.jump > 0.8, 'jump entry');
   a.stock = 0.25;
+  T.seek(base + group.period + 0.34);
   capture(a, 'depleted', 9);
   check(group.jump < 0, 'depleted jump');
   a.stock = 1;

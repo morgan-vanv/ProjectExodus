@@ -358,6 +358,7 @@
   // fog, warming and transparent overlay order, including pollution above surf.
   function oceanSurface(shader) {
     shader.uniforms.uDead = deadSea;
+    shader.uniforms.uMurk = seaMurk;
     shader.uniforms.uCoast = { value: coast };
     shader.uniforms.uTime = surfClock;
     shader.uniforms.uDetail = surfDetail;
@@ -382,6 +383,7 @@
       `
       varying vec2 vSea;
       uniform bool uDead;
+      uniform vec4 uMurk;
       uniform sampler2D uCoast;
       uniform float uTime;
       uniform int uDetail;
@@ -430,6 +432,12 @@
           outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore);
           outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
           diffuseColor.a += foam * 0.27;
+        }
+        // Composite the common pollution layer once in straight alpha.
+        // Its colour and coverage match the existing local murk material.
+        if (uMurk.a > 0.0) {
+          diffuseColor.a += (1.0 - diffuseColor.a) * uMurk.a;
+          outgoingLight = mix(outgoingLight, uMurk.rgb, uMurk.a / diffuseColor.a);
         }
       }
     `,
@@ -533,6 +541,7 @@
   const SEA0 = new THREE.Color(0x2f86a6),
     SEA1 = new THREE.Color(0x53cabb),
     deadSea = { value: false },
+    seaMurk = { value: new THREE.Vector4() },
     PARCH = new THREE.Color(0xc4a265);
   const tideMat = [0.28, 0.5, 0.8].map(
     o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }),
@@ -2399,10 +2408,16 @@
     SPRAY = 0.46;
   function jumpPhase(shoal, time, health) {
     const { t, period, phase } = shoal;
-    if (!(t.stock >= 0.88) || t.b || t.platform || eventMotion.matches) return -1;
     const clock = time + phase * period,
+      cycle = Math.floor(clock / period),
       age = clock % period;
-    return age < LEAP + SPRAY && hash(t, 655 + Math.floor(clock / period)) < health ? age : -1;
+    // Decide once. A fishing tick during flight must not truncate the arc.
+    if (shoal.cycle !== cycle) {
+      shoal.cycle = cycle;
+      shoal.breach = t.stock >= 0.88 && hash(t, 655 + cycle) < health;
+    }
+    if (t.b || t.platform || eventMotion.matches) shoal.breach = false;
+    return shoal.breach && age < LEAP + SPRAY ? age : -1;
   }
   const swimTime = (t, time) => time * SCHOOL.pace + Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2;
   function landFish(t, time, age, index, splashes) {
@@ -15300,7 +15315,10 @@
     // Read the same fishery health as the simulation, including on the
     // first frame after restoring a save. Local olive plumes draw above this.
     const milk = (1 - S.fishHealth(st)) / 0.75;
-    deadSea.value = st.ocean > S.POLLUTE.lines[1];
+    const floor = st.ocean > 0.08 ? st.ocean : 0,
+      murk = murkMat[Math.min(STAIN_STEPS - 1, Math.floor(floor * STAIN_STEPS))];
+    deadSea.value = floor > S.POLLUTE.lines[1];
+    seaMurk.value.set(murk.color.r, murk.color.g, murk.color.b, floor && !deadSea.value ? murk.opacity : 0);
     // Compensate for the copper sky scattering through the shallows.
     // Keep the sea distinct from local olive plumes, including at peak heat.
     const copper = heat * (1 - stormK) * (1 - darkK);
@@ -15465,9 +15483,9 @@
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded || wash ? surface : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
-          // The dead-water film already represents the shared ocean floor.
+          // The surface already includes the ocean-wide pollution level.
           // Avoid drawing a second olive hex over every patch of open sea.
-          local = wet && deadSea.value ? Math.max(0, t.poll - st.ocean) : t.poll,
+          local = wet ? Math.max(0, t.poll - floor) : t.poll,
           lvl = Math.min(STAIN_STEPS - 1, Math.floor(local * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
         if (v.atSea !== wet) {
