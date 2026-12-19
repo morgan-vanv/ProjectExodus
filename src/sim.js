@@ -4671,7 +4671,7 @@
     recompute(st);
     return true;
   }
-  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t));
+  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t) && !sheltered(st, t)); // as `awash`: a living reef keeps the surge off
   const downWord = b => (b.wreck ? 'wreck' : b.storm > 0 ? 'storm' : 'awash');
   const refund = (b, st) => scale(DEFS[b.type].cost, b.level * (st && has(st, 'treatment') ? 1 : 0.5));
   function demolish(st, b) {
@@ -4938,7 +4938,7 @@
     const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
-      if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
+      if (t.feat || t.b || t.kelp || t.reef || t.platform || t.find || t.terrain === 'lake') return no('Something is here already'); // kelp, a reef or a wreck would be left on the marsh (#143)
       if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: too deep for reeds. Raise the sea bed first (Raise ground)`);
       if (!nbrs(st, t).some(firmShore))
         return no(

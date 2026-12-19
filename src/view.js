@@ -359,6 +359,8 @@
   // Extend Phong only on the upward ocean face. Keep the existing lighting,
   // fog, warming and transparent overlay order, including pollution above surf.
   function oceanSurface(shader) {
+    shader.uniforms.uDead = deadSea;
+    shader.uniforms.uMurk = seaMurk;
     shader.uniforms.uCoast = { value: coast };
     shader.uniforms.uTime = surfClock;
     shader.uniforms.uDetail = surfDetail;
@@ -371,7 +373,7 @@
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
-      if (uDetail == 2) {
+      if (uDetail == 2 && !uDead) {
         vec3 phase = vec3(dot(vSea,vec2(2.7,4.9)),dot(vSea,vec2(-5.3,2.2)),dot(vSea,vec2(7.4,9.1)))
           + vec3(1.65,-1.19,2.36)*uTime;
         vec3 slope = cos(phase)*vec3(0.014,0.009,0.003);
@@ -382,6 +384,8 @@
     shader.fragmentShader =
       `
       varying vec2 vSea;
+      uniform bool uDead;
+      uniform vec4 uMurk;
       uniform sampler2D uCoast;
       uniform float uTime;
       uniform int uDetail;
@@ -397,26 +401,47 @@
       // Recover incident light so the white water cools and dims in a storm.
       vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
         / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
-      // A travelling front folds into short pale fans. Break it into
-      // separate arcs where the crests are out of phase, even on Low.
-      float pulse = sin(dot(vSea, vec2(3.1, -2.8)) + 1.85 * uTime);
-      float swell = sin(dot(vSea, vec2(6.2, 4.7)) + pulse - 1.25 * uTime);
-      float wash = coast.r + 0.052 * pulse + 0.043 * swell;
-      if (uDetail > 0) {
-        float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
-        float glitter = smoothstep(0.91, 0.995, lace);
-        float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
-        wash += 0.55 * (lace - 0.86);
-        glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
-        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+      if (uDead) {
+        // A matte, marbled film anchored to the bed. Reuse the sea map at
+        // two scales. No moving Phong highlights or breaking wave texture.
+        float bloom = texture2D(map, vSea * vec2(0.075, 0.105)).r;
+        float specks = texture2D(map, vSea.yx * vec2(0.19, 0.24)).r;
+        float scum = smoothstep(0.856, 0.934, 0.7 * bloom + 0.3 * specks);
+        vec3 film = mix(vec3(0.30,0.425,0.335), vec3(0.49,0.525,0.314), scum);
+        outgoingLight = lightTint * (film + vec3(0.11,0.10,0.045) * shore);
+        diffuseColor.a = 0.70 + 0.08 * scum;
+      } else {
+        outgoingLight += lightTint * vec3(0.15, 0.14, 0.053) * coast.b;
+        // Low has no open-water glitter. Skip the breaker math beyond shore.
+        if (uDetail > 0 || shore > 0.0) {
+          // A travelling front folds into short pale fans. Break it into
+          // separate arcs where the crests are out of phase, even on Low.
+          float pulse = sin(dot(vSea, vec2(3.1, -2.8)) + 1.85 * uTime);
+          float swell = sin(dot(vSea, vec2(6.2, 4.7)) + pulse - 1.25 * uTime);
+          float wash = coast.r + 0.052 * pulse + 0.043 * swell;
+          if (uDetail > 0) {
+            float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+            float glitter = smoothstep(0.91, 0.995, lace);
+            float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
+            wash += 0.55 * (lace - 0.86);
+            glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
+            float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+            outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+          }
+          float edge = smoothstep(0.84, 0.99, wash) * (0.68 + 0.26 * swell);
+          float fan = 1.0 - smoothstep(0.012, 0.068, abs(wash - 0.62 + 0.08 * uStorm));
+          float foam = clamp(0.35 * coast.g + edge + fan * smoothstep(-0.3, 0.65, pulse + uStorm) * 0.67, 0.0, 1.0);
+          outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore);
+          outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
+          diffuseColor.a += foam * 0.27;
+        }
+        // Composite the common pollution layer once in straight alpha.
+        // Its colour and coverage match the existing local murk material.
+        if (uMurk.a > 0.0) {
+          diffuseColor.a += (1.0 - diffuseColor.a) * uMurk.a;
+          outgoingLight = mix(outgoingLight, uMurk.rgb, uMurk.a / diffuseColor.a);
+        }
       }
-      float edge = smoothstep(0.84, 0.99, wash) * (0.68 + 0.26 * swell);
-      float fan = 1.0 - smoothstep(0.012, 0.068, abs(wash - 0.62 + 0.08 * uStorm));
-      float foam = clamp(0.35 * coast.g + edge + fan * smoothstep(-0.3, 0.65, pulse + uStorm) * 0.67, 0.0, 1.0);
-      outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore + vec3(0.15, 0.14, 0.053) * coast.b);
-      outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
-      diffuseColor.a += foam * 0.27;
     `,
       );
   }
@@ -516,7 +541,9 @@
     climT = 0,
     reach = new Map();
   const SEA0 = new THREE.Color(0x2f86a6),
-    SEA1 = new THREE.Color(0x5e7d5c),
+    SEA1 = new THREE.Color(0x53cabb),
+    deadSea = { value: false },
+    seaMurk = { value: new THREE.Vector4() },
     PARCH = new THREE.Color(0xc4a265);
   const tideMat = [0.28, 0.5, 0.8].map(
     o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }),
@@ -1357,6 +1384,7 @@
   // edge or on the tile that shares the corner, and taper away where it meets dry ground. Where the beach carries on to
   // the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, so the beaches meet along it.
   function shoreOf(t) {
+    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
     const ns = S.nbrs(st, t),
       out = [],
       face = n => Math.atan2(n.x - t.x, n.z - t.z),
@@ -2207,9 +2235,10 @@
       } else {
         // Travel within separate sectors. Turn before setting off in the opposite direction.
         const a = (i * Math.PI) / 3 + hash(t, 31) * 6.28 + Math.cos(phase) * 0.203,
-          r = (0.425 + 0.04 * Math.sin(phase) + 0.24 * (1 - joining)) * scale,
+          meadow = t.v.grazing,
+          r = ((meadow ? 0.367 : 0.425) + 0.04 * Math.sin(phase) + (meadow ? 0.09 : 0.24) * (1 - joining)) * scale,
           turn = Math.min(1, Math.max(0, (age - HERD.walk - 3) / 1.5));
-        g.position.set(dx + r * Math.sin(a), 0, dz + r * Math.cos(a));
+        g.position.set(dx + (meadow?.x || 0) + r * Math.sin(a), 0, dz + (meadow?.z || 0) + r * Math.cos(a));
         g.rotation.y = a - Math.PI / 2 + Math.PI * (Math.floor(s) + turn * turn * (3 - 2 * turn));
       }
       if (joining < 1) {
@@ -2230,8 +2259,7 @@
   // fish follows the one ahead along that path, a little to one side, so the school strings out on a straight and
   // bunches on a turn. Now and then the whole school darts.
   // A dark spine against silver flanks reads through the surface even on Low.
-  // One shared body and forked tail for all schools. Nose points along +z.
-  function fishStock(tail) {
+  function shoalShape(draw) {
     const pos = [],
       col = [];
     function face(tint, a, b, c) {
@@ -2239,6 +2267,59 @@
       const rgb = new THREE.Color(tint).toArray();
       col.push(...rgb, ...rgb, ...rgb);
     }
+    draw(face);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return geo;
+  }
+  // An arched, swept wing catches the light even when banking away.
+  // Dark primary tips and a split tail distinguish the gull from spray.
+  function gullShape(face) {
+    for (const s of [-1, 1]) {
+      const back = [0, 0.04, 0.038],
+        keel = [0, -0.031, 0.033],
+        head = [0, 0.024, 0.146],
+        cheek = [s * 0.024, 0.018, 0.108],
+        crown = [0, 0.048, 0.097],
+        neck = [s * 0.034, 0.014, 0.064],
+        tail = [s * 0.042, 0.018, -0.139],
+        elbow = [s * 0.16, 0.09, 0.054],
+        wrist = [s * 0.224, 0.058, -0.019],
+        edge = [s * 0.116, 0.043, -0.054],
+        tip = [s * 0.303, 0.002, -0.111];
+      face(0xfffaf0, back, neck, crown);
+      face(0xfff5dd, crown, neck, cheek);
+      face(0xfffdfa, cheek, crown, head);
+      face(0x202939, [s * 0.022, 0.029, 0.106], [s * 0.017, 0.037, 0.11], [s * 0.019, 0.028, 0.12]);
+      face(0xb2cbcd, cheek, neck, keel);
+      face(0xfff4cc, head, cheek, keel);
+      face(0xe5a341, [0, 0.014, 0.198], head, [s * 0.018, -0.001, 0.12]);
+      face(0xfffbea, back, neck, tail);
+      face(0xe0ecee, tail, neck, keel);
+      face(0xaeccd1, tail, back, [0, 0.005, -0.107]);
+      face(0xfffdfa, neck, elbow, edge);
+      face(0xe5eef1, neck, [s * 0.136, 0.055, 0.045], elbow);
+      face(0xa1b9c3, edge, [s * 0.136, 0.055, 0.045], elbow);
+      face(0xdceaea, neck, edge, tail);
+      face(0xbcd1d7, elbow, wrist, edge);
+      face(0x233c4d, wrist, edge, tip);
+    }
+  }
+  // Short broken arcs and suspended droplets share one rising and
+  // falling crown. The blue gaps leave the school legible below it.
+  function splashShape(face) {
+    const at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+    for (let i = 0; i < 9; i++) {
+      const a = (i * Math.PI * 2) / 9,
+        h = 0.075 + 0.038 * (i % 4);
+      face(0xa4ebed, at(a, 0.143, 0), at(a + 0.26, 0.19, h * 0.54), at(a + 0.55, 0.212, 0));
+      face(0xfffdf0, at(a, 0.143, 0), at(a, 0.208, 0.008), at(a + 0.26, 0.19, h * 0.54));
+      if (i % 2) face(0xfffdf0, at(a, 0.223, h), at(a + 0.21, 0.213, h), at(a + 0.1, 0.24, h + 0.054));
+    }
+  }
+  // One shared body and forked tail for all schools. Nose points along +z.
+  function fishStock(face, tail) {
     for (const s of [-1, 1]) {
       if (tail) {
         const tip = [s * 0.068, 0.014, -0.092];
@@ -2260,14 +2341,12 @@
         face(0x123344, side, [s * 0.086, 0, -0.036], [s * 0.03, 0, 0.024]);
       }
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return geo;
   }
   const FISH = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    fishBody = fishStock(false),
-    fishTail = fishStock(true),
+    fishBody = shoalShape(face => fishStock(face, false)),
+    fishTail = shoalShape(face => fishStock(face, true)),
+    gull = shoalShape(gullShape),
+    fishSplash = shoalShape(splashShape),
     SCHOOL = { most: 8, least: 3, reach: 0.42, pace: 1.8, gap: 0.94, deep: 0.06 };
   function schoolAt(t, s, out) {
     // where the school's path is at time s: two slow turns of different lengths, so it does not repeat for minutes
@@ -2278,41 +2357,176 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  // Keep each school under its own tile so fog, flooding and tile redraws
-  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  // Tile-owned schools share body and tail batches. All circling gulls
+  // cost one additional draw, all landing splashes at most one more.
   const schools = new Set(),
     fishPose = new THREE.Object3D(),
     tailPose = new THREE.Object3D(),
-    fishMatrix = new THREE.Matrix4();
+    fishMatrix = new THREE.Matrix4(),
+    schoolBounds = new THREE.Sphere(new THREE.Vector3(), 0.92),
+    schoolFrustum = new THREE.Frustum();
+  let fishBatch;
   function createSchool(t) {
-    const g = new THREE.Group(),
-      bodies = new THREE.InstancedMesh(fishBody, FISH, SCHOOL.most),
-      tails = new THREE.InstancedMesh(fishTail, FISH, SCHOOL.most);
-    for (const mesh of [bodies, tails]) {
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      g.add(mesh);
-    }
     const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
-    const shoal = { g, bodies, tails, sizes };
+    const shoal = { t, sizes, near: S.nbrs(st, t), phase: hash(t, 652), period: 11 + 5 * hash(t, 653) };
     schools.add(shoal);
-    t.v.decor.add(g);
     return shoal;
   }
-  function disposeSchool(shoal) {
-    if (!schools.delete(shoal)) return;
-    shoal.bodies.dispose();
-    shoal.tails.dispose();
+  function freeFishBuffers() {
+    if (!fishBatch) return;
+    for (const m of fishBatch.children) m.dispose();
+    if (fishBatch.parent) fishBatch.parent.remove(fishBatch);
+    fishBatch = null;
   }
   function clearSchools() {
-    for (const shoal of schools) disposeSchool(shoal);
+    schools.clear();
+    freeFishBuffers();
   }
-  function school(t, { g, bodies, tails, sizes }, time, y) {
-    const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
-      dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
-      s0 = time * SCHOOL.pace + dart;
-    g.position.y = y;
-    bodies.count = tails.count = n;
+  // Docks fish every neighbouring shoal. A boat fishes only its own tile.
+  // The rules' output already accounts for crew, storm, wreck and power.
+  const workingDock = n => n?.b?.type === 'dock' && siteWorking(n.b);
+  function gullsOver(shoal, health) {
+    const b = shoal.t.b;
+    if (!(b?.type === 'boat' && siteWorking(b)) && !shoal.near.some(workingDock)) return 0;
+    return Math.floor(1.52 * health + shoal.phase);
+  }
+  function bankGulls(shoal, time, first, count, gulls) {
+    const { t, phase } = shoal,
+      direction = phase < 0.5 ? 1 : -1;
+    for (let i = 0; i < count; i++) {
+      const a = phase * 6.28 + direction * time * (1.65 + 0.29 * phase) + i * 2.61,
+        r = 0.49 - 0.09 * i + 0.039 * Math.sin(a * 2),
+        y = 1.28 + i * 0.22 + Math.sin(a * 2.0 + phase) * 0.107;
+      fishPose.position.set(t.x + r * Math.sin(a), y, t.z + r * Math.cos(a));
+      fishPose.rotation.set(0.092 * Math.sin(a * 2), a + (direction * Math.PI) / 2, -direction * (0.32 + 0.21 * Math.cos(a)), 'YXZ');
+      fishPose.scale.setScalar(1 - 0.18 * i);
+      fishPose.updateMatrix();
+      gulls.setMatrixAt(first + i, fishPose.matrix);
+    }
+  }
+  // One of the actual silver fish breaches. Skip complete cycles as
+  // the ocean warms, keeping the arc and its landing in sync on pause.
+  const LEAP = 0.68,
+    SPRAY = 0.46;
+  function jumpPhase(shoal, time, health) {
+    const { t, period, phase } = shoal;
+    const clock = time + phase * period,
+      cycle = Math.floor(clock / period),
+      age = clock % period;
+    // Decide once. A fishing tick during flight must not truncate the arc.
+    if (shoal.cycle !== cycle) {
+      shoal.cycle = cycle;
+      shoal.breach = t.stock >= 0.88 && hash(t, 655 + cycle) < health;
+    }
+    if (t.b || t.platform || eventMotion.matches) shoal.breach = false;
+    return shoal.breach && age < LEAP + SPRAY ? age : -1;
+  }
+  const swimTime = (t, time) => time * SCHOOL.pace + Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2;
+  function landFish(t, time, age, index, splashes) {
+    // Sample the trajectory at entry, so the crown stays put as the
+    // fish continues on. Its rim sinks through the surface as it spreads.
+    const u = (age - LEAP) / SPRAY,
+      r = 0.32 + 0.68 * u;
+    schoolAt(t, swimTime(t, time - age + LEAP) - SCHOOL.gap, _f0);
+    fishPose.position.set(t.x + _f0.x, SCHOOL.deep + 0.018 - 0.09 * u ** 3, t.z + _f0.z);
+    fishPose.rotation.set(0, t.i, 0);
+    fishPose.scale.set(r, 4 * u * (1 - u), r);
+    fishPose.updateMatrix();
+    splashes.setMatrixAt(index, fishPose.matrix);
+  }
+  function drawSchools(time, wy) {
+    if (!schools.size) {
+      if (fishBatch?.visible) {
+        fishBatch.visible = false;
+        fishBatch.userData.slots.length = 0;
+        for (const mesh of fishBatch.children) {
+          mesh.visible = false;
+          mesh.count = 0;
+        }
+      }
+      return;
+    }
+    const required = schools.size * SCHOOL.most;
+    if (!fishBatch || fishBatch.children[0].instanceMatrix.count < required) {
+      freeFishBuffers();
+      fishBatch = new THREE.Group();
+      const capacity = THREE.MathUtils.ceilPowerOfTwo(schools.size);
+      for (const [geo, name, slots] of [
+        [fishBody, 'bodies', SCHOOL.most],
+        [fishTail, 'tails', SCHOOL.most],
+        [gull, 'gulls', 2],
+        [fishSplash, 'fish-splashes', 1],
+      ]) {
+        const m = new THREE.InstancedMesh(geo, FISH, capacity * slots);
+        m.name = name;
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        m.frustumCulled = false;
+        fishBatch.add(m);
+      }
+      world.add(fishBatch);
+    }
+    camera.updateMatrixWorld();
+    schoolFrustum.setFromProjectionMatrix(fishMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const slots = (fishBatch.userData.slots ??= []);
+    let count = 0,
+      group = 0,
+      birds = 0,
+      spray = 0,
+      changed = false;
+    const [bodies, tails, gulls, splashes] = fishBatch.children,
+      health = S.fishHealth(st);
+    for (const shoal of schools) {
+      const { t } = shoal,
+        flock = gullsOver(shoal, health);
+      schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
+      schoolBounds.radius = flock ? 1.32 : 0.92;
+      if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
+      const stock = Math.max(0, Math.min(1, t.stock ?? 1));
+      const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock),
+        jump = jumpPhase(shoal, time, health);
+      // A paused orbit can replace one visible school with another, or
+      // repack the same school at a different offset after work on a tile.
+      if (
+        slots[group] !== shoal ||
+        shoal.frame !== time ||
+        shoal.start !== count ||
+        shoal.count !== n ||
+        shoal.jump !== jump ||
+        shoal.flock !== flock ||
+        shoal.birds !== birds ||
+        shoal.spray !== spray
+      ) {
+        school(t, shoal.sizes, time, count, n, bodies, tails, jump);
+        if (flock) bankGulls(shoal, eventMotion.matches ? 0 : time, birds, flock, gulls);
+        if (jump >= LEAP) landFish(t, time, jump, spray, splashes);
+        shoal.jump = jump;
+        shoal.flock = flock;
+        shoal.birds = birds;
+        shoal.spray = spray;
+        slots[group] = shoal;
+        shoal.frame = time;
+        shoal.start = count;
+        shoal.count = n;
+        changed = true;
+      }
+      group++;
+      birds += flock;
+      if (jump >= LEAP) spray++;
+      count += n;
+    }
+    slots.length = group;
+    fishBatch.visible = count > 0;
+    fishBatch.position.y = wy - SCHOOL.deep;
+    for (const mesh of fishBatch.children) {
+      mesh.count = mesh === gulls ? birds : mesh === splashes ? spray : count;
+      mesh.visible = mesh.count > 0;
+      if (!changed || !mesh.visible) continue;
+      mesh.instanceMatrix.updateRange.count = mesh.count * 16;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  function school(t, sizes, time, first, n, bodies, tails, jump) {
+    const s0 = swimTime(t, time);
     for (let i = 0; i < n; i++) {
       const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
@@ -2325,24 +2539,29 @@
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
-      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.position.x += t.x;
+      fishPose.position.z += t.z;
+      const u = i === 1 && jump > 0 && jump < LEAP ? jump / LEAP : 0,
+        lift = 4 * u * (1 - u),
+        yaw = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.position.y += lift * 0.416;
+      fishPose.rotation.set(-Math.sin(2 * Math.PI * u) * 0.96, yaw, lift * 0.66, 'YXZ');
       fishPose.scale.setScalar(sz);
       fishPose.updateMatrix();
-      bodies.setMatrixAt(i, fishPose.matrix);
+      bodies.setMatrixAt(first + i, fishPose.matrix);
 
       // Apply the tail motion around its own pivot before following the body.
       tailPose.position.z = -0.117;
       tailPose.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
       tailPose.updateMatrix();
-      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+      tails.setMatrixAt(first + i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
     }
-    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
   // A puddle: a flat shape with a wandering edge, different on every tile. Oil lies in these.
   const OIL_STAIN = new THREE.MeshStandardMaterial({ color: 0x4b3a27, roughness: 1 }),
-    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x4a4658 });
+    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x887899 });
   function blob(t, seed, r) {
     const N = 22,
       p1 = hash(t, seed) * 6.28,
@@ -2631,7 +2850,25 @@
     const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  function range(d, t) {
+  // Seat each vent in an actual shoulder of the surveyed mountain. Vents
+  // placed at tile level disappear inside the rock on a shared ridge.
+  function heliumVent(d, [x, y, z], size) {
+    const put = (geo, color, w, h, depth, dy, dx = 0, dz = 0) =>
+      part(d, geo, color, w * size, h * size, depth * size, x + dx * size, y + dy * size, z + dz * size);
+    put('rock', 0x263f58, 0.207, 0.214, 0.189, -0.092);
+    put('rock', 0x238699, 0.157, 0.087, 0.15, 0.078);
+    put('cyl', 0x14283b, 0.098, 0.034, 0.096, 0.146);
+    for (let i = 0; i < 3; i++) {
+      const r = 0.094 - i * 0.019,
+        dx = [0, 0.066, 0.023][i],
+        dz = [0.023, -0.037, 0.012][i],
+        dy = 0.236 + i * 0.178;
+      put('puff', glow(0x58f2ff), r, r, r, dy, dx, dz).castShadow = false;
+      put('puff', 0xffffff, r * 0.51, r * 0.48, r * 0.49, dy + r * 0.58, dx - r * 0.33, dz + r * 0.23);
+    }
+  }
+
+  function range(d, t, helium) {
     const near = S.nbrs(st, t),
       some = near.find(Boolean),
       D = Math.hypot(some.x - t.x, some.z - t.z),
@@ -2780,6 +3017,11 @@
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
+    if (helium) {
+      heliumVent(d, P[C], 1.1);
+      heliumVent(d, P[inner[1]], 0.76);
+      heliumVent(d, P[inner[4]], 0.76);
+    }
     return shelf;
   }
 
@@ -2929,21 +3171,60 @@
       }
       bake(wreck, []);
       wreck.rotation.set(0.41, 1.26, -0.59, 'YXZ');
-      // On an inland-facing bank, shift the mast out of the cliff shadow.
-      const ns = S.nbrs(st, t);
-      if (ns.some(n => n && !n.flooded && n.z > t.z && n.x > t.x)) {
-        wreck.rotation.y = (2 * Math.PI) / 3;
-        wreck.position.set(-0.13, 0, -0.225);
-      }
       floatWreck(t, seaHeight(time));
     },
   };
+  // Set the long side across the bank, with the broken spar over the
+  // open side of the channel. A narrow inlet can take a smaller hulk.
+  function berthWreck(t, wreck) {
+    let dx = 0,
+      dz = 0;
+    for (const n of S.nbrs(st, t))
+      if (n && !n.flooded) {
+        const rise = topY(n) - S.SEA0 * H + 0.4;
+        dx += (t.x - n.x) * rise;
+        dz += (t.z - n.z) * rise;
+      }
+    const across = Math.atan2(-dz, dx);
+    const options = [0, 1, -1, 2, -2, 3].map(step => ({ yaw: across + (step * Math.PI) / 6 }));
+    for (const size of [1, 0.9, 0.8, 0.7, 0.6]) {
+      for (const option of options) {
+        const { yaw } = option,
+          c = Math.cos(yaw),
+          s = Math.sin(yaw);
+        for (const shift of [0.31, 0.24, 0.16, 0.08, 0]) {
+          const w = 0.35 * size,
+            d = 0.72 * size;
+          if (
+            HEX_SIDES.some(e => {
+              const normal = e.x * c - e.z * s;
+              return normal * shift + Math.abs(normal) * w + Math.abs(e.x * s + e.z * c) * d > HEX_IN;
+            })
+          )
+            continue;
+          // Most hulls fit across the inlet on the first bearing.
+          option.free ??= harborBank(t, yaw);
+          if (!option.free(shift, 0, w + 0.045, d + 0.045)) continue;
+          // Keep the sheer side and the torn sail visible from the opening orbit.
+          wreck.rotation.y = yaw + (0.523 * c - 0.853 * s > 0 ? Math.PI : 0);
+          wreck.position.x = c * shift;
+          wreck.position.z = -s * shift;
+          wreck.scale.setScalar(size);
+          return;
+        }
+      }
+    }
+  }
   // Sink and dissolve just before the simulation replaces the wreck
   // with fish. The queue survives a reload. Salvage removes it immediately.
   function floatWreck(t, wy) {
     const wreck = t.v.hulk,
       left = S.reefIn(st, t),
       fade = left === null ? 0 : 1 - THREE.MathUtils.smoothstep(left, 0, 2);
+    if (!coastDirty && foreshore && wreck.userData.coast !== foreshore.id) {
+      wreck.userData.coast = foreshore.id;
+      berthWreck(t, wreck);
+    }
     wreck.position.y = t.flooded ? wy - topY(t) - 0.1 - fade * 0.34 : 0;
     const m = wreck.children[0];
     if (fade > 0) {
@@ -3124,6 +3405,115 @@
     m.map = new THREE.CanvasTexture(c);
     return m;
   })();
+  // A single painted patch joins the regional seabed batch. Grow taller
+  // in deep water, keeping the crowns below the school in the shallows.
+  function coralGarden(d, t) {
+    const pos = [],
+      col = [],
+      tint = new THREE.Color(),
+      deep = S.depthOf(t) > 1,
+      relief = deep ? 1.9 : 0.4,
+      bed = Ground.top(deep ? 'sea3' : 'sea1');
+    function face(a, b, c) {
+      for (const [x, y, z, color, light = 1] of [a, b, c]) {
+        pos.push(x, y, z);
+        tint.setHex(color).multiplyScalar(light);
+        col.push(tint.r, tint.g, tint.b);
+      }
+    }
+    function disk(center, rim, outer) {
+      for (let i = 0; i < rim.length; i++) {
+        const j = (i + 1) % rim.length;
+        face(center, rim[i], rim[j]);
+        face(rim[i], outer[i], outer[j]);
+        face(rim[i], outer[j], rim[j]);
+      }
+    }
+
+    // Broken shell sand grades out to the local floor colour. Keep the
+    // centre clear enough for the moving silhouettes to cross it.
+    const sand = [0, 0.011, 0, 0xdcd5a7],
+      rim = [],
+      outer = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7,
+        r = 0.73 + hash(t, i + 141) * 0.113,
+        x = r * Math.sin(a),
+        z = r * Math.cos(a);
+      rim.push([x * 0.61, 0.009, z * 0.61, 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
+      outer.push([x, 0.006, z, bed]);
+    }
+    disk(sand, rim, outer);
+
+    // Overlapping scalloped cups with a dark heart and a sunlit lip.
+    function cup(x, z, r, h, color, lip) {
+      const size = 0.86 + hash(t, 231 + x) * 0.24,
+        foot = [],
+        ring = [],
+        heart = [x, h * relief * 0.65, z, color, 1.22];
+      for (let i = 0; i < 9; i++) {
+        const a = (2 * i * Math.PI) / 9 + z * 3,
+          lobe = size * (0.88 + 0.12 * Math.sin(a * 3) + 0.12 * hash(t, i + x * 110)),
+          dx = Math.sin(a) * r * lobe,
+          dz = Math.cos(a) * r * lobe;
+        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, 0x934325]);
+        const k = i % 2 ? 0.82 : 1;
+        ring.push([x + dx * k, h * relief * k, z + dz * k, i % 2 ? color : lip, i % 2 ? 1.3 : 1.45]);
+      }
+      disk(heart, ring, foot);
+      if (r < 0.15) return;
+      // Small raised polyps break the surface of the larger colonies.
+      for (const i of [0, 3, 6]) {
+        const p = ring[i],
+          u = x + (p[0] - x) * 0.4,
+          v = z + (p[2] - z) * 0.4,
+          radius = 0.034 + 0.019 * hash(t, i + 9 * x),
+          tip = [u, h * relief + 0.004, v, 0xffdb9a, 1.65],
+          edge = a => [u + radius * Math.sin(a), h * relief * 0.67, v + radius * Math.cos(a), lip];
+        for (let j = 0; j < 4; j++) face(tip, edge((j * Math.PI) / 2), edge(((j + 1) * Math.PI) / 2));
+      }
+    }
+    cup(-0.43, -0.15, 0.232, 0.067, 0xe01918, 0xff7362);
+    cup(-0.53, 0.087, 0.115, 0.051, 0xef3514, 0xff9528);
+    cup(-0.26, -0.25, 0.119, 0.044, 0xe99710, 0xffd748);
+    cup(0.37, -0.2, 0.176, 0.057, 0xd12555, 0xff83a5);
+    cup(0.505, 0.014, 0.114, 0.07, 0xe01918, 0xff7362);
+    cup(0.16, 0.424, 0.213, 0.06, 0xef3514, 0xff9528);
+    cup(-0.028, 0.52, 0.123, 0.076, 0xe01918, 0xff7362);
+
+    // A sea fan forks out of the far bank. Its tips stand highest at
+    // the edge, away from the swimming lane.
+    function branch(x0, z0, x1, z1, width, tip) {
+      // Bend the outer forks down so the branches overlap cleanly.
+      const edge = (x, z, w) => [x + w, ((z - 0.23) * 0.23 - x * x * 0.2) * relief, -z, z > 0.52 ? 0xff973c : 0xcf2732, z * 2.6],
+        a = edge(x0, z0, -width),
+        b = edge(x0, z0, width),
+        c = edge(x1, z1, tip),
+        e = edge(x1, z1, -tip);
+      face(a, b, c);
+      face(a, c, e);
+    }
+    branch(0, 0.24, 0.018, 0.51, 0.042, 0.034);
+    branch(0.018, 0.498, -0.051, 0.674, 0.037, 0.012);
+    branch(0.014, 0.498, 0.05, 0.717, 0.035, 0.015);
+    branch(0.025, 0.55, 0.093, 0.661, 0.033, 0.012);
+    for (const s of [-1, 1]) {
+      branch(0, 0.29, s * 0.196, 0.52, 0.043, 0.032);
+      branch(s * 0.087, 0.41, s * 0.147, 0.648 - 0.032 * s, 0.027, 0.009);
+      branch(s * 0.19, 0.49, s * 0.22, 0.606 + 0.027 * s, 0.036, 0.011);
+      branch(s * 0.17, 0.475, s * 0.286, 0.547, 0.037, 0.011);
+      branch(s * 0.113, 0.49, s * 0.075, 0.597, 0.022, 0.009);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.rotateY(hash(t, 188) * Math.PI * 2);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, PAINT);
+    m.receiveShadow = true;
+    m.userData.baked = true;
+    d.add(m);
+  }
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3132,7 +3522,10 @@
       bake(deck, []);
       d.add(deck);
     }
-    if (feat === 'shoal') t.v.shoal = createSchool(t);
+    if (feat === 'shoal') {
+      if (t.terrain === 'sea' && S.reefState(st, t) === 'living') coralGarden(d, t);
+      t.v.shoal = createSchool(t);
+    }
     if (feat === 'oil') {
       // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
       const g = new THREE.Group();
@@ -3145,6 +3538,14 @@
         const a = i * 1.257 + hash(t, 6) * 3;
         part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
       }
+      // Oil stays legible between pulses. Bake the slick and its two
+      // reflected crescents before adding the independent survey rings.
+      for (const s of [-1, 1]) {
+        const glint = part(g, 'dome', OIL_SHINE, 0.079, 0.012, 0.029, 0.065 * s, 0.031, -0.066 * s);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
+      bake(g, []);
       for (let i = 0; i < 2; i++) {
         const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
         r.castShadow = false;
@@ -3167,7 +3568,8 @@
     c.position.set(t.x, 0, t.z);
     c.renderOrder = 1;
     c.visible = false;
-    world.add(r, c);
+    // Keep the three tile masks off the scene graph until first use.
+    // Invisible children still have their matrices updated every frame.
   }
   function decorate(t) {
     dirtyMargins.delete(t);
@@ -3182,7 +3584,7 @@
     t.v.pipLift = 0;
     t.v.wallFace = null;
     if (t.b?.type === 'dock') t.v.dockDirty = true;
-    const occupied = !!t.platform || t.b?.type === 'tidal';
+    const occupied = !!t.platform || t.b?.type === 'tidal' || t.b?.type === 'dock';
     if (!!t.v.occupiedChannel !== occupied) {
       t.v.occupiedChannel = occupied;
       for (const n of S.nbrs(st, t)) if (n?.b?.type === 'dock' && n.v) n.v.dockDirty = true;
@@ -3192,7 +3594,8 @@
     // no longer forest or has just gone under water.
     const spills = SPILLS(t);
     if (t.v.spills !== undefined && t.v.spills !== spills)
-      for (const n of S.nbrs(st, t)) if (n && !n.flooded && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
+      for (const n of S.nbrs(st, t))
+        if (n && !n.flooded && !n.river && (n.terrain === 'meadow' || n.terrain === 'hill')) dirtyMargins.add(n);
     t.v.spills = spills;
     // Building, removing or drowning a camp changes its neighbours' floor.
     const camp = t.b?.type === 'camp' && !t.flooded;
@@ -3208,11 +3611,12 @@
       disposeBaked(c);
       d.remove(c);
     }
-    if (t.v.shoal) disposeSchool(t.v.shoal);
+    if (t.v.shoal) schools.delete(t.v.shoal);
     t.v.shoal = null;
     t.v.hulk = null;
     t.v.herd = null;
     t.v.herdVerge = null;
+    t.v.grazing = null;
     t.v.flow = null;
     if (t.v.fresh)
       for (const m of t.v.fresh.m) {
@@ -3264,30 +3668,13 @@
           t.v.pipLift = 0.2;
         } else part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       } else {
-        const shelf = range(d, t);
+        const shelf = range(d, t, feat === 'helium');
         if (t.star === 'crater') crater(d, t, shelf, feat === 'uranium');
       }
-      if (feat === 'helium')
-        // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
-        for (let i = 0; i < 3; i++) {
-          const a = i * 2.1 + hash(t, 6) * 2,
-            x = Math.cos(a) * 0.74,
-            z = Math.sin(a) * 0.74;
-          part(d, 'cyl', 0xd8dfea, 0.07, 0.1, 0.07, x, 0.05, z);
-          part(d, 'cyl', 0x5d6474, 0.045, 0.02, 0.045, x, 0.1, z);
-          for (let k = 0; k < 3; k++)
-            part(
-              d,
-              'puff',
-              glow(k % 2 ? 0xdff4ff : 0xa9dcf5),
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              x + (hash(t, i * 3 + k) - 0.5) * 0.06,
-              0.2 + k * 0.13,
-              z,
-            ).castShadow = false;
-        }
+      if (t.b && feat === 'helium') {
+        // A bore replaces the range with a low rock dome.
+        for (const sign of [-1, 1]) heliumVent(d, [sign * 0.631, 0.204, sign * 0.288], 0.74);
+      }
     } else if (t.terrain === 'barren' && !t.b && !t.rail) {
       const a = hash(t, 1) * 6.28,
         x = Math.cos(a) * 0.54,
@@ -3540,7 +3927,7 @@
         }
       }
     }
-    if (t.kelp) {
+    if (t.kelp && S.kelpOf(t) < 1) {
       // OCEAN PLACEHOLDERS (#143), for Codex to replace outright: a young or cut bed is short and sparse
       const grow = S.kelpOf(t),
         n = grow >= 1 ? 11 : grow >= 0.5 ? 7 : 4;
@@ -3560,9 +3947,8 @@
       // OCEAN PLACEHOLDERS (#143): a reef as a few coral heads on the bed, warm when living, white when bleached, grey rubble
       // when dead. Plain on purpose: Codex draws the real thing to the contract.
       const rs = S.reefState(st, t);
-      if (rs) {
+      if (rs === 'bleached' || rs === 'dead') {
         const tint = {
-          living: [0xe07a5f, 0xf2a65a, 0xc8553d],
           bleached: [0xf2efe6, 0xe8e4d8, 0xfaf8f2],
           dead: [0x8a8780, 0x77746e, 0x9a968e],
         }[rs];
@@ -3690,6 +4076,20 @@
     }
     if (feat === 'herd') {
       // a herd: sheep and a cow or two, each a group of its own so it can wander and graze (see graze)
+      // Pull the wild grazing circle away from steep faces. Stay on the
+      // actual meadow and leave fenced and rail-side pitches unchanged.
+      if (!t.rail && !t.b && !t.levee) {
+        let x = 0,
+          z = 0;
+        for (const n of S.nbrs(st, t))
+          if (n && !n.flooded) {
+            const weight = Math.max(0, topY(n) - topY(t) - 0.47);
+            x += (t.x - n.x) * weight;
+            z += (t.z - n.z) * weight;
+          }
+        const distance = Math.hypot(x, z);
+        if (distance > 0.1) t.v.grazing = { x: (x * 0.205) / distance, z: (z * 0.205) / distance };
+      }
       t.v.herd = [];
       for (let i = 0; i < HERD.most; i++) {
         const g = new THREE.Group(),
@@ -3708,16 +4108,22 @@
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
         k = R ? 0.7 : 1;
-      part(d, 'rock', 0x5e5450, 0.3 * k, 0.1 * k, 0.26 * k, ox, 0.04, oz).rotation.y = a0;
-      [
-        [0, 0, 0.2, ORE.mid],
-        [0.17, 0.05, 0.13, ORE.lit],
-        [-0.13, 0.1, 0.11, ORE.dark],
-        [-0.02, -0.16, 0.09, ORE.lit],
-      ].forEach(([x, z, sz, c], i) => {
-        const b = part(d, 'box', c, sz * k, sz * k, sz * k, ox + x * k, 0.07 + sz * k * 0.42, oz + z * k);
-        b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
-      });
+      // Split host rock with cut copper faces. The square grain is
+      // distinct from the layered black coal beds even in deep shadow.
+      part(d, 'rock', 0x594947, 0.359 * k, 0.135 * k, 0.293 * k, ox, 0.054 * k, oz).rotation.y = a0;
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + (i * Math.PI) / 2,
+          r = i ? 0.202 * k : 0,
+          x = ox + Math.cos(a) * r,
+          z = oz + Math.sin(a) * r,
+          w = (i ? 0.133 + 0.043 * hash(t, i + 50) : 0.224) * k,
+          h = (i ? 0.141 + 0.126 * hash(t, i + 60) : 0.368) * k,
+          crystal = part(d, 'chamfer', i % 2 ? ORE.dark : ORE.mid, w, h, w, x, 0.051 * k + h / 2, z);
+        crystal.rotation.set(0.26, a, i ? -0.358 : 0.139);
+        const cap = part(d, 'box', i === 1 || i === 4 ? ORE.mid : ORE.lit, w * 0.86, 0.029 * k, w * 0.86, x, crystal.position.y, z);
+        cap.rotation.copy(crystal.rotation);
+        cap.translateY(h * 0.49);
+      }
     }
     if (feat === 'oil' && !t.flooded && t.terrain !== 'sea') {
       // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
@@ -3735,7 +4141,16 @@
         };
       pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
       pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
-      pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
+      // A pair of broken reflections ties the seeps to offshore oil.
+      for (const [x, z, w] of [
+        [-0.061, -0.111, 0.116],
+        [0.095, -0.016, 0.05],
+        [-0.115, 0.108, 0.076],
+      ]) {
+        const glint = part(d, 'dome', OIL_SHINE, w * k, 0.009, 0.03 * k, ox + x * k, 0.017, oz + z * k);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
       for (let i = 0; i < 3; i++) {
         const a = a0 + 0.8 + i * 0.5,
           r = (0.44 + i * 0.07) * k;
@@ -3743,30 +4158,43 @@
       }
     }
     if (feat === 'coal') {
-      // coal: a heap of black lumps, a few of them catching the light
-      const R = t.b ? 0.64 : 0,
-        a0 = hash(t, 6) * 6.28,
-        ox = Math.cos(a0) * R,
-        oz = Math.sin(a0) * R,
-        k = R ? 0.7 : 1;
-      part(d, 'cyl', 0x423834, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
-      for (let i = 0; i < 9; i++) {
-        const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
-          n = [5, 3, 1][tier],
-          a = (i / n) * 6.28 + a0 + tier,
-          r = [0.19, 0.09, 0][tier] * k,
-          sz = ([0.12, 0.105, 0.09][tier] + hash(t, i + 30) * 0.02) * k;
-        part(
-          d,
-          'rock',
-          i === 8 || i === 2 ? 0x586176 : i % 3 === 0 ? 0x37394a : 0x212332,
-          sz,
-          sz * 0.85,
-          sz,
-          ox + Math.cos(a) * r,
-          0.06 * k + tier * 0.1 * k,
-          oz + Math.sin(a) * r,
-        ).rotation.set(i, a, i * 2);
+      // Splintered anthracite. Parallel cuts expose a cold, blue-grey
+      // edge along each bed above the loose black chips.
+      const a = hash(t, 6) * 6.28,
+        r = t.b ? 0.64 : 0,
+        k = r ? 0.68 : 1,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r;
+      part(d, 'rock', 0x342f35, 0.384 * k, 0.088 * k, 0.317 * k, x, 0.032 * k, z).rotation.y = a;
+      for (const i of [-1, 0, 1]) {
+        const h = (i ? 0.139 + 0.127 * hash(t, 38 + i) : 0.327) * k,
+          w = (i ? 0.292 : 0.501) * k,
+          slab = part(
+            d,
+            'chamfer',
+            i ? 0x20212c : 0x161927,
+            w,
+            h,
+            0.163 * k,
+            x + i * Math.sin(a) * 0.172 * k,
+            h * 0.5 + 0.046 * k,
+            z + i * Math.cos(a) * 0.172 * k,
+          );
+        slab.rotation.set(0, a, 0);
+        slab.rotateZ(0.263).rotateX(-0.213);
+        const edge = part(d, 'chamfer', i ? 0x48495e : 0x62718a, w * 0.88, 0.027 * k, 0.078 * k, 0, 0, 0);
+        edge.position.copy(slab.position);
+        edge.rotation.copy(slab.rotation);
+        edge.translateY(h * 0.481).translateZ(0.039 * k);
+      }
+      for (let i = 0; i < 5; i++) {
+        const turn = a + i * 2.4,
+          size = (0.061 + hash(t, 30 + i) * 0.033) * k;
+        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k, z + Math.sin(turn) * 0.27 * k).rotation.set(
+          i,
+          turn,
+          2 * i,
+        );
       }
     }
     if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
@@ -3939,6 +4367,150 @@
       instanceColor.needsUpdate = true;
     }
   }
+
+  // One bed of folded ribbons shared by all planted tiles. Position.y is
+  // relief in world units. aFrond.x carries a point from root (0) to float
+  // (1), so even a submerged shelf keeps its canopy at the surface.
+  const kelpUniforms = { surface: { value: 0 }, health: { value: 1 }, browning: { value: false }, clock: { value: 0 } },
+    kelpPose = new THREE.Matrix4();
+  let kelpMesh;
+  function makeKelp() {
+    const vertices = [],
+      colors = [],
+      frond = [],
+      indices = [];
+    const tint = new THREE.Color();
+    let sparse;
+    // Join five rows of three points across a ribbon (edge, rib, edge).
+    // The fold keeps an edge-on plant visible as the camera turns.
+    function ribbon(row) {
+      let p = vertices.length / 3;
+      for (let j = 0; j <= 4; j++) {
+        row(j / 4, j);
+        if (j) for (let k = p; k < p + 2; k++) indices.push(k - 3, k, k - 2, k - 2, k, k + 1);
+        p += 3;
+      }
+    }
+    // Start with two surviving plants at opposite ends of the patch.
+    const plants = [
+      [-0.32, -0.21, 0.38],
+      [0.26, 0.24, 0.81],
+      [-0.14, 0.27, 0.63],
+      [0.21, -0.34, 0.38],
+      [-0.44, 0.12, 0.62],
+      [-0.04, -0.045, 0.29],
+      [0.39, -0.08, 0.71],
+    ];
+    plants.forEach(([x, z, a], i) => {
+      const vertex = (px, py, pz, height, color, light) => {
+        vertices.push(px, py, pz);
+        colors.push(...tint.setHex(color).multiplyScalar(light).toArray());
+        frond.push(height, i * 2.4);
+      };
+      // A curved stem rises to a small air bladder. The broad blades
+      // spread from that joint, folding lengthwise along a lighter rib.
+      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13);
+      ribbon(u => {
+        for (const side of [-1, 0, 1])
+          vertex(stem(u) + (side ? -0.016 : 0.026), -0.012 + 0.045 * u, z + side * 0.027, u, 0x396733, side ? 0.82 : 1.17);
+      });
+      // Two submerged blades curve up the stem. Their tips follow the
+      // same fraction of the water column as the stem in deep water.
+      for (const side of [-1, 1]) {
+        const u = side < 0 ? 0.25 : 0.5,
+          base = stem(u) + 0.026,
+          p = vertices.length / 3;
+        vertex(base, -0.012 + 0.045 * u, z, u, 0x26693f, 0.8);
+        vertex(base + 0.13, 0.004, z + side * 0.066, u + 0.18, 0x53903c, 1);
+        vertex(base + 0.097, 0.014, z + side * 0.162, u + 0.09, 0x378043, 0.8);
+        vertex(base + 0.21, 0.012, z + side * 0.118, u + 0.24, 0x7ca448, 1);
+        vertex(base + 0.245, 0.003, z + side * 0.214, u + 0.28, 0x77ad48, 1);
+        indices.push(p, p + 1, p + 2, p + 2, p + 1, p + 3, p + 2, p + 3, p + 4);
+      }
+      const blade = (angle, len, width, rise, color) => {
+        const c = Math.cos(angle),
+          s = Math.sin(angle);
+        ribbon((u, j) => {
+          const curl = Math.sin(u * Math.PI),
+            twist = Math.sin(i + angle + 7 * u);
+          for (const side of [-1, 0, 1]) {
+            const cross = width * (0.5 * curl * twist + side * [0.24, 0.89, 1, 0.8, 0.08][j]),
+              h = 0.029 + curl * (rise + 0.022 * (side * twist - Math.abs(side)) + 0.022 * twist) - 0.027 * u;
+            vertex(x + c * len * u - s * cross, h, z + s * len * u + c * cross, 1, color, (side ? 0.85 : 1.14) * (0.72 + u * 0.39));
+          }
+        });
+      };
+      blade(a, 0.38 + 0.044 * (i % 3), 0.082, 0.058, i % 2 ? 0x81bc42 : 0x52a549);
+      blade(a + 1.12, 0.3, 0.073, 0.067, 0x408039);
+      blade(a + 3.84, 0.275, 0.069, 0.016, 0x326634);
+      const p = vertices.length / 3;
+      vertex(x, 0.091, z, 1, 0xd7d965, 1);
+      for (let j = 0; j < 5; j++) {
+        const theta = (2 * Math.PI * j) / 5;
+        vertex(x + 0.047 * Math.cos(theta), 0.014, z + 0.047 * Math.sin(theta), 1, 0x8eaa42, 1);
+        indices.push(p, p + 1 + ((j + 1) % 5), p + 1 + j);
+      }
+      if (i === 1) sparse = indices.length;
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
+    geometry.computeVertexNormals();
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    paint.onBeforeCompile = shader => {
+      shader.uniforms.uSurface = kelpUniforms.surface;
+      shader.uniforms.uHealth = kelpUniforms.health;
+      shader.uniforms.uBrowning = kelpUniforms.browning;
+      shader.uniforms.uClock = kelpUniforms.clock;
+      shader.vertexShader =
+        'attribute vec2 aFrond; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float along = aFrond.x;
+          vec3 bed = instanceMatrix[3].xyz;
+          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.23;
+          float tide = sin(1.3 * uClock + phase - along * 0.86 - position.x * 2.8);
+          transformed.xz += along * vec2(0.064 * tide, 0.036 * sin(0.86 * uClock + phase));
+          transformed.y += along * (uSurface - bed.y + tide * 0.019);
+          float brown = uBrowning ? mix(0.69,1.0,clamp(2.0-4.0*uHealth,0.0,1.0)) : 0.0;
+          vColor = mix(vColor, vec3(0.85,0.48,0.23) * (0.09 + 0.81 * color.g), brown);`,
+        );
+    };
+    const mesh = new THREE.InstancedMesh(geometry, paint, st.list.length);
+    mesh.name = 'kelp';
+    mesh.userData.sparse = sparse;
+    mesh.userData.baked = true; // buildWorld retires the geometry, material and instance buffer together.
+    world.add(mesh);
+    return mesh;
+  }
+  // Pack in tile order. Planting, loss and raising the bed can move a slot.
+  // The swell and changes to health never require an instance upload.
+  function kelpAt(t, i) {
+    const mesh = (kelpMesh ??= makeKelp()),
+      a = mesh.instanceMatrix.array,
+      k = i * 16,
+      bed = topY(t);
+    if (a[k + 15] && a[k + 12] === Math.fround(t.x) && a[k + 13] === Math.fround(bed) && a[k + 14] === Math.fround(t.z)) return;
+    mesh.setMatrixAt(i, kelpPose.makeRotationY(hash(t, 118) * Math.PI * 2).setPosition(t.x, bed, t.z));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  function finishKelp(count, wy, waves) {
+    if (!kelpMesh) return;
+    kelpMesh.count = count;
+    kelpMesh.visible = count > 0;
+    if (!count) return;
+    const health = S.kelpHealth(st);
+    kelpUniforms.surface.value = wy;
+    kelpUniforms.clock.value = eventMotion.matches ? 0 : waves;
+    kelpUniforms.health.value = health;
+    // Compare before uploading. A value just under 0.5 rounds up in a float uniform.
+    kelpUniforms.browning.value = health < 0.5;
+    kelpMesh.geometry.setDrawRange(0, health < 0.25 ? kelpMesh.userData.sparse : kelpMesh.geometry.index.count);
+  }
+
   // ---- oil on the water ----
   // A slick is black patches of no fixed shape lying on the sea, bigger and more of them the more oil there is, with a
   // thin sheen of colour moving over them. They turn and drift slowly, and where two tiles beside each other both
@@ -5452,9 +6024,13 @@
       part(g, 'cyl', 0x7a5a38, 0.06, 0.08, 0.06, -0.06, 0.04, 0.3); // the block
       beam(g, 0x8a6238, -0.06, 0.08, 0.3, 0.04, 0.2, 0.3, 0.014);
       part(g, 'box', 0x8f979b, 0.05, 0.04, 0.012, -0.05, 0.1, 0.3);
-      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.28, 0.012, -0.36); // the seed bed
+      for (const x of [0.152, 0.471]) {
+        part(g, 'box', DIORAMA.pine, 0.039, 0.024, 0.409, x, 0.015, 0.231);
+        part(g, 'box', DIORAMA.tar, 0.018, 0.018, 0.321, x, 0.208, 0.264);
+      }
+      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.245, 0.012, -0.36); // the seed bed
       for (let i = 0; i < 8; i++)
-        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.16 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
+        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.12 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
     } else if (ty === 'wheel') {
       // The wheel stands in the stream with its rim along the flow, so the water turns it; the mill house is on the bank
       // beside it, on the end of the axle. The stream runs toward the tile this one drains to.
@@ -5508,6 +6084,7 @@
       g.add(v.spin);
       part(v.spin, 'cyl', 0xd0a23a, 0.06, 0.9, 0.06, 0, 0, 0);
       part(v.spin, 'box', 0xd0a23a, 0.2, 0.05, 0.05, 0, -0.3, 0);
+      bake(v.spin, [], true);
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
       part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
@@ -5641,9 +6218,9 @@
             0.045,
             0.18,
             0.05 + Math.floor(i / 3) * 0.08,
-            0.6 + (i % 3) * 0.085 + Math.floor(i / 3) * 0.04,
+            0.529 + (i % 3) * 0.071 + Math.floor(i / 3) * 0.04,
           ).rotation.z = Math.PI / 2;
-        cottage(g, -0.6, 0.34, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
+        cottage(g, -0.507, 0.296, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
       }
     } else if (ty === 'fusion') {
       // a fusion plant: the ring of the machine itself, bound with magnet coils and glowing from inside, a column
@@ -5709,7 +6286,12 @@
       // side, logs waiting on the other and sawdust underfoot
       part(g, 'cyl', 0xd9c08a, 0.5, 0.012, 0.42, 0, 0.006, 0.05).castShadow = false; // sawdust
       for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) part(g, 'box', 0x6b4a2e, 0.04, 0.34, 0.04, x, 0.17, z);
-      part(g, 'gable', 0x7a5236, 0.72, 0.18, 0.56, 0, 0.34, 0);
+      part(g, 'gable', 0x824536, 0.769, 0.18, 0.582, 0, 0.34, 0);
+      part(g, 'box', DIORAMA.copper, 0.044, 0.037, 0.61, 0, 0.51, 0);
+      for (const side of [-1, 1]) {
+        part(g, 'box', DIORAMA.pine, 0.782, 0.029, 0.036, 0, 0.344, side * 0.288);
+        for (const dx of [-1, 1]) beam(g, DIORAMA.cedar, dx * 0.3, 0.168, side * 0.22, dx * 0.168, 0.357, side * 0.22, 0.031);
+      }
       part(g, 'box', 0x8a6238, 0.5, 0.04, 0.14, 0.02, 0.12, 0.0); // the bench
       part(g, 'cyl', 0xa87440, 0.055, 0.36, 0.055, 0.1, 0.19, 0.0).rotation.z = Math.PI / 2; // the log on it
       for (let i = 0; i < 4; i++) part(g, 'box', i % 2 ? 0xe2c79a : 0xd0a079, 0.4, 0.025, 0.11, 0.08, 0.02 + i * 0.027, 0.42); // planks
@@ -6044,14 +6626,13 @@
       v.flame = part(g, 'cone', glow(0xffb44a), 0.06, 0.2, 0.06, 0.38, 1.24, -0.26);
       addSmoke(v, g, 0.38, 1.3, -0.26);
     } else if (ty === 'still') {
-      part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0);
-      part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
-      part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0;
-      part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
+      distillery(g);
     } else if (ty === 'turbine') {
       // a wind turbine: a tower that narrows upward, a housing at the top, and three long blades that come to a point
       turn = 0;
-      part(g, 'cyl', 0x9a968c, 0.11, 0.05, 0.11, 0, 0.025, 0);
+      part(g, 'drum', DIORAMA.slate, 0.145, 0.07, 0.145, 0, 0.035, 0);
+      part(g, 'box', DIORAMA.iron, 0.044, 0.098, 0.029, 0, 0.114, 0.045);
+      for (const y of [0.22, 0.29]) part(g, 'hex', DIORAMA.clay, 0.063, 0.046, 0.063, 0, y, 0);
       part(g, 'cyl', 0xeeeae0, 0.05, 0.6, 0.05, 0, 0.33, 0);
       part(g, 'cyl', 0xf5f2ea, 0.036, 0.56, 0.036, 0, 0.9, 0);
       part(g, 'box', 0xf5f2ea, 0.08, 0.08, 0.2, 0, 1.2, 0.0);
@@ -6113,7 +6694,7 @@
     } else if (ty === 'well') {
       // an oil well: a pump that nods on its post, the weights that balance it, the engine that drives it, and a
       // tank for what comes up
-      part(g, 'box', 0x55524c, 0.66, 0.05, 0.44, 0, 0.025, 0);
+      part(g, 'chamfer', 0x55524c, 0.79, 0.06, 0.598, 0, 0.025, 0);
       for (const z of [-0.1, 0.1]) {
         beam(g, 0x8f979b, -0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035); // the post: two legs each side, meeting at the top
         beam(g, 0x8f979b, 0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035);
@@ -6125,7 +6706,9 @@
       part(arm, 'box', 0xb23b2e, 0.66, 0.05, 0.06, 0, 0, 0);
       part(arm, 'box', 0x2b2927, 0.1, 0.2, 0.1, 0.33, -0.05, 0); // the head
       part(arm, 'box', 0x2b2927, 0.12, 0.12, 0.14, -0.3, -0.02, 0); // the weights
-      part(g, 'cyl', 0x2b2927, 0.02, 0.34, 0.02, 0.33, 0.2, 0); // the rod going down
+      part(arm, 'box', DIORAMA.signal, 0.108, 0.039, 0.11, 0.33, -0.069, 0);
+      bake(arm, [], true);
+      part(g, 'cyl', 0x2b2927, 0.02, 0.417, 0.02, 0.33, 0.245, 0); // the rod going down
       part(g, 'cyl', 0x6f7a80, 0.05, 0.06, 0.05, 0.33, 0.07, 0);
       part(g, 'box', 0x3f4448, 0.14, 0.12, 0.14, -0.24, 0.11, 0.12); // the engine
       part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, -0.24, 0.16, 0.2).rotation.x = Math.PI / 2;
@@ -6151,7 +6734,9 @@
     } else if (ty === 'bore') {
       // a deep bore: a tall derrick over the hole, a tank for the gas it brings up, and frost on the pipe
       turn = 0;
-      const y0 = 0.36;
+      const y0 = b.tile.terrain === 'peak' ? 0.36 : 0.083;
+      part(g, 'chamfer', DIORAMA.slate, 0.834, 0.108, 0.612, 0.085, y0 - 0.016, 0);
+      part(g, 'box', DIORAMA.signal, 0.851, 0.023, 0.046, 0.085, y0, 0.304);
       for (let k = 0; k < 4; k++) {
         const y = y0 + 0.05 + k * 0.2,
           w = 0.16 - k * 0.03;
@@ -6416,6 +7001,20 @@
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
+      // The hub is the only moving joint. Weld the rigid spokes and
+      // blades in its local space, retaining their original plain paint.
+      if (v.spin) {
+        for (const spoke of v.spin.children.slice()) {
+          if (!spoke.isGroup) continue;
+          spoke.updateMatrix();
+          for (const part of spoke.children.slice()) {
+            part.applyMatrix4(spoke.matrix);
+            v.spin.add(part);
+          }
+          v.spin.remove(spoke);
+        }
+        bake(v.spin, []);
+      }
       bake(g, keep, true);
       if (v.reef) v.reef = harborTarget(g, reefJib);
       if (v.lift) v.lift.weight = harborTarget(g, p => windCable(p, v.lift));
@@ -6473,8 +7072,8 @@
   }))
     for (const ty of types) FAMILY[ty] = fam;
   const GROW_AT = [
-    [-0.52, 0.42],
-    [0.54, -0.42],
+    [-0.492, 0.368],
+    [0.496, -0.368],
   ];
   const GROWS = {
     // food and timber: a thatched store, then a second with the harvest stacked by it
@@ -6484,19 +7083,6 @@
         cottage(g, x, z, 0.2, 0.22, 0.14, -0.4, 0xc9b28a, 0xcdb26a, false);
         for (let i = 0; i < 3; i++)
           part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, x - 0.18 + (i % 2) * 0.07, 0.04 + (i === 2 ? 0.05 : 0), z + 0.12);
-      },
-    ],
-    // industry: a second stack, then a taller one with a shed at its foot
-    industry: [
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.1, 0.6, 0.1, x, 0.3, z);
-        part(g, 'box', 0x5d3a2c, 0.125, 0.03, 0.125, x, 0.61, z);
-      },
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.11, 0.85, 0.11, x, 0.425, z);
-        part(g, 'box', 0x5d3a2c, 0.135, 0.03, 0.135, x, 0.86, z);
-        part(g, 'box', 0xd8d2c4, 0.112, 0.06, 0.112, x, 0.7, z);
-        cottage(g, x - 0.2, z + 0.04, 0.16, 0.18, 0.12, 0, 0x9c5a44, 0x4b443f, false);
       },
     ],
     // power: a transformer, then another and a short mast to carry the line off
@@ -6784,6 +7370,16 @@
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
       }
       if (!v.afloat && v.b.tile.terrain === 'peak') v.extras.position.y = 0.33;
+    } else if (v.b.type === 'plantation' || v.b.type === 'grove') {
+      for (let i = 1; i < n; i++) treeNursery(v.extras, i === 2);
+    } else if (FAMILY[v.b.type] === 'industry' || ['greenhouse', 'camp', 'still'].includes(v.b.type)) {
+      for (let i = 1; i < n; i++) workshopBay(v.extras, v.b.type, i === 2);
+    } else if (v.b.type === 'turbine' && !v.afloat) {
+      for (let i = 1; i < n; i++) {
+        const x = i === 1 ? -0.315 : 0.315;
+        transformer(v.extras, x, -0.154);
+        beam(v.extras, DIORAMA.iron, x, 0.083, -0.154, 0, 0.083, 0, 0.04);
+      }
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -6792,6 +7388,7 @@
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
     if (v.fixed) v.extras.position.y = DECK_TOP;
+    else if (v.b.type === 'bore' && v.b.tile.terrain === 'peak') v.extras.position.y = 0.29;
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
@@ -6884,6 +7481,7 @@
         });
       world.clear();
     }
+    kelpMesh = null;
     regions.clear();
     dirtyMargins.clear();
     dirtyRegions.clear();
@@ -6919,7 +7517,6 @@
         k.position.set(t.x, 0, t.z);
         k.renderOrder = 3; // always drawn over the sea, never sorted against it: its edge must not move with the camera
         k.visible = false;
-        world.add(k);
         t.v.foul = k;
       }
       registerDecor(t);
@@ -7508,14 +8105,25 @@
     }
   }
   function drainEvents0() {
-    let floods = 0;
+    let floods = 0,
+      banks;
     const lost = [];
     for (const e of st.events) {
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       evKind = kindOf[e.type] || 'colony';
       if (e.type === 'flood') {
-        decorate(e.tile);
-        for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
+        const t = e.tile;
+        decorate(t); // removes the dry props and updates the sand on both sides
+        // A single rise can consume a whole inlet. Rebuild each surviving
+        // bank once, keeping existing sea life and unrelated river meshes.
+        banks ??= new Set();
+        for (const n of S.nbrs(st, t)) {
+          if (!n?.v || n.flooded) continue;
+          // Water geometry changes at links and outlets. Walls, rails and
+          // docks can also turn to face a newly opened edge.
+          const link = t.river || t.terrain === 'lake' || n.down === t.i;
+          if (!freshAt(n) || link || n.levee || n.rail || railStop(n) || n.b?.type === 'dock') banks.add(n);
+        }
         snd('flood');
         if (e.b) {
           lost.push(e.b);
@@ -7853,6 +8461,7 @@
         setTimeout(showEnd, st.over.win ? 600 : 900);
       }
     }
+    if (banks) for (const t of banks) decorate(t);
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad'),
         homes = lost.some(b => b.type === 'habitat');
@@ -8000,6 +8609,7 @@
   let railSig = null,
     railShape = null,
     railGlow = [],
+    railAt,
     railWorld = null;
   let trains = [];
   const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
@@ -8038,6 +8648,7 @@
       o.mat.dispose();
     }
     railGlow = [];
+    railAt = undefined; // A rebuilt line needs a pose even during pause.
     for (const tr of trains)
       for (const c of tr.cars) {
         if (c.parent) c.parent.remove(c);
@@ -8217,6 +8828,8 @@
   }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {
+    if (time === railAt) return;
+    railAt = time;
     for (const o of railGlow) {
       const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
@@ -8487,6 +9100,7 @@
     folk.forEach((f, i) => M.tunic.setColorAt(i, C.setHex(FOLK.tones[f.tone % FOLK.tones.length])));
     if (M.tunic.instanceColor) M.tunic.instanceColor.needsUpdate = true;
     M.tunic.count = M.rest.count = folk.length;
+    M.poseAt = undefined;
   }
   const _fm = new THREE.Matrix4(),
     _fp = new THREE.Vector3(),
@@ -8497,8 +9111,12 @@
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
     folkMesh.rest.visible = folkMesh.tunic.visible = folk.length > 0;
     if (!folkMesh.rest.visible) return;
+    const still = folkMesh.poseAt === time;
+    let changed = false;
     folk.forEach((f, i) => {
-      let size = 0.85;
+      // A paused edit can still turn a platform or grow a station.
+      if (still && !f.station) return;
+      const size = 0.85;
       if (f.stand) {
         // standing: a shift of the weight now and then, and a nod when in talk
         _fp.set(f.x, f.station ? f.y : f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
@@ -8546,10 +9164,18 @@
           _fm.premultiply(v.extras.matrix).premultiply(v.g.matrix);
         }
       }
+      if (still && _fm.elements.every((x, j) => Math.fround(x) === folkMesh.tunic.instanceMatrix.array[i * 16 + j])) return;
       folkMesh.tunic.setMatrixAt(i, _fm);
       folkMesh.rest.setMatrixAt(i, _fm);
+      changed = true;
     });
-    folkMesh.tunic.instanceMatrix.needsUpdate = folkMesh.rest.instanceMatrix.needsUpdate = true;
+    folkMesh.poseAt = time;
+    if (changed) {
+      const a = folkMesh.tunic.instanceMatrix,
+        b = folkMesh.rest.instanceMatrix;
+      a.updateRange.count = b.updateRange.count = folk.length * 16;
+      a.needsUpdate = b.needsUpdate = true;
+    }
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
@@ -9224,11 +9850,6 @@
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     heat = k;
-    for (const m of seaMats)
-      m.color
-        .copy(SEA0)
-        .lerp(SEA1, k * 0.85)
-        .multiplyScalar(m.map ? 255 / SEA_TONE.base : 1); // the base tone of the pattern is not white: give that back
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -14744,9 +15365,28 @@
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, live * 3);
     const wy = seaHeight(time);
     const waves = st.fx.calm ? 0 : time;
+    // Read the same fishery health as the simulation, including on the
+    // first frame after restoring a save. Local olive plumes draw above this.
+    const milk = (1 - S.fishHealth(st)) / 0.75;
+    const floor = st.ocean > 0.08 ? st.ocean : 0,
+      murk = murkMat[Math.min(STAIN_STEPS - 1, Math.floor(floor * STAIN_STEPS))];
+    deadSea.value = floor > S.POLLUTE.lines[1];
+    seaMurk.value.set(murk.color.r, murk.color.g, murk.color.b, floor && !deadSea.value ? murk.opacity : 0);
+    // Compensate for the copper sky scattering through the shallows.
+    // Keep the sea distinct from local olive plumes, including at peak heat.
+    const copper = heat * (1 - stormK) * (1 - darkK);
+    for (const m of seaMats) {
+      m.color.copy(SEA0).lerp(SEA1, milk);
+      m.color.g *= 1 + 0.28 * copper;
+      m.color.b *= 1 + 0.62 * copper;
+      if (m.map) {
+        m.color.multiplyScalar(255 / SEA_TONE.base);
+        m.opacity = 0.62 + milk * 0.055;
+      }
+    }
     if (swellTex) {
       swellTex.repeat.set(4, 7.5);
-      swellTex.offset.set(waves * 0.006, 0); // the whole sheet drifts along slowly
+      swellTex.offset.set(deadSea.value ? 0 : waves * 0.006, 0); // the whole sheet drifts along slowly
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);
@@ -14839,6 +15479,7 @@
     }
     const surgeY = st.surge ? surgeLevel(wy) : wy;
     let crestCount = 0,
+      kelpCount = 0,
       pollutionCount = 0,
       cleanupCount = 0,
       railCleanupCount = 0,
@@ -14866,6 +15507,7 @@
         const eta = reach.get(t);
         v.tide.visible = eta !== undefined && !t.flooded;
         if (v.tide.visible) {
+          if (!v.tide.parent) world.add(v.tide);
           v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
           v.tide.position.y = Math.max(topY(t), surface) + 0.051;
         }
@@ -14894,13 +15536,16 @@
       if (v.clu && v.clu.visible) v.clu.position.y = Math.max(topY(t), t.flooded || wash ? surface : -9) + 0.03;
       {
         const wet = t.flooded || t.terrain === 'sea',
-          lvl = Math.min(STAIN_STEPS - 1, Math.floor(t.poll * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
+          // The surface already includes the ocean-wide pollution level.
+          // Avoid drawing a second olive hex over every patch of open sea.
+          local = wet ? Math.max(0, t.poll - floor) : t.poll,
+          lvl = Math.min(STAIN_STEPS - 1, Math.floor(local * STAIN_STEPS)), // darker the fouler: a plume is darkest at its source
           f = v.foul;
         if (v.atSea !== wet) {
           v.atSea = wet;
           coastDirty = true;
         }
-        f.visible = t.poll > 0.08 && !v.fresh; // fresh water shows it in its own colour
+        f.visible = local > 0.08 && !v.fresh; // fresh water shows it in its own colour
         if (v.fresh) {
           // a river keeps little of what falls in it, but it shows what it is carrying: as foul as the ground it came through
           const foul = v.fresh.lake ? t.poll : Math.min(1, Math.max(t.poll, (t.carry || 0) / (S.POLLUTE.rise * 1.667)));
@@ -14926,10 +15571,12 @@
           }
         }
         if (f.visible) {
+          if (!f.parent) world.add(f);
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
+      if (t.terrain === 'sea' && S.kelpOf(t) >= 1) kelpAt(t, kelpCount++);
       if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
@@ -14938,19 +15585,20 @@
         // whenever you are looking for somewhere to drill. The dark upwelling itself stays.
         const calling = !t.b && (time - v.seep.userData.born < 20 || tool === 'rig' || tool === 'platform' || hover === t);
         v.seep.userData.rings.forEach((r, i) => {
-          const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
+          const phase = time * 0.35 + i * 0.5 + t.q * 0.13,
+            p = phase - Math.floor(phase);
           r.scale.setScalar(0.22 + p * 0.55);
           r.visible = calling && p < 0.92;
         });
       }
       if (v.cap) {
         v.cap.visible = !t.flooded && wy > topY(t) && !wash;
-        if (v.cap.visible) v.cap.position.y = wy + 0.02;
+        if (v.cap.visible) {
+          if (!v.cap.parent) world.add(v.cap);
+          v.cap.position.y = wy + 0.02;
+        }
       }
       if (v.herd) graze(t, v.herd, time);
-      if (v.shoal) {
-        school(t, v.shoal, time, wy - topY(t) - SCHOOL.deep);
-      }
       let e = 0,
         flick = 1;
       const near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
@@ -15003,6 +15651,7 @@
       ground.light(v.gi, T, GLOW);
     }
     ground.flush();
+    finishKelp(kelpCount, wy, waves);
     finishHazards('pollution', pollutionCount);
     finishHazards('cleanup', cleanupCount);
     finishHazards('railCleanup', railCleanupCount);
@@ -15086,7 +15735,7 @@
           }
           // The structure is lost, but the rock shelf or platform remains.
           if (v.fixed) mountOnDeck(v.rubble);
-          else if (b.type === 'umine' && b.tile.terrain === 'peak') v.rubble.position.y = 0.33;
+          else if (b.tile.terrain === 'peak') v.rubble.position.y = b.type === 'bore' ? 0.363 : 0.33;
           bake(v.rubble, []);
           g.add(v.rubble);
         }
@@ -15113,7 +15762,10 @@
         b.type === 'storehouse' ||
         b.type === 'farm' ||
         b.type === 'pasture';
-      const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
+      // Land sites gain visible equipment at each tier. A 30% enlargement
+      // also pushed the bays over the site boundary and buried level marks.
+      const growth = v.afloat || b.type === 'tidal' || b.type === 'turbine' ? 0.15 : 0.02;
+      const size = v.verge || (fixedPlot ? 1 : 1 + growth * (b.level - 1));
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
         hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
@@ -15125,6 +15777,7 @@
         g.scale.set(size, size * (0.09 + 0.91 * lift), size);
         if (v.born === 1 && !live) shadowDirty = true;
       } else if (g.scale.x !== size || g.scale.y !== size) g.scale.setScalar(size);
+      if (v.tender && !v.wrecked) moorTender(v, wy);
       if (v.afloat) {
         const bob = st.fx.calm ? 0 : Math.sin(time * 1.6 + b.tile.i) * 0.025;
         g.position.y = wy + (b.type === 'rig' || v.fixed ? 0.02 : bob);
@@ -15168,7 +15821,9 @@
       if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
       if (v.spin && active && !(b.type === 'turbine' && st.fx.calm)) {
         const wind = b.type === 'turbine' && st.fx.storm ? 1.5 : 1;
-        v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
+        // A drilling string runs vertically between the head and the bore.
+        const axis = b.type === 'drill' ? 'y' : 'z';
+        v.spin.rotation[axis] += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
       }
       if (v.lift && active && live) {
         const lift = v.lift;
@@ -15260,6 +15915,7 @@
 
     if (launching && !launching.done && started && launching.v) launchCamera(launching);
     else placeCam();
+    drawSchools(time, wy);
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
@@ -15275,7 +15931,12 @@
     }
     {
       const p0 = performance.now();
+      const reshored = coastDirty;
       paintSea(waves);
+      if (reshored) {
+        for (const t of st.list) if (t.v.hulk) floatWreck(t, wy);
+        for (const v of views.values()) if (v.tender && !v.wrecked && !v.dying) moorTender(v, wy);
+      }
       renderer.render(scene, camera);
       PERF.render += performance.now() - p0;
       PERF.frames++;
