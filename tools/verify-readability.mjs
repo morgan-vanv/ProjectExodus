@@ -269,7 +269,11 @@ function setup({ seed, map, tier, touch, dock, home, around, yaw, angle }) {
     const badge = T.badge(b.b),
       surge = S.surgeTiles(st);
     check(b.b.status === 'wreck' && badge?.textContent === 'damaged' && badge.checkVisibility(), 'no damage indicator');
-    check(surge.includes(a) && surge.includes(b), 'fixture above flood');
+    // Reef 128 shelters the dock at 129 on Lone Island. Both Spine sites
+    // remain exposed. Check membership and the actual rings on each map.
+    const protectedDock = map === 'island';
+    check(S.sheltered(st, a) === protectedDock && !S.sheltered(st, b), 'unexpected reef shelter');
+    check(surge.includes(a) === !protectedDock && surge.includes(b), 'forecast does not match shelter');
     rings('surge', surge);
   };
   window.trade = () => {
