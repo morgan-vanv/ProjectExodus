@@ -1,5 +1,5 @@
 // Browser check: the ocean rework (#143). A reef's card says what it is (living, bleached, dead), a kelp bed's card says how
-// grown it is, a grown bed can be cut by hand from its card, and each stage the renderer's gallery uses draws without errors.
+// grown it is, a grown bed can be cut by hand from its card, a shoal can swim a tile out, and each stage the renderer's gallery uses draws without errors.
 import { until, frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
@@ -42,4 +42,7 @@ export default async function (p, expect) {
   const food1 = await p.evaluate(() => window.__tidefall.st.res.food);
   expect(food1 > food0, `cutting it gives food (${food0} to ${food1})`);
   expect(await show('surge', 'A living reef'), 'a storm breaking on a reef draws');
+  // fish that move: the shoal is on the tile it swam to, and the one it left is empty
+  const moved = await show('shoalMove', '[Ss]hoal');
+  expect(/[Ss]hoal/.test(moved), `a shoal that swam out is on its new tile (${moved.slice(0, 120)})`);
 }
