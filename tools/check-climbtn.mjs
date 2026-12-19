@@ -1,5 +1,5 @@
-// Browser check: research, warming and the sea are three buttons of one width down the left, research first; warming and the sea open
-// the old panels; the ship sits under them; a change since a button was opened puts a dot on it.
+// Browser check: research, warming and the sea are three buttons of one width down the left, research first; warming and
+// the sea open the old panels; the ship is bottom right; a change since a button was opened puts a dot on it.
 import { shows, until } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
@@ -18,15 +18,17 @@ export default async function (p, expect) {
       tech.height >= warm.height,
     `research, warming and the sea are one column of buttons, research first and no smaller (${JSON.stringify({ warm, sea, tech })})`,
   );
-  expect(ship.top >= sea.bottom && Math.abs(ship.left - tech.left) < 1, `the ship panel sits under them (${JSON.stringify(ship)})`);
+  expect(ship.right > vw.width - 40 && ship.bottom > vw.height - 60, `the ship panel is bottom right (${JSON.stringify(ship)})`);
   const hidden = id => p.evaluate(id => document.getElementById(id).hidden, id);
   expect((await hidden('tide')) && (await hidden('seaPop')), 'both popovers start closed');
   expect(!(await p.evaluate(() => !document.querySelector('#warmBtn .dot').hidden)), 'no dot at the start of a run');
+  await p.screenshot({ path: 'clim-1.png' });
   const open = (tide, sea) =>
     until(p, ([a, b]) => document.getElementById('tide').hidden === !a && document.getElementById('seaPop').hidden === !b, [tide, sea]);
   await p.click('#warmBtn');
   await open(true, false);
   expect(!(await hidden('tide')) && (await hidden('seaPop')), 'Warming opens the world panel');
+  await p.screenshot({ path: 'clim-2.png' });
   await p.click('#seaBtn');
   await open(false, true);
   expect((await hidden('tide')) && !(await hidden('seaPop')), 'the sea button opens the sea panel, and closes the other');
@@ -44,6 +46,7 @@ export default async function (p, expect) {
   const cls = await p.evaluate(() => document.getElementById('warmBtn').className);
   expect(await dot(), `a change puts a dot on the warming button (${cls})`);
   expect(/\bs2\b/.test(cls), `and it shows the world is past tipping (${cls})`);
+  await p.screenshot({ path: 'clim-3.png' });
   await p.click('#warmBtn');
   await until(p, () => document.querySelector('#warmBtn .dot').hidden);
   expect(!(await dot()), 'opening it clears the dot');

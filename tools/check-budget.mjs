@@ -31,7 +31,8 @@ export default async function (p, expect) {
   const span = async frames => {
     await p.evaluate(() => window.__tidefall.perf(true));
     const a = await get();
-    await p.waitForFunction(n => window.__tidefall.perf().frames >= n, frames, { timeout: 60000, polling: 250 });
+    // On native GL the frame sample can finish before the second HUD pass.
+    await p.waitForFunction(n => window.__tidefall.frames >= n && window.__tidefall.huds >= 2, frames, { timeout: 60000, polling: 250 });
     const b = await get(),
       m = await p.evaluate(() => window.__tidefall.perf());
     return {

@@ -13,8 +13,13 @@ export default async function (p, expect) {
       return !S.devEvent(st, id) && !!st.dilemma;
     }, id);
     if (!ok) continue;
-    await until(p, () => document.getElementById('card').innerText.trim());
-    const terms = await p.evaluate(() => [...document.querySelectorAll('#card .gl')].map(g => g.dataset.gl));
+    // a decision at a place has its choices on its tile's card (#125)
+    await p.evaluate(() => {
+      const { st, select } = window.__tidefall;
+      if (st.dilemma.ti >= 0) select(st.list[st.dilemma.ti]);
+    });
+    await until(p, () => document.querySelector('#insp .evt, #card:not([hidden])'));
+    const terms = await p.evaluate(() => [...document.querySelectorAll('#insp .evt .gl, #card:not([hidden]) .gl')].map(g => g.dataset.gl));
     if (terms.length) {
       found = { id, terms };
       break;
@@ -25,7 +30,7 @@ export default async function (p, expect) {
   if (!found) return;
   const dup = found.terms.length !== new Set(found.terms).size;
   expect(!dup, `each term is underlined once per card (${found.terms.join()})`);
-  await p.hover('#card .gl');
+  await p.hover('#insp .evt .gl, #card:not([hidden]) .gl');
   await until(p, () => !document.getElementById('gloss').hidden);
   const tip = await p.evaluate(() => {
     const t = document.getElementById('gloss');
