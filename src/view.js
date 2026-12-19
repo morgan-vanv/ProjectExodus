@@ -78,6 +78,7 @@
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2',
     rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
+    dredge: 'M4 13h12M6 13v7M14 13v7M8 13V7l9-4M17 3v9M15 12h4M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
     channel: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
     unriver: 'M9 3c0 4 6 6 6 10M4 3c0 5 5 7 5 10M3 17h18M5 21h14M12 13v4M9 15l3 2 3-2',
@@ -101,6 +102,7 @@
     helium: 'A helium pocket',
     uranium: 'Uranium from a fallen star',
     oil: 'Oil',
+    nodules: 'A nodule field on the deep bed',
   };
   const COLOR = {
     meadow: 0x86ab5c,
@@ -3958,6 +3960,15 @@
         }
       }
     }
+    if (feat === 'nodules') {
+      // OCEAN PLACEHOLDERS (#143): a nodule field as dark lumps on the bed, fewer as the field is dredged
+      const n = Math.max(2, Math.round(9 * Math.min(1, t.ore / S.NODULES.ore)));
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + hash(t, i + 400),
+          r = 0.12 + hash(t, i + 410) * 0.45;
+        part(d, 'box', i % 2 ? 0x2f2c2a : 0x4a4038, 0.07, 0.04, 0.07, Math.cos(a) * r, 0.02, Math.sin(a) * r).castShadow = false;
+      }
+    }
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       if (feat === 'herd') {
@@ -4101,7 +4112,7 @@
       // distinct from the layered black coal beds even in deep shadow.
       part(d, 'rock', 0x594947, 0.359 * k, 0.135 * k, 0.293 * k, ox, 0.054 * k, oz).rotation.y = a0;
       for (let i = 0; i < 5; i++) {
-        const a = a0 + i * Math.PI / 2,
+        const a = a0 + (i * Math.PI) / 2,
           r = i ? 0.202 * k : 0,
           x = ox + Math.cos(a) * r,
           z = oz + Math.sin(a) * r,
@@ -4131,7 +4142,11 @@
       pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
       pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
       // A pair of broken reflections ties the seeps to offshore oil.
-      for (const [x, z, w] of [[-0.061, -0.111, 0.116], [0.095, -0.016, 0.05], [-0.115, 0.108, 0.076]]) {
+      for (const [x, z, w] of [
+        [-0.061, -0.111, 0.116],
+        [0.095, -0.016, 0.05],
+        [-0.115, 0.108, 0.076],
+      ]) {
         const glint = part(d, 'dome', OIL_SHINE, w * k, 0.009, 0.03 * k, ox + x * k, 0.017, oz + z * k);
         glint.rotation.y = -0.51;
         glint.castShadow = false;
@@ -4154,8 +4169,17 @@
       for (const i of [-1, 0, 1]) {
         const h = (i ? 0.139 + 0.127 * hash(t, 38 + i) : 0.327) * k,
           w = (i ? 0.292 : 0.501) * k,
-          slab = part(d, 'chamfer', i ? 0x20212c : 0x161927, w, h, 0.163 * k,
-            x + i * Math.sin(a) * 0.172 * k, h * 0.5 + 0.046 * k, z + i * Math.cos(a) * 0.172 * k);
+          slab = part(
+            d,
+            'chamfer',
+            i ? 0x20212c : 0x161927,
+            w,
+            h,
+            0.163 * k,
+            x + i * Math.sin(a) * 0.172 * k,
+            h * 0.5 + 0.046 * k,
+            z + i * Math.cos(a) * 0.172 * k,
+          );
         slab.rotation.set(0, a, 0);
         slab.rotateZ(0.263).rotateX(-0.213);
         const edge = part(d, 'chamfer', i ? 0x48495e : 0x62718a, w * 0.88, 0.027 * k, 0.078 * k, 0, 0, 0);
@@ -4166,8 +4190,11 @@
       for (let i = 0; i < 5; i++) {
         const turn = a + i * 2.4,
           size = (0.061 + hash(t, 30 + i) * 0.033) * k;
-        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k,
-          z + Math.sin(turn) * 0.27 * k).rotation.set(i, turn, 2 * i);
+        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k, z + Math.sin(turn) * 0.27 * k).rotation.set(
+          i,
+          turn,
+          2 * i,
+        );
       }
     }
     if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
@@ -6518,6 +6545,11 @@
         part(g, 'box', 0x55524c, 0.015, 0.1, 0.015, Math.cos(a) * 0.46, 0.1, Math.sin(a) * 0.42); // fence posts
       }
       addSmoke(v, g, 0.24, 0.88, -0.14);
+    } else if (ty === 'dredge') {
+      // OCEAN PLACEHOLDERS (#143): a dredge as a winch house, a crane arm and a pipe down to the bed. Codex draws the real one.
+      part(g, 'box', 0x8a6a3a, 0.36, 0.2, 0.3, -0.12, 0.1, 0);
+      part(g, 'box', 0xc9a23a, 0.6, 0.04, 0.04, 0.12, 0.42, 0).rotation.z = 0.5;
+      part(g, 'cyl', 0x5a554e, 0.05, 0.5, 0.05, 0.36, 0.05, 0);
     } else if (ty === 'umine') {
       // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
       // through their lids, a vent, and a fence to keep people off
@@ -8271,11 +8303,11 @@
         // the redraws move the fish; only a shoal driven off by fouled water is told (a warming line has its own notice)
         if (e.why === 'foul') {
           pulse(e.to, 0x7fb8d8);
-          note('A shoal leaves fouled water for cleaner water beside it.', 'warn');
+          note('A shoal leaves polluted water for cleaner water beside it.', 'warn');
         }
       } else if (e.type === 'kelpDied') {
         decorate(e.tile);
-        note('A kelp forest dies in the polluted sea.', 'bad');
+        note(e.dredge ? 'Silt from the dredge smothers the kelp beside it.' : 'A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
         decorate(e.tile);
         note(
@@ -8389,12 +8421,19 @@
           t =>
             t.feat &&
             S.knownFeat(st, t) &&
-            (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium')),
+            (S.seaOil(t)
+              ? S.SEA_OIL.includes(e.id)
+              : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium' || t.feat === 'nodules')),
         );
         found.forEach((t, i) => {
           decorate(t);
           pulse(t, 0x9fe8f2, i * 0.15);
-          floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15);
+          floater(
+            t,
+            { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium', nodules: 'Nodules' }[t.feat],
+            'good',
+            i * 0.15,
+          );
         });
         if (found.length)
           logLine(
@@ -9132,7 +9171,8 @@
     });
     folkMesh.poseAt = time;
     if (changed) {
-      const a = folkMesh.tunic.instanceMatrix, b = folkMesh.rest.instanceMatrix;
+      const a = folkMesh.tunic.instanceMatrix,
+        b = folkMesh.rest.instanceMatrix;
       a.updateRange.count = b.updateRange.count = folk.length * 16;
       a.needsUpdate = b.needsUpdate = true;
     }
@@ -9834,7 +9874,7 @@
       key: 'm',
       rows: [
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
-        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill', 'dredge']],
       ],
     },
     {
@@ -10230,7 +10270,9 @@
       `Burns ${pm(S.DEFS.kiln.inp.timber)} timber into ${pm(S.FUEL.kiln)} fuel a minute, and more of both the better it is placed. Cheap and early; it is the forest that pays.`,
     pit: () => `Digs ${pm(S.FUEL.pit)} fuel a minute a level from a coal seam, with nothing to feed it, until the seam is gone. Dirty.`,
     well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It pollutes the ground.`,
-    platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
+    platform: () => 'A deck in open water. An oil rig, a dredge, a wind turbine or a substation can stand on it.',
+    dredge: () =>
+      `Drags ${pm(S.NODULES.rate)} ore a minute a level from a nodule field on the deep bed, until it is gone. It stands on a platform, needs power, and is the dirtiest thing at sea.`,
     rig: () =>
       `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
     refinery: () =>
@@ -11789,6 +11831,8 @@
       case 'well':
       case 'rig':
         return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'dredge':
+        return `Dredging ore${pct}. ${Math.round(b.tile.ore)} left in the field.${short}`;
       case 'pit':
         return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc':
@@ -11836,6 +11880,7 @@
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
+    if (kf === 'nodules') return `<p class="dim">${Math.round(t.ore)} ore in the field. Only a dredge on a platform reaches it.</p>`;
     if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal mine digs it straight into fuel.</p>`;
     if (kf === 'herd' || kf === 'shoal')
       return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
@@ -12159,26 +12204,28 @@
                   ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
                   : kf === 'coal'
                     ? 'A mine here digs fuel straight out of the ground.'
-                    : kf === 'oil'
-                      ? t.flooded
-                        ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
-                        : 'An oil well here pumps crude for the refinery.'
-                      : kf === 'shoal'
-                        ? 'A fishing dock on the shore beside it fishes it for good.'
-                        : t.flooded
-                          ? ''
-                          : t.river
-                            ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-                            : {
-                                meadow: 'Good open ground.',
-                                forest:
-                                  'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
-                                hill: 'High ground. Mines and the launch pad go here.',
-                                peak: 'Too steep to build on.',
-                                barren: 'Dried out. Farms yield half here.',
-                                lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
-                                marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
-                              }[t.terrain];
+                    : kf === 'nodules'
+                      ? 'Lumps of ore on the deep bed. A dredge on a platform here drags them up until the field is gone, and pollutes the sea around it.'
+                      : kf === 'oil'
+                        ? t.flooded
+                          ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
+                          : 'An oil well here pumps crude for the refinery.'
+                        : kf === 'shoal'
+                          ? 'A fishing dock on the shore beside it fishes it for good.'
+                          : t.flooded
+                            ? ''
+                            : t.river
+                              ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
+                              : {
+                                  meadow: 'Good open ground.',
+                                  forest:
+                                    'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
+                                  hill: 'High ground. Mines and the launch pad go here.',
+                                  peak: 'Too steep to build on.',
+                                  barren: 'Dried out. Farms yield half here.',
+                                  lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
+                                  marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
+                                }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }

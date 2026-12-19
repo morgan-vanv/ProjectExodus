@@ -16,6 +16,7 @@
         coal: [2, 4],
         shoal: { shore: 4, sea: 6 },
         reef: 2, // wild reefs in the shallows
+        nodules: 3, // fields of ore on the deep bed, charted by Deep survey
         oil: { land: 2, sea: 3 },
         river: [9, 12],
         startVeins: 2,
@@ -32,6 +33,7 @@
         coal: [2, 3],
         shoal: { shore: 7, sea: 10 },
         reef: 2,
+        nodules: 4, // short of veins at home: the deep bed makes up for it
         oil: { land: 1, sea: 5 },
         river: [3, 5],
         startVeins: 1,
@@ -49,6 +51,7 @@
         coal: [2, 3],
         shoal: { shore: 4, sea: 4, lagoon: 7 },
         reef: 3, // the lagoon is a reef's water
+        nodules: 2,
         oil: { land: 1, sea: 3 },
         river: [5, 7],
         marsh: [4, 6],
@@ -66,6 +69,7 @@
         coal: [4, 5],
         shoal: { shore: 2, sea: 3 },
         reef: 1,
+        nodules: 2,
         oil: { land: 2, sea: 2 },
         river: [3, 5],
         startVeins: 2,
@@ -188,6 +192,21 @@
       tech: 'offshore',
       blurb:
         'Stands on an offshore platform over oil. Powers itself, and gives more than any well. It seeps into the water, and now and then it spills.',
+    },
+    dredge: {
+      name: 'Sea-bed dredge',
+      foul: [0.6, 2], // the dirtiest thing at sea: silt and metal in the water two tiles round
+      drains: true,
+      machines: true,
+      short: 'Dredge',
+      cost: { steel: 120, elec: 40 },
+      jobs: 6,
+      need: 4,
+      out: 'ore',
+      on: ['water'],
+      tech: 'survey',
+      blurb:
+        'Stands on an offshore platform over a nodule field on the deep bed, and drags up its ore until the field is gone. Rich, and the dirtiest thing at sea: it pollutes the water two tiles round, kelp beside it dies, and a reef beside it bleaches.',
     },
     camp: {
       name: 'Foresters camp',
@@ -677,6 +696,7 @@
     'boat',
     'well',
     'rig',
+    'dredge',
     'habitat',
     'farm',
     'pasture',
@@ -808,6 +828,7 @@
     'mill',
     'well',
     'rig',
+    'dredge',
     'burner',
     'oilplant',
     'reactor',
@@ -948,7 +969,7 @@
     },
     metal: {
       name: 'Metal',
-      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory', 'crane'],
+      types: ['mine', 'quarry', 'umine', 'drill', 'dredge', 'smelter', 'arc', 'factory', 'crane'],
       tiers: [
         { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
         { name: 'Foundry', perk: 'it pollutes the ground half as much' },
@@ -1010,6 +1031,7 @@
     UP_GROWTH = 2,
     LANDMARK_GROWTH = 1.5, // a landmark already costs more than one store holds, so its levels grow more gently
     WIDE_GROWTH = 1.1,
+    NODULES = { ore: 600, rate: 40 / 60 }, // a field on the deep bed, and what a dredge drags up a second, a level (ocean step 4, #143)
     OIL = { well: 0.6, rig: 1.2, fuel: 2.5 }, // crude a second from a well and from a rig, a level; fuel a second from a refinery, a level, which takes 1 crude a second. The dirtiest fuel is the richest by far.
     STORE_BY = [150, 400, 1000]; // what one storehouse, warehouse or logistics hub adds to the room for every stock. With nothing built, a stock holds 150.
 
@@ -1253,9 +1275,10 @@
         ['Helium', 'shown under the peaks'],
         ['Peak cutting', 'peaks can be lowered, not only hills'],
         ['Falling stars', 'seen a minute before they land, on the tile they will hit'],
+        ['Nodule fields', 'charted on the deep sea bed, for a dredge on a platform'],
       ],
       blurb:
-        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors watch the sky too: a falling star is seen a minute before it lands.',
+        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors chart the deep bed beyond the shallows, where fields of ore lie for a dredge, and watch the sky too: a falling star is seen a minute before it lands.',
     },
     lifesupport: {
       name: 'Life support',
@@ -2790,6 +2813,26 @@
       t.stock = 1;
     }
   }
+  // Nodule fields (#143): on the deep bed, out of sight of land, apart from the oil and from each other. Hidden until Deep survey.
+  function seedNodules(st) {
+    const n = MAPS[st.map] && MAPS[st.map].land ? MAPS[st.map].land.nodules || 0 : 0;
+    for (let k = 0; k < n; k++) {
+      const t = pickTile(
+        st,
+        t =>
+          t.terrain === 'sea' &&
+          depthOf(t) >= 2 &&
+          !t.feat &&
+          !t.find &&
+          !t.reef &&
+          !nbrs(st, t).some(x => x && x.terrain !== 'sea') &&
+          st.list.every(o => !(o.feat === 'nodules' || o.feat === 'oil') || hexDist(o, t) >= 3),
+      );
+      if (!t) break;
+      t.feat = 'nodules';
+      t.ore = NODULES.ore;
+    }
+  }
   function seedFinds(st) {
     const wild = t =>
         landOf(t) && !t.b && !t.feat && !t.river && !t.spring && !t.find && !t.cache && ['meadow', 'forest', 'hill'].includes(t.terrain),
@@ -3184,6 +3227,7 @@
     st.stats.startForests = st.list.filter(t => t.terrain === 'forest').length;
     seedFinds(st);
     seedReefs(st); // last, so every island keeps the shape it had before reefs
+    seedNodules(st); // and after them, for the same reason
     recompute(st);
     return st;
   }
@@ -3227,7 +3271,7 @@
   // otherwise the mouth of the river drowns after a few felled stands, long before anything else, for no reason a player can see.
   const floodLevel = t => t.elev + (t.levee ? WALL : 0) + (grownMarsh(t) ? 0.5 : 0) + (t.pumped ? 1 : 0);
   // Some of what lies in the ground is not known until research finds it.
-  const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission' };
+  const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission', nodules: 'survey' }; // Deep survey charts the deep bed too
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
   const fishHealth = st => Math.max(0.25, Math.min(1, 1 - (st.warm - 20) / 90));
   // How pollution moves, once a second. A tile hands on a share of what it holds: mostly downhill, most of all down the river, and evenly across open water.
@@ -3271,6 +3315,8 @@
   // neither, until the water is fit again. A reef whose shoal dies is dead rubble, sunk again for `resink` of the price.
   const REEF = { nursery: 0.5, foul: 0.2, resink: 0.5 };
   const livingReef = t => !!t && !!t.reef && t.feat === 'shoal' && !t.bleach;
+  // a dredge at work beside a tile: its silt smothers kelp and bleaches a reef there, whatever the water's level (#143)
+  const dredged = (st, t) => nbrs(st, t).some(n => n && n.b && n.b.type === 'dredge' && n.b.out > 0);
   const reefState = (st, t) => (!t || !t.reef ? null : t.feat !== 'shoal' ? 'dead' : t.bleach ? 'bleached' : 'living');
   // land the sea's surge does not reach in a storm: beside a living reef
   const sheltered = (st, t) => !!t && t.terrain !== 'sea' && !t.flooded && nbrs(st, t).some(livingReef);
@@ -3624,6 +3670,11 @@
       );
       seaPips(sh);
       if (redTideAt(st, tile) && tier < 1) mult *= 0.5;
+    } else if (type === 'dredge') {
+      val = tile.feat === 'nodules' && tile.ore > 0 ? NODULES.rate * level : 0;
+      pips.push(
+        val ? { good: tile.ore > 150, text: `${Math.round(tile.ore)} ore left in the field` } : { good: false, text: 'no nodules here' },
+      );
     } else if (type === 'well' || type === 'rig') {
       val = tile.feat === 'oil' && tile.ore > 0 ? (type === 'rig' ? OIL.rig : OIL.well) * level : 0;
       pips.push(val ? { good: tile.ore > 200, text: `${Math.round(tile.ore)} crude left here` } : { good: false, text: 'no oil here' });
@@ -4406,7 +4457,9 @@
       if (!tile.flooded) return { ok: false, why: 'Needs open water' };
       if (type === 'rig' && kf !== 'oil') return { ok: false, why: 'Needs oil under the sea bed' };
       if (type === 'rig' && !tile.platform) return { ok: false, why: 'Needs an offshore platform here first' };
-      if (type !== 'rig' && tile.platform) return { ok: false, why: 'A platform stands here' };
+      if (type === 'dredge' && kf !== 'nodules') return { ok: false, why: 'Needs a nodule field on the deep bed' };
+      if (type === 'dredge' && !tile.platform) return { ok: false, why: 'Needs an offshore platform here first' };
+      if (type !== 'rig' && type !== 'dredge' && tile.platform) return { ok: false, why: 'A platform stands here' };
       if (type === 'boat' && kf !== 'shoal') return { ok: false, why: 'Needs a shoal to fish' };
       if (type === 'tidal' && (tile.feat || tile.terrain === 'lake')) return { ok: false, why: 'Needs clear shallows' };
       if (type === 'tidal' && !nbrs(st, tile).some(n => n && !n.flooded && n.terrain !== 'sea' && n.terrain !== 'lake'))
@@ -4424,7 +4477,7 @@
     if (tile.flooded)
       return {
         ok: false,
-        why: tile.platform ? 'A platform carries an oil rig, a uranium mine, a wind turbine or a substation' : 'Under water',
+        why: tile.platform ? 'A platform carries an oil rig, a dredge, a uranium mine, a wind turbine or a substation' : 'Under water',
       };
     if (tile.terrain === 'peak' && type !== 'bore' && type !== 'umine') return { ok: false, why: 'Too steep to build on' };
     if (tile.terrain === 'lake') return { ok: false, why: 'Open water' };
@@ -4618,7 +4671,7 @@
     recompute(st);
     return true;
   }
-  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t));
+  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t) && !sheltered(st, t)); // as `awash`: a living reef keeps the surge off
   const downWord = b => (b.wreck ? 'wreck' : b.storm > 0 ? 'storm' : 'awash');
   const refund = (b, st) => scale(DEFS[b.type].cost, b.level * (st && has(st, 'treatment') ? 1 : 0.5));
   function demolish(st, b) {
@@ -4778,7 +4831,7 @@
       kind: 'engineering',
       cost: { steel: 120, stone: 40 },
       blurb:
-        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
+        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a dredge over a nodule field, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
     },
     reef: {
       name: 'Sink a reef',
@@ -4885,7 +4938,7 @@
     const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
-      if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
+      if (t.feat || t.b || t.kelp || t.reef || t.platform || t.find || t.terrain === 'lake') return no('Something is here already'); // kelp, a reef or a wreck would be left on the marsh (#143)
       if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: too deep for reeds. Raise the sea bed first (Raise ground)`);
       if (!nbrs(st, t).some(firmShore))
         return no(
@@ -4941,7 +4994,8 @@
     if (id === 'platform') {
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
-      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium')) return no('Something is here already');
+      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium' && t.feat !== 'nodules'))
+        return no('Something is here already');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -6033,7 +6087,7 @@
                 : 1),
         );
       if (t.reef && t.feat === 'shoal') {
-        const bleach = st.warm >= TIP2 || t.poll > REEF.foul;
+        const bleach = st.warm >= TIP2 || t.poll > REEF.foul || dredged(st, t);
         if (!!t.bleach !== bleach) {
           t.bleach = bleach;
           st.events.push({ type: 'redraw', tile: t });
@@ -6043,10 +6097,15 @@
               type: 'note',
               kind: 'warn',
               tile: t,
-              text: `A reef is bleaching in ${st.warm >= TIP2 ? 'the warm sea' : 'fouled water'}. Until the water is fit again it is no nursery, and no shelter from a storm.`,
+              text: `A reef is bleaching in ${st.warm >= TIP2 ? 'the warm sea' : 'polluted water'}. Until the water is fit again it is no nursery, and no shelter from a storm.`,
             });
           }
         }
+      }
+      if (t.kelp && dredged(st, t)) {
+        t.kelp = false; // smothered by the dredge's silt
+        st.events.push({ type: 'kelpDied', tile: t, dredge: true });
+        st.events.push({ type: 'redraw', tile: t });
       }
       if (t.kelp) tendKelp(st, t, dt);
       if (t.feat === 'shoal' && st.warm >= TIP2) {
@@ -7159,6 +7218,25 @@
         return to;
       },
     },
+    // the deep bed (step 4): a nodule field, charted as Deep survey would, and a dredge at work over one
+    nodules: {
+      fits: (st, t) => t.terrain === 'sea' && depthOf(t) >= 2 && !t.feat && !t.b && !t.platform && !t.kelp && !t.reef && !t.find,
+      put(st, t) {
+        st.tech.survey = true; // a dev stage: the field is drawn only once it is charted
+        t.feat = 'nodules';
+        t.ore = NODULES.ore;
+      },
+    },
+    dredge: {
+      fits: (st, t) => t.terrain === 'sea' && depthOf(t) >= 2 && (!t.feat || t.feat === 'nodules') && !t.b && !t.kelp && !t.reef && !t.find,
+      put(st, t) {
+        st.tech.survey = true;
+        t.feat = 'nodules';
+        if (!(t.ore > 0)) t.ore = NODULES.ore;
+        t.platform = true;
+        addBuilding(st, 'dredge', t).out = 1; // at work until the next tick asks for its crew and power
+      },
+    },
     // a storm at its height, with a living reef breaking it off the shore beside it
     surge: {
       fits: (st, t) => openShallow(t) && nbrs(st, t).some(landOf),
@@ -7565,7 +7643,15 @@
         t.ore -= e;
         if (had && t.ore <= 0.001) {
           t.ore = 0;
-          if (t.feat === 'vein' || t.feat === 'uranium' || t.feat === 'coal' || t.feat === 'helium' || t.feat === 'oil') t.feat = null;
+          if (
+            t.feat === 'vein' ||
+            t.feat === 'uranium' ||
+            t.feat === 'coal' ||
+            t.feat === 'helium' ||
+            t.feat === 'oil' ||
+            t.feat === 'nodules'
+          )
+            t.feat = null;
           st.events.push({ type: 'spent', tile: t, b });
         }
       } else if (b.type === 'farm') {
@@ -7759,7 +7845,7 @@
 
   const ROLES = [
     { id: 'growers', name: 'Growers', types: ['farm', 'pasture', 'dock', 'boat'] },
-    { id: 'builders', name: 'Builders', types: ['well', 'rig', 'camp', 'mine', 'pit', 'quarry', 'bore', 'pad'] },
+    { id: 'builders', name: 'Builders', types: ['well', 'rig', 'dredge', 'camp', 'mine', 'pit', 'quarry', 'bore', 'pad'] },
     { id: 'engineers', name: 'Engineers', types: ['burner', 'kiln', 'smelter', 'arc', 'factory', 'refinery', 'still', 'cryo'] },
     { id: 'scholars', name: 'Scholars', types: ['lab'] },
     { id: 'settlers', name: 'Settlers', types: [] },
@@ -8113,6 +8199,7 @@
     firmShore,
     CATALYST,
     OIL,
+    NODULES,
     plumeOf,
     WITHER,
     SOIL_SITES,

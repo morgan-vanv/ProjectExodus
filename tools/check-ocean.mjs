@@ -1,5 +1,5 @@
 // Browser check: the ocean rework (#143). A reef's card says what it is (living, bleached, dead), a kelp bed's card says how
-// grown it is, a grown bed can be cut by hand from its card, a shoal can swim a tile out, and each stage the renderer's gallery uses draws without errors.
+// grown it is, a grown bed can be cut by hand from its card, a shoal can swim a tile out, a nodule field and a dredge show, and each stage the renderer's gallery uses draws without errors.
 import { until, frames } from './wait.mjs';
 export default async function (p, expect) {
   await p.click('#beginBtn');
@@ -45,4 +45,7 @@ export default async function (p, expect) {
   // fish that move: the shoal is on the tile it swam to, and the one it left is empty
   const moved = await show('shoalMove', '[Ss]hoal');
   expect(/[Ss]hoal/.test(moved), `a shoal that swam out is on its new tile (${moved.slice(0, 120)})`);
+  // the deep bed: a charted nodule field, and a dredge at work over one
+  expect(/nodule field/i.test(await show('nodules', 'nodule field')), 'a nodule field says what it is');
+  expect(/[Dd]redge/.test(await show('dredge', '[Dd]redge')), 'a dredge on its platform has a card');
 }
