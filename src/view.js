@@ -5495,9 +5495,13 @@
       part(g, 'cyl', 0x7a5a38, 0.06, 0.08, 0.06, -0.06, 0.04, 0.3); // the block
       beam(g, 0x8a6238, -0.06, 0.08, 0.3, 0.04, 0.2, 0.3, 0.014);
       part(g, 'box', 0x8f979b, 0.05, 0.04, 0.012, -0.05, 0.1, 0.3);
-      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.28, 0.012, -0.36); // the seed bed
+      for (const x of [0.152, 0.471]) {
+        part(g, 'box', DIORAMA.pine, 0.039, 0.024, 0.409, x, 0.015, 0.231);
+        part(g, 'box', DIORAMA.tar, 0.018, 0.018, 0.321, x, 0.208, 0.264);
+      }
+      part(g, 'box', 0x7a5c3e, 0.3, 0.02, 0.18, 0.245, 0.012, -0.36); // the seed bed
       for (let i = 0; i < 8; i++)
-        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.16 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
+        part(g, 'cone', i % 2 ? 0x5fb35a : 0x6fbf5c, 0.025, 0.07, 0.025, 0.12 + (i % 4) * 0.08, 0.055, -0.41 + Math.floor(i / 4) * 0.1);
     } else if (ty === 'wheel') {
       // The wheel stands in the stream with its rim along the flow, so the water turns it; the mill house is on the bank
       // beside it, on the end of the axle. The stream runs toward the tile this one drains to.
@@ -5551,6 +5555,7 @@
       g.add(v.spin);
       part(v.spin, 'cyl', 0xd0a23a, 0.06, 0.9, 0.06, 0, 0, 0);
       part(v.spin, 'box', 0xd0a23a, 0.2, 0.05, 0.05, 0, -0.3, 0);
+      bake(v.spin, [], true);
       part(g, 'box', 0x3b3632, 0.3, 0.2, 0.24, 0.3, 0.22, -0.28);
       part(g, 'box', glow(0xffe07a), 0.06, 0.06, 0.02, 0.3, 0.26, -0.155);
     } else if (ty === 'mine') {
@@ -5684,9 +5689,9 @@
             0.045,
             0.18,
             0.05 + Math.floor(i / 3) * 0.08,
-            0.6 + (i % 3) * 0.085 + Math.floor(i / 3) * 0.04,
+            0.529 + (i % 3) * 0.071 + Math.floor(i / 3) * 0.04,
           ).rotation.z = Math.PI / 2;
-        cottage(g, -0.6, 0.34, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
+        cottage(g, -0.507, 0.296, 0.16, 0.18, 0.12, 0.4, 0x8a6238, 0x4f6b3a, false);
       }
     } else if (ty === 'fusion') {
       // a fusion plant: the ring of the machine itself, bound with magnet coils and glowing from inside, a column
@@ -5752,7 +5757,12 @@
       // side, logs waiting on the other and sawdust underfoot
       part(g, 'cyl', 0xd9c08a, 0.5, 0.012, 0.42, 0, 0.006, 0.05).castShadow = false; // sawdust
       for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) part(g, 'box', 0x6b4a2e, 0.04, 0.34, 0.04, x, 0.17, z);
-      part(g, 'gable', 0x7a5236, 0.72, 0.18, 0.56, 0, 0.34, 0);
+      part(g, 'gable', 0x824536, 0.769, 0.18, 0.582, 0, 0.34, 0);
+      part(g, 'box', DIORAMA.copper, 0.044, 0.037, 0.61, 0, 0.51, 0);
+      for (const side of [-1, 1]) {
+        part(g, 'box', DIORAMA.pine, 0.782, 0.029, 0.036, 0, 0.344, side * 0.288);
+        for (const dx of [-1, 1]) beam(g, DIORAMA.cedar, dx * 0.3, 0.168, side * 0.22, dx * 0.168, 0.357, side * 0.22, 0.031);
+      }
       part(g, 'box', 0x8a6238, 0.5, 0.04, 0.14, 0.02, 0.12, 0.0); // the bench
       part(g, 'cyl', 0xa87440, 0.055, 0.36, 0.055, 0.1, 0.19, 0.0).rotation.z = Math.PI / 2; // the log on it
       for (let i = 0; i < 4; i++) part(g, 'box', i % 2 ? 0xe2c79a : 0xd0a079, 0.4, 0.025, 0.11, 0.08, 0.02 + i * 0.027, 0.42); // planks
@@ -6082,14 +6092,13 @@
       v.flame = part(g, 'cone', glow(0xffb44a), 0.06, 0.2, 0.06, 0.38, 1.24, -0.26);
       addSmoke(v, g, 0.38, 1.3, -0.26);
     } else if (ty === 'still') {
-      part(g, 'cyl', 0x6f9e5a, 0.24, 0.36, 0.24, -0.15, 0.18, 0);
-      part(g, 'cone', 0x5b8a4a, 0.24, 0.16, 0.24, -0.15, 0.44, 0);
-      part(g, 'cyl', 0xc98a4b, 0.03, 0.5, 0.03, 0.05, 0.5, 0).rotation.z = -1.0;
-      part(g, 'cyl', 0xc98a4b, 0.1, 0.24, 0.1, 0.36, 0.12, 0.1);
+      distillery(g);
     } else if (ty === 'turbine') {
       // a wind turbine: a tower that narrows upward, a housing at the top, and three long blades that come to a point
       turn = 0;
-      part(g, 'cyl', 0x9a968c, 0.11, 0.05, 0.11, 0, 0.025, 0);
+      part(g, 'drum', DIORAMA.slate, 0.145, 0.07, 0.145, 0, 0.035, 0);
+      part(g, 'box', DIORAMA.iron, 0.044, 0.098, 0.029, 0, 0.114, 0.045);
+      for (const y of [0.22, 0.29]) part(g, 'hex', DIORAMA.clay, 0.063, 0.046, 0.063, 0, y, 0);
       part(g, 'cyl', 0xeeeae0, 0.05, 0.6, 0.05, 0, 0.33, 0);
       part(g, 'cyl', 0xf5f2ea, 0.036, 0.56, 0.036, 0, 0.9, 0);
       part(g, 'box', 0xf5f2ea, 0.08, 0.08, 0.2, 0, 1.2, 0.0);
@@ -6151,7 +6160,7 @@
     } else if (ty === 'well') {
       // an oil well: a pump that nods on its post, the weights that balance it, the engine that drives it, and a
       // tank for what comes up
-      part(g, 'box', 0x55524c, 0.66, 0.05, 0.44, 0, 0.025, 0);
+      part(g, 'chamfer', 0x55524c, 0.79, 0.06, 0.598, 0, 0.025, 0);
       for (const z of [-0.1, 0.1]) {
         beam(g, 0x8f979b, -0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035); // the post: two legs each side, meeting at the top
         beam(g, 0x8f979b, 0.1, 0.05, z, 0, 0.48, z * 0.3, 0.035);
@@ -6163,7 +6172,9 @@
       part(arm, 'box', 0xb23b2e, 0.66, 0.05, 0.06, 0, 0, 0);
       part(arm, 'box', 0x2b2927, 0.1, 0.2, 0.1, 0.33, -0.05, 0); // the head
       part(arm, 'box', 0x2b2927, 0.12, 0.12, 0.14, -0.3, -0.02, 0); // the weights
-      part(g, 'cyl', 0x2b2927, 0.02, 0.34, 0.02, 0.33, 0.2, 0); // the rod going down
+      part(arm, 'box', DIORAMA.signal, 0.108, 0.039, 0.11, 0.33, -0.069, 0);
+      bake(arm, [], true);
+      part(g, 'cyl', 0x2b2927, 0.02, 0.417, 0.02, 0.33, 0.245, 0); // the rod going down
       part(g, 'cyl', 0x6f7a80, 0.05, 0.06, 0.05, 0.33, 0.07, 0);
       part(g, 'box', 0x3f4448, 0.14, 0.12, 0.14, -0.24, 0.11, 0.12); // the engine
       part(g, 'cyl', 0x2b2927, 0.07, 0.02, 0.07, -0.24, 0.16, 0.2).rotation.x = Math.PI / 2;
@@ -6189,7 +6200,9 @@
     } else if (ty === 'bore') {
       // a deep bore: a tall derrick over the hole, a tank for the gas it brings up, and frost on the pipe
       turn = 0;
-      const y0 = 0.36;
+      const y0 = b.tile.terrain === 'peak' ? 0.36 : 0.083;
+      part(g, 'chamfer', DIORAMA.slate, 0.834, 0.108, 0.612, 0.085, y0 - 0.016, 0);
+      part(g, 'box', DIORAMA.signal, 0.851, 0.023, 0.046, 0.085, y0, 0.304);
       for (let k = 0; k < 4; k++) {
         const y = y0 + 0.05 + k * 0.2,
           w = 0.16 - k * 0.03;
@@ -6511,8 +6524,8 @@
   }))
     for (const ty of types) FAMILY[ty] = fam;
   const GROW_AT = [
-    [-0.52, 0.42],
-    [0.54, -0.42],
+    [-0.492, 0.368],
+    [0.496, -0.368],
   ];
   const GROWS = {
     // food and timber: a thatched store, then a second with the harvest stacked by it
@@ -6522,19 +6535,6 @@
         cottage(g, x, z, 0.2, 0.22, 0.14, -0.4, 0xc9b28a, 0xcdb26a, false);
         for (let i = 0; i < 3; i++)
           part(g, 'rock', 0xe9e2d3, 0.05, 0.04, 0.04, x - 0.18 + (i % 2) * 0.07, 0.04 + (i === 2 ? 0.05 : 0), z + 0.12);
-      },
-    ],
-    // industry: a second stack, then a taller one with a shed at its foot
-    industry: [
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.1, 0.6, 0.1, x, 0.3, z);
-        part(g, 'box', 0x5d3a2c, 0.125, 0.03, 0.125, x, 0.61, z);
-      },
-      (g, x, z) => {
-        part(g, 'box', 0x7a4a38, 0.11, 0.85, 0.11, x, 0.425, z);
-        part(g, 'box', 0x5d3a2c, 0.135, 0.03, 0.135, x, 0.86, z);
-        part(g, 'box', 0xd8d2c4, 0.112, 0.06, 0.112, x, 0.7, z);
-        cottage(g, x - 0.2, z + 0.04, 0.16, 0.18, 0.12, 0, 0x9c5a44, 0x4b443f, false);
       },
     ],
     // power: a transformer, then another and a short mast to carry the line off
@@ -6822,6 +6822,16 @@
         part(v.extras, 'dome', DIORAMA.slate, 0.079, 0.049, 0.079, x, h + 0.06, z);
       }
       if (!v.afloat && v.b.tile.terrain === 'peak') v.extras.position.y = 0.33;
+    } else if (v.b.type === 'plantation' || v.b.type === 'grove') {
+      for (let i = 1; i < n; i++) treeNursery(v.extras, i === 2);
+    } else if (FAMILY[v.b.type] === 'industry' || ['greenhouse', 'camp', 'still'].includes(v.b.type)) {
+      for (let i = 1; i < n; i++) workshopBay(v.extras, v.b.type, i === 2);
+    } else if (v.b.type === 'turbine' && !v.afloat) {
+      for (let i = 1; i < n; i++) {
+        const x = i === 1 ? -0.315 : 0.315;
+        transformer(v.extras, x, -0.154);
+        beam(v.extras, DIORAMA.iron, x, 0.083, -0.154, 0, 0.083, 0, 0.04);
+      }
     } else {
       // What a building gains as it is upgraded goes by its family, at two corners of its tile kept clear for it:
       // one thing at level 2, another at level 3.
@@ -6830,6 +6840,7 @@
       if (grow && n >= 3) grow[1](v.extras, GROW_AT[1][0], GROW_AT[1][1]);
     }
     if (v.fixed) v.extras.position.y = DECK_TOP;
+    else if (v.b.type === 'bore' && v.b.tile.terrain === 'peak') v.extras.position.y = 0.29;
     if (stop || v.b.tile.rail) alignTrackside(v);
     bake(v.extras, [], true);
     // The stop's platform and lamps are replaced together on upgrade.
@@ -15070,7 +15081,7 @@
           }
           // The structure is lost, but the rock shelf or platform remains.
           if (v.fixed) mountOnDeck(v.rubble);
-          else if (b.type === 'umine' && b.tile.terrain === 'peak') v.rubble.position.y = 0.33;
+          else if (b.tile.terrain === 'peak') v.rubble.position.y = b.type === 'bore' ? 0.363 : 0.33;
           bake(v.rubble, []);
           g.add(v.rubble);
         }
@@ -15097,7 +15108,10 @@
         b.type === 'storehouse' ||
         b.type === 'farm' ||
         b.type === 'pasture';
-      const size = v.verge || (fixedPlot ? 1 : 1 + 0.15 * (b.level - 1));
+      // Land sites gain visible equipment at each tier. A 30% enlargement
+      // also pushed the bays over the site boundary and buried level marks.
+      const growth = v.afloat || b.type === 'tidal' || b.type === 'turbine' ? 0.15 : 0.02;
+      const size = v.verge || (fixedPlot ? 1 : 1 + growth * (b.level - 1));
       if (b.fame || v.honor) showHonor(v, size);
       if (giving && S.canRenown(st, b.tile).ok)
         hazardAt('renown', giveCount++, b.tile, Math.max(topY(b.tile) + (b.tile.levee ? S.WALL * H : 0), wy) + 0.06);
@@ -15153,7 +15167,9 @@
       if (v.azimuth && active) v.azimuth.rotation.y += live * Math.min(1, b.out) * 0.19;
       if (v.spin && active && !(b.type === 'turbine' && st.fx.calm)) {
         const wind = b.type === 'turbine' && st.fx.storm ? 1.5 : 1;
-        v.spin.rotation.z += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
+        // A drilling string runs vertically between the head and the bore.
+        const axis = b.type === 'drill' ? 'y' : 'z';
+        v.spin.rotation[axis] += live * Math.min(1, b.out) * (b.type === 'wheel' ? 1.2 : 2.2 * wind);
       }
       if (v.lift && active && live) {
         const lift = v.lift;
