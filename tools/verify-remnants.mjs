@@ -196,23 +196,19 @@ function cycle({ map, tier }) {
   for (const asset of [m.material, m.geometry]) asset.addEventListener('dispose', () => freed++);
   for (let i = 0; i < 5; i++) S.tick(st, 0.25);
   shot(leaving, 'shoal');
-  check(!leaving.v.hulk && !leaving.find && !leaving.reef && leaving.v.shoal && leaving.feat === 'shoal', 'shoal handoff');
+  check(!leaving.v.hulk && !leaving.find && leaving.reef && leaving.v.shoal && leaving.feat === 'shoal', 'shoal handoff');
   check(freed === 2, 'wreck material and geometry cleanup');
-  // A star can land after a storm has put a wreck on its target. The
-  // scheduled reef then expires without a redraw or a change of find.
+  // Interrupt an actual countdown with a real impact. Morgan now clears
+  // the hull on impact, even when its fade is already in progress.
   const blocked = st.list[storm.i];
-  Object.assign(blocked, { star: 'sunk', feat: 'uranium', ore: 150 });
   st.ev.queue.find(q => q.ti === blocked.i && q.fn === 'reef').at = st.t + 1;
   draw(2);
   const hullMat = blocked.v.hulk.children[0].material;
   check(Math.abs(hullMat.opacity - 0.5) < 0.001, 'interrupted countdown did not fade');
+  Object.assign(st.star, { ti: blocked.i, next: 0.1, steer: false });
   for (let i = 0; i < 5; i++) S.tick(st, 0.25);
   shot(blocked, 'reef-cancelled');
-  const restored = blocked.v.hulk.children[0].material;
-  check(
-    S.reefIn(st, blocked) === null && blocked.find === 'wreck' && !restored.transparent && restored.depthWrite,
-    'stale fade after cancelled reef',
-  );
+  check(!blocked.find && !blocked.v.hulk && !blocked.v.shoal && blocked.star === 'sunk', 'impact left a hull or shoal');
   restore();
   check(st.list[r.i].v.shoal && !st.list[r.i].v.hulk && !st.list[w.i].v.hulk, 'wreck lifecycle stale after reload');
   if (map === 'island') {

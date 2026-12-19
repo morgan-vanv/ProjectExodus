@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-2d5b0a601574","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-7c5ea4fdd2a1","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -2604,7 +2604,7 @@ window.TIDEFALL_ERRORS = [];
     cyclone: {
       name: 'Cyclone',
       warn: 'A cyclone is forming off the coast. It will come ashore in a straight line and stop at high ground.',
-      now: 'The cyclone is ashore. Whatever it crosses is wrecked.',
+      now: 'The cyclone is ashore. Whatever it crosses is damaged.',
       dur: 24,
       lead: 15,
       fore: 60,
@@ -3228,6 +3228,8 @@ window.TIDEFALL_ERRORS = [];
         t.find = null;
         t.feat = 'shoal';
         t.stock = 0.6;
+        t.reef = true; // a true reef: it stands warm seas and cleans the ocean as a sunk one does
+        t.wreckReef = true; // and it grew on a hull, which can still be seen
         st.events.push({ type: 'redraw', tile: t, pulse: true });
         st.events.push({ type: 'note', kind: 'good', text: 'The wreck you left has become a reef, and a shoal has gathered on it.' });
       }
@@ -5174,6 +5176,7 @@ window.TIDEFALL_ERRORS = [];
     const d = DEFS[type];
     if (!tile) return { ok: false, why: 'Nowhere' };
     if (tile.b) return { ok: false, why: 'Occupied' };
+    if (tile.find === 'wreck') return { ok: false, why: 'A wreck lies here' }; // its choices are on its tile: nothing may hide it (#138)
     const kf = knownFeat(st, tile);
     if (d.on[0] === 'water') {
       if (d.tech && !has(st, d.tech)) return { ok: false, why: `Needs research: ${TECH[d.tech].name}` };
@@ -5319,7 +5322,7 @@ window.TIDEFALL_ERRORS = [];
   function canUpgrade(st, tile) {
     const b = tile && tile.b;
     if (!b) return { ok: false, why: 'Nothing to add to' };
-    if (b.wreck) return { ok: false, why: 'Wrecked. Rebuild it first' };
+    if (b.wreck) return { ok: false, why: 'Damaged. Rebuild it first' };
     if (tile.flooded && !atSea(b)) return { ok: false, why: 'Under water' };
     if (b.type === 'mine' && tile.feat !== 'vein') return { ok: false, why: 'No vein under it: this mine cannot grow' }; // a mine from before mines needed a vein
     if (b.level >= topLevel(st, b))
@@ -6788,6 +6791,7 @@ window.TIDEFALL_ERRORS = [];
           t.stock = 0;
           t.feat = null;
           t.reef = false;
+          t.wreckReef = false;
           st.events.push({ type: 'poisoned', tile: t, heat: true });
         }
       }
@@ -7168,8 +7172,18 @@ window.TIDEFALL_ERRORS = [];
     t.stand = 0;
     t.ash = 0;
     if (t.feat === 'herd') t.feat = null;
-    if (sea) t.kelp = false;
-    else if (t.terrain !== 'peak') t.terrain = 'barren';
+    if (sea) {
+      t.kelp = false;
+      t.reef = false;
+      t.wreckReef = false;
+    } else if (t.terrain !== 'peak') t.terrain = 'barren';
+    // A star picked before a storm can come down on the wreck that storm left: it breaks the hull up for good (#138)
+    const hulk = t.find === 'wreck';
+    if (hulk) {
+      t.find = null;
+      st.events.push({ type: 'wreckLost', tile: t });
+      st.events.push({ type: 'redraw', tile: t });
+    }
     t.star = sea ? 'sunk' : 'crater';
     t.feat = 'uranium';
     t.ore = sea ? STAR.sunk : STAR.crater;
@@ -7190,7 +7204,7 @@ window.TIDEFALL_ERRORS = [];
     st.stats.stars = (st.stats.stars || 0) + 1;
     st.netMemo = null;
     st.events.push({ type: 'meteor', tile: t, sea });
-    const what = t.b ? ` It has wrecked the ${nameOf(t.b).toLowerCase()} there.` : '';
+    const what = t.b ? ` It has damaged the ${nameOf(t.b).toLowerCase()} there.` : hulk ? ' The wreck there is broken up.' : '';
     st.events.push({
       type: 'note',
       kind: t.b ? 'bad' : 'warn',
@@ -7449,7 +7463,7 @@ window.TIDEFALL_ERRORS = [];
             type: 'note',
             kind: 'bad',
             tile: t,
-            text: `The wrecked ${nameOf(b).toLowerCase()} has spilled what it held over the ground about it.`,
+            text: `The damaged ${nameOf(b).toLowerCase()} has spilled what it held over the ground about it.`,
           });
         }
         b.wreck = true;
@@ -7463,7 +7477,7 @@ window.TIDEFALL_ERRORS = [];
   const rebuildCost = b => scale(DEFS[b.type].cost, b.level * 0.5);
   function canRebuild(st, tile) {
     const b = tile && tile.b;
-    if (!b || !b.wreck) return { ok: false, why: 'Nothing here is wrecked' };
+    if (!b || !b.wreck) return { ok: false, why: 'Nothing here is damaged' };
     const why = missing(st, rebuildCost(b));
     return why ? { ok: false, why } : { ok: true, why: '' };
   }
@@ -7820,6 +7834,37 @@ window.TIDEFALL_ERRORS = [];
       fireWeather(st, id, p);
     }
     return '';
+  }
+  // Dev mode and the renderer's gallery: put a state of the sea on a tile without playing until it comes up (the ocean
+  // contract). Each stage names what it needs; with no tile given, the hook picks the nearest one to home that fits.
+  // Returns the tile, or null when nothing fits. It is a dev tool, like devEvent, so it is not on the run tape.
+  const OCEAN_STAGES = {
+    // a wreck in the shallows, on the reef clock as a storm's wreck is
+    wreck: {
+      fits: (st, t) => wreckSpot(st, t),
+      put(st, t) {
+        t.find = 'wreck';
+        later(st, WRECK.reef, 'reef', t.i);
+      },
+    },
+    // a reef that grew on a wreck, as if it had been left to the sea long ago
+    wreckReef: {
+      fits: (st, t) => wreckSpot(st, t),
+      put(st, t) {
+        t.find = 'wreck';
+        FOLLOW.reef(st, t.i);
+      },
+    },
+  };
+  function devOcean(st, what, t) {
+    const S = OCEAN_STAGES[what];
+    if (!S) return null;
+    const home = st.list[st.home] || st.list[0];
+    if (!t) t = st.list.filter(n => S.fits(st, n)).sort((a, b) => hexDist(a, home) - hexDist(b, home))[0];
+    if (!t || !S.fits(st, t)) return null;
+    S.put(st, t);
+    st.events.push({ type: 'redraw', tile: t, pulse: true });
+    return t;
   }
   function tickEvents(st, dt) {
     const ev = st.ev;
@@ -8531,6 +8576,7 @@ window.TIDEFALL_ERRORS = [];
       rail: t.rail,
       pumped: t.pumped,
       reef: t.reef,
+      wreckReef: t.wreckReef,
       platform: t.platform,
       slick: t.slick,
       scar: t.scar,
@@ -8801,6 +8847,8 @@ window.TIDEFALL_ERRORS = [];
     devFill,
     devFinish,
     devEvent,
+    devOcean,
+    OCEAN_STAGES,
     maxLevel,
     canPlace,
     place,
@@ -13789,6 +13837,7 @@ function stockFinish(piece, x, y, z) {
   // edge or on the tile that shares the corner, and taper away where it meets dry ground. Where the beach carries on to
   // the next tile, the edge the two tiles share gets a wrap of sand at its seaward end, so the beaches meet along it.
   function shoreOf(t) {
+    if (t.flooded || t.river || !SANDY.includes(t.terrain)) return [];
     const ns = S.nbrs(st, t),
       out = [],
       face = n => Math.atan2(n.x - t.x, n.z - t.z),
@@ -14711,41 +14760,89 @@ function stockFinish(piece, x, y, z) {
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  // Keep each school under its own tile so fog, flooding and tile redraws
-  // still apply. Two dynamic buffers carry all the bodies and articulated tails.
+  // Keep ownership per tile. Pack only the schools inside the camera
+  // into a single pair of world-space instance buffers. Neither casts shadows.
   const schools = new Set(),
     fishPose = new THREE.Object3D(),
     tailPose = new THREE.Object3D(),
-    fishMatrix = new THREE.Matrix4();
+    fishMatrix = new THREE.Matrix4(),
+    schoolBounds = new THREE.Sphere(new THREE.Vector3(), 0.92),
+    schoolFrustum = new THREE.Frustum();
+  let fishBatch;
   function createSchool(t) {
-    const g = new THREE.Group(),
-      bodies = new THREE.InstancedMesh(fishBody, FISH, SCHOOL.most),
-      tails = new THREE.InstancedMesh(fishTail, FISH, SCHOOL.most);
-    for (const mesh of [bodies, tails]) {
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      g.add(mesh);
-    }
     const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
-    const shoal = { g, bodies, tails, sizes };
+    const shoal = { t, sizes };
     schools.add(shoal);
-    t.v.decor.add(g);
     return shoal;
   }
-  function disposeSchool(shoal) {
-    if (!schools.delete(shoal)) return;
-    shoal.bodies.dispose();
-    shoal.tails.dispose();
+  function freeFishBuffers() {
+    if (!fishBatch) return;
+    for (const m of fishBatch.children) m.dispose();
+    if (fishBatch.parent) fishBatch.parent.remove(fishBatch);
+    fishBatch = null;
   }
   function clearSchools() {
-    for (const shoal of schools) disposeSchool(shoal);
+    schools.clear();
+    freeFishBuffers();
   }
-  function school(t, { g, bodies, tails, sizes }, time, y) {
-    const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * Math.max(0, Math.min(1, t.stock === undefined ? 1 : t.stock))),
-      dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2, // a sudden burst every half minute or so
+  function drawSchools(time, wy) {
+    if (!schools.size) {
+      if (fishBatch) {
+        fishBatch.visible = false;
+        fishBatch.userData.slots.length = 0;
+      }
+      return;
+    }
+    const required = schools.size * SCHOOL.most;
+    if (!fishBatch || fishBatch.children[0].instanceMatrix.count < required) {
+      freeFishBuffers();
+      fishBatch = new THREE.Group();
+      const capacity = THREE.MathUtils.ceilPowerOfTwo(required);
+      for (const geo of [fishBody, fishTail]) {
+        const m = new THREE.InstancedMesh(geo, FISH, capacity);
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        m.frustumCulled = false;
+        fishBatch.add(m);
+      }
+      world.add(fishBatch);
+    }
+    camera.updateMatrixWorld();
+    schoolFrustum.setFromProjectionMatrix(fishMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const slots = (fishBatch.userData.slots ??= []);
+    let count = 0, group = 0, changed = false;
+    const [bodies, tails] = fishBatch.children;
+    for (const shoal of schools) {
+      const { t } = shoal;
+      schoolBounds.center.set(t.x, wy, t.z);
+      if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
+      const stock = Math.max(0, Math.min(1, t.stock ?? 1));
+      const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock);
+      // A paused orbit can replace one visible school with another, or
+      // repack the same school at a different offset after work on a tile.
+      if (slots[group] !== shoal || shoal.frame !== time || shoal.start !== count || shoal.count !== n) {
+        school(t, shoal.sizes, time, count, n, bodies, tails);
+        slots[group] = shoal;
+        shoal.frame = time;
+        shoal.start = count;
+        shoal.count = n;
+        changed = true;
+      }
+      group++;
+      count += n;
+    }
+    slots.length = group;
+    fishBatch.visible = count > 0;
+    fishBatch.position.y = wy - SCHOOL.deep;
+    for (const mesh of fishBatch.children) {
+      mesh.count = count;
+      if (!changed) continue;
+      mesh.instanceMatrix.updateRange.count = count * 16;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  function school(t, sizes, time, first, n, bodies, tails) {
+    const dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2,
       s0 = time * SCHOOL.pace + dart;
-    g.position.y = y;
-    bodies.count = tails.count = n;
     for (let i = 0; i < n; i++) {
       const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
@@ -14758,18 +14855,19 @@ function stockFinish(piece, x, y, z) {
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
+      fishPose.position.x += t.x;
+      fishPose.position.z += t.z;
       fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
       fishPose.scale.setScalar(sz);
       fishPose.updateMatrix();
-      bodies.setMatrixAt(i, fishPose.matrix);
+      bodies.setMatrixAt(first + i, fishPose.matrix);
 
       // Apply the tail motion around its own pivot before following the body.
       tailPose.position.z = -0.117;
       tailPose.rotation.y = Math.sin(time * 9 + i * 1.3) * 0.5;
       tailPose.updateMatrix();
-      tails.setMatrixAt(i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
+      tails.setMatrixAt(first + i, fishMatrix.multiplyMatrices(fishPose.matrix, tailPose.matrix));
     }
-    bodies.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
   }
   // Ore wears the colour of its icon.
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
@@ -15670,7 +15768,8 @@ function stockFinish(piece, x, y, z) {
     c.position.set(t.x, 0, t.z);
     c.renderOrder = 1;
     c.visible = false;
-    world.add(r, c);
+    // Keep the three tile masks off the scene graph until first use.
+    // Invisible children still have their matrices updated every frame.
   }
   function decorate(t) {
     dirtyMargins.delete(t);
@@ -15711,7 +15810,7 @@ function stockFinish(piece, x, y, z) {
       disposeBaked(c);
       d.remove(c);
     }
-    if (t.v.shoal) disposeSchool(t.v.shoal);
+    if (t.v.shoal) schools.delete(t.v.shoal);
     t.v.shoal = null;
     t.v.hulk = null;
     t.v.herd = null;
@@ -20494,6 +20593,20 @@ function refreshDiscoveries(now) {
         if (x && x.isObject3D) keep.push(x);
         else if (Array.isArray(x)) for (const y of x) if (y && y.isObject3D) keep.push(y);
       }
+      // The hub is the only moving joint. Weld the rigid spokes and
+      // blades in its local space, retaining their original plain paint.
+      if (v.spin) {
+        for (const spoke of v.spin.children.slice()) {
+          if (!spoke.isGroup) continue;
+          spoke.updateMatrix();
+          for (const part of spoke.children.slice()) {
+            part.applyMatrix4(spoke.matrix);
+            v.spin.add(part);
+          }
+          v.spin.remove(spoke);
+        }
+        bake(v.spin, []);
+      }
       bake(g, keep, true);
       if (v.reef) v.reef = harborTarget(g, reefJib);
       if (v.lift) v.lift.weight = harborTarget(g, p => windCable(p, v.lift));
@@ -20995,7 +21108,6 @@ function refreshDiscoveries(now) {
         k.position.set(t.x, 0, t.z);
         k.renderOrder = 3; // always drawn over the sea, never sorted against it: its edge must not move with the camera
         k.visible = false;
-        world.add(k);
         t.v.foul = k;
       }
       registerDecor(t);
@@ -21679,14 +21791,25 @@ function refreshDiscoveries(now) {
     }
   }
   function drainEvents0() {
-    let floods = 0;
+    let floods = 0,
+      banks;
     const lost = [];
     for (const e of st.events) {
       evTile = e.tile || (e.b && e.b.tile) || null; // where this happened, if it happened somewhere
       evKind = kindOf[e.type] || 'colony';
       if (e.type === 'flood') {
-        decorate(e.tile);
-        for (const n of S.nbrs(st, e.tile)) if (n && n.v) decorate(n); // their water, and their shores
+        const t = e.tile;
+        decorate(t); // removes the dry props and updates the sand on both sides
+        // A single rise can consume a whole inlet. Rebuild each surviving
+        // bank once, keeping existing sea life and unrelated river meshes.
+        banks ??= new Set();
+        for (const n of S.nbrs(st, t)) {
+          if (!n?.v || n.flooded) continue;
+          // Water geometry changes at links and outlets. Walls, rails and
+          // docks can also turn to face a newly opened edge.
+          const link = t.river || t.terrain === 'lake' || n.down === t.i;
+          if (!freshAt(n) || link || n.levee || n.rail || railStop(n) || n.b?.type === 'dock') banks.add(n);
+        }
         snd('flood');
         if (e.b) {
           lost.push(e.b);
@@ -21925,7 +22048,7 @@ function refreshDiscoveries(now) {
       } else if (e.type === 'wrecked') {
         if (e.b) {
           snd('bad');
-          floater(e.tile, 'Wrecked', 'bad');
+          floater(e.tile, 'Damaged', 'bad');
         }
         pulse(e.tile, 0xe2664a);
       } else if (e.type === 'rebuilt') {
@@ -22002,6 +22125,7 @@ function refreshDiscoveries(now) {
         setTimeout(showEnd, st.over.win ? 600 : 900);
       }
     }
+    if (banks) for (const t of banks) decorate(t);
     if (lost.length) {
       const pad = lost.find(b => b.type === 'pad'),
         homes = lost.some(b => b.type === 'habitat');
@@ -22149,6 +22273,7 @@ function refreshDiscoveries(now) {
   let railSig = null,
     railShape = null,
     railGlow = [],
+    railAt,
     railWorld = null;
   let trains = [];
   const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
@@ -22187,6 +22312,7 @@ function refreshDiscoveries(now) {
       o.mat.dispose();
     }
     railGlow = [];
+    railAt = undefined; // A rebuilt line needs a pose even during pause.
     for (const tr of trains)
       for (const c of tr.cars) {
         if (c.parent) c.parent.remove(c);
@@ -22366,6 +22492,8 @@ function refreshDiscoveries(now) {
   }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {
+    if (time === railAt) return;
+    railAt = time;
     for (const o of railGlow) {
       const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
@@ -22636,6 +22764,7 @@ function refreshDiscoveries(now) {
     folk.forEach((f, i) => M.tunic.setColorAt(i, C.setHex(FOLK.tones[f.tone % FOLK.tones.length])));
     if (M.tunic.instanceColor) M.tunic.instanceColor.needsUpdate = true;
     M.tunic.count = M.rest.count = folk.length;
+    M.poseAt = undefined;
   }
   const _fm = new THREE.Matrix4(),
     _fp = new THREE.Vector3(),
@@ -22646,8 +22775,12 @@ function refreshDiscoveries(now) {
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
     folkMesh.rest.visible = folkMesh.tunic.visible = folk.length > 0;
     if (!folkMesh.rest.visible) return;
+    const still = folkMesh.poseAt === time;
+    let changed = false;
     folk.forEach((f, i) => {
-      let size = 0.85;
+      // A paused edit can still turn a platform or grow a station.
+      if (still && !f.station) return;
+      const size = 0.85;
       if (f.stand) {
         // standing: a shift of the weight now and then, and a nod when in talk
         _fp.set(f.x, f.station ? f.y : f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
@@ -22695,10 +22828,17 @@ function refreshDiscoveries(now) {
           _fm.premultiply(v.extras.matrix).premultiply(v.g.matrix);
         }
       }
+      if (still && _fm.elements.every((x, j) => Math.fround(x) === folkMesh.tunic.instanceMatrix.array[i * 16 + j])) return;
       folkMesh.tunic.setMatrixAt(i, _fm);
       folkMesh.rest.setMatrixAt(i, _fm);
+      changed = true;
     });
-    folkMesh.tunic.instanceMatrix.needsUpdate = folkMesh.rest.instanceMatrix.needsUpdate = true;
+    folkMesh.poseAt = time;
+    if (changed) {
+      const a = folkMesh.tunic.instanceMatrix, b = folkMesh.rest.instanceMatrix;
+      a.updateRange.count = b.updateRange.count = folk.length * 16;
+      a.needsUpdate = b.needsUpdate = true;
+    }
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
@@ -24742,7 +24882,7 @@ function refreshDiscoveries(now) {
     [
       'cyclone',
       /\bcyclones?\b/i,
-      'Follows a storm once the world has tipped. It comes off the sea in a straight line, wrecks what it crosses and stops at high ground. A wreck is rebuilt for half its cost.',
+      'Follows a storm once the world has tipped. It comes off the sea in a straight line, damages what it crosses and stops at high ground. A damaged site is rebuilt for half its cost.',
     ],
     [
       'renown',
@@ -24757,7 +24897,7 @@ function refreshDiscoveries(now) {
     [
       'star',
       /\bfalling stars?\b/i,
-      'Comes down every few minutes on any tile, built on or not. It wrecks what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
+      'Comes down every few minutes on any tile, built on or not. It damages what it hits and leaves a crater, or sinks in the water. Every one holds uranium, though only Fission shows it.',
     ],
     ['eclipse', /\beclipses?\b/i, 'Rare. For a minute the island is dark: farms grow nothing, and labs learn twice as fast.'],
     ['redtide', /\bred tides?\b/i, 'A bloom where a fouled river meets the sea. Docks and boats near it catch half as much for a minute.'],
@@ -24953,7 +25093,7 @@ function refreshDiscoveries(now) {
       pct = Math.round(Math.min(1, c.left / c.secs) * 100),
       sea = t.flooded || t.terrain === 'sea',
       what = t.b
-        ? `It will wreck the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
+        ? `It will damage the ${DEFS[t.b.type].name.toLowerCase()}${t.b.type === 'reactor' ? ', and the reactor will melt down' : ''}.`
         : '',
       pad = st.pad && !st.pad.wreck,
       can = S.canNudge(st, null),
@@ -25235,7 +25375,7 @@ function refreshDiscoveries(now) {
       case 'awash':
         return 'Awash. It will work again when the water falls back.';
       case 'wreck':
-        return 'Wrecked by the cyclone. It keeps its level, and stands idle until it is rebuilt.';
+        return 'Damaged. It keeps its level, and stands idle until it is rebuilt.';
       case 'off':
         return 'Switched off in Colony. No one is sent here.';
       case 'unplugged':
@@ -26735,7 +26875,7 @@ function refreshDiscoveries(now) {
         '</div>' +
         `<div class="caps" style="margin-top:16px">Things that happen</div><p class="dim gnote">Everything that happens, happens somewhere on the island, and the camera will show you where.</p><ul class="gfacts">` +
         `<li><b>Storms</b> cross the island. While one passes the sea stands half a step higher, so the lowest ground is awash; boats stay in port and turbines turn harder. Build homes a step up, or wall them.</li>` +
-        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and wrecks what it crosses; hills and peaks stop it. A wreck keeps its level and is rebuilt for half its cost.</li>` +
+        `<li><b>Cyclones</b> follow storms once the world has tipped. One comes off the sea in a straight line and damages what it crosses; hills and peaks stop it. A damaged site keeps its level and is rebuilt for half its cost.</li>` +
         `<li><b>One thing leads to another.</b> A dry spell can end in a forest fire. A river left fouled blooms as a red tide at its mouth. A storm can crack a sea wall.</li>` +
         `<li><b>An eclipse</b> is rare: for a minute nothing grows in the fields. Keep food in store.</li>` +
         `<li>${tick(!!(st && st.stats.finds), 'a remnant')}<b>Remnants</b> are what the people before you left. A wreck in the shallows is salvaged by a dock or boat within two tiles, or left to become a reef. A home built on a ruin stands on its old foundations and starts as a block. Caches lie buried, most near a ruin, and turn up when you build, fell, lower or dig there.</li>` +
@@ -28507,7 +28647,7 @@ function refreshDiscoveries(now) {
     idle: ['no crew', 'No crew', 'bad'],
     storm: ['out of action', 'Out of action', 'bad'],
     awash: ['awash', 'Awash', 'bad'],
-    wreck: ['wrecked', 'Wrecked', 'bad'],
+    wreck: ['damaged', 'Damaged', 'bad'],
     nofuel: ['needs', 'Out of fuel', 'bad'],
     nowater: ['no water', 'No water: running hot', 'bad'],
     noinput: ['needs', 'Short of inputs', 'bad'],
@@ -28605,7 +28745,7 @@ function refreshDiscoveries(now) {
           text: BADGE[s0][1],
           fix:
             s0 === 'wreck'
-              ? `A cyclone wrecked it. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
+              ? `It is damaged. It keeps its level: rebuild it for ${S.costText(S.rebuildCost(b))}, half of what it cost.`
               : s0 === 'awash'
                 ? 'The sea is over it. Raise the ground, wall it, or move.'
                 : 'It comes back when the weather passes.',
@@ -28982,6 +29122,7 @@ function refreshDiscoveries(now) {
         const eta = reach.get(t);
         v.tide.visible = eta !== undefined && !t.flooded;
         if (v.tide.visible) {
+          if (!v.tide.parent) world.add(v.tide);
           v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
           v.tide.position.y = Math.max(topY(t), surface) + 0.051;
         }
@@ -29042,6 +29183,7 @@ function refreshDiscoveries(now) {
           }
         }
         if (f.visible) {
+          if (!f.parent) world.add(f);
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
@@ -29062,12 +29204,12 @@ function refreshDiscoveries(now) {
       }
       if (v.cap) {
         v.cap.visible = !t.flooded && wy > topY(t) && !wash;
-        if (v.cap.visible) v.cap.position.y = wy + 0.02;
+        if (v.cap.visible) {
+          if (!v.cap.parent) world.add(v.cap);
+          v.cap.position.y = wy + 0.02;
+        }
       }
       if (v.herd) graze(t, v.herd, time);
-      if (v.shoal) {
-        school(t, v.shoal, time, wy - topY(t) - SCHOOL.deep);
-      }
       let e = 0,
         flick = 1;
       const near = !t.flooded && rising && reach.has(t) && S.floodLevel(t) - st.sea < 0.35;
@@ -29383,6 +29525,7 @@ function refreshDiscoveries(now) {
 
     if (launching && !launching.done && started && launching.v) launchCamera(launching);
     else placeCam();
+    drawSchools(time, wy);
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
