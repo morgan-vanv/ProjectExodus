@@ -531,7 +531,7 @@
     climT = 0,
     reach = new Map();
   const SEA0 = new THREE.Color(0x2f86a6),
-    SEA1 = new THREE.Color(0x67bcb7),
+    SEA1 = new THREE.Color(0x53cabb),
     deadSea = { value: false },
     PARCH = new THREE.Color(0xc4a265);
   const tideMat = [0.28, 0.5, 0.8].map(
@@ -14847,8 +14847,13 @@
     // first frame after restoring a save. Local olive plumes draw above this.
     const milk = (1 - S.fishHealth(st)) / 0.75;
     deadSea.value = st.ocean > S.POLLUTE.lines[1];
+    // Compensate for the copper sky scattering through the shallows.
+    // Keep the sea distinct from local olive plumes, including at peak heat.
+    const copper = heat * (1 - stormK) * (1 - darkK);
     for (const m of seaMats) {
       m.color.copy(SEA0).lerp(SEA1, milk);
+      m.color.g *= 1 + 0.28 * copper;
+      m.color.b *= 1 + 0.62 * copper;
       if (m.map) {
         m.color.multiplyScalar(255 / SEA_TONE.base);
         m.opacity = 0.62 + milk * 0.055;

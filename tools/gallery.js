@@ -337,6 +337,7 @@ function studio() {
       markWorked(t, 'felled');
       decorate(t);
     }
+    heat = Math.min(1, Math.pow(st.warm / 70, 0.8));
     stormK = state === 'storm' ? 1 : 0;
     const end = state === 'bend' ? st.list.find(t => t.q === 0 && t.r === 1) : right;
     const service = { people: state === 'passengers' || state === 'mixed', goods: state !== 'passengers' };
