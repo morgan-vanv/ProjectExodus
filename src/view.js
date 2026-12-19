@@ -2340,7 +2340,7 @@
   const ORE = { mid: 0xd98a5f, lit: glow(0xf6b890), dark: 0xa9603c };
   // A puddle: a flat shape with a wandering edge, different on every tile. Oil lies in these.
   const OIL_STAIN = new THREE.MeshStandardMaterial({ color: 0x4b3a27, roughness: 1 }),
-    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x4a4658 });
+    OIL_SHINE = new THREE.MeshBasicMaterial({ color: 0x887899 });
   function blob(t, seed, r) {
     const N = 22,
       p1 = hash(t, seed) * 6.28,
@@ -2629,7 +2629,25 @@
     const v = Math.sin(Math.round(x * 20) * 12.9898 + Math.round(z * 20) * 78.233 + n * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  function range(d, t) {
+  // Seat each vent in an actual shoulder of the surveyed mountain. Vents
+  // placed at tile level disappear inside the rock on a shared ridge.
+  function heliumVent(d, [x, y, z], size) {
+    const put = (geo, color, w, h, depth, dy, dx = 0, dz = 0) =>
+      part(d, geo, color, w * size, h * size, depth * size, x + dx * size, y + dy * size, z + dz * size);
+    put('rock', 0x263f58, 0.207, 0.214, 0.189, -0.092);
+    put('rock', 0x238699, 0.157, 0.087, 0.15, 0.078);
+    put('cyl', 0x14283b, 0.098, 0.034, 0.096, 0.146);
+    for (let i = 0; i < 3; i++) {
+      const r = 0.094 - i * 0.019,
+        dx = [0, 0.066, 0.023][i],
+        dz = [0.023, -0.037, 0.012][i],
+        dy = 0.236 + i * 0.178;
+      put('puff', glow(0x58f2ff), r, r, r, dy, dx, dz).castShadow = false;
+      put('puff', 0xffffff, r * 0.51, r * 0.48, r * 0.49, dy + r * 0.58, dx - r * 0.33, dz + r * 0.23);
+    }
+  }
+
+  function range(d, t, helium) {
     const near = S.nbrs(st, t),
       some = near.find(Boolean),
       D = Math.hypot(some.x - t.x, some.z - t.z),
@@ -2778,6 +2796,11 @@
     m.castShadow = m.receiveShadow = true;
     m.userData.baked = true;
     d.add(m);
+    if (helium) {
+      heliumVent(d, P[C], 1.1);
+      heliumVent(d, P[inner[1]], 0.76);
+      heliumVent(d, P[inner[4]], 0.76);
+    }
     return shelf;
   }
 
@@ -3143,6 +3166,14 @@
         const a = i * 1.257 + hash(t, 6) * 3;
         part(g, 'rock', seepMat, 0.07, 0.05, 0.07, Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17).castShadow = false;
       }
+      // Oil stays legible between pulses. Bake the slick and its two
+      // reflected crescents before adding the independent survey rings.
+      for (const s of [-1, 1]) {
+        const glint = part(g, 'dome', OIL_SHINE, 0.079, 0.012, 0.029, 0.065 * s, 0.031, -0.066 * s);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
+      bake(g, []);
       for (let i = 0; i < 2; i++) {
         const r = new THREE.Mesh(SEEP_RING, seepRing[i]);
         r.castShadow = false;
@@ -3262,30 +3293,13 @@
           t.v.pipLift = 0.2;
         } else part(d, 'dome', 0x7d7b84, 0.86, 0.4, 0.86, 0, 0, 0);
       } else {
-        const shelf = range(d, t);
+        const shelf = range(d, t, feat === 'helium');
         if (t.star === 'crater') crater(d, t, shelf, feat === 'uranium');
       }
-      if (feat === 'helium')
-        // helium: pale vents at the mountain's foot, each breathing a string of bright bubbles
-        for (let i = 0; i < 3; i++) {
-          const a = i * 2.1 + hash(t, 6) * 2,
-            x = Math.cos(a) * 0.74,
-            z = Math.sin(a) * 0.74;
-          part(d, 'cyl', 0xd8dfea, 0.07, 0.1, 0.07, x, 0.05, z);
-          part(d, 'cyl', 0x5d6474, 0.045, 0.02, 0.045, x, 0.1, z);
-          for (let k = 0; k < 3; k++)
-            part(
-              d,
-              'puff',
-              glow(k % 2 ? 0xdff4ff : 0xa9dcf5),
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              0.06 - k * 0.013,
-              x + (hash(t, i * 3 + k) - 0.5) * 0.06,
-              0.2 + k * 0.13,
-              z,
-            ).castShadow = false;
-        }
+      if (t.b && feat === 'helium') {
+        // A bore replaces the range with a low rock dome.
+        for (const sign of [-1, 1]) heliumVent(d, [sign * 0.631, 0.204, sign * 0.288], 0.74);
+      }
     } else if (t.terrain === 'barren' && !t.b && !t.rail) {
       const a = hash(t, 1) * 6.28,
         x = Math.cos(a) * 0.54,
@@ -3670,16 +3684,22 @@
         ox = Math.cos(a0) * R,
         oz = Math.sin(a0) * R,
         k = R ? 0.7 : 1;
-      part(d, 'rock', 0x5e5450, 0.3 * k, 0.1 * k, 0.26 * k, ox, 0.04, oz).rotation.y = a0;
-      [
-        [0, 0, 0.2, ORE.mid],
-        [0.17, 0.05, 0.13, ORE.lit],
-        [-0.13, 0.1, 0.11, ORE.dark],
-        [-0.02, -0.16, 0.09, ORE.lit],
-      ].forEach(([x, z, sz, c], i) => {
-        const b = part(d, 'box', c, sz * k, sz * k, sz * k, ox + x * k, 0.07 + sz * k * 0.42, oz + z * k);
-        b.rotation.set((hash(t, i + 50) - 0.5) * 0.5, a0 + i * 0.7, (hash(t, i + 60) - 0.5) * 0.5);
-      });
+      // Split host rock with cut copper faces. The square grain is
+      // distinct from the layered black coal beds even in deep shadow.
+      part(d, 'rock', 0x594947, 0.359 * k, 0.135 * k, 0.293 * k, ox, 0.054 * k, oz).rotation.y = a0;
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + i * Math.PI / 2,
+          r = i ? 0.202 * k : 0,
+          x = ox + Math.cos(a) * r,
+          z = oz + Math.sin(a) * r,
+          w = (i ? 0.133 + 0.043 * hash(t, i + 50) : 0.224) * k,
+          h = (i ? 0.141 + 0.126 * hash(t, i + 60) : 0.368) * k,
+          crystal = part(d, 'chamfer', i % 2 ? ORE.dark : ORE.mid, w, h, w, x, 0.051 * k + h / 2, z);
+        crystal.rotation.set(0.26, a, i ? -0.358 : 0.139);
+        const cap = part(d, 'box', i === 1 || i === 4 ? ORE.mid : ORE.lit, w * 0.86, 0.029 * k, w * 0.86, x, crystal.position.y, z);
+        cap.rotation.copy(crystal.rotation);
+        cap.translateY(h * 0.49);
+      }
     }
     if (feat === 'oil' && !t.flooded && t.terrain !== 'sea') {
       // on land: a black pool of no particular shape, the ground soaked dark around it, and a few drops flung clear
@@ -3697,7 +3717,12 @@
         };
       pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
       pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
-      pool(ox - 0.05 * k, oz - 0.06 * k, 0.06 * k, 75, 0.02, OIL_SHINE); // the light on it
+      // A pair of broken reflections ties the seeps to offshore oil.
+      for (const [x, z, w] of [[-0.061, -0.111, 0.116], [0.095, -0.016, 0.05], [-0.115, 0.108, 0.076]]) {
+        const glint = part(d, 'dome', OIL_SHINE, w * k, 0.009, 0.03 * k, ox + x * k, 0.017, oz + z * k);
+        glint.rotation.y = -0.51;
+        glint.castShadow = false;
+      }
       for (let i = 0; i < 3; i++) {
         const a = a0 + 0.8 + i * 0.5,
           r = (0.44 + i * 0.07) * k;
@@ -3705,30 +3730,31 @@
       }
     }
     if (feat === 'coal') {
-      // coal: a heap of black lumps, a few of them catching the light
-      const R = t.b ? 0.64 : 0,
-        a0 = hash(t, 6) * 6.28,
-        ox = Math.cos(a0) * R,
-        oz = Math.sin(a0) * R,
-        k = R ? 0.7 : 1;
-      part(d, 'cyl', 0x423834, 0.34 * k, 0.012, 0.3 * k, ox, 0.006, oz).castShadow = false; // the dust around it
-      for (let i = 0; i < 9; i++) {
-        const tier = i < 5 ? 0 : i < 8 ? 1 : 2,
-          n = [5, 3, 1][tier],
-          a = (i / n) * 6.28 + a0 + tier,
-          r = [0.19, 0.09, 0][tier] * k,
-          sz = ([0.12, 0.105, 0.09][tier] + hash(t, i + 30) * 0.02) * k;
-        part(
-          d,
-          'rock',
-          i === 8 || i === 2 ? 0x586176 : i % 3 === 0 ? 0x37394a : 0x212332,
-          sz,
-          sz * 0.85,
-          sz,
-          ox + Math.cos(a) * r,
-          0.06 * k + tier * 0.1 * k,
-          oz + Math.sin(a) * r,
-        ).rotation.set(i, a, i * 2);
+      // Splintered anthracite. Parallel cuts expose a cold, blue-grey
+      // edge along each bed above the loose black chips.
+      const a = hash(t, 6) * 6.28,
+        r = t.b ? 0.64 : 0,
+        k = r ? 0.68 : 1,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r;
+      part(d, 'rock', 0x342f35, 0.384 * k, 0.088 * k, 0.317 * k, x, 0.032 * k, z).rotation.y = a;
+      for (const i of [-1, 0, 1]) {
+        const h = (i ? 0.139 + 0.127 * hash(t, 38 + i) : 0.327) * k,
+          w = (i ? 0.292 : 0.501) * k,
+          slab = part(d, 'chamfer', i ? 0x20212c : 0x161927, w, h, 0.163 * k,
+            x + i * Math.sin(a) * 0.172 * k, h * 0.5 + 0.046 * k, z + i * Math.cos(a) * 0.172 * k);
+        slab.rotation.set(0, a, 0);
+        slab.rotateZ(0.263).rotateX(-0.213);
+        const edge = part(d, 'chamfer', i ? 0x48495e : 0x62718a, w * 0.88, 0.027 * k, 0.078 * k, 0, 0, 0);
+        edge.position.copy(slab.position);
+        edge.rotation.copy(slab.rotation);
+        edge.translateY(h * 0.481).translateZ(0.039 * k);
+      }
+      for (let i = 0; i < 5; i++) {
+        const turn = a + i * 2.4,
+          size = (0.061 + hash(t, 30 + i) * 0.033) * k;
+        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k,
+          z + Math.sin(turn) * 0.27 * k).rotation.set(i, turn, 2 * i);
       }
     }
     if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
@@ -14840,7 +14866,8 @@
         // whenever you are looking for somewhere to drill. The dark upwelling itself stays.
         const calling = !t.b && (time - v.seep.userData.born < 20 || tool === 'rig' || tool === 'platform' || hover === t);
         v.seep.userData.rings.forEach((r, i) => {
-          const p = (time * 0.35 + i * 0.5 + t.q * 0.13) % 1;
+          const phase = time * 0.35 + i * 0.5 + t.q * 0.13,
+            p = phase - Math.floor(phase);
           r.scale.setScalar(0.22 + p * 0.55);
           r.visible = calling && p < 0.92;
         });
