@@ -1,8 +1,6 @@
 // Browser check: the zero start (fell by hand, first habitat, people arrive), and the colony drawer, alert chips, journal and inspector card.
-import { clock, frames, hud, until } from './wait.mjs';
-export default async function (p) {
-  const size = p.viewportSize();
-  const tag = process.env.TAG || `${size.width}`;
+import { clock, hud, until } from './wait.mjs';
+export default async function (p, expect) {
   await p.click('#beginBtn');
   await p.click('#mapGo');
   const read = () =>
@@ -19,8 +17,11 @@ export default async function (p) {
         stew: !!document.getElementById('stewSec'),
       };
     });
-  console.log('empty:', JSON.stringify(await read()));
-  await p.screenshot({ path: `start-${tag}-0.png` });
+  const empty = await read();
+  expect(
+    !empty.landed && empty.pop === 0 && empty.sites === 0 && /fell/i.test(empty.advice),
+    `an empty island, and Next says to fell a forest (${JSON.stringify(empty)})`,
+  );
   const at = sel =>
     p.evaluate(sel => {
       const T = window.__tidefall,
@@ -39,11 +40,15 @@ export default async function (p) {
   let [x, y] = await at('forest');
   await p.mouse.click(x, y);
   await until(p, () => document.querySelector('#insp [data-a="take"]'));
-  console.log('forest card:', await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / ').slice(0, 160)));
-  await p.screenshot({ path: `start-${tag}-1.png` });
+  const forest = await p.evaluate(() => document.getElementById('insp').innerText.replace(/\n+/g, ' / '));
+  expect(/Forest/.test(forest) && /Felled by hand/.test(forest), `a forest's card offers felling by hand (${forest.slice(0, 120)})`);
   await p.click('#insp [data-a="take"]');
   await until(p, () => window.__tidefall.st.res.timber > 0);
-  console.log('felled:', JSON.stringify(await read()));
+  const felled = await read();
+  expect(
+    felled.timber > 0 && !felled.landed && /habitat/i.test(felled.advice),
+    `felling gives timber, and Next turns to a habitat (${JSON.stringify(felled)})`,
+  );
   await p.keyboard.press('Escape');
   await p.keyboard.press('t');
   await until(p, () => window.__tidefall.tray.tool === 'habitat');
@@ -53,7 +58,11 @@ export default async function (p) {
   await p.keyboard.press('Escape');
   await p.click('.spd[data-s="4"]');
   await clock(p, 5);
-  console.log('landed:', JSON.stringify(await read()));
+  const landed = await read();
+  expect(
+    landed.landed && landed.pop >= 4 && landed.sites === 1 && landed.t > 0,
+    `the first habitat lands colonists and starts the clock (${JSON.stringify(landed)})`,
+  );
   // grow it by hand so the drawer and the alerts have something to say
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
@@ -68,15 +77,13 @@ export default async function (p) {
   await hud(p);
   await p.keyboard.press('c');
   await until(p, () => document.getElementById('colony').innerText.trim());
-  await frames(p, 3);
-  await p.screenshot({ path: `start-${tag}-2.png` });
-  console.log('drawer:', await p.evaluate(() => document.getElementById('colony').innerText.replace(/\n+/g, ' / ').slice(0, 420)));
-  console.log(
-    'alerts:',
-    await p.evaluate(() =>
-      [...document.querySelectorAll('#alerts > *')].map(a => a.tagName[0] + ':' + a.dataset.go + ':' + a.innerText).join(' | '),
-    ),
+  const drawer = await p.evaluate(() => document.getElementById('colony').innerText.replace(/\n+/g, ' / '));
+  expect(
+    /WORK/.test(drawer) && /Farm/.test(drawer) && /Smelter/.test(drawer),
+    `the colony drawer lists who gets hands first (${drawer.slice(0, 160)})`,
   );
+  const alerts = await p.evaluate(() => [...document.querySelectorAll('#alerts > *')].map(a => a.innerText));
+  expect(alerts.length > 0, `the alerts column has something to say (${alerts.join(' | ').slice(0, 160)})`);
   await p.keyboard.press('c');
   const chip = await p.$('#alerts button[data-go^="t"]');
   if (chip) {
@@ -84,10 +91,10 @@ export default async function (p) {
       document.querySelector('#alerts button[data-go^="t"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
     );
     await until(p, () => document.querySelector('#insp h2'));
-    console.log('chip jumped to:', await p.evaluate(() => document.querySelector('#insp h2')?.innerText));
+    expect(await p.evaluate(() => !!document.querySelector('#insp h2')?.innerText), 'an alert chip about a place opens that place');
   }
   await p.click('#jrnBtn');
   await until(p, () => !document.getElementById('jrn').hidden);
-  console.log('journal lines:', await p.evaluate(() => document.querySelectorAll('#jrnList li').length));
-  await p.screenshot({ path: `start-${tag}-3.png` });
+  const lines = await p.evaluate(() => document.querySelectorAll('#jrnList li').length);
+  expect(lines > 3, `the journal keeps what the colony was told (${lines} lines)`);
 }

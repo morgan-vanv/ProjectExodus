@@ -1,13 +1,20 @@
 name: Test
 
-# A push to a cooking branch: the rules test, the build and the quick tier of browser checks (a few minutes).
-# A pull request, into main or a cooking branch: the same with every browser check.
-# The rules test must pass. The browser checks draw in software and can be slow, so they report and do not block a merge.
+# What runs when (decided 19 Dec, docs/decisions.md):
+#   a push to a cooking branch, or a pull request into one:  the rules, the build and the quick tier of browser checks
+#   a pull request into main:                                the same with every browser check
+#   every night, and the Run workflow button:               every browser check on morgan-cooking; a failure opens an issue
+# Every browser check on every pull request cost about 1,300 runner minutes in 33 hours, nearly all of it on Claude's pull
+# requests into morgan-cooking, and its result blocked nothing. The rules test must pass. The browser checks report and do
+# not block a merge until they hold steady.
 
 on:
   push:
     branches: [morgan-cooking, charles-cooking]
   pull_request:
+  schedule:
+    - cron: '0 8 * * *' # 3 AM in New York, after the evening's work
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'morgan-cooking' || '' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,16 +39,52 @@ jobs:
       - run: npm test
 
   browser:
-    name: browser (${{ github.event_name == 'pull_request' && 'every check' || 'quick tier' }})
+    name: browser (${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'every check' || 'quick tier' }})
     runs-on: ubuntu-latest
     continue-on-error: true
+    outputs:
+      failed: ${{ steps.checks.outcome == 'failure' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'morgan-cooking' || '' }}
+      # a night with nothing new on morgan-cooking has nothing to test
+      - name: Anything new since yesterday?
+        id: new
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] && [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 90000 ]; then
+            echo "no commits on morgan-cooking in the last day: nothing to test"; echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.new.outputs.skip != '1'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      # (an empty string counts as false in these expressions, so the test is written the other way round)
-      - run: node tools/checks.mjs ${{ github.event_name != 'pull_request' && '--quick' || '' }}
+      - if: steps.new.outputs.skip != '1'
+        run: npm ci && npm run build
+      # One lane: GitHub's runner shows four cores, but they are two real ones. Measured in #142 (every check, 19 Dec): one lane
+      # 20 min with no check failing; two lanes 27 min and four 18 min, each with checks that timed out and passed only alone.
+      # Side by side bought nothing and made checks fail at random (14 of them on PR 141's 35-minute run).
+      - if: steps.new.outputs.skip != '1'
+        id: checks
+        # (not an env variable named FULL: tools/shot.mjs reads FULL as "draw every pixel", and a FULL of "false" made every check
+        # draw at full size, five times slower)
+        run: node tools/checks.mjs ${{ !((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--quick' || '' }}
+        env:
+          LANES: 1
+
+  # the nightly run says so when it fails, in one issue that stays open until it is closed by hand
+  report:
+    needs: browser
+    if: always() && github.event_name == 'schedule' && (needs.browser.outputs.failed == 'true' || needs.browser.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label tooling --state open --search 'in:title "Nightly checks failed"' --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Failed again: $RUN"
+          else gh issue create --repo "$GITHUB_REPOSITORY" --label tooling --title "Nightly checks failed on morgan-cooking" --body "The nightly run of every browser check failed: $RUN"; fi
