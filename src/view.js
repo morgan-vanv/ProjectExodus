@@ -3407,7 +3407,7 @@
   })();
   // A single painted patch joins the regional seabed batch. Grow taller
   // in deep water, keeping the crowns below the school in the shallows.
-  function coralGarden(d, t) {
+  function coralGarden(d, t, bleached) {
     const pos = [],
       col = [],
       tint = new THREE.Color(),
@@ -3432,7 +3432,7 @@
 
     // Broken shell sand grades out to the local floor colour. Keep the
     // centre clear enough for the moving silhouettes to cross it.
-    const sand = [0, 0.011, 0, 0xdcd5a7],
+    const sand = [0, 0.011, 0, bleached ? 0xa59179 : 0xdcd5a7],
       rim = [],
       outer = [];
     for (let i = 0; i < 14; i++) {
@@ -3440,23 +3440,29 @@
         r = 0.73 + hash(t, i + 141) * 0.113,
         x = r * Math.sin(a),
         z = r * Math.cos(a);
-      rim.push([x * 0.61, 0.009, z * 0.61, 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
+      rim.push([x * 0.61, 0.009, z * 0.61, bleached ? 0xc4b597 : 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
       outer.push([x, 0.006, z, bed]);
     }
     disk(sand, rim, outer);
 
     // Overlapping scalloped cups with a dark heart and a sunlit lip.
     function cup(x, z, r, h, color, lip) {
+      // Keep the skeleton intact through bleaching. A darker foot and
+      // exposed sand keep the white lips distinct through turbid water.
+      if (bleached) {
+        color = 0xb1a9ab;
+        lip = 0xfffcf9;
+      }
       const size = 0.86 + hash(t, 231 + x) * 0.24,
         foot = [],
         ring = [],
-        heart = [x, h * relief * 0.65, z, color, 1.22];
+        heart = [x, h * relief * 0.65, z, color, bleached ? 0.61 : 1.22];
       for (let i = 0; i < 9; i++) {
         const a = (2 * i * Math.PI) / 9 + z * 3,
           lobe = size * (0.88 + 0.12 * Math.sin(a * 3) + 0.12 * hash(t, i + x * 110)),
           dx = Math.sin(a) * r * lobe,
           dz = Math.cos(a) * r * lobe;
-        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, 0x934325]);
+        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, bleached ? 0x756b6c : 0x934325]);
         const k = i % 2 ? 0.82 : 1;
         ring.push([x + dx * k, h * relief * k, z + dz * k, i % 2 ? color : lip, i % 2 ? 1.3 : 1.45]);
       }
@@ -3468,7 +3474,7 @@
           u = x + (p[0] - x) * 0.4,
           v = z + (p[2] - z) * 0.4,
           radius = 0.034 + 0.019 * hash(t, i + 9 * x),
-          tip = [u, h * relief + 0.004, v, 0xffdb9a, 1.65],
+          tip = [u, h * relief + 0.004, v, bleached ? 0xffffff : 0xffdb9a, 1.65],
           edge = a => [u + radius * Math.sin(a), h * relief * 0.67, v + radius * Math.cos(a), lip];
         for (let j = 0; j < 4; j++) face(tip, edge((j * Math.PI) / 2), edge(((j + 1) * Math.PI) / 2));
       }
@@ -3485,7 +3491,13 @@
     // the edge, away from the swimming lane.
     function branch(x0, z0, x1, z1, width, tip) {
       // Bend the outer forks down so the branches overlap cleanly.
-      const edge = (x, z, w) => [x + w, ((z - 0.23) * 0.23 - x * x * 0.2) * relief, -z, z > 0.52 ? 0xff973c : 0xcf2732, z * 2.6],
+      const edge = (x, z, w) => [
+          x + w,
+          ((z - 0.23) * 0.23 - x * x * 0.2) * relief,
+          -z,
+          bleached ? 0xfffbef : z > 0.52 ? 0xff973c : 0xcf2732,
+          z * 2.6,
+        ],
         a = edge(x0, z0, -width),
         b = edge(x0, z0, width),
         c = edge(x1, z1, tip),
@@ -3514,6 +3526,173 @@
     m.userData.baked = true;
     d.add(m);
   }
+  // A keel, a few transverse floors and the split ends of the frames.
+  // Leave gaps for the coral to grow through. All timbers and rubble
+  // below the waterline join the existing, non-shadowing seabed batch.
+  function reefTimbers(d, t) {
+    const put = seat(d, 0, 0, hash(t, 188) * Math.PI * 2);
+    put('box', 0x472814, 0.09, 0.034, 1.04, 0, 0.028, 0).castShadow = false;
+    for (let i = 0; i < 5; i++) {
+      const z = (i - 2) * 0.194,
+        w = 0.255 - z * z * 0.56;
+      for (const side of [-1, 1]) {
+        if ((i === 1 && side < 0) || (i === 4 && side > 0)) continue;
+        const wood = i % 2 ? 0x582e1c : 0x6c3923,
+          h = 0.047 + hash(t, 492 + side + 3 * i) * 0.021,
+          rib = put('box', wood, w, 0.034, 0.07, side * w * 0.5, 0.041, z),
+          end = put('box', wood, 0.107, 0.035, 0.073, side * (w + 0.043), h, z);
+        rib.castShadow = end.castShadow = false;
+        rib.rotateZ(((h - 0.061) * side) / w);
+        end.rotateZ(side * 0.46);
+        // A few pale barnacles clinging to the worn tips.
+        if (i % 2 === 1 || (i === 0 && side === 1))
+          put('puff', 0xd2bd8d, 0.036, 0.023, 0.042, side * (w + 0.056), h + 0.019, z - 0.018).castShadow = false;
+      }
+    }
+  }
+  function reefRubble(d, t) {
+    // Fractured, low ledges with a couple of tufts in the cracks.
+    const grey = [0x44414b, 0x716a69, 0x99958e, 0xb8b0a9];
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4 + hash(t, 188) * Math.PI * 2,
+        r = 0.135 + i * 0.037,
+        x = Math.sin(a) * r,
+        z = Math.cos(a) * r,
+        size = 0.254 - 0.009 * i,
+        shard = part(d, 'puff', grey[i % 4], size, 0.06 + 0.048 * hash(t, 370 + i), size * 0.74, x, 0.018, z);
+      shard.rotateY(a + hash(t, 410 + i)).rotateX(0.3);
+      shard.castShadow = false;
+      if (i !== 7 && i !== 11) continue;
+      for (let j = -1; j <= 1; j++) {
+        const blade = part(d, 'spray', j ? 0x67812b : 0xc9bb42, 0.042, 0.14, 0.043, x + j * 0.062, 0.084, z);
+        blade.rotateZ(j * -0.59);
+        blade.castShadow = false;
+      }
+    }
+  }
+  // One breaking lip along the seaward rim of each living reef. Split the
+  // white cap into tongues and leave the middle of the shoal uncovered.
+  function breakerShape() {
+    const pos = [],
+      col = [],
+      point = (a, r, y, rgba) => [r * Math.sin(a), y, r * Math.cos(a), rgba],
+      water = [0.24, 0.75, 0.85, 0],
+      foam = [1, 1, 0.97, 1],
+      ice = [0.74, 1, 1, 0.96],
+      face = (a, b, c) => {
+        for (const [x, y, z, rgba] of [a, b, c]) {
+          pos.push(x, y, z);
+          col.push(...rgba);
+        }
+      };
+    let last;
+    for (let i = 0; i <= 18; i++) {
+      const a = (i - 9) * 0.113,
+        k = Math.max(0, 1 - a * a) * (0.79 + 0.21 * Math.sin(i * 1.6)),
+        r = 0.686 + 0.023 * Math.sin(i * 4.25),
+        h = 0.141 * k,
+        row = [
+          point(a, r + 0.166 * k, 0, water),
+          point(a, r, h, ice),
+          point(a, r - 0.074 * k, h * 0.8, foam),
+          point(a, r - 0.242 * k, 0, water),
+        ];
+      if (last) {
+        for (let j = 0; j < 3; j++) {
+          if (j === 2 && i % 3 === 1) continue;
+          face(last[j], row[j], row[j + 1]);
+          face(last[j], row[j + 1], last[j + 1]);
+        }
+        if (i % 2 && k > 0.4)
+          face(point(a, r - 0.08, h * 1.31, ice), point(a + 0.07, r - 0.07, h * 1.21, foam), point(a + 0.047, r - 0.11, h * 1.65, foam));
+      }
+      last = row;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    return geo;
+  }
+  // Bias away from adjacent banks and toward the deep, then choose the
+  // nearest open face. Re-evaluate after reclamation and flooding.
+  function reefBearing(t, near) {
+    let dx = 0,
+      dz = 0;
+    for (const n of near) {
+      if (!n) continue;
+      const w = !n.flooded ? -3 : S.depthOf(n) > 1 ? 1 : 0;
+      dx += w * (n.x - t.x);
+      dz += w * (n.z - t.z);
+    }
+    if (Math.hypot(dx, dz) < 0.01) {
+      dx = t.x;
+      dz = t.z;
+    }
+    let yaw = Math.atan2(dx, dz),
+      best = -Infinity;
+    for (const n of near) {
+      if (!n?.flooded) continue;
+      const x = n.x - t.x,
+        z = n.z - t.z,
+        score = dx * x + dz * z;
+      if (score > best) {
+        yaw = Math.atan2(x, z);
+        best = score;
+      }
+    }
+    return yaw;
+  }
+  let reefSurf;
+  const surfPose = new THREE.Object3D();
+  function drawBreakers(waves, wy) {
+    if (!(st.surge > 0)) {
+      if (reefSurf?.visible) {
+        syncEffect(reefSurf, 0);
+        reefSurf.userData.slots.length = 0;
+      }
+      return;
+    }
+    if (!reefSurf) {
+      const foam = sheet(0xffffff, 1);
+      foam.vertexColors = true;
+      foam.side = THREE.DoubleSide;
+      reefSurf = new THREE.InstancedMesh(breakerShape(), foam, st.list.length);
+      reefSurf.name = 'reef breakers';
+      reefSurf.userData.baked = true;
+      reefSurf.userData.slots = [];
+      reefSurf.frustumCulled = false;
+      reefSurf.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      reefSurf.renderOrder = 2.8;
+      world.add(reefSurf);
+    }
+    const data = reefSurf.userData,
+      clock = eventMotion.matches ? 0 : waves;
+    let count = 0,
+      changed = false;
+    reefSurf.material.opacity = 0.92 * Math.sqrt(Math.min(1, st.surge / S.SURGE));
+    for (const shoal of schools) {
+      const { t, near, phase } = shoal;
+      if (S.reefState(st, t) !== 'living') continue;
+      if (coastDirty || data.slots[count] !== shoal || data.clock !== clock || data.y !== wy || !reefSurf.visible) {
+        const turn = clock * 3.4 + phase * Math.PI * 2,
+          lift = 0.75 + 0.42 * Math.sin(turn),
+          reach = 0.949 + 0.09 * Math.cos(turn);
+        if (coastDirty || data.slots[count] !== shoal) shoal.bearing = reefBearing(t, near);
+        surfPose.rotation.y = shoal.bearing;
+        surfPose.position.set(t.x, wy + 0.012, t.z);
+        surfPose.scale.set(1.05 - lift * 0.1, lift, reach);
+        surfPose.updateMatrix();
+        reefSurf.setMatrixAt(count, surfPose.matrix);
+        data.slots[count] = shoal;
+        changed = true;
+      }
+      count++;
+    }
+    if (changed || count !== reefSurf.count) syncEffect(reefSurf, count);
+    data.slots.length = count;
+    data.clock = clock;
+    data.y = wy;
+  }
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3522,10 +3701,13 @@
       bake(deck, []);
       d.add(deck);
     }
-    if (feat === 'shoal') {
-      if (t.terrain === 'sea' && S.reefState(st, t) === 'living') coralGarden(d, t);
-      t.v.shoal = createSchool(t);
+    const reef = S.reefState(st, t);
+    if (reef) {
+      if (reef === 'dead') reefRubble(d, t);
+      else coralGarden(d, t, reef === 'bleached');
+      if (t.wreckReef) reefTimbers(d, t);
     }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
       const g = new THREE.Group();
@@ -3941,23 +4123,6 @@
           (0.38 + hash(t, 209 + i) * 0.26) * (0.3 + 0.7 * grow),
           i % 3 ? 0x4f823b : 0x6c984b,
         );
-      }
-    }
-    {
-      // OCEAN PLACEHOLDERS (#143): a reef as a few coral heads on the bed, warm when living, white when bleached, grey rubble
-      // when dead. Plain on purpose: Codex draws the real thing to the contract.
-      const rs = S.reefState(st, t);
-      if (rs === 'bleached' || rs === 'dead') {
-        const tint = {
-          bleached: [0xf2efe6, 0xe8e4d8, 0xfaf8f2],
-          dead: [0x8a8780, 0x77746e, 0x9a968e],
-        }[rs];
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.05 + hash(t, i + 300),
-            r = 0.15 + hash(t, i + 310) * 0.4,
-            h = rs === 'dead' ? 0.03 : 0.06 + hash(t, i + 320) * 0.06;
-          part(d, 'box', tint[i % 3], 0.09, h, 0.09, Math.cos(a) * r, h / 2, Math.sin(a) * r).castShadow = false;
-        }
       }
     }
     if (feat === 'nodules') {
@@ -4990,6 +5155,11 @@
         m.mesh.add(ring);
         for (let j = 0; j < 16; j++)
           part(m.mesh, j < 5 ? 'cone' : 'puff', glow(j % 2 ? 0xc7f6ff : 0x81d6ef), 1, 1, 1, 0, 0, 0).castShadow = false;
+        // Splinters travel with the impact spray. The redraw already
+        // retired the actual hull, including its optional fade material.
+        if (m.shattered)
+          for (let j = 0; j < 6; j++)
+            part(m.mesh, 'box', j % 2 ? DIORAMA.pine : DIORAMA.cedar, 0.06, 0.052, 0.24 + j * 0.028, 0, 0, 0).castShadow = false;
         drawSpray(m, 0);
       } else {
         m.hit = true;
@@ -5034,6 +5204,10 @@
         drop.scale.set(w, h + 0.001, w);
         drop.position.set(Math.sin(a) * r, h * 0.43, Math.cos(a) * r);
         drop.rotation.set(0.3 * Math.cos(a), 0, -0.3 * Math.sin(a));
+      } else if (i > 16) {
+        const r = 0.16 + 0.77 * u;
+        drop.rotation.set(a + 6 * u, 2 * a, 4 * u);
+        drop.position.set(Math.sin(a) * r, (0.38 + (i % 4) * 0.17) * arc - 0.14 * u, Math.cos(a) * r);
       } else {
         const r = 0.16 + 0.9 * u,
           w = 0.103 * (1 - u);
@@ -5091,7 +5265,7 @@
       if (u === 1) skyShift = null;
     }
   }
-  function meteorFx(t, sea) {
+  function meteorFx(t, sea, shattered) {
     const mesh = new THREE.Group();
     mesh.position.set(t.x, sea ? seaHeight(time) : topY(t), t.z);
     for (let i = 0; i < 9; i++) {
@@ -5099,7 +5273,7 @@
       part(mesh, 'rock', glow(i < 2 ? 0xfff2b3 : i < 5 ? 0xffae44 : 0xdf5327), r, r, r, 0, 0, 0).castShadow = false;
     }
     world.add(mesh);
-    stars.push({ t, mesh, sea, seen: skyLight?.visible, born: time });
+    stars.push({ t, mesh, sea, shattered, seen: skyLight?.visible, born: time });
   }
   // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
@@ -7455,6 +7629,7 @@
   function buildWorld() {
     refreshDiscoveries(null);
     clearSchools();
+    reefSurf = null;
     stars.length = 0;
     showIncoming(null);
     clearDecisionView();
@@ -8368,7 +8543,7 @@
         snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
-        meteorFx(e.tile, e.sea);
+        meteorFx(e.tile, e.sea, e.sea && st.events.some(hit => hit.type === 'wreckLost' && hit.tile === e.tile));
         direct(e.tile, false, EVENTS.meteor.name);
         if (nudging) endNudge();
       } else if (e.type === 'incoming') {
@@ -15916,6 +16091,7 @@
     if (launching && !launching.done && started && launching.v) launchCamera(launching);
     else placeCam();
     drawSchools(time, wy);
+    drawBreakers(waves, wy);
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
