@@ -2434,6 +2434,17 @@
     fishPose.updateMatrix();
     splashes.setMatrixAt(index, fishPose.matrix);
   }
+  // Keep the trip on the destination view. The rules redraw both ends
+  // immediately and may move the same school twice in one warming tick.
+  // Rebuilding a world (including load) drops every trip.
+  const SWIM_LEG = 2.4;
+  function migrateSchool({ from, to }) {
+    if (eventMotion.matches) return;
+    const trip = from.v.crossing || { route: [from], born: time };
+    from.v.crossing = null;
+    trip.route.push(to);
+    to.v.crossing = trip;
+  }
   function drawSchools(time, wy) {
     if (!schools.size) {
       if (fishBatch?.visible) {
@@ -2476,19 +2487,30 @@
     const [bodies, tails, gulls, splashes] = fishBatch.children,
       health = S.fishHealth(st);
     for (const shoal of schools) {
-      const { t } = shoal,
-        flock = gullsOver(shoal, health);
-      schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
-      schoolBounds.radius = flock ? 1.32 : 0.92;
+      const { t } = shoal;
+      let trip = t.v.crossing;
+      if (trip && (eventMotion.matches || time - trip.born >= (trip.route.length - 1) * SWIM_LEG)) trip = t.v.crossing = null;
+      const flock = trip ? 0 : gullsOver(shoal, health);
+      if (trip) {
+        const leg = Math.floor((time - trip.born) / SWIM_LEG),
+          a = trip.route[leg],
+          b = trip.route[leg + 1];
+        schoolBounds.center.set((a.x + b.x) / 2, wy, (a.z + b.z) / 2);
+        schoolBounds.radius = 0.92 + Math.hypot(a.x - b.x, a.z - b.z) / 2;
+      } else {
+        schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
+        schoolBounds.radius = flock ? 1.32 : 0.92;
+      }
       if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
       const stock = Math.max(0, Math.min(1, t.stock ?? 1));
       const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock),
-        jump = jumpPhase(shoal, time, health);
+        jump = trip ? -1 : jumpPhase(shoal, time, health);
       // A paused orbit can replace one visible school with another, or
       // repack the same school at a different offset after work on a tile.
       if (
         slots[group] !== shoal ||
         shoal.frame !== time ||
+        shoal.trip !== trip ||
         shoal.start !== count ||
         shoal.count !== n ||
         shoal.jump !== jump ||
@@ -2499,6 +2521,7 @@
         school(t, shoal.sizes, time, count, n, bodies, tails, jump);
         if (flock) bankGulls(shoal, eventMotion.matches ? 0 : time, birds, flock, gulls);
         if (jump >= LEAP) landFish(t, time, jump, spray, splashes);
+        shoal.trip = trip;
         shoal.jump = jump;
         shoal.flock = flock;
         shoal.birds = birds;
@@ -2525,22 +2548,53 @@
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
+  function blendPath(out, from, s, k) {
+    const x = out.x,
+      z = out.z;
+    schoolAt(from, s, out);
+    out.x += (x - out.x) * k;
+    out.z += (z - out.z) * k;
+  }
   function school(t, sizes, time, first, n, bodies, tails, jump) {
-    const s0 = swimTime(t, time);
+    const trip = t.v.crossing,
+      progress = trip ? (time - trip.born) / SWIM_LEG : 0,
+      leg = Math.floor(progress),
+      a = trip && trip.route[leg],
+      b = trip ? trip.route[leg + 1] : t,
+      s0 = swimTime(b, time);
     for (let i = 0; i < n; i++) {
-      const sz = sizes[i];
+      let sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.128 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
-      schoolAt(t, s, _f0);
-      schoolAt(t, s + 0.05, _f1);
-      const dx = _f1.x - _f0.x,
-        dz = _f1.z - _f0.z,
+      schoolAt(b, s, _f0);
+      schoolAt(b, s + 0.05, _f1);
+      let x = b.x,
+        z = b.z,
+        vx = 0,
+        vz = 0;
+      if (trip) {
+        // Stagger the tails. Blend the two circling paths and turn into
+        // the current using the derivative of the moving school centre.
+        const u = Math.max(0, Math.min(1, (progress - leg - i * 0.034) / 0.76)),
+          k = u * u * (3 - 2 * u),
+          speed = (6 * u * (1 - u) * 0.05) / (0.76 * SWIM_LEG * SCHOOL.pace),
+          p = swimTime(a, time) - i * SCHOOL.gap;
+        x += (a.x - b.x) * (1 - k);
+        z += (a.z - b.z) * (1 - k);
+        vx = (b.x - a.x) * speed;
+        vz = (b.z - a.z) * speed;
+        blendPath(_f0, a, p, k);
+        blendPath(_f1, a, p + 0.05, k);
+        sz = 0.8 + 0.5 * ((1 - k) * hash(a, i + 90) + k * hash(b, i + 90));
+      }
+      const dx = _f1.x - _f0.x + vx,
+        dz = _f1.z - _f0.z + vz,
         L = Math.hypot(dx, dz) || 1;
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
-      fishPose.position.x += t.x;
-      fishPose.position.z += t.z;
+      fishPose.position.x += x;
+      fishPose.position.z += z;
       const u = i === 1 && jump > 0 && jump < LEAP ? jump / LEAP : 0,
         lift = 4 * u * (1 - u),
         yaw = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
@@ -8300,7 +8354,7 @@
         pulse(e.tile, 0x9be08a);
         note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
       } else if (e.type === 'shoalMoved') {
-        // the redraws move the fish; only a shoal driven off by fouled water is told (a warming line has its own notice)
+        migrateSchool(e);
         if (e.why === 'foul') {
           pulse(e.to, 0x7fb8d8);
           note('A shoal leaves polluted water for cleaner water beside it.', 'warn');
@@ -14611,8 +14665,31 @@
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, (-(ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    // On deep water a ray through the deck can meet the bed a full hex
+    // behind it. Only solid, visible parts can intercept it. Still test for
+    // a nearer cliff, and leave gaps and transparent plumes click-through.
+    const hits = [];
+    let deck = null;
+    function solid(m) {
+      if (!m.isMesh || m.material.transparent) return;
+      m.raycast(ray, hits);
+    }
+    for (const t of st.list) {
+      if (!t.platform) continue;
+      const v = t.b && views.get(t.b.id);
+      const root = v?.fixed ? v.g : t.v.deck;
+      if (!root) continue;
+      root.traverseVisible(solid);
+      for (const hit of hits) {
+        if (hit.distance >= ray.far) continue;
+        ray.far = hit.distance;
+        deck = t;
+      }
+      hits.length = 0;
+    }
     const i = ground ? ground.pick(ray) : -1;
-    return i < 0 ? null : st.list[i];
+    ray.far = Infinity;
+    return i < 0 ? deck : st.list[i];
   }
   const pipsList = (type, t) => {
     const e = S.effect(st, type, t, 1);

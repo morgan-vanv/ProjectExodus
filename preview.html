@@ -880,7 +880,7 @@ body:not(.phone) #tools{width:740px}
   <small id="feedNote" aria-live="polite"></small>
 </div></div>
 <script>
-window.BUILD = {"sha":"preview-4b4e4ccb8b9e","branch":"morgan-cooking-slop","date":""};
+window.BUILD = {"sha":"preview-b540b9721339","branch":"morgan-cooking-slop","date":""};
 // Before anything else: keep the errors a run meets, so a playtest report can carry them, and say so if the game cannot start.
 window.TIDEFALL_ERRORS = [];
 (() => {
@@ -918,6 +918,7 @@ window.TIDEFALL_ERRORS = [];
         coal: [2, 4],
         shoal: { shore: 4, sea: 6 },
         reef: 2, // wild reefs in the shallows
+        nodules: 3, // fields of ore on the deep bed, charted by Deep survey
         oil: { land: 2, sea: 3 },
         river: [9, 12],
         startVeins: 2,
@@ -934,6 +935,7 @@ window.TIDEFALL_ERRORS = [];
         coal: [2, 3],
         shoal: { shore: 7, sea: 10 },
         reef: 2,
+        nodules: 4, // short of veins at home: the deep bed makes up for it
         oil: { land: 1, sea: 5 },
         river: [3, 5],
         startVeins: 1,
@@ -951,6 +953,7 @@ window.TIDEFALL_ERRORS = [];
         coal: [2, 3],
         shoal: { shore: 4, sea: 4, lagoon: 7 },
         reef: 3, // the lagoon is a reef's water
+        nodules: 2,
         oil: { land: 1, sea: 3 },
         river: [5, 7],
         marsh: [4, 6],
@@ -968,6 +971,7 @@ window.TIDEFALL_ERRORS = [];
         coal: [4, 5],
         shoal: { shore: 2, sea: 3 },
         reef: 1,
+        nodules: 2,
         oil: { land: 2, sea: 2 },
         river: [3, 5],
         startVeins: 2,
@@ -1090,6 +1094,21 @@ window.TIDEFALL_ERRORS = [];
       tech: 'offshore',
       blurb:
         'Stands on an offshore platform over oil. Powers itself, and gives more than any well. It seeps into the water, and now and then it spills.',
+    },
+    dredge: {
+      name: 'Sea-bed dredge',
+      foul: [0.6, 2], // the dirtiest thing at sea: silt and metal in the water two tiles round
+      drains: true,
+      machines: true,
+      short: 'Dredge',
+      cost: { steel: 120, elec: 40 },
+      jobs: 6,
+      need: 4,
+      out: 'ore',
+      on: ['water'],
+      tech: 'survey',
+      blurb:
+        'Stands on an offshore platform over a nodule field on the deep bed, and drags up its ore until the field is gone. Rich, and the dirtiest thing at sea: it pollutes the water two tiles round, kelp beside it dies, and a reef beside it bleaches.',
     },
     camp: {
       name: 'Foresters camp',
@@ -1579,6 +1598,7 @@ window.TIDEFALL_ERRORS = [];
     'boat',
     'well',
     'rig',
+    'dredge',
     'habitat',
     'farm',
     'pasture',
@@ -1710,6 +1730,7 @@ window.TIDEFALL_ERRORS = [];
     'mill',
     'well',
     'rig',
+    'dredge',
     'burner',
     'oilplant',
     'reactor',
@@ -1850,7 +1871,7 @@ window.TIDEFALL_ERRORS = [];
     },
     metal: {
       name: 'Metal',
-      types: ['mine', 'quarry', 'umine', 'drill', 'smelter', 'arc', 'factory', 'crane'],
+      types: ['mine', 'quarry', 'umine', 'drill', 'dredge', 'smelter', 'arc', 'factory', 'crane'],
       tiers: [
         { name: 'Ironworks', perk: 'it uses a quarter less ore, steel and fuel' },
         { name: 'Foundry', perk: 'it pollutes the ground half as much' },
@@ -1912,6 +1933,7 @@ window.TIDEFALL_ERRORS = [];
     UP_GROWTH = 2,
     LANDMARK_GROWTH = 1.5, // a landmark already costs more than one store holds, so its levels grow more gently
     WIDE_GROWTH = 1.1,
+    NODULES = { ore: 600, rate: 40 / 60 }, // a field on the deep bed, and what a dredge drags up a second, a level (ocean step 4, #143)
     OIL = { well: 0.6, rig: 1.2, fuel: 2.5 }, // crude a second from a well and from a rig, a level; fuel a second from a refinery, a level, which takes 1 crude a second. The dirtiest fuel is the richest by far.
     STORE_BY = [150, 400, 1000]; // what one storehouse, warehouse or logistics hub adds to the room for every stock. With nothing built, a stock holds 150.
 
@@ -2155,9 +2177,10 @@ window.TIDEFALL_ERRORS = [];
         ['Helium', 'shown under the peaks'],
         ['Peak cutting', 'peaks can be lowered, not only hills'],
         ['Falling stars', 'seen a minute before they land, on the tile they will hit'],
+        ['Nodule fields', 'charted on the deep sea bed, for a dredge on a platform'],
       ],
       blurb:
-        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors watch the sky too: a falling star is seen a minute before it lands.',
+        'Finds the helium trapped under the peaks, and unlocks the deep bore to reach it. Peaks can be lowered to hills. The surveyors chart the deep bed beyond the shallows, where fields of ore lie for a dredge, and watch the sky too: a falling star is seen a minute before it lands.',
     },
     lifesupport: {
       name: 'Life support',
@@ -3692,6 +3715,26 @@ window.TIDEFALL_ERRORS = [];
       t.stock = 1;
     }
   }
+  // Nodule fields (#143): on the deep bed, out of sight of land, apart from the oil and from each other. Hidden until Deep survey.
+  function seedNodules(st) {
+    const n = MAPS[st.map] && MAPS[st.map].land ? MAPS[st.map].land.nodules || 0 : 0;
+    for (let k = 0; k < n; k++) {
+      const t = pickTile(
+        st,
+        t =>
+          t.terrain === 'sea' &&
+          depthOf(t) >= 2 &&
+          !t.feat &&
+          !t.find &&
+          !t.reef &&
+          !nbrs(st, t).some(x => x && x.terrain !== 'sea') &&
+          st.list.every(o => !(o.feat === 'nodules' || o.feat === 'oil') || hexDist(o, t) >= 3),
+      );
+      if (!t) break;
+      t.feat = 'nodules';
+      t.ore = NODULES.ore;
+    }
+  }
   function seedFinds(st) {
     const wild = t =>
         landOf(t) && !t.b && !t.feat && !t.river && !t.spring && !t.find && !t.cache && ['meadow', 'forest', 'hill'].includes(t.terrain),
@@ -4086,6 +4129,7 @@ window.TIDEFALL_ERRORS = [];
     st.stats.startForests = st.list.filter(t => t.terrain === 'forest').length;
     seedFinds(st);
     seedReefs(st); // last, so every island keeps the shape it had before reefs
+    seedNodules(st); // and after them, for the same reason
     recompute(st);
     return st;
   }
@@ -4129,7 +4173,7 @@ window.TIDEFALL_ERRORS = [];
   // otherwise the mouth of the river drowns after a few felled stands, long before anything else, for no reason a player can see.
   const floodLevel = t => t.elev + (t.levee ? WALL : 0) + (grownMarsh(t) ? 0.5 : 0) + (t.pumped ? 1 : 0);
   // Some of what lies in the ground is not known until research finds it.
-  const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission' };
+  const featTech = { vein: 'mining', coal: 'mining', helium: 'survey', oil: 'drilling', uranium: 'fission', nodules: 'survey' }; // Deep survey charts the deep bed too
   // The sea has its own health. Fish thin out as it warms, and where it is fouled.
   const fishHealth = st => Math.max(0.25, Math.min(1, 1 - (st.warm - 20) / 90));
   // How pollution moves, once a second. A tile hands on a share of what it holds: mostly downhill, most of all down the river, and evenly across open water.
@@ -4173,6 +4217,8 @@ window.TIDEFALL_ERRORS = [];
   // neither, until the water is fit again. A reef whose shoal dies is dead rubble, sunk again for `resink` of the price.
   const REEF = { nursery: 0.5, foul: 0.2, resink: 0.5 };
   const livingReef = t => !!t && !!t.reef && t.feat === 'shoal' && !t.bleach;
+  // a dredge at work beside a tile: its silt smothers kelp and bleaches a reef there, whatever the water's level (#143)
+  const dredged = (st, t) => nbrs(st, t).some(n => n && n.b && n.b.type === 'dredge' && n.b.out > 0);
   const reefState = (st, t) => (!t || !t.reef ? null : t.feat !== 'shoal' ? 'dead' : t.bleach ? 'bleached' : 'living');
   // land the sea's surge does not reach in a storm: beside a living reef
   const sheltered = (st, t) => !!t && t.terrain !== 'sea' && !t.flooded && nbrs(st, t).some(livingReef);
@@ -4526,6 +4572,11 @@ window.TIDEFALL_ERRORS = [];
       );
       seaPips(sh);
       if (redTideAt(st, tile) && tier < 1) mult *= 0.5;
+    } else if (type === 'dredge') {
+      val = tile.feat === 'nodules' && tile.ore > 0 ? NODULES.rate * level : 0;
+      pips.push(
+        val ? { good: tile.ore > 150, text: `${Math.round(tile.ore)} ore left in the field` } : { good: false, text: 'no nodules here' },
+      );
     } else if (type === 'well' || type === 'rig') {
       val = tile.feat === 'oil' && tile.ore > 0 ? (type === 'rig' ? OIL.rig : OIL.well) * level : 0;
       pips.push(val ? { good: tile.ore > 200, text: `${Math.round(tile.ore)} crude left here` } : { good: false, text: 'no oil here' });
@@ -5308,7 +5359,9 @@ window.TIDEFALL_ERRORS = [];
       if (!tile.flooded) return { ok: false, why: 'Needs open water' };
       if (type === 'rig' && kf !== 'oil') return { ok: false, why: 'Needs oil under the sea bed' };
       if (type === 'rig' && !tile.platform) return { ok: false, why: 'Needs an offshore platform here first' };
-      if (type !== 'rig' && tile.platform) return { ok: false, why: 'A platform stands here' };
+      if (type === 'dredge' && kf !== 'nodules') return { ok: false, why: 'Needs a nodule field on the deep bed' };
+      if (type === 'dredge' && !tile.platform) return { ok: false, why: 'Needs an offshore platform here first' };
+      if (type !== 'rig' && type !== 'dredge' && tile.platform) return { ok: false, why: 'A platform stands here' };
       if (type === 'boat' && kf !== 'shoal') return { ok: false, why: 'Needs a shoal to fish' };
       if (type === 'tidal' && (tile.feat || tile.terrain === 'lake')) return { ok: false, why: 'Needs clear shallows' };
       if (type === 'tidal' && !nbrs(st, tile).some(n => n && !n.flooded && n.terrain !== 'sea' && n.terrain !== 'lake'))
@@ -5326,7 +5379,7 @@ window.TIDEFALL_ERRORS = [];
     if (tile.flooded)
       return {
         ok: false,
-        why: tile.platform ? 'A platform carries an oil rig, a uranium mine, a wind turbine or a substation' : 'Under water',
+        why: tile.platform ? 'A platform carries an oil rig, a dredge, a uranium mine, a wind turbine or a substation' : 'Under water',
       };
     if (tile.terrain === 'peak' && type !== 'bore' && type !== 'umine') return { ok: false, why: 'Too steep to build on' };
     if (tile.terrain === 'lake') return { ok: false, why: 'Open water' };
@@ -5520,7 +5573,7 @@ window.TIDEFALL_ERRORS = [];
     recompute(st);
     return true;
   }
-  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t));
+  const surgeTiles = st => st.list.filter(t => !t.flooded && !isWater(t) && st.sea + SURGE >= floodLevel(t) && !sheltered(st, t)); // as `awash`: a living reef keeps the surge off
   const downWord = b => (b.wreck ? 'wreck' : b.storm > 0 ? 'storm' : 'awash');
   const refund = (b, st) => scale(DEFS[b.type].cost, b.level * (st && has(st, 'treatment') ? 1 : 0.5));
   function demolish(st, b) {
@@ -5680,7 +5733,7 @@ window.TIDEFALL_ERRORS = [];
       kind: 'engineering',
       cost: { steel: 120, stone: 40 },
       blurb:
-        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
+        'A deck on legs in open water. An oil rig can stand on it where there is oil below, a dredge over a nodule field, a uranium mine over a star that sank, and a wind turbine or a substation anywhere. The sea cannot drown what stands on it.',
     },
     reef: {
       name: 'Sink a reef',
@@ -5787,7 +5840,7 @@ window.TIDEFALL_ERRORS = [];
     const cost = workCost(st, id, t);
     if (!has(st, L.tech)) return no(`Needs research: ${TECH[L.tech].name}`);
     if (id === 'marsh' && t && (t.terrain === 'sea' || t.flooded)) {
-      if (t.feat || t.b || t.terrain === 'lake') return no('Something is here already');
+      if (t.feat || t.b || t.kelp || t.reef || t.platform || t.find || t.terrain === 'lake') return no('Something is here already'); // kelp, a reef or a wreck would be left on the marsh (#143)
       if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: too deep for reeds. Raise the sea bed first (Raise ground)`);
       if (!nbrs(st, t).some(firmShore))
         return no(
@@ -5843,7 +5896,8 @@ window.TIDEFALL_ERRORS = [];
     if (id === 'platform') {
       if (!t || !t.flooded || t.terrain === 'lake') return no('Needs open water');
       if (t.platform) return no('A platform stands here already');
-      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium')) return no('Something is here already');
+      if (t.b || t.kelp || t.reef || (t.feat && t.feat !== 'oil' && t.feat !== 'uranium' && t.feat !== 'nodules'))
+        return no('Something is here already');
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -6935,7 +6989,7 @@ window.TIDEFALL_ERRORS = [];
                 : 1),
         );
       if (t.reef && t.feat === 'shoal') {
-        const bleach = st.warm >= TIP2 || t.poll > REEF.foul;
+        const bleach = st.warm >= TIP2 || t.poll > REEF.foul || dredged(st, t);
         if (!!t.bleach !== bleach) {
           t.bleach = bleach;
           st.events.push({ type: 'redraw', tile: t });
@@ -6945,10 +6999,15 @@ window.TIDEFALL_ERRORS = [];
               type: 'note',
               kind: 'warn',
               tile: t,
-              text: `A reef is bleaching in ${st.warm >= TIP2 ? 'the warm sea' : 'fouled water'}. Until the water is fit again it is no nursery, and no shelter from a storm.`,
+              text: `A reef is bleaching in ${st.warm >= TIP2 ? 'the warm sea' : 'polluted water'}. Until the water is fit again it is no nursery, and no shelter from a storm.`,
             });
           }
         }
+      }
+      if (t.kelp && dredged(st, t)) {
+        t.kelp = false; // smothered by the dredge's silt
+        st.events.push({ type: 'kelpDied', tile: t, dredge: true });
+        st.events.push({ type: 'redraw', tile: t });
       }
       if (t.kelp) tendKelp(st, t, dt);
       if (t.feat === 'shoal' && st.warm >= TIP2) {
@@ -8061,6 +8120,25 @@ window.TIDEFALL_ERRORS = [];
         return to;
       },
     },
+    // the deep bed (step 4): a nodule field, charted as Deep survey would, and a dredge at work over one
+    nodules: {
+      fits: (st, t) => t.terrain === 'sea' && depthOf(t) >= 2 && !t.feat && !t.b && !t.platform && !t.kelp && !t.reef && !t.find,
+      put(st, t) {
+        st.tech.survey = true; // a dev stage: the field is drawn only once it is charted
+        t.feat = 'nodules';
+        t.ore = NODULES.ore;
+      },
+    },
+    dredge: {
+      fits: (st, t) => t.terrain === 'sea' && depthOf(t) >= 2 && (!t.feat || t.feat === 'nodules') && !t.b && !t.kelp && !t.reef && !t.find,
+      put(st, t) {
+        st.tech.survey = true;
+        t.feat = 'nodules';
+        if (!(t.ore > 0)) t.ore = NODULES.ore;
+        t.platform = true;
+        addBuilding(st, 'dredge', t).out = 1; // at work until the next tick asks for its crew and power
+      },
+    },
     // a storm at its height, with a living reef breaking it off the shore beside it
     surge: {
       fits: (st, t) => openShallow(t) && nbrs(st, t).some(landOf),
@@ -8467,7 +8545,15 @@ window.TIDEFALL_ERRORS = [];
         t.ore -= e;
         if (had && t.ore <= 0.001) {
           t.ore = 0;
-          if (t.feat === 'vein' || t.feat === 'uranium' || t.feat === 'coal' || t.feat === 'helium' || t.feat === 'oil') t.feat = null;
+          if (
+            t.feat === 'vein' ||
+            t.feat === 'uranium' ||
+            t.feat === 'coal' ||
+            t.feat === 'helium' ||
+            t.feat === 'oil' ||
+            t.feat === 'nodules'
+          )
+            t.feat = null;
           st.events.push({ type: 'spent', tile: t, b });
         }
       } else if (b.type === 'farm') {
@@ -8661,7 +8747,7 @@ window.TIDEFALL_ERRORS = [];
 
   const ROLES = [
     { id: 'growers', name: 'Growers', types: ['farm', 'pasture', 'dock', 'boat'] },
-    { id: 'builders', name: 'Builders', types: ['well', 'rig', 'camp', 'mine', 'pit', 'quarry', 'bore', 'pad'] },
+    { id: 'builders', name: 'Builders', types: ['well', 'rig', 'dredge', 'camp', 'mine', 'pit', 'quarry', 'bore', 'pad'] },
     { id: 'engineers', name: 'Engineers', types: ['burner', 'kiln', 'smelter', 'arc', 'factory', 'refinery', 'still', 'cryo'] },
     { id: 'scholars', name: 'Scholars', types: ['lab'] },
     { id: 'settlers', name: 'Settlers', types: [] },
@@ -9015,6 +9101,7 @@ window.TIDEFALL_ERRORS = [];
     firmShore,
     CATALYST,
     OIL,
+    NODULES,
     plumeOf,
     WITHER,
     SOIL_SITES,
@@ -12262,6 +12349,7 @@ const Ground = (() => {
     boat: 'M3 15h18l-3 5H6ZM12 15V3M12 4l6 8h-6M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     well: 'M4 20h16M8 20l3-11 3 11M5 9l13-3M5 9v4M18 6v2',
     rig: 'M5 13h14M7 13v7M17 13v7M9 13V6h6v7M12 6V2M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
+    dredge: 'M4 13h12M6 13v7M14 13v7M8 13V7l9-4M17 3v9M15 12h4M2 22c2-1 3-1 5 0s3 1 5 0 3-1 5 0 3 1 5 0',
     fill: 'M3 20h18M5 16h14M8 12h8M12 3v6M9 6l3 3 3-3',
     channel: 'M9 3c0 5 6 7 6 12s-2 6-2 6M4 3c0 6 5 8 5 12s-1 6-1 6',
     unriver: 'M9 3c0 4 6 6 6 10M4 3c0 5 5 7 5 10M3 17h18M5 21h14M12 13v4M9 15l3 2 3-2',
@@ -12285,6 +12373,7 @@ const Ground = (() => {
     helium: 'A helium pocket',
     uranium: 'Uranium from a fallen star',
     oil: 'Oil',
+    nodules: 'A nodule field on the deep bed',
   };
   const COLOR = {
     meadow: 0x86ab5c,
@@ -15159,6 +15248,17 @@ function stockFinish(piece, x, y, z) {
     fishPose.updateMatrix();
     splashes.setMatrixAt(index, fishPose.matrix);
   }
+  // Keep the trip on the destination view. The rules redraw both ends
+  // immediately and may move the same school twice in one warming tick.
+  // Rebuilding a world (including load) drops every trip.
+  const SWIM_LEG = 2.4;
+  function migrateSchool({ from, to }) {
+    if (eventMotion.matches) return;
+    const trip = from.v.crossing || { route: [from], born: time };
+    from.v.crossing = null;
+    trip.route.push(to);
+    to.v.crossing = trip;
+  }
   function drawSchools(time, wy) {
     if (!schools.size) {
       if (fishBatch?.visible) {
@@ -15201,19 +15301,30 @@ function stockFinish(piece, x, y, z) {
     const [bodies, tails, gulls, splashes] = fishBatch.children,
       health = S.fishHealth(st);
     for (const shoal of schools) {
-      const { t } = shoal,
-        flock = gullsOver(shoal, health);
-      schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
-      schoolBounds.radius = flock ? 1.32 : 0.92;
+      const { t } = shoal;
+      let trip = t.v.crossing;
+      if (trip && (eventMotion.matches || time - trip.born >= (trip.route.length - 1) * SWIM_LEG)) trip = t.v.crossing = null;
+      const flock = trip ? 0 : gullsOver(shoal, health);
+      if (trip) {
+        const leg = Math.floor((time - trip.born) / SWIM_LEG),
+          a = trip.route[leg],
+          b = trip.route[leg + 1];
+        schoolBounds.center.set((a.x + b.x) / 2, wy, (a.z + b.z) / 2);
+        schoolBounds.radius = 0.92 + Math.hypot(a.x - b.x, a.z - b.z) / 2;
+      } else {
+        schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
+        schoolBounds.radius = flock ? 1.32 : 0.92;
+      }
       if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
       const stock = Math.max(0, Math.min(1, t.stock ?? 1));
       const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock),
-        jump = jumpPhase(shoal, time, health);
+        jump = trip ? -1 : jumpPhase(shoal, time, health);
       // A paused orbit can replace one visible school with another, or
       // repack the same school at a different offset after work on a tile.
       if (
         slots[group] !== shoal ||
         shoal.frame !== time ||
+        shoal.trip !== trip ||
         shoal.start !== count ||
         shoal.count !== n ||
         shoal.jump !== jump ||
@@ -15224,6 +15335,7 @@ function stockFinish(piece, x, y, z) {
         school(t, shoal.sizes, time, count, n, bodies, tails, jump);
         if (flock) bankGulls(shoal, eventMotion.matches ? 0 : time, birds, flock, gulls);
         if (jump >= LEAP) landFish(t, time, jump, spray, splashes);
+        shoal.trip = trip;
         shoal.jump = jump;
         shoal.flock = flock;
         shoal.birds = birds;
@@ -15250,22 +15362,53 @@ function stockFinish(piece, x, y, z) {
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
+  function blendPath(out, from, s, k) {
+    const x = out.x,
+      z = out.z;
+    schoolAt(from, s, out);
+    out.x += (x - out.x) * k;
+    out.z += (z - out.z) * k;
+  }
   function school(t, sizes, time, first, n, bodies, tails, jump) {
-    const s0 = swimTime(t, time);
+    const trip = t.v.crossing,
+      progress = trip ? (time - trip.born) / SWIM_LEG : 0,
+      leg = Math.floor(progress),
+      a = trip && trip.route[leg],
+      b = trip ? trip.route[leg + 1] : t,
+      s0 = swimTime(b, time);
     for (let i = 0; i < n; i++) {
-      const sz = sizes[i];
+      let sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.128 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
-      schoolAt(t, s, _f0);
-      schoolAt(t, s + 0.05, _f1);
-      const dx = _f1.x - _f0.x,
-        dz = _f1.z - _f0.z,
+      schoolAt(b, s, _f0);
+      schoolAt(b, s + 0.05, _f1);
+      let x = b.x,
+        z = b.z,
+        vx = 0,
+        vz = 0;
+      if (trip) {
+        // Stagger the tails. Blend the two circling paths and turn into
+        // the current using the derivative of the moving school centre.
+        const u = Math.max(0, Math.min(1, (progress - leg - i * 0.034) / 0.76)),
+          k = u * u * (3 - 2 * u),
+          speed = (6 * u * (1 - u) * 0.05) / (0.76 * SWIM_LEG * SCHOOL.pace),
+          p = swimTime(a, time) - i * SCHOOL.gap;
+        x += (a.x - b.x) * (1 - k);
+        z += (a.z - b.z) * (1 - k);
+        vx = (b.x - a.x) * speed;
+        vz = (b.z - a.z) * speed;
+        blendPath(_f0, a, p, k);
+        blendPath(_f1, a, p + 0.05, k);
+        sz = 0.8 + 0.5 * ((1 - k) * hash(a, i + 90) + k * hash(b, i + 90));
+      }
+      const dx = _f1.x - _f0.x + vx,
+        dz = _f1.z - _f0.z + vz,
         L = Math.hypot(dx, dz) || 1;
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
-      fishPose.position.x += t.x;
-      fishPose.position.z += t.z;
+      fishPose.position.x += x;
+      fishPose.position.z += z;
       const u = i === 1 && jump > 0 && jump < LEAP ? jump / LEAP : 0,
         lift = 4 * u * (1 - u),
         yaw = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
@@ -16685,6 +16828,15 @@ function stockFinish(piece, x, y, z) {
         }
       }
     }
+    if (feat === 'nodules') {
+      // OCEAN PLACEHOLDERS (#143): a nodule field as dark lumps on the bed, fewer as the field is dredged
+      const n = Math.max(2, Math.round(9 * Math.min(1, t.ore / S.NODULES.ore)));
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + hash(t, i + 400),
+          r = 0.12 + hash(t, i + 410) * 0.45;
+        part(d, 'box', i % 2 ? 0x2f2c2a : 0x4a4038, 0.07, 0.04, 0.07, Math.cos(a) * r, 0.02, Math.sin(a) * r).castShadow = false;
+      }
+    }
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       if (feat === 'herd') {
@@ -16828,7 +16980,7 @@ function stockFinish(piece, x, y, z) {
       // distinct from the layered black coal beds even in deep shadow.
       part(d, 'rock', 0x594947, 0.359 * k, 0.135 * k, 0.293 * k, ox, 0.054 * k, oz).rotation.y = a0;
       for (let i = 0; i < 5; i++) {
-        const a = a0 + i * Math.PI / 2,
+        const a = a0 + (i * Math.PI) / 2,
           r = i ? 0.202 * k : 0,
           x = ox + Math.cos(a) * r,
           z = oz + Math.sin(a) * r,
@@ -16858,7 +17010,11 @@ function stockFinish(piece, x, y, z) {
       pool(ox, oz, 0.36 * k, 60, 0.006, OIL_STAIN);
       pool(ox, oz, 0.31 * k, 60, 0.014, oilMat);
       // A pair of broken reflections ties the seeps to offshore oil.
-      for (const [x, z, w] of [[-0.061, -0.111, 0.116], [0.095, -0.016, 0.05], [-0.115, 0.108, 0.076]]) {
+      for (const [x, z, w] of [
+        [-0.061, -0.111, 0.116],
+        [0.095, -0.016, 0.05],
+        [-0.115, 0.108, 0.076],
+      ]) {
         const glint = part(d, 'dome', OIL_SHINE, w * k, 0.009, 0.03 * k, ox + x * k, 0.017, oz + z * k);
         glint.rotation.y = -0.51;
         glint.castShadow = false;
@@ -16881,8 +17037,17 @@ function stockFinish(piece, x, y, z) {
       for (const i of [-1, 0, 1]) {
         const h = (i ? 0.139 + 0.127 * hash(t, 38 + i) : 0.327) * k,
           w = (i ? 0.292 : 0.501) * k,
-          slab = part(d, 'chamfer', i ? 0x20212c : 0x161927, w, h, 0.163 * k,
-            x + i * Math.sin(a) * 0.172 * k, h * 0.5 + 0.046 * k, z + i * Math.cos(a) * 0.172 * k);
+          slab = part(
+            d,
+            'chamfer',
+            i ? 0x20212c : 0x161927,
+            w,
+            h,
+            0.163 * k,
+            x + i * Math.sin(a) * 0.172 * k,
+            h * 0.5 + 0.046 * k,
+            z + i * Math.cos(a) * 0.172 * k,
+          );
         slab.rotation.set(0, a, 0);
         slab.rotateZ(0.263).rotateX(-0.213);
         const edge = part(d, 'chamfer', i ? 0x48495e : 0x62718a, w * 0.88, 0.027 * k, 0.078 * k, 0, 0, 0);
@@ -16893,8 +17058,11 @@ function stockFinish(piece, x, y, z) {
       for (let i = 0; i < 5; i++) {
         const turn = a + i * 2.4,
           size = (0.061 + hash(t, 30 + i) * 0.033) * k;
-        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k,
-          z + Math.sin(turn) * 0.27 * k).rotation.set(i, turn, 2 * i);
+        part(d, 'rock', 0x292c3b, size, size, size, x + Math.cos(turn) * 0.27 * k, 0.056 * k, z + Math.sin(turn) * 0.27 * k).rotation.set(
+          i,
+          turn,
+          2 * i,
+        );
       }
     }
     if (t.rail && !t.b && ['vein', 'coal', 'oil'].includes(feat)) offsetFind(d, deposits, t);
@@ -20838,6 +21006,11 @@ function refreshDiscoveries(now) {
         part(g, 'box', 0x55524c, 0.015, 0.1, 0.015, Math.cos(a) * 0.46, 0.1, Math.sin(a) * 0.42); // fence posts
       }
       addSmoke(v, g, 0.24, 0.88, -0.14);
+    } else if (ty === 'dredge') {
+      // OCEAN PLACEHOLDERS (#143): a dredge as a winch house, a crane arm and a pipe down to the bed. Codex draws the real one.
+      part(g, 'box', 0x8a6a3a, 0.36, 0.2, 0.3, -0.12, 0.1, 0);
+      part(g, 'box', 0xc9a23a, 0.6, 0.04, 0.04, 0.12, 0.42, 0).rotation.z = 0.5;
+      part(g, 'cyl', 0x5a554e, 0.05, 0.5, 0.05, 0.36, 0.05, 0);
     } else if (ty === 'umine') {
       // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
       // through their lids, a vent, and a fence to keep people off
@@ -22683,14 +22856,14 @@ function refreshDiscoveries(now) {
         pulse(e.tile, 0x9be08a);
         note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
       } else if (e.type === 'shoalMoved') {
-        // the redraws move the fish; only a shoal driven off by fouled water is told (a warming line has its own notice)
+        migrateSchool(e);
         if (e.why === 'foul') {
           pulse(e.to, 0x7fb8d8);
-          note('A shoal leaves fouled water for cleaner water beside it.', 'warn');
+          note('A shoal leaves polluted water for cleaner water beside it.', 'warn');
         }
       } else if (e.type === 'kelpDied') {
         decorate(e.tile);
-        note('A kelp forest dies in the polluted sea.', 'bad');
+        note(e.dredge ? 'Silt from the dredge smothers the kelp beside it.' : 'A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
         decorate(e.tile);
         note(
@@ -22804,12 +22977,19 @@ function refreshDiscoveries(now) {
           t =>
             t.feat &&
             S.knownFeat(st, t) &&
-            (S.seaOil(t) ? S.SEA_OIL.includes(e.id) : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium')),
+            (S.seaOil(t)
+              ? S.SEA_OIL.includes(e.id)
+              : S.featTech[t.feat] === e.id && (!t.flooded || t.feat === 'uranium' || t.feat === 'nodules')),
         );
         found.forEach((t, i) => {
           decorate(t);
           pulse(t, 0x9fe8f2, i * 0.15);
-          floater(t, { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium' }[t.feat], 'good', i * 0.15);
+          floater(
+            t,
+            { vein: 'Ore vein', coal: 'Coal seam', helium: 'Helium', oil: 'Oil', uranium: 'Uranium', nodules: 'Nodules' }[t.feat],
+            'good',
+            i * 0.15,
+          );
         });
         if (found.length)
           logLine(
@@ -23547,7 +23727,8 @@ function refreshDiscoveries(now) {
     });
     folkMesh.poseAt = time;
     if (changed) {
-      const a = folkMesh.tunic.instanceMatrix, b = folkMesh.rest.instanceMatrix;
+      const a = folkMesh.tunic.instanceMatrix,
+        b = folkMesh.rest.instanceMatrix;
       a.updateRange.count = b.updateRange.count = folk.length * 16;
       a.needsUpdate = b.needsUpdate = true;
     }
@@ -24249,7 +24430,7 @@ function refreshDiscoveries(now) {
       key: 'm',
       rows: [
         ['Wood', ['camp', 'sawmill', 'plantation', 'grove']],
-        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill']],
+        ['Stone and ore', ['quarry', 'mine', 'crane', 'umine', 'bore', 'drill', 'dredge']],
       ],
     },
     {
@@ -24645,7 +24826,9 @@ function refreshDiscoveries(now) {
       `Burns ${pm(S.DEFS.kiln.inp.timber)} timber into ${pm(S.FUEL.kiln)} fuel a minute, and more of both the better it is placed. Cheap and early; it is the forest that pays.`,
     pit: () => `Digs ${pm(S.FUEL.pit)} fuel a minute a level from a coal seam, with nothing to feed it, until the seam is gone. Dirty.`,
     well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It pollutes the ground.`,
-    platform: () => 'A deck in open water. An oil rig, a wind turbine or a substation can stand on it.',
+    platform: () => 'A deck in open water. An oil rig, a dredge, a wind turbine or a substation can stand on it.',
+    dredge: () =>
+      `Drags ${pm(S.NODULES.rate)} ore a minute a level from a nodule field on the deep bed, until it is gone. It stands on a platform, needs power, and is the dirtiest thing at sea.`,
     rig: () =>
       `Pumps ${pm(S.OIL.rig)} crude a minute a level from oil under the sea. It stands on a platform, powers itself, and now and then spills.`,
     refinery: () =>
@@ -26204,6 +26387,8 @@ function refreshDiscoveries(now) {
       case 'well':
       case 'rig':
         return `Pumping crude${pct}. ${Math.round(b.tile.ore)} left.${short}`;
+      case 'dredge':
+        return `Dredging ore${pct}. ${Math.round(b.tile.ore)} left in the field.${short}`;
       case 'pit':
         return `Digging coal for fuel${pct}. ${Math.round(b.tile.ore)} left.${short}`;
       case 'arc':
@@ -26251,6 +26436,7 @@ function refreshDiscoveries(now) {
     const kf = S.knownFeat(st, t);
     if (kf === 'oil') return `<p class="dim">${Math.round(t.ore)} crude under ${t.flooded ? 'the sea bed' : 'the ground'}.</p>`;
     if (kf === 'helium') return `<p class="dim">${Math.round(t.ore)} helium under the rock. Only a deep bore reaches it.</p>`;
+    if (kf === 'nodules') return `<p class="dim">${Math.round(t.ore)} ore in the field. Only a dredge on a platform reaches it.</p>`;
     if (kf === 'coal') return `<p class="dim">${Math.round(t.ore)} coal in the seam. A coal mine digs it straight into fuel.</p>`;
     if (kf === 'herd' || kf === 'shoal')
       return `<p class="dim">${t.feat === 'herd' ? 'The herd' : 'The shoal'} is at ${Math.round(t.stock * 100)}%.</p>`;
@@ -26574,26 +26760,28 @@ function refreshDiscoveries(now) {
                   ? 'Propellant cannot be made without it. A deep bore goes here, with a power source on the ground beside the peak.'
                   : kf === 'coal'
                     ? 'A mine here digs fuel straight out of the ground.'
-                    : kf === 'oil'
-                      ? t.flooded
-                        ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
-                        : 'An oil well here pumps crude for the refinery.'
-                      : kf === 'shoal'
-                        ? 'A fishing dock on the shore beside it fishes it for good.'
-                        : t.flooded
-                          ? ''
-                          : t.river
-                            ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
-                            : {
-                                meadow: 'Good open ground.',
-                                forest:
-                                  'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
-                                hill: 'High ground. Mines and the launch pad go here.',
-                                peak: 'Too steep to build on.',
-                                barren: 'Dried out. Farms yield half here.',
-                                lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
-                                marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
-                              }[t.terrain];
+                    : kf === 'nodules'
+                      ? 'Lumps of ore on the deep bed. A dredge on a platform here drags them up until the field is gone, and pollutes the sea around it.'
+                      : kf === 'oil'
+                        ? t.flooded
+                          ? 'A sea rig here pumps more crude than any well. It seeps, and now and then it spills.'
+                          : 'An oil well here pumps crude for the refinery.'
+                        : kf === 'shoal'
+                          ? 'A fishing dock on the shore beside it fishes it for good.'
+                          : t.flooded
+                            ? ''
+                            : t.river
+                              ? 'Fresh water. Farms and habitats beside it do better. Only a water wheel can stand in it.'
+                              : {
+                                  meadow: 'Good open ground.',
+                                  forest:
+                                    'Cools the world while it stands. A foresters camp beside it takes only what grows back. Felled by hand it gives all its wood and more, once.',
+                                  hill: 'High ground. Mines and the launch pad go here.',
+                                  peak: 'Too steep to build on.',
+                                  barren: 'Dried out. Farms yield half here.',
+                                  lake: 'Fresh water that holds through a dry spell. Farms and habitats beside it do better.',
+                                  marsh: 'Reeds on the shore. Nothing can be built on it. Earthworks can reclaim it as open ground.',
+                                }[t.terrain];
       if (noteT) h += `<p class="dim">${noteT}</p>`;
       h += consumeRow(t) + takeRow(t) + landRow(t);
     }
@@ -28979,8 +29167,31 @@ function refreshDiscoveries(now) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, (-(ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    // On deep water a ray through the deck can meet the bed a full hex
+    // behind it. Only solid, visible parts can intercept it. Still test for
+    // a nearer cliff, and leave gaps and transparent plumes click-through.
+    const hits = [];
+    let deck = null;
+    function solid(m) {
+      if (!m.isMesh || m.material.transparent) return;
+      m.raycast(ray, hits);
+    }
+    for (const t of st.list) {
+      if (!t.platform) continue;
+      const v = t.b && views.get(t.b.id);
+      const root = v?.fixed ? v.g : t.v.deck;
+      if (!root) continue;
+      root.traverseVisible(solid);
+      for (const hit of hits) {
+        if (hit.distance >= ray.far) continue;
+        ray.far = hit.distance;
+        deck = t;
+      }
+      hits.length = 0;
+    }
     const i = ground ? ground.pick(ray) : -1;
-    return i < 0 ? null : st.list[i];
+    ray.far = Infinity;
+    return i < 0 ? deck : st.list[i];
   }
   const pipsList = (type, t) => {
     const e = S.effect(st, type, t, 1);

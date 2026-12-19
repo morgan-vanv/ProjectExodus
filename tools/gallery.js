@@ -46,6 +46,14 @@ function studio() {
     herd: 2,
     shoal: 2,
     reef: 1,
+    wreckReef: 1,
+    bleached: 1,
+    deadReef: 1,
+    surge: 1,
+    shoalMove: 1,
+    kelpYoung: 1,
+    kelpCut: 1,
+    nodules: 1,
     vein: 1,
     coal: 1,
     oil: 2,
@@ -62,12 +70,26 @@ function studio() {
     train: 1,
     people: 1,
   };
+  const ocean = {
+    wreck: 'Floating wreck',
+    wreckReef: 'Wreck reef',
+    reef: 'Living reef',
+    bleached: 'Bleached reef',
+    deadReef: 'Dead reef',
+    surge: 'Storm breakwater',
+    shoalMove: 'Migrating shoal',
+    kelp: 'Mature kelp',
+    kelpYoung: 'Young kelp',
+    kelpCut: 'Cut kelp',
+    nodules: 'Nodule field',
+    dredge: 'Sea-bed dredge',
+  };
   const catalog = Object.fromEntries(Object.entries(DEFS).map(([name, def]) => [name, def.top || S.MAXLVL]));
   Object.assign(catalog, scenery);
   const options = (id, entries) => $(id).replaceChildren(...entries.map(([key, name]) => new Option(name, key)));
   options(
     'subject',
-    Object.keys(catalog).map(key => [key, DEFS[key]?.name || key[0].toUpperCase() + key.slice(1)]),
+    Object.keys(catalog).map(key => [key, DEFS[key]?.name || ocean[key] || key[0].toUpperCase() + key.slice(1)]),
   );
   options(
     'quality',
@@ -105,6 +127,8 @@ function studio() {
     }
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
+    if (name === 'nodules') states.push('before survey', 'thinned', 'spent');
+    if (name === 'dredge') states.push('partial', 'spent');
     if (name === 'uranium') states.push('peak', 'sunk', 'before Fission', 'spent', 'hidden bed');
     if (name === 'habitat') states.push('old foundations');
     if (['sea', 'reef', 'shoal', 'kelp'].includes(name)) states.push('warming', 'dead water');
@@ -134,8 +158,9 @@ function studio() {
   function fixture(name, level, state) {
     st = S.create(3645, 'island');
     for (const id in TECH) st.tech[id] = true;
-    st.list = st.list.filter(t => t.ring <= 1);
-    for (const [k, t] of st.tiles) if (t.ring > 1) st.tiles.delete(k);
+    const rings = name === 'dredge' ? 2 : 1;
+    st.list = st.list.filter(t => t.ring <= rings);
+    for (const [k, t] of st.tiles) if (t.ring > rings) st.tiles.delete(k);
     st.list.forEach((t, i) =>
       Object.assign(t, {
         i,
@@ -148,6 +173,10 @@ function studio() {
         down: -1,
         spring: false,
         feat: null,
+        reef: false,
+        star: null,
+        kelp: false,
+        platform: false,
         find: null,
         stand: 0,
         poll: 0,
@@ -162,13 +191,24 @@ function studio() {
     st.home = t.i;
     const sea =
       DEFS[name]?.on[0] === 'water' ||
-      ['sea', 'shoal', 'reef', 'trader', 'kelp', 'platform', 'wreck'].includes(name) ||
+      Object.hasOwn(ocean, name) ||
+      ['sea', 'shoal', 'trader', 'platform'].includes(name) ||
       ['sunk', 'hidden bed'].includes(state) ||
       (name === 'oil' && level === 2) ||
       state === 'platform';
     if (!sea) land(t, MAPCOL[name] ? name : DEFS[name]?.on[0] || 'meadow');
     if (name === 'sea') t.depth = level;
-    if (name === 'reef') Object.assign(t, { reef: true, feat: 'shoal' });
+    let crossing;
+    if (Object.hasOwn(ocean, name)) {
+      if (['wreck', 'wreckReef', 'surge'].includes(name)) land(left);
+      if (name === 'nodules' || name === 'dredge') t.depth = 2;
+      if (name === 'shoalMove') t.feat = 'shoal';
+      if (!S.devOcean(st, name, t)) throw Error('Invalid ocean fixture: ' + name);
+      crossing = st.events.find(e => e.type === 'shoalMoved');
+      if (state === 'before survey') delete st.tech.survey;
+      if (state === 'thinned') t.ore = S.NODULES.ore / 5;
+      if (state === 'spent') Object.assign(t, { feat: null, ore: 0 });
+    }
     if (state === 'warming') st.warm = 88;
     if (state === 'dead water') st.ocean = 0.4;
     if (state === 'browning' || state === 'sparse') {
@@ -232,9 +272,8 @@ function studio() {
     }
     if (state === 'thinned' || (['herd', 'shoal'].includes(name) && level === 2)) t.stock = 0;
     if (name === 'platform' || name === 'rig' || state === 'platform') t.platform = true;
-    if (name === 'kelp' || name === 'levee') t[name] = 1;
-    if (name === 'ruin' || name === 'wreck') t.find = name;
-    if (name === 'wreck') land(left);
+    if (name === 'levee') t.levee = true;
+    if (name === 'ruin') t.find = name;
     const stop = name === 'station' || name === 'storehouse';
     if (stop || ['rail', 'train', 'tunnel'].includes(name) || (name === 'forest' && state === 'rail')) {
       land(left);
@@ -269,16 +308,17 @@ function studio() {
       for (const n of st.list) Object.assign(n, { waste: true, poll: 1 });
     }
     if (DEFS[name] && !lost && state !== 'meltdown') {
-      if (DEFS[name].drains && name !== 'umine') t.ore = 100;
+      if (DEFS[name].drains && name !== 'umine' && name !== 'dredge') t.ore = 100;
       for (const key in DEFS[name].inp) st.res[key] = (st.keep[key] || 0) + 100;
       const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || sea);
-      t.b = {
+      const staged = t.b;
+      t.b = Object.assign(staged || {}, {
         id: 1,
         type: name,
         found: state === 'old foundations',
         level,
         tile: t,
-        out: +active,
+        out: state === 'spent' ? 0 : state === 'partial' ? 0.4 : +active,
         status: state === 'wrecked' ? 'wreck' : state === 'idle' || state === 'storm' ? state : 'ok',
         workers: 0,
         cap: 0,
@@ -286,10 +326,10 @@ function studio() {
         res: active ? 4 : 0,
         lit: active,
         wreck: state === 'wrecked',
-      };
+      });
       if (stop) t.b.eff = state === 'no power' ? 1 : level;
       if (name === 'pub') t.b.eff = state === 'no power' ? 1 : state === 'no fuel' ? Math.min(2, level) : level;
-      st.bld.push(t.b);
+      if (!staged) st.bld.push(t.b);
       if (name === 'pad') {
         st.pad = t.b;
         const step = state === 'empty' ? -1 : COMP_ORDER.includes(state) ? COMP_ORDER.indexOf(state) : COMP_ORDER.length;
@@ -322,17 +362,18 @@ function studio() {
     if (state === 'storm' || state === 'drought') st.fx[state] = true;
     if (state === 'flood') {
       t.flooded = true;
-      if (t.feat !== 'shoal' && t.feat !== 'oil') t.feat = null;
+      if (t.feat !== 'shoal' && t.feat !== 'oil' && t.feat !== 'nodules') t.feat = null;
       st.sea = t.elev + 0.7;
     }
     const waterfront = name === 'coast' || name === 'dock' || name === 'boat';
     if (waterfront && state === 'storm') st.surge = S.SURGE;
     buildWorld();
-    if (waterfront) seaVis = st.sea + st.surge;
+    if (waterfront || name === 'surge') seaVis = st.sea + st.surge;
     // Continue the shallow seabed beyond the seven actual tiles. Otherwise
     // the unconnected horizon wall is visible through the transparent sea.
     part(world, 'hex', Ground.top('sea2'), 28, 0.02, 28, 0, Math.min(-0.032, topY(t) - 0.032), 0).castShadow = false;
     time = 0;
+    if (crossing) migrateSchool(crossing);
     if (name === 'forest' && state === 'cleared') {
       markWorked(t, 'felled');
       decorate(t);
@@ -372,6 +413,10 @@ function studio() {
         (name === 'pad' || t.terrain === 'peak' || (name === 'habitat' && level === 3) ? 0.76 : name === 'people' ? 0.12 : 0.31),
       0,
     );
+    if (crossing) {
+      cam.target.x = (crossing.from.x + crossing.to.x) / 2;
+      cam.target.z = (crossing.from.z + crossing.to.z) / 2;
+    }
     if (t.b) {
       const v = model(t.b);
       v.kind = name;
