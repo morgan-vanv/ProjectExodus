@@ -31,7 +31,7 @@ This repo is the demo: it is here to prototype fast, make playtesting easy and f
 npm run build        # dist/index.html and dist/Tidefall.html
 npm test             # the rules, then the fingerprints, under Node: about 40 s; ends "fingerprints: 12 games play the same"
 npm run check:quick  # rules + eight core browser checks: about 1 min on 4 cores. Use this while working
-npm run check        # every browser check: about 3 min on 4 cores, longer on 2. Once before a push
+npm run check        # every browser check: about 4.5 min on 4 cores, longer on 2. Once before a push (SHOTS=1 saves the pictures)
 node tools/shot.mjs check-x.mjs   # one check, printing what it sees
 npm run format       # Prettier, 140 columns. Before committing
 npm run perf         # frame cost of a 90-site colony
@@ -54,6 +54,8 @@ In the page: `window.__tidefall` has `st`, `S`, `settle()`, `look()`, `select(t)
 - Every screenshot lands in `shots/` (ignored by git): `tools/shot.mjs` sends a check's `p.screenshot({ path: 'x.png' })` there. A picture worth taking again is a scene in `tools/scenes.mjs`; a one-off capture script is `tools/zz-*.mjs`, deleted before committing.
 - Any change to how the game plays changes `tools/fingerprints.txt`, and `npm test` fails until `npm run fingerprints` is run and the file committed. Two branches that both change rules conflict there, or merge clean and leave it stale: after a merge, run `npm run fingerprints` again.
 - A 403 from `accounts.google.com` in check output is noise.
+- A check that only `console.log`s what it sees passes whatever the page does. Nine did until 19 Dec. Every check asserts with `expect`.
+- GitHub's runner shows four cores but has two real ones: more than one lane there is no faster and makes checks time out. CI runs one.
 - A rule the page calls that changes the run must be named in `ACTS` in `src/tape.js`, or a replayed tape drifts from the run it recorded. The rules test's tape block and `check-tape` catch a drift; a check that writes to `st` directly makes its own tape drift, so `check-tape` changes the run only through rules.
 - A save must keep every fact about a tile (`serialize` lists them). The rules test fails on one that comes back different.
 

@@ -55,12 +55,12 @@ jobs:
             if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then note "This branch does not exist yet."; continue; fi
             rm -rf "/tmp/$name" && git clone --quiet --depth 1 --branch "$branch" "https://github.com/${{ github.repository }}.git" "/tmp/$name"
             sha=$(git -C "/tmp/$name" rev-parse --short HEAD)
+            # no rules test here: the Test workflow runs it on every push to a cooking branch, and this ran it again on every deploy
             if (cd "/tmp/$name" && { if [ -f package-lock.json ]; then npm ci --silent; else npm install --silent; fi; } && npm run build --silent) > "/tmp/$name.log" 2>&1 && [ -f "/tmp/$name/dist/index.html" ]; then
               cp -r "/tmp/$name/dist/." "$out/"; echo "$branch at $sha built into /$name/"
               # the four builds share one site, so a test build keeps its saves under its own name and says what it is in the tab.
               # Only the first <title> (the tab's) is stamped: the SVG icons' tooltips are <title>s too, and players see those (#82).
               sed -i "s/'tidefall-/'tidefall-$name-/g; 0,/<title>/s|<title>|<title>[$branch $sha] |" "$out"/*.html
-              (cd "/tmp/$name" && npm test > /dev/null 2>&1) && echo "$branch: rules test passes" || echo "::warning::$branch at $sha: the rules test fails (the preview is deployed anyway)"
             else
               note "The build of $sha failed. See the workflow log."; echo "::warning::$branch at $sha did not build"; tail -20 "/tmp/$name.log" || true
             fi

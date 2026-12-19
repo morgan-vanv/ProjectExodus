@@ -36,6 +36,9 @@ export async function run(browser, script, given) {
     page = await context.newPage();
   const snap = page.screenshot.bind(page);
   page.screenshot = (o = {}) => {
+    // In a whole run (tools/checks.mjs) nobody looks at the pictures, and drawing one in software is not free: a picture saved
+    // to a file is skipped unless SHOTS=1. A check that reads the pixels it gets back (no path) still gets them.
+    if (o.path && process.env.SKIP_SHOTS && !process.env.SHOTS) return Promise.resolve(Buffer.alloc(0));
     fs.mkdirSync(SHOTS, { recursive: true });
     return snap(o.path && !path.isAbsolute(o.path) ? { ...o, path: path.join(SHOTS, o.path) } : o);
   };

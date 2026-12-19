@@ -5,14 +5,16 @@
 //   npm run check:quick            the rules test and the eight checks of the quick tier: about a minute on four cores
 //   LANES=3 npm run check          how many run side by side (default: one per processor core)
 //   VERBOSE=1 npm run check        also print what each check reports as it goes
+//   SHOTS=1 npm run check          also save the pictures the checks take, into shots/
 import fs from 'fs';
 import os from 'os';
 import { launch, run } from './shot.mjs';
+process.env.SKIP_SHOTS = '1'; // pictures only with SHOTS=1 (tools/shot.mjs)
 // The quick tier: the checks that hold the parts of the game most often worked on, for running while working. The whole
 // suite is for before a push.
 const QUICK = ['budget', 'card', 'events', 'homes', 'most', 'tech', 'touch', 'tray'];
 // The slow ones go first, so the last lane is not left running one long check alone.
-const SLOW = ['events', 'dev', 'sea', 'hover', 'walls'];
+const SLOW = ['events', 'dev', 'sound', 'hover', 'tape', 'walls'];
 const args = process.argv.slice(2),
   quick = args.includes('--quick'),
   words = args.filter(a => !a.startsWith('--')),
@@ -23,6 +25,7 @@ const args = process.argv.slice(2),
     .sort((a, b) => SLOW.includes(name(b)) - SLOW.includes(name(a)) || a.localeCompare(b)),
   todo = all.slice(),
   bad = [],
+  shaky = [], // failed side by side, passed alone: the run stays green, but these are named
   began = Date.now();
 const say = console.log;
 if (!process.env.VERBOSE) console.log = () => {}; // the checks narrate; that is for running one alone
@@ -53,10 +56,20 @@ if (bad.length) {
   for (const f of bad.splice(0)) {
     say(`again, alone: ${f}`);
     if (!(await one(f, browser))) bad.push(f);
+    else shaky.push(name(f));
   }
   await browser.close();
 }
 say(
   `${bad.length ? `${bad.length} of ${all.length} checks failed` : `all ${all.length} checks passed`} in ${((Date.now() - began) / 1000).toFixed(0)}s`,
 );
+// A check that passes only on its second go is shaky: say so where it is seen (an annotation on GitHub, and the run's summary)
+if (shaky.length) {
+  say(`passed only when run again alone: ${shaky.join(', ')}`);
+  if (process.env.GITHUB_ACTIONS) {
+    say(`::warning::passed only when run again alone: ${shaky.join(', ')}`);
+    if (process.env.GITHUB_STEP_SUMMARY)
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Passed only when run again alone: ${shaky.join(', ')}\n`);
+  }
+}
 process.exit(bad.length ? 1 : 0);

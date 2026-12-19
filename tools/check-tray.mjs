@@ -1,55 +1,52 @@
-// Browser check: the build tray, its groups and letter keys, the tool card, and guidance in the alerts column.
-export default async function (p) {
+// Browser check: the build tray, its groups and letter keys, and the tool card. At the start only the first four tabs show;
+// pointing at a tool shows its card, which goes when the pointer leaves; a tab's letter picks its first tool and again its
+// next; Escape puts the tool down; once everything is researched all seven tabs show. (Until 19 Dec this check printed all
+// this and asserted none of it.)
+import { until } from './wait.mjs';
+export default async function (p, expect) {
   const size = p.viewportSize();
-  const tag = process.env.TAG || `${size.width}`;
   await p.click('#beginBtn');
-  await p.waitForTimeout(300);
   await p.click('#mapGo');
   await p.evaluate(() => window.__tidefall.settle());
-  await p.waitForTimeout(600);
-  const cats = () =>
-    p.evaluate(() => [...document.querySelectorAll('.catb')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' '));
-  console.log('start groups:', await cats(), '| advice:', await p.evaluate(() => document.getElementById('advice').innerText));
-  await p.keyboard.press('f');
-  await p.keyboard.press('Escape');
+  const cats = () => p.evaluate(() => [...document.querySelectorAll('.catb')].map(b => b.textContent.replace(/[A-Z]$/, '')));
+  const on = () => p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t);
+  const card = () => p.evaluate(() => (document.getElementById('toolCard').hidden ? '' : document.getElementById('toolCard').innerText));
+  const start = await cats();
+  expect(
+    ['Town', 'Food', 'Materials', 'Power'].every(c => start.includes(c)) && !start.includes('Industry'),
+    `at the start the tray has its first four tabs (${start.join(' ')})`,
+  );
   await p.hover('.catb[data-cat="Food"]'); // the tray is folded at rest: pointing at a tab opens it
   await p.hover('.tool[data-t="farm"]');
-  await p.waitForTimeout(200);
-  console.log('farm card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));
-  await p.screenshot({ path: `tray-${tag}-1.png` });
+  await until(p, () => /Farm/.test(document.getElementById('toolCard').innerText) && !document.getElementById('toolCard').hidden);
+  expect(/Farm/.test(await card()) && /river/.test(await card()), `pointing at the farm shows its card (${(await card()).slice(0, 80)})`);
   await p.mouse.move(size.width / 2, size.height / 3);
-  console.log('card hidden:', await p.evaluate(() => document.getElementById('toolCard').hidden));
+  await until(p, () => document.getElementById('toolCard').hidden);
+  expect((await card()) === '', 'the card goes when the pointer leaves');
   await p.keyboard.press('t');
-  await p.waitForTimeout(150);
-  console.log('after T:', await cats(), '| tool on:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
+  await until(p, () => document.querySelector('.tool.on'));
+  expect((await on()) === 'habitat', `T picks the habitat (${await on()})`);
   await p.keyboard.press('t');
-  console.log('T again:', await p.evaluate(() => (document.querySelector('.tool.on') || {}).dataset?.t));
+  await until(p, () => (document.querySelector('.tool.on') || {}).dataset?.t !== 'habitat');
+  const next = await on();
+  expect(next && next !== 'habitat', `T again picks the next tool on the tab (${next})`);
   await p.keyboard.press('Escape');
-  console.log('esc:', await p.evaluate(() => !document.querySelector('.tool.on') && document.getElementById('toolCard').hidden));
+  await until(p, () => !document.querySelector('.tool.on'));
+  expect(!(await on()), 'Escape puts the tool down');
   await p.evaluate(() => {
     const { st, S } = window.__tidefall;
     for (const k of Object.keys(st.res)) st.res[k] = 280;
     for (const id of Object.keys(S.TECH)) st.tech[id] = true;
   });
-  await p.waitForTimeout(700);
-  console.log('all groups:', await cats());
-  await p.keyboard.press('g');
-  await p.waitForTimeout(200);
-  await p.evaluate(ty => window.__tidefall.showTool(ty), 'burner');
-  await p.waitForTimeout(150);
-  await p.hover('.tool[data-t="burner"]');
-  await p.waitForTimeout(200);
-  await p.screenshot({ path: `tray-${tag}-2.png` });
-  console.log('engine card:', await p.evaluate(() => document.getElementById('toolCard').innerText.replace(/\n+/g, ' / ')));
+  await until(p, () => document.querySelectorAll('.catb').length >= 8);
+  const all = await cats();
+  expect(
+    ['Town', 'Food', 'Materials', 'Power', 'Industry', 'Land', 'Nature'].every(c => all.includes(c)),
+    `with everything researched all seven tabs show (${all.join(' ')})`,
+  );
   const r = await p.evaluate(() => {
-    const b = document.getElementById('tools').getBoundingClientRect(),
-      t = document.querySelector('.tool').getBoundingClientRect();
-    return {
-      trayW: Math.round(b.width),
-      trayRight: Math.round(b.right),
-      tool: Math.round(t.width) + 'x' + Math.round(t.height),
-      win: innerWidth,
-    };
+    const b = document.getElementById('tools').getBoundingClientRect();
+    return { left: b.left, right: b.right, win: innerWidth };
   });
-  console.log('sizes:', JSON.stringify(r));
+  expect(r.left >= 0 && r.right <= r.win, `the tray stays inside the window (${JSON.stringify(r)})`);
 }
