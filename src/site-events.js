@@ -43,15 +43,18 @@ function vein(g) {
   for (let i = 0; i < 8; i++) {
     const x = -0.48 + 0.077 * i,
       y = 0.355 + 0.12 * Math.sin(0.43 * i) + i * 0.014;
-    part(g, 'rock', 0x4b3431, 0.1, 0.095, 0.172, x, y, -0.107);
-    part(g, 'rock', i % 2 ? 0xf89b32 : 0xffc447, 0.089, 0.081, 0.151, x, y + 0.045, -0.088).rotation.z = 0.53;
-    part(g, 'chamfer', glow(0xfff18e), 0.099, 0.038, 0.235, x, y + 0.107, -0.076).rotation.z = 0.48 - i * 0.067;
+    // Continue the rock face down to the shaft. Leave dark fractures
+    // between the nuggets so the sunlit seam reads against the mine.
+    const crown = i % 3 === 1 ? 0.135 : i % 2 ? 0.095 : 0.064;
+    part(g, 'rock', 0x4b3431, 0.137, 0.183, 0.183, x, y - 0.071, -0.122);
+    part(g, 'rock', i % 2 ? 0xf89b32 : 0xffc447, 0.099, crown, 0.154, x, y + 0.049, -0.082).rotation.z = 0.53;
+    part(g, 'chamfer', glow(0xfff18e), 0.071, 0.054, 0.118, x, y + crown, -0.019).rotation.z = i % 2 ? 0.48 : -0.34;
   }
   bake(g, []);
   const gem = part(g, 'puff', glow(0xffffef), 1, 1, 1, 0, 0, 0);
   return time => {
     const u = (time * 0.48 + 0.36) % 1;
-    gem.position.set(-0.48 + 0.54 * u, 0.49 + 0.12 * Math.sin(3 * u) + 0.098 * u, -0.057);
+    gem.position.set(-0.48 + 0.54 * u, 0.528 + 0.12 * Math.sin(3 * u) + 0.098 * u, -0.024);
     const r = 0.118 * Math.sin(Math.PI * u) ** 2;
     gem.scale.set(r, r * 1.48, r);
   };
@@ -116,9 +119,17 @@ function feverLamp(g) {
 function vent(g, oil) {
   const x = oil ? 0.16 : -0.2,
     z = 0.12;
+  // Near-black metallic oil loses its highlights against a dark sea.
+  // Paint a broken reflection up the column where the jet fans out.
+  const crude = 0x241d32;
   if (oil) {
-    part(g, 'cyl', oilMat, 0.068, 1.31, 0.068, x, 1.136, z);
-    part(g, 'spray', oilMat, 0.178, 0.69, 0.178, x, 1.574, z).rotation.z = Math.PI;
+    part(g, 'cyl', crude, 0.068, 1.31, 0.068, x, 1.136, z);
+    part(g, 'spray', crude, 0.178, 0.69, 0.178, x, 1.574, z).rotation.z = Math.PI;
+    for (const a of [0.53, 3.67]) {
+      const dx = Math.cos(a), dz = Math.sin(a);
+      beam(g, 0x9387ad, x + dx * 0.065, 1.044, z + dz * 0.065, x + dx * 0.066, 1.412, z + dz * 0.066, 0.018);
+      beam(g, 0x675f84, x + dx * 0.064, 1.472, z + dz * 0.064, x + dx * 0.154, 1.833, z + dz * 0.154, 0.026);
+    }
   } else {
     for (const [y, r, h, c] of [
       [0.392, 0.236, 0.092, 0xd12712],
@@ -128,7 +139,7 @@ function vent(g, oil) {
       part(g, 'cyl', glow(c), r, h, r, x, y, z);
   }
   bake(g, []);
-  const drops = new THREE.InstancedMesh(oil ? GEO.puff : GEO.ball, oil ? oilMat : mat(0xe4f5f6), oil ? 12 : 8);
+  const drops = new THREE.InstancedMesh(oil ? GEO.puff : GEO.ball, mat(oil ? crude : 0xe4f5f6), oil ? 12 : 8);
   drops.frustumCulled = false;
   g.add(drops);
   const m = new THREE.Object3D();
