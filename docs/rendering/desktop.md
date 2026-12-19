@@ -2,6 +2,8 @@
 
 All timings are milliseconds. Compare the transferred renderer on main `ec58cd4`, the updated rules on Morgan `b5854b8`, and Part A `752f6da` on the same machine. Also see the [handoff](ocean-a.md).
 
+The final PR #147 sync preserved every renderer hunk. See the [handoff release check](ocean-a.md#pr-147-release-check) for a second standard benchmark on those rules. In the matched matrix below, 23 of 24 script samples improved. The 720p Balanced dense orbit rose from 6.489 to 6.795 ms, with p95 unchanged at 16.7 ms.
+
 ## What ran
 
 Native Chromium, ANGLE OpenGL ES on GeForce RTX 3070, device pixel ratio 1. Both 16∶9 desktop viewports use each preset as shipped. Low caps the 1920×1080 viewport at a 1520×855 drawing buffer. The initial driver queried dimensions too early, before the preset finished resizing. Later captures read them at the end of each run. Frame counters were sampled after warm-up throughout.

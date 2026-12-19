@@ -4,7 +4,7 @@
 
 ## Transfer to Morgan
 
-The four production files were rehearsed on Morgan `b5854b8b2bc7cfd7119a36e12f4bffffc4c48472`. Source revision `752f6dada7f3ff026e542554a0dc8fe03a9f0752`. Use the delta from that Morgan commit. Preserve later work by applying the renderer changes by intent, especially in shared functions.
+The four production files were rehearsed on Morgan `174d418efc95612127bf29cb6fdee7a0aeebf1fe`. Source revision `5f18351207051fa51b2e17aa70c98c70e2df04b6`. Use the delta from that Morgan commit. Preserve later work by applying the renderer changes by intent, especially in shared functions.
 
 | File | Take |
 | --- | --- |
@@ -20,6 +20,7 @@ Morgan already has the renderer assembly from PR #139. No build or dependency ch
 - Started from slop `946e7f1`. Main already contained PR #141. Main and Morgan both resolved to `ec58cd4`, later than `b227f93`. The read-only comparison of the former 14-file transfer set found 11 identical files. `src/ground.js` and `src/view.js` differed only in formatting. `build.js` also had the 16-line development gallery suffix. Verified formatted sources and production assembly byte for byte. At the first sync `0a7dc89`, all 13 non-build files and the production prefix matched.
 - Morgan `c14a7f0` brought PR #144 during testing. Kept damage wording, placement restrictions, wreck loss and reef changes, tests and new fingerprints. Replaced a stale QA-only synthetic cancellation with an actual star hitting a fading hull. `db42210` passed 61 browser checks including budget, with one automatic sound retry. Verified that revision in the live title.
 - PR #145 arrived at `b5854b8`. Retained upstream saves, tests and UI and resolved the conflicting kelp decoration by keeping its stand-in for young plants. The Part A living garden uses `S.reefState` and adult kelp uses `S.kelpOf` so each state draws once. This upstream sync does not authorize starting the later art stages. Hold hull ribs, breakup effects, bleached and dead reef redesign, breakwaters, growth and cutting effects, fish movement and dredging until Morgan gives each signal. E4 is held for #128. Mobile, Deck and laptop gates remain deferred to the Godot port.
+- The Part A renderer was staged in `312b131`. A final upstream sync pulled PR #147 at `174d418`. Preserved Morgan's `shoalMoved` notices and category. The rules emit two redraws. Fish appear on the destination through the existing redraw path. Animated travel is deferred until the signal. The four-file renderer diff has identical added and removed lines against both Morgan revisions, verified by comparing SHA-256 over those lines. No implementation of proposed Step 4 or E4 fields.
 
 ## Coverage and visual decisions
 
@@ -59,7 +60,7 @@ Run `node tools/preview.mjs` and `npm run gallery` in slop. Open `dist/gallery.h
 | Warming, olive plumes and matte film | `?model=sea&state=warming`, `?model=reef&state=pollution`, `?model=sea&state=dead%20water` |
 | Equipment and repair | `?model=plantation&level=3`, `?model=drill&level=2&state=wrecked` and `?model=drill&level=2&state=repaired` |
 
-### Validation ledger
+### Validation through PR #145
 
 - Both preview and transfer passed `npm test` with all 37 options and all 12 games matching Morgan's `tools/fingerprints.txt`. SHA-256 of that file is `1ca9fc3e9a619bb563e67e1b4804feeddace87197022e31022bc6e7e5071f4f8`. Both passed all 62 distinct browser checks, including budget and Morgan's ocean check. A long combined invocation was interrupted. Completed the remaining checks with the same runner in smaller groups and counted unique passing names. One sound run measured the cyclone at 0.964 against a 0.95 ceiling. The automatic isolated retry passed. A storm cue also exceeded the ceiling on the previous milestone and passed on retry. The audio and its test are unchanged.
 - Verified `index.html` and `Tidefall.html` from a separate Morgan checkout with only the four production files. Both opened a stock save, repaired damage, returned the save to stock and resumed. `verify-readability` compared 64 views and 100 picks per build on two maps, including placement, overlays, occupied plots and pins. Reports agreed.
@@ -67,6 +68,20 @@ Run `node tools/preview.mjs` and `npm run gallery` in slop. Open `dist/gallery.h
 - `verify-ocean` passed 108 views and picks over Low, Balanced and High, including stock and health thresholds, a real planted bed, a reef, pause and orbit, save and reload, explicit dock and boat isolation, and a jump that lands after a fishing tick. The first synthetic jump probe reused a previously skipped warm cycle. It now starts a fresh cycle and requires the splash after stock drops. The shared pollution test compares the exact same view at zero and 0.15 on each tier.
 - `verify-remnants` passed 129 views and 144 picks. On Spine, a new storm wreck at 110 is behind 111 when projecting the centre of the bed from inland. Check the visible hull above the water, the exposed edge, then the centre from the opposite side. No picker changes. `verify-harbor` passed 123 views and 111 picks. `verify-flood` passed 156 views, 588 picks and 16 reloads. `verify-weather` passed both islands on all three settings. `verify-recovery` passed 68 renders, 632 picks and 12 reloads. Reclamation uses 147 on Lone Island because 128 now has a wild reef.
 - For local visual evidence, inspect `dist/ocean/release/ocean-rerun/`, `remnants-rerun/`, `harbor/`, `readability/`, `flood/` and `recovery-r2/`. The timing tables include the heavy flood frame. Passing p95 does not mean that frame has disappeared.
+
+### PR #147 release check
+
+The handoff above uses Morgan `174d418` and preview source `5f18351`. Compare the four files to Morgan at that revision. The earlier timing matrices document the same renderer with the PR #145 rules. PR #147 changes the simulation and how it populates the sea. Preserve the new fingerprint file with SHA-256 `25bf6d7f25ce596a83d23539c44f0c749b22093322389d6b14330dfd2f96b3b7`.
+
+| Seed | Island | Archipelago | Crescent | Ridge |
+| --- | --- | --- | --- | --- |
+| 1 | `867a752d828a` | `69dfadf7c346` | `2fb96f7a17e5` | `50e9efc7976f` |
+| 2 | `6d753aeab4e7` | `277c3edf4380` | `6e20eed2a016` | `6988349b2d12` |
+| 3 | `e099350c729e` | `ca79bee18cba` | `145bb2ef0845` | `4d219627590b` |
+
+Final rules suite passed all 37 decisions and 12 fingerprints. Both production entry points built. All 62 browser checks passed in two groups of 31, including budget, sound and the updated ocean check. The focused gallery replay passed 13 stages, 66 variants, 30 site states and five stable returns. The native paired-island ocean test passed all 108 picks and frames again. Rebuilt Morgan in a separate worktree with precisely the four files above. Repeated the bidirectional save test on both production pages and passed eight targeted checks on that build.
+
+Re-ran the standard 90-site benchmark at 1280×720 on the final rule pair, seed 3645 at 4×. Normal draws fell from 511 to 397, shadow frames from 529 to 416 and tool-in-hand from 532 to 418. Script time averaged 7.10 → 6.44 ms, of which the render call used 4.31 → 3.54 ms. With a tool active script averaged 7.87 → 6.93 ms. Triangle cost rose from 163,480 to 166,648. For the broader matrix, see [desktop measurements](desktop.md).
 
 ## Rules questions for Morgan's ocean thread
 
