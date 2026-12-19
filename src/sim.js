@@ -15,6 +15,7 @@
         vein: [3, 5],
         coal: [2, 4],
         shoal: { shore: 4, sea: 6 },
+        reef: 2, // wild reefs in the shallows
         oil: { land: 2, sea: 3 },
         river: [9, 12],
         startVeins: 2,
@@ -30,6 +31,7 @@
         vein: [3, 4],
         coal: [2, 3],
         shoal: { shore: 7, sea: 10 },
+        reef: 2,
         oil: { land: 1, sea: 5 },
         river: [3, 5],
         startVeins: 1,
@@ -46,6 +48,7 @@
         vein: [3, 4],
         coal: [2, 3],
         shoal: { shore: 4, sea: 4, lagoon: 7 },
+        reef: 3, // the lagoon is a reef's water
         oil: { land: 1, sea: 3 },
         river: [5, 7],
         marsh: [4, 6],
@@ -62,6 +65,7 @@
         vein: [5, 6],
         coal: [4, 5],
         shoal: { shore: 2, sea: 3 },
+        reef: 1,
         oil: { land: 2, sea: 2 },
         river: [3, 5],
         startVeins: 2,
@@ -1375,7 +1379,7 @@
       pre: ['boats', 'landcare'],
       pay: ['timber', 'food'],
       blurb:
-        'Tend the sea as you tend the land. Plant kelp on open sea: it cools like half a forest, takes no land, breaks down what pollutes the water around it, and boats beside it catch more. Sink a reef in open water: it becomes a shoal that survives warm seas twice as long as a wild one.',
+        'Tend the sea as you tend the land. Plant kelp in the shallows: it cools like half a forest, takes no land, breaks down what pollutes the water around it, spreads by itself, and docks and boats beside it catch more. Sink a reef in open water: a shoal that survives warm seas twice as long as a wild one, a nursery for the shoals beside it, and shelter from storms for the shore.',
     },
     fission: {
       name: 'Fission',
@@ -2417,10 +2421,15 @@
     REOPEN = TIP2 - 5;
   const LINK = [1, 1, 1],
     HAND = 0.75; // how much of a neighbour bonus a storehouse carries by level; how much of a forest's wood comes away when it is felled, by hand or by building on it
+  // Kelp: shallows only. A grown bed seeds an open shallow beside it every `seed` seconds while kelp works at `well` or
+  // better, never more than `reach` tiles from the bed it all grew from. A new or cut bed grows to full in `grow` seconds.
+  // Cut by hand it gives `cut` food and grows back from stubs (`stub`).
+  const KELP = { grow: 180, seed: 180, well: 0.5, reach: 2, cut: 60, stub: 0.1 };
   const CONSUME = {
     forest: { verb: 'Fell this forest', res: {}, warm: 1 },
     herd: { verb: 'Take the herd for meat', res: { food: 150 }, warm: 0.4 },
     shoal: { verb: 'Fish the shoal out', res: { food: 180 }, warm: 0.6 },
+    kelp: { verb: 'Cut the kelp', res: { food: KELP.cut }, warm: 0.2 },
     vein: { verb: 'Strip the vein', res: { ore: 500 }, warm: 3, tech: 'mining' },
     field: { verb: 'Burn the stubble', res: { food: 120 }, warm: 0.5 },
   };
@@ -2683,6 +2692,46 @@
   const landOf = n => n && !n.flooded && n.terrain !== 'sea';
   const wreckSpot = (st, t) =>
     t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && nbrs(st, t).some(landOf);
+  // A kelp bed grows to full, then seeds the open shallows beside it, as far as KELP.reach from the bed it grew from (#143).
+  // It grows and spreads only while kelp works well; in a ruined sea it dies (tickPollution).
+  function tendKelp(st, t, dt) {
+    const kh = kelpHealth(st),
+      was = kelpOf(t);
+    if (was < 1) {
+      t.kelpGrow = Math.min(1, was + (dt / KELP.grow) * kh);
+      if ((was < 0.5 && t.kelpGrow >= 0.5) || t.kelpGrow >= 1) st.events.push({ type: 'redraw', tile: t }); // a bed fills out in two steps
+      return;
+    }
+    if (kh < KELP.well) return;
+    t.kelpSeed = (t.kelpSeed || 0) + dt;
+    if (t.kelpSeed < KELP.seed) return;
+    t.kelpSeed = 0;
+    const root = st.list[t.kelpRoot === undefined ? t.i : t.kelpRoot] || t,
+      room = nbrs(st, t).filter(n => openShallow(n) && hexDist(n, root) <= KELP.reach);
+    if (!room.length) return;
+    const n = room[Math.floor(st.rnd() * room.length)];
+    n.kelp = true;
+    n.kelpGrow = KELP.stub;
+    n.kelpRoot = root.i;
+    n.kelpSeed = 0;
+    st.events.push({ type: 'kelpSpread', tile: n, from: t });
+    st.events.push({ type: 'redraw', tile: n });
+  }
+  // Wild reefs (#143): in the shallows near the shore, apart from the wrecks, each with a full shoal on it.
+  function seedReefs(st) {
+    const n = MAPS[st.map] && MAPS[st.map].land ? MAPS[st.map].land.reef || 0 : 0;
+    for (let k = 0; k < n; k++) {
+      const t = pickTile(
+        st,
+        t =>
+          openShallow(t) && nbrs(st, t).some(landOf) && st.list.every(o => !(o.find === 'wreck' || o.reef) || hexDist(o, t) >= FINDS.apart),
+      );
+      if (!t) break;
+      t.reef = true;
+      t.feat = 'shoal';
+      t.stock = 1;
+    }
+  }
   function seedFinds(st) {
     const wild = t =>
         landOf(t) && !t.b && !t.feat && !t.river && !t.spring && !t.find && !t.cache && ['meadow', 'forest', 'hill'].includes(t.terrain),
@@ -3076,6 +3125,7 @@
     }
     st.stats.startForests = st.list.filter(t => t.terrain === 'forest').length;
     seedFinds(st);
+    seedReefs(st); // last, so every island keeps the shape it had before reefs
     recompute(st);
     return st;
   }
@@ -3158,6 +3208,19 @@
     slickFouls: 0.02,
   };
   const REEF_HARDY = 0.5; // a reef loses stock to warm seas at this share of a wild shoal's rate
+  // Reefs (ocean step 2, #143). A living reef holds a shoal, is a nursery for the wild shoals beside it, and breaks a storm's
+  // surge off the land beside it. It bleaches past the second tipping point or in water fouled past `foul`, and is then
+  // neither, until the water is fit again. A reef whose shoal dies is dead rubble, sunk again for `resink` of the price.
+  const REEF = { nursery: 0.5, foul: 0.2, resink: 0.5 };
+  const livingReef = t => !!t && !!t.reef && t.feat === 'shoal' && !t.bleach;
+  const reefState = (st, t) => (!t || !t.reef ? null : t.feat !== 'shoal' ? 'dead' : t.bleach ? 'bleached' : 'living');
+  // land the sea's surge does not reach in a storm: beside a living reef
+  const sheltered = (st, t) => !!t && t.terrain !== 'sea' && !t.flooded && nbrs(st, t).some(livingReef);
+  // how much of a kelp bed there is: 0 to 1, a bed planted before kelp grew counting in full
+  const kelpOf = t => (t && t.kelp ? (t.kelpGrow === undefined ? 1 : t.kelpGrow) : 0);
+  // open shallow water kelp can seed into, or a stage can be set on
+  const openShallow = t =>
+    !!t && t.terrain === 'sea' && depthOf(t) <= 1 && !t.feat && !t.find && !t.b && !t.kelp && !t.platform && !t.reef && !t.star;
   const HEAL_TIME = 300; // seconds a tile takes to clean
   const TREAT = { reach: 2, cut: [0.4, 0.55, 0.7] }; // a treatment works: how far it reaches, and the share it catches by level
   const isWet = t => t.terrain === 'sea' || t.flooded;
@@ -3277,7 +3340,7 @@
   const freshTiles = (st, t, wet) =>
     nbrs(st, t).filter(n => fresh(n) && !n.flooded && n.poll < 0.25 && (wet || !(st.fx.drought && n.terrain !== 'lake')));
   const tainted = (st, t) => nbrs(st, t).some(n => fresh(n) && !n.flooded && n.poll >= 0.25);
-  const awash = (st, t) => !t.flooded && st.surge > 0 && st.sea + st.surge >= floodLevel(t);
+  const awash = (st, t) => !t.flooded && st.surge > 0 && st.sea + st.surge >= floodLevel(t) && !sheltered(st, t); // a living reef breaks the surge
 
   function addBuilding(st, type, tile) {
     const b = {
@@ -3469,6 +3532,10 @@
       // every shoal beside it is fished; the best counts in full and the rest for half
       const sh = ns.filter(n => n && n.feat === 'shoal').sort((a, b) => b.stock - a.stock);
       {
+        const weed = ns.filter(n => n && n.kelp);
+        add(25 * weed.reduce((a, n) => a + kelpOf(n), 0), 'kelp beside it', weed); // as a boat does
+      }
+      {
         const reeds = ns.filter(n => n && grownMarsh(n) && !n.flooded);
         add(50 * reeds.length, 'marsh beside it', reeds);
       }
@@ -3484,7 +3551,7 @@
       const sh = tile.feat === 'shoal' ? [tile] : [];
       {
         const weed = ns.filter(n => n && n.kelp);
-        add(25 * weed.length, 'kelp beside it', weed);
+        add(25 * weed.reduce((a, n) => a + kelpOf(n), 0), 'kelp beside it', weed);
       }
       {
         const reeds = ns.filter(n => n && grownMarsh(n) && !n.flooded);
@@ -4520,6 +4587,8 @@
     let kind = null;
     const kf = knownFeat(st, tile);
     if (kf && CONSUME[kf] && !(kf !== 'shoal' && tile.flooded)) kind = kf;
+    else if (tile.kelp && !tile.b && kelpOf(tile) >= 1)
+      kind = 'kelp'; // only a grown bed is worth cutting
     else if (tile.terrain === 'forest' && !tile.flooded && !tile.b && tile.burn <= 0) kind = 'forest';
     else if (tile.b && tile.b.type === 'farm' && !tile.flooded) kind = 'field';
     if (!kind) return null;
@@ -4552,6 +4621,13 @@
       st.events.push({ type: 'removed', b });
       tile.terrain = 'barren';
       tile.soil = 0;
+    } else if (c.kind === 'kelp') {
+      tile.kelpGrow = KELP.stub; // cut to stubs: it grows back
+      tile.kelpSeed = 0;
+      st.events.push({ type: 'kelpCut', tile });
+      st.events.push({ type: 'redraw', tile });
+    } else if (c.kind === 'shoal' && tile.reef) {
+      tile.stock = 0; // the reef is still there, and the fish come back to it
     } else {
       tile.feat = null;
       if (c.kind === 'herd' && tile.b) {
@@ -4634,7 +4710,8 @@
       tech: 'reefs',
       kind: 'living',
       cost: { timber: 40 },
-      blurb: 'On open sea with nothing under it. It cools the world like half a forest, and boats beside it land a quarter more.',
+      blurb:
+        'In the shallows. It cools the world like half a forest and breaks down what pollutes the water, and docks and boats beside it land a quarter more. Once grown it spreads into the open shallows near it, and can be cut by hand for food.',
     },
     platform: {
       name: 'Offshore platform',
@@ -4652,7 +4729,7 @@
       kind: 'living',
       cost: { stone: 80, steel: 20 },
       blurb:
-        'In open water with nothing under it. It becomes a full shoal for docks beside it and boats on it. Warm seas thin it half as fast as a wild shoal, and polluted water as fast.',
+        'In open water with nothing under it. It becomes a full shoal for docks beside it and boats on it, wild shoals beside it come back half as fast again, and land beside it stays dry in a storm. It bleaches in a warm or polluted sea, and then does neither. Warm seas thin its shoal half as fast as a wild one.',
     },
     fill: {
       name: 'Raise ground',
@@ -4737,7 +4814,9 @@
       ? scale(LANDWORK.pond.cost, 1 / 3)
       : id === 'fill' && t && depthOf(t) > 1
         ? scale(LANDWORK.fill.cost, BED_COST[depthOf(t)]) // raising the sea bed: dearer the deeper it lies
-        : LANDWORK[id].cost;
+        : id === 'reef' && t && reefState(st, t) === 'dead'
+          ? scale(LANDWORK.reef.cost, REEF.resink) // the rubble of a dead reef is half the work
+          : LANDWORK[id].cost;
   const RESHAPE = ['level', 'fill', 'pond', 'channel', 'marsh', 'reclaim', 'unriver']; // works that would dig away or drown a ruin
   function canWork(st, id, t) {
     const L = LANDWORK[id],
@@ -4820,7 +4899,8 @@
     }
     if (id === 'kelp') {
       if (!t || t.terrain !== 'sea') return no('Needs open sea');
-      if (t.feat || t.b || t.kelp || t.platform) return no('Something is here already');
+      if (t.feat || t.b || t.kelp || t.platform || t.reef) return no('Something is here already');
+      if (depthOf(t) > 1) return no(`${DEPTH_NAME[depthOf(t)]}: kelp takes only in the shallows`);
       const short = missing(st, cost);
       return short ? no(short) : { ok: true };
     }
@@ -4927,12 +5007,16 @@
       t.heal = HEAL_TIME;
     } else if (id === 'kelp') {
       t.kelp = true;
+      t.kelpGrow = 1; // planted grown, as a stand is: what spreads from it starts small
+      t.kelpRoot = t.i;
+      t.kelpSeed = 0;
     } else if (id === 'platform') {
       t.platform = true;
     } else if (id === 'reef') {
       t.feat = 'shoal';
       t.stock = 1;
       t.reef = true;
+      t.bleach = false;
     } else if (id === 'levee') t.levee = 1;
     else if (id === 'fill') {
       if (t.terrain === 'sea') t.depth = depthOf(t) - 1;
@@ -5211,7 +5295,7 @@
           (nbrs(st, b.tile).some(n => n && n.b && FIRE[n.b.type]) ? 0.4 : 1) *
           (tierOf(b, 'restore') >= 2 ? 1.5 : tierOf(b, 'restore') >= 1 ? 1.25 : 1);
     const green = stands * ABSORB * (has(st, 'climate') ? 1.5 : 1) + planted,
-      wet = (marsh + st.list.filter(t => t.kelp).length * kelpHealth(st)) * ABSORB * 0.5,
+      wet = (marsh + st.list.reduce((a, t) => a + kelpOf(t), 0) * kelpHealth(st)) * ABSORB * 0.5,
       absorb = green + wet + capture;
     const feedback = 0.01 * past(st, TIP1) + 0.005 * past(st, TIP2) + 0.0005 * Math.max(0, st.warm - TIP2);
     const raw = people + industry + feedback - absorb,
@@ -5882,15 +5966,40 @@
         }
       }
       if ((t.feat === 'shoal' || t.feat === 'herd') && !t.worked && t.stock < 1)
-        t.stock = Math.min(1, t.stock + 0.003 * dt * (t.feat === 'shoal' ? (t.reef ? (1 + fishHealth(st)) / 2 : fishHealth(st)) : 1));
+        t.stock = Math.min(
+          1,
+          t.stock +
+            0.003 *
+              dt *
+              (t.feat === 'shoal'
+                ? (t.reef ? (1 + fishHealth(st)) / 2 : fishHealth(st)) * (!t.reef && nbrs(st, t).some(livingReef) ? 1 + REEF.nursery : 1) // a reef beside it is a nursery
+                : 1),
+        );
+      if (t.reef && t.feat === 'shoal') {
+        const bleach = st.warm >= TIP2 || t.poll > REEF.foul;
+        if (!!t.bleach !== bleach) {
+          t.bleach = bleach;
+          st.events.push({ type: 'redraw', tile: t });
+          if (bleach && !st.bleachTold) {
+            st.bleachTold = true; // said once a game: the reef shows the rest
+            st.events.push({
+              type: 'note',
+              kind: 'warn',
+              tile: t,
+              text: `A reef is bleaching in ${st.warm >= TIP2 ? 'the warm sea' : 'fouled water'}. Until the water is fit again it is no nursery, and no shelter from a storm.`,
+            });
+          }
+        }
+      }
+      if (t.kelp) tendKelp(st, t, dt);
       if (t.feat === 'shoal' && st.warm >= TIP2) {
         t.stock -= 0.0012 * past(st, TIP2) * dt * (t.reef ? REEF_HARDY : 1); // a reef stands warm seas better than a wild shoal, and still not for ever
         if (t.stock <= 0) {
           t.stock = 0;
-          t.feat = null;
-          t.reef = false;
-          t.wreckReef = false;
+          t.feat = null; // a reef's shoal gone leaves the reef dead: rubble, to be sunk again
+          t.bleach = false;
           st.events.push({ type: 'poisoned', tile: t, heat: true });
+          st.events.push({ type: 'redraw', tile: t });
         }
       }
       if (t.feat === 'herd' && !t.flooded && t.poll > POLLUTE.herd) {
@@ -5906,7 +6015,9 @@
         if (t.stock <= 0) {
           t.stock = 0;
           t.feat = null;
+          t.bleach = false;
           st.events.push({ type: 'poisoned', tile: t });
+          st.events.push({ type: 'redraw', tile: t });
         }
       }
       if (!t.worked && t.soil < 1 && !t.flooded) t.soil = Math.min(1, t.soil + 0.002 * dt);
@@ -5956,7 +6067,7 @@
       if (wet) {
         // the sea: what is laid on it stays in the water, spreads to the water around it, and thins into the ocean
         seaTiles++;
-        if (t.kelp || t.reef) cleaners += kh;
+        if (t.kelp || livingReef(t)) cleaners += kh * Math.max(kelpOf(t), livingReef(t) ? 1 : 0);
         if (t.kelp && kh < 0.25 && st.rnd() < 1 / 90) {
           t.kelp = false; // a kelp forest does not outlive the sea it grew in
           st.events.push({ type: 'kelpDied', tile: t });
@@ -6953,7 +7064,47 @@
         FOLLOW.reef(st, t.i);
       },
     },
+    // Reefs and kelp (step 2). A bleached reef and a storm hold while the game is paused, as a gallery stage is; left to
+    // run, the reef comes back once its water is fit and the storm passes.
+    reef: { fits: (st, t) => openShallow(t), put: (st, t) => putReef(t) },
+    bleached: {
+      fits: (st, t) => openShallow(t),
+      put(st, t) {
+        putReef(t);
+        t.bleach = true;
+      },
+    },
+    deadReef: {
+      fits: (st, t) => openShallow(t),
+      put(st, t) {
+        t.reef = true;
+        t.bleach = false;
+      },
+    },
+    kelp: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, 1) },
+    kelpYoung: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, 0.3) },
+    kelpCut: { fits: (st, t) => openShallow(t), put: (st, t) => putKelp(t, KELP.stub) },
+    // a storm at its height, with a living reef breaking it off the shore beside it
+    surge: {
+      fits: (st, t) => openShallow(t) && nbrs(st, t).some(landOf),
+      put(st, t) {
+        putReef(t);
+        st.surge = SURGE;
+      },
+    },
   };
+  function putReef(t) {
+    t.reef = true;
+    t.feat = 'shoal';
+    t.stock = 1;
+    t.bleach = false;
+  }
+  function putKelp(t, grow) {
+    t.kelp = true;
+    t.kelpGrow = grow;
+    t.kelpRoot = t.i;
+    t.kelpSeed = 0;
+  }
   function devOcean(st, what, t) {
     const S = OCEAN_STAGES[what];
     if (!S) return null;
@@ -7670,6 +7821,10 @@
       stock: t.stock,
       marsh: t.marsh,
       kelp: t.kelp,
+      kelpGrow: t.kelpGrow,
+      kelpRoot: t.kelpRoot,
+      kelpSeed: t.kelpSeed,
+      bleach: t.bleach,
       settle: t.settle,
       rail: t.rail,
       pumped: t.pumped,
@@ -7947,6 +8102,13 @@
     devEvent,
     devOcean,
     OCEAN_STAGES,
+    REEF,
+    KELP,
+    reefState,
+    livingReef,
+    sheltered,
+    kelpOf,
+    openShallow,
     maxLevel,
     canPlace,
     place,
