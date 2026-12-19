@@ -2248,8 +2248,7 @@
   // fish follows the one ahead along that path, a little to one side, so the school strings out on a straight and
   // bunches on a turn. Now and then the whole school darts.
   // A dark spine against silver flanks reads through the surface even on Low.
-  // One shared body and forked tail for all schools. Nose points along +z.
-  function fishStock(tail) {
+  function shoalShape(draw) {
     const pos = [],
       col = [];
     function face(tint, a, b, c) {
@@ -2257,6 +2256,59 @@
       const rgb = new THREE.Color(tint).toArray();
       col.push(...rgb, ...rgb, ...rgb);
     }
+    draw(face);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return geo;
+  }
+  // An arched, swept wing catches the light even when banking away.
+  // Dark primary tips and a split tail distinguish the gull from spray.
+  function gullShape(face) {
+    for (const s of [-1, 1]) {
+      const back = [0, 0.04, 0.038],
+        keel = [0, -0.031, 0.033],
+        head = [0, 0.024, 0.146],
+        cheek = [s * 0.024, 0.018, 0.108],
+        crown = [0, 0.048, 0.097],
+        neck = [s * 0.034, 0.014, 0.064],
+        tail = [s * 0.042, 0.018, -0.139],
+        elbow = [s * 0.16, 0.09, 0.054],
+        wrist = [s * 0.224, 0.058, -0.019],
+        edge = [s * 0.116, 0.043, -0.054],
+        tip = [s * 0.303, 0.002, -0.111];
+      face(0xfffaf0, back, neck, crown);
+      face(0xfff5dd, crown, neck, cheek);
+      face(0xfffdfa, cheek, crown, head);
+      face(0x202939, [s * 0.022, 0.029, 0.106], [s * 0.017, 0.037, 0.11], [s * 0.019, 0.028, 0.12]);
+      face(0xb2cbcd, cheek, neck, keel);
+      face(0xfff4cc, head, cheek, keel);
+      face(0xe5a341, [0, 0.014, 0.198], head, [s * 0.018, -0.001, 0.12]);
+      face(0xfffbea, back, neck, tail);
+      face(0xe0ecee, tail, neck, keel);
+      face(0xaeccd1, tail, back, [0, 0.005, -0.107]);
+      face(0xfffdfa, neck, elbow, edge);
+      face(0xe5eef1, neck, [s * 0.136, 0.055, 0.045], elbow);
+      face(0xa1b9c3, edge, [s * 0.136, 0.055, 0.045], elbow);
+      face(0xdceaea, neck, edge, tail);
+      face(0xbcd1d7, elbow, wrist, edge);
+      face(0x233c4d, wrist, edge, tip);
+    }
+  }
+  // Short broken arcs and suspended droplets share one rising and
+  // falling crown. The blue gaps leave the school legible below it.
+  function splashShape(face) {
+    const at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+    for (let i = 0; i < 9; i++) {
+      const a = (i * Math.PI * 2) / 9,
+        h = 0.075 + 0.038 * (i % 4);
+      face(0xa4ebed, at(a, 0.143, 0), at(a + 0.26, 0.19, h * 0.54), at(a + 0.55, 0.212, 0));
+      face(0xfffdf0, at(a, 0.143, 0), at(a, 0.208, 0.008), at(a + 0.26, 0.19, h * 0.54));
+      if (i % 2) face(0xfffdf0, at(a, 0.223, h), at(a + 0.21, 0.213, h), at(a + 0.1, 0.24, h + 0.054));
+    }
+  }
+  // One shared body and forked tail for all schools. Nose points along +z.
+  function fishStock(face, tail) {
     for (const s of [-1, 1]) {
       if (tail) {
         const tip = [s * 0.068, 0.014, -0.092];
@@ -2278,14 +2330,12 @@
         face(0x123344, side, [s * 0.086, 0, -0.036], [s * 0.03, 0, 0.024]);
       }
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return geo;
   }
   const FISH = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    fishBody = fishStock(false),
-    fishTail = fishStock(true),
+    fishBody = shoalShape(face => fishStock(face, false)),
+    fishTail = shoalShape(face => fishStock(face, true)),
+    gull = shoalShape(gullShape),
+    fishSplash = shoalShape(splashShape),
     SCHOOL = { most: 8, least: 3, reach: 0.42, pace: 1.8, gap: 0.94, deep: 0.06 };
   function schoolAt(t, s, out) {
     // where the school's path is at time s: two slow turns of different lengths, so it does not repeat for minutes
@@ -2296,8 +2346,8 @@
   }
   const _f0 = { x: 0, z: 0 },
     _f1 = { x: 0, z: 0 };
-  // Keep ownership per tile. Pack only the schools inside the camera
-  // into a single pair of world-space instance buffers. Neither casts shadows.
+  // Tile-owned schools share body and tail batches. All circling gulls
+  // cost one additional draw, all landing splashes at most one more.
   const schools = new Set(),
     fishPose = new THREE.Object3D(),
     tailPose = new THREE.Object3D(),
@@ -2307,7 +2357,7 @@
   let fishBatch;
   function createSchool(t) {
     const sizes = Array.from({ length: SCHOOL.most }, (_, i) => 0.8 + hash(t, i + 90) * 0.5);
-    const shoal = { t, sizes };
+    const shoal = { t, sizes, near: S.nbrs(st, t), phase: hash(t, 652), period: 11 + 5 * hash(t, 653) };
     schools.add(shoal);
     return shoal;
   }
@@ -2321,11 +2371,61 @@
     schools.clear();
     freeFishBuffers();
   }
+  // Docks fish every neighbouring shoal. A boat fishes only its own tile.
+  // The rules' output already accounts for crew, storm, wreck and power.
+  const workingDock = n => n?.b?.type === 'dock' && siteWorking(n.b);
+  function gullsOver(shoal, health) {
+    const b = shoal.t.b;
+    if (!(b?.type === 'boat' && siteWorking(b)) && !shoal.near.some(workingDock)) return 0;
+    return Math.floor(1.52 * health + shoal.phase);
+  }
+  function bankGulls(shoal, time, first, count, gulls) {
+    const { t, phase } = shoal,
+      direction = phase < 0.5 ? 1 : -1;
+    for (let i = 0; i < count; i++) {
+      const a = phase * 6.28 + direction * time * (1.65 + 0.29 * phase) + i * 2.61,
+        r = 0.49 - 0.09 * i + 0.039 * Math.sin(a * 2),
+        y = 1.28 + i * 0.22 + Math.sin(a * 2.0 + phase) * 0.107;
+      fishPose.position.set(t.x + r * Math.sin(a), y, t.z + r * Math.cos(a));
+      fishPose.rotation.set(0.092 * Math.sin(a * 2), a + (direction * Math.PI) / 2, -direction * (0.32 + 0.21 * Math.cos(a)), 'YXZ');
+      fishPose.scale.setScalar(1 - 0.18 * i);
+      fishPose.updateMatrix();
+      gulls.setMatrixAt(first + i, fishPose.matrix);
+    }
+  }
+  // One of the actual silver fish breaches. Skip complete cycles as
+  // the ocean warms, keeping the arc and its landing in sync on pause.
+  const LEAP = 0.68,
+    SPRAY = 0.46;
+  function jumpPhase(shoal, time, health) {
+    const { t, period, phase } = shoal;
+    if (!(t.stock >= 0.88) || t.b || t.platform || eventMotion.matches) return -1;
+    const clock = time + phase * period,
+      age = clock % period;
+    return age < LEAP + SPRAY && hash(t, 655 + Math.floor(clock / period)) < health ? age : -1;
+  }
+  const swimTime = (t, time) => time * SCHOOL.pace + Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2;
+  function landFish(t, time, age, index, splashes) {
+    // Sample the trajectory at entry, so the crown stays put as the
+    // fish continues on. Its rim sinks through the surface as it spreads.
+    const u = (age - LEAP) / SPRAY,
+      r = 0.32 + 0.68 * u;
+    schoolAt(t, swimTime(t, time - age + LEAP) - SCHOOL.gap, _f0);
+    fishPose.position.set(t.x + _f0.x, SCHOOL.deep + 0.018 - 0.09 * u ** 3, t.z + _f0.z);
+    fishPose.rotation.set(0, t.i, 0);
+    fishPose.scale.set(r, 4 * u * (1 - u), r);
+    fishPose.updateMatrix();
+    splashes.setMatrixAt(index, fishPose.matrix);
+  }
   function drawSchools(time, wy) {
     if (!schools.size) {
-      if (fishBatch) {
+      if (fishBatch?.visible) {
         fishBatch.visible = false;
         fishBatch.userData.slots.length = 0;
+        for (const mesh of fishBatch.children) {
+          mesh.visible = false;
+          mesh.count = 0;
+        }
       }
       return;
     }
@@ -2333,9 +2433,15 @@
     if (!fishBatch || fishBatch.children[0].instanceMatrix.count < required) {
       freeFishBuffers();
       fishBatch = new THREE.Group();
-      const capacity = THREE.MathUtils.ceilPowerOfTwo(required);
-      for (const geo of [fishBody, fishTail]) {
-        const m = new THREE.InstancedMesh(geo, FISH, capacity);
+      const capacity = THREE.MathUtils.ceilPowerOfTwo(schools.size);
+      for (const [geo, name, slots] of [
+        [fishBody, 'bodies', SCHOOL.most],
+        [fishTail, 'tails', SCHOOL.most],
+        [gull, 'gulls', 2],
+        [fishSplash, 'fish-splashes', 1],
+      ]) {
+        const m = new THREE.InstancedMesh(geo, FISH, capacity * slots);
+        m.name = name;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.frustumCulled = false;
         fishBatch.add(m);
@@ -2345,18 +2451,41 @@
     camera.updateMatrixWorld();
     schoolFrustum.setFromProjectionMatrix(fishMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const slots = (fishBatch.userData.slots ??= []);
-    let count = 0, group = 0, changed = false;
-    const [bodies, tails] = fishBatch.children;
+    let count = 0,
+      group = 0,
+      birds = 0,
+      spray = 0,
+      changed = false;
+    const [bodies, tails, gulls, splashes] = fishBatch.children,
+      health = S.fishHealth(st);
     for (const shoal of schools) {
-      const { t } = shoal;
-      schoolBounds.center.set(t.x, wy, t.z);
+      const { t } = shoal,
+        flock = gullsOver(shoal, health);
+      schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
+      schoolBounds.radius = flock ? 1.32 : 0.92;
       if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
       const stock = Math.max(0, Math.min(1, t.stock ?? 1));
-      const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock);
+      const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock),
+        jump = jumpPhase(shoal, time, health);
       // A paused orbit can replace one visible school with another, or
       // repack the same school at a different offset after work on a tile.
-      if (slots[group] !== shoal || shoal.frame !== time || shoal.start !== count || shoal.count !== n) {
-        school(t, shoal.sizes, time, count, n, bodies, tails);
+      if (
+        slots[group] !== shoal ||
+        shoal.frame !== time ||
+        shoal.start !== count ||
+        shoal.count !== n ||
+        shoal.jump !== jump ||
+        shoal.flock !== flock ||
+        shoal.birds !== birds ||
+        shoal.spray !== spray
+      ) {
+        school(t, shoal.sizes, time, count, n, bodies, tails, jump);
+        if (flock) bankGulls(shoal, eventMotion.matches ? 0 : time, birds, flock, gulls);
+        if (jump >= LEAP) landFish(t, time, jump, spray, splashes);
+        shoal.jump = jump;
+        shoal.flock = flock;
+        shoal.birds = birds;
+        shoal.spray = spray;
         slots[group] = shoal;
         shoal.frame = time;
         shoal.start = count;
@@ -2364,21 +2493,23 @@
         changed = true;
       }
       group++;
+      birds += flock;
+      if (jump >= LEAP) spray++;
       count += n;
     }
     slots.length = group;
     fishBatch.visible = count > 0;
     fishBatch.position.y = wy - SCHOOL.deep;
     for (const mesh of fishBatch.children) {
-      mesh.count = count;
-      if (!changed) continue;
-      mesh.instanceMatrix.updateRange.count = count * 16;
+      mesh.count = mesh === gulls ? birds : mesh === splashes ? spray : count;
+      mesh.visible = mesh.count > 0;
+      if (!changed || !mesh.visible) continue;
+      mesh.instanceMatrix.updateRange.count = mesh.count * 16;
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
-  function school(t, sizes, time, first, n, bodies, tails) {
-    const dart = Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2,
-      s0 = time * SCHOOL.pace + dart;
+  function school(t, sizes, time, first, n, bodies, tails, jump) {
+    const s0 = swimTime(t, time);
     for (let i = 0; i < n; i++) {
       const sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
@@ -2393,7 +2524,11 @@
       fishPose.position.clampLength(0, 0.57);
       fishPose.position.x += t.x;
       fishPose.position.z += t.z;
-      fishPose.rotation.y = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      const u = i === 1 && jump > 0 && jump < LEAP ? jump / LEAP : 0,
+        lift = 4 * u * (1 - u),
+        yaw = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
+      fishPose.position.y += lift * 0.416;
+      fishPose.rotation.set(-Math.sin(2 * Math.PI * u) * 0.96, yaw, lift * 0.66, 'YXZ');
       fishPose.scale.setScalar(sz);
       fishPose.updateMatrix();
       bodies.setMatrixAt(first + i, fishPose.matrix);
