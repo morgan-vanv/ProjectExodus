@@ -5561,6 +5561,23 @@ for (const id of Object.keys(S.EVENTS)) {
       to = S.devOcean(st2, 'shoalMove');
     check(to && to.feat === 'shoal' && st2.events.some(e => e.type === 'shoalMoved' && e.to === to), 'devOcean: a shoal swims a tile out');
   }
+  // Codex's findings (#143): the storm warning leaves out land a reef shelters; reeds are not raised over kelp or a reef
+  {
+    const st = mk(17);
+    rich(st);
+    const shore = st.list.find(t => !t.flooded && t.terrain !== 'sea' && S.nbrs(st, t).some(n => n && S.openShallow(n)));
+    S.devOcean(
+      st,
+      'reef',
+      S.nbrs(st, shore).find(n => n && S.openShallow(n)),
+    );
+    st.sea = S.floodLevel(shore) - S.SURGE + 0.01;
+    check(S.sheltered(st, shore) && !S.surgeTiles(st).includes(shore), 'storm warning: land a living reef shelters is not marked');
+    const k = st.list.find(t => S.canWork(st, 'marsh', t).ok);
+    k.kelp = true;
+    k.kelpGrow = 1;
+    check(!S.canWork(st, 'marsh', k).ok, 'marsh: reeds are not raised over kelp');
+  }
   // Ocean step 4 (#143): nodule fields on the deep bed, charted by Deep survey, dredged from a platform, dirty
   {
     for (const [map, n] of Object.entries({ island: 3, archipelago: 4, crescent: 2, ridge: 2 })) {

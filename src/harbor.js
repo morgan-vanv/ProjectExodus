@@ -97,20 +97,105 @@ function jetty(g, plan, broken) {
   }
 }
 
+// The beach slopes beyond the hex lip. Use the built apron (including rock
+// outcrops) to fit hulls to the low-water channel. Only refit after a change
+// to the coast. Keep the berth fixed through waves, orbits and storms.
+function harborBank(t, turn) {
+  const c = Math.cos(turn),
+    s = Math.sin(turn),
+    geo = foreshore?.geometry,
+    bank = [],
+    pts = [];
+  if (geo) {
+    const p = geo.attributes.position,
+      index = geo.index.array;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) - t.x,
+        z = p.getZ(i) - t.z;
+      if (x * x + z * z < 6) pts[i] = new THREE.Vector3(c * x - s * z, p.getY(i), s * x + c * z);
+    }
+    for (let i = 0; i < index.length; i += 3) {
+      const a = pts[index[i]],
+        b = pts[index[i + 1]],
+        d = pts[index[i + 2]];
+      if (a && b && d) bank.push(new THREE.Triangle(a, b, d));
+    }
+  }
+  const box = new THREE.Box3();
+  return (x, z, w, d) => {
+    box.min.set(x - w, S.SEA0 * H - 0.075, z - d);
+    box.max.set(x + w, S.SEA0 * H + 0.5, z + d);
+    return !bank.some(face => box.intersectsTriangle(face));
+  };
+}
+
+// A small working tender alongside the outer piles, with the painter
+// running from the gunwale to the bollard. Neither joins the crane weld.
+function tender(v) {
+  const g = (v.tender = new THREE.Group());
+  v.g.add(g);
+  hull(g, 0, 0, 0, 0.145, 0.091, 0.334, 0, DIORAMA.patina);
+  for (const z of [-0.088, 0, 0.082]) part(g, 'box', DIORAMA.cedar, 0.118, 0.012, 0.023, 0, 0.062, z);
+  bake(g, []);
+  v.painter = part(v.g, 'box', DIORAMA.linen, 0.009, 1, 0.009, 0, 0, 0);
+  v.painter.castShadow = false;
+}
+function moorTender(v, wy) {
+  const { tender: g, painter, dock } = v;
+  if (g.userData.coast !== foreshore?.id || g.userData.berth === undefined) {
+    g.userData.coast = foreshore?.id;
+    const free = harborBank(v.b.tile, dock.turn);
+    // On a shared shoal leave the middle lane open for the trawler.
+    // A neighbour's platform can grow to the very edge of its own tile.
+    const c = Math.cos(dock.turn),
+      s = Math.sin(dock.turn);
+    const sides = S.nbrs(st, v.b.tile)
+      .filter(n => n && (n.platform || n.b?.type === 'tidal' || n.b?.type === 'dock'))
+      .map(n => (n.x - v.b.tile.x) * s + (n.z - v.b.tile.z) * c);
+    g.userData.berth = false;
+    outer: for (const far of [false, true])
+      for (const size of [1, 0.82, 0.68]) {
+        const width = 0.078 * size,
+          length = 0.196 * size;
+        for (const x of far ? [1.31, 1.37] : [1.15, 1.18, 1.11, 1.298 - width])
+          for (const gap of [0.21, 0.27, 0.33])
+            for (const sign of [1, -1]) {
+              const z = sign * (gap + length);
+              if (sides.some(side => side * sign > 1) || (far && sides.length)) continue;
+              if (!free(x, z, width + 0.014, length + 0.01)) continue;
+              g.position.set(x, 0, z);
+              g.scale.setScalar(size);
+              g.rotation.y = sign > 0 ? Math.PI : 0;
+              g.userData.berth = true;
+              break outer;
+            }
+      }
+  }
+  g.visible = painter.visible = !!g.userData.berth;
+  if (!g.visible) return;
+  g.position.y = wy - dock.top + 0.018;
+  const { x, y, z } = g.position,
+    sign = Math.sign(z);
+  const bow = z - sign * 0.16 * g.scale.x,
+    gunwale = y + 0.056 * g.scale.x;
+  _dir.set(dock.end - 0.065 - x, dock.deck + 0.048 - gunwale, sign * 0.146 - bow);
+  painter.scale.y = _dir.length();
+  painter.position.set(x, gunwale, bow).addScaledVector(_dir, 0.5);
+  painter.quaternion.setFromUnitVectors(_up, _dir.normalize());
+}
+
 function fishingDock(v) {
   const g = v.g,
     plan = (v.dock = dockPlan(v.b.tile));
   const { rail, wall, deck, dry } = plan;
   jetty(g, plan, false);
-  const { pine, cedar, iron, signal, patina } = DIORAMA;
+  const { pine, cedar, iron, signal } = DIORAMA;
   if (!rail) {
     cottage(g, -0.32, 0, 0.37, 0.326, 0.217, Math.PI / 2, 0xb08a5a, 0x3f6f8a, false);
-    for (const x of [0.16, 0.38]) part(g, 'box', pine, 0.043, 0.076, 0.21, x, 0.038, 0.342);
-    hull(g, 0.27, 0.1, 0.342, 0.16, 0.082, 0.39, Math.PI / 2, patina);
-    for (const x of [0.18, 0.28, 0.38]) part(g, 'box', pine, 0.023, 0.012, 0.115, x, 0.157, 0.342);
     for (let i = 0; i < v.b.level; i++) part(g, 'chamfer', i % 2 ? cedar : 0xcb9855, 0.123, 0.114, 0.12, -0.22 + i * 0.142, 0.057, -0.36);
   }
   if (dry || plan.blocked) return;
+  tender(v);
   const x = wall || rail ? 0.79 : 0.556,
     z = -0.116,
     h = deck + 0.39 + v.b.level * 0.053;
@@ -133,7 +218,8 @@ function fishingDock(v) {
 
 // Weld the cable and load last. Shorten only the cable as the winch winds in.
 function cargoLift(v, x, z, high, low, fish) {
-  const g = v.g, start = g.children.length;
+  const g = v.g,
+    start = g.children.length;
   const { iron, signal, pine, linen } = DIORAMA;
   beam(g, iron, x, high, z, x, low, z, 0.01);
   if (fish) {
@@ -148,8 +234,7 @@ function cargoLift(v, x, z, high, low, fish) {
   v.lift = { count, high, travel: high - low - 0.096, phase: 0 };
 }
 function windCable(p, lift) {
-  for (let i = p.count - lift.count; i < p.count; i++)
-    if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
+  for (let i = p.count - lift.count; i < p.count; i++) if (p.getY(i) < lift.high - 0.01) p.setY(i, p.getY(i) + lift.travel);
 }
 
 // The fishing fleet anchors on its own shoal. Outfit the same hull at each

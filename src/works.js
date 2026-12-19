@@ -267,9 +267,89 @@ function finishHazards(kind, count) {
   }
 }
 
+// Equipment is welded with each level's fittings. The pads occupy the
+// service corners, leaving the main building and the plot edge visible.
+function workshopBay(g, type, high) {
+  const p = DIORAMA;
+  const x = high ? 0.51 : -0.51,
+    z = high ? -0.38 : 0.38;
+  const put = seat(g, x, z, high ? Math.PI : 0);
+  put('box', p.iron, 0.253, 0.044, 0.234, 0, 0.022, 0);
+  if (type === 'well' || type === 'refinery' || type === 'still' || type === 'greenhouse') {
+    // Additional storage. A fill line and the valve cap distinguish liquids.
+    const fuel = type === 'well' || type === 'refinery',
+      h = high ? 0.41 : 0.265;
+    put('hex', fuel ? p.tar : p.patina, 0.124, h, 0.124, 0, 0.04 + h / 2, 0);
+    put('hex', fuel ? p.signal : p.chalk, 0.128, 0.041, 0.128, 0, h - 0.023, 0);
+    put('cone', p.zinc, 0.124, 0.073, 0.124, 0, h + 0.076, 0);
+    put('hex', p.copper, 0.044, 0.059, 0.044, 0, h + 0.111, 0);
+    beam(g, p.copper, x, 0.098, z, x * 0.49, 0.098, z * 0.55, 0.037);
+  } else if (['mine', 'pit', 'quarry', 'drill'].includes(type)) {
+    // A loaded hopper on trestles. The cargo follows the site's product.
+    const ore = { mine: 0x85b5b8, pit: 0x332d3a, quarry: 0xe0ccaa, drill: 0xc28f60 }[type];
+    const h = high ? 0.387 : 0.244;
+    for (const sign of [-1, 1]) put('box', p.pine, 0.043, h, 0.137, sign * 0.085, h / 2, 0);
+    put('hip', p.slate, 0.241, 0.136, 0.21, 0, h, 0).rotateX(Math.PI);
+    put('box', p.signal, 0.251, 0.041, 0.218, 0, h, 0);
+    for (const sign of [-1, 1]) put('puff', ore, 0.075, sign < 0 ? 0.084 : 0.056, 0.101, sign * 0.056, h + 0.017, 0);
+    put('box', p.iron, 0.25, 0.037, 0.074, 0.179, h - 0.104, 0).rotateZ(-0.21);
+  } else if (type === 'sawmill' || type === 'crane' || type === 'camp') {
+    // Covered timber racks or a second pallet of strapped cargo.
+    const h = high ? 0.332 : 0.207;
+    for (let i = 0; i < (high ? 5 : 3); i++) put('box', i % 2 ? p.sandstone : p.cedar, 0.238, 0.056, 0.201, 0, 0.071 + i * 0.059, 0);
+    for (const sign of [-1, 1]) put('box', p.tar, 0.023, h, 0.209, sign * 0.069, 0.04 + h / 2, 0);
+    if (type !== 'crane') put('gable', 0x456846, 0.279, 0.102, 0.251, 0, h + 0.04, 0);
+  } else if (type === 'factory') {
+    // Electronics works extend the same stepped, north-lit workshop roof.
+    const h = high ? 0.45 : 0.261;
+    put('chamfer', p.slate, 0.234, h, 0.212, 0, h / 2, 0);
+    put('box', p.patina, 0.238, 0.079, 0.218, 0, h - 0.055, 0);
+    put('box', p.ice, 0.178, 0.043, 0.018, 0, h - 0.053, 0.106);
+    put('box', p.tar, 0.27, 0.032, 0.25, 0, h + 0.022, 0).rotateX(0.24);
+  } else {
+    // A lined flue on the two hot metal shops.
+    const h = high ? 0.71 : 0.455;
+    put('hex', type === 'arc' ? p.iron : 0x8b4730, 0.092, h, 0.092, 0, h / 2, 0);
+    put('hex', p.linen, 0.095, 0.046, 0.095, 0, h - 0.101, 0);
+    put('hex', p.slate, 0.109, 0.044, 0.109, 0, h, 0);
+    put('hex', p.tar, 0.07, 0.011, 0.07, 0, h + 0.026, 0);
+    put('box', p.iron, 0.216, 0.093, 0.098, 0.155, 0.134, 0);
+  }
+}
+
+function treeNursery(g, high) {
+  const x = high ? 0.553 : -0.553;
+  const put = seat(g, x, -0.424, 0);
+  put('box', DIORAMA.pine, 0.195, 0.15, 0.196, 0, 0.077, 0);
+  put('box', DIORAMA.sandstone, 0.211, 0.038, 0.211, 0, 0.151, 0);
+  for (const side of [-1, 1]) {
+    const h = high ? 0.34 : 0.212;
+    put('cone', side > 0 ? 0x80bc4e : 0x4c904d, 0.08, h, 0.08, 0.041 * side, 0.16 + h / 2, 0.036 * side);
+  }
+}
+
+// The copper head feeds a condenser through a sloped neck. Both valves
+// stay attached when the status lamp goes dark.
+function distillery(g) {
+  const p = DIORAMA;
+  part(g, 'chamfer', p.slate, 0.881, 0.056, 0.675, 0, 0.028, 0);
+  part(g, 'drum', 0x547d42, 0.226, 0.36, 0.226, -0.167, 0.231, -0.029);
+  for (const y of [0.102, 0.351]) part(g, 'hex', p.linen, 0.252, 0.036, 0.252, -0.167, y, -0.029);
+  part(g, 'dome', p.copper, 0.221, 0.156, 0.221, -0.167, 0.388, -0.029);
+  part(g, 'hex', p.copper, 0.058, 0.144, 0.058, -0.167, 0.559, -0.029);
+  beam(g, p.copper, -0.167, 0.609, -0.029, 0.252, 0.506, 0.062, 0.045);
+  beam(g, p.copper, 0.252, 0.506, 0.062, 0.252, 0.31, 0.062, 0.044);
+  part(g, 'drum', p.patina, 0.134, 0.301, 0.134, 0.252, 0.197, 0.062);
+  for (const y of [0.113, 0.219, 0.307]) part(g, 'cyl', p.copper, 0.14, 0.032, 0.14, 0.252, y, 0.062);
+  part(g, 'box', p.tar, 0.148, 0.165, 0.071, -0.167, 0.144, 0.208);
+  part(g, 'box', glow(p.ember), 0.111, 0.081, 0.016, -0.167, 0.142, 0.249);
+  for (const dx of [-0.029, 0.029]) part(g, 'box', p.tar, 0.012, 0.104, 0.012, dx - 0.167, 0.141, 0.257);
+  for (const x of [-0.29, -0.145, 0]) part(g, 'box', p.sandstone, 0.129, 0.122, 0.142, x, 0.113, -0.257);
+}
+
 // Retain one identifying remnant in the existing rubble weld.
 function brokenSite(g, type) {
-  const { chalk, clay, cedar, iron, slate, patina, zinc, signal } = DIORAMA;
+  const { chalk, clay, cedar, iron, slate, patina, zinc, signal, pine, linen } = DIORAMA;
   if (type === 'habitat') {
     part(g, 'box', chalk, 0.394, 0.235, 0.085, 0, 0.114, -0.24);
     part(g, 'box', clay, 0.113, 0.37, 0.114, -0.14, 0.185, -0.217).rotation.z = -0.12;
@@ -283,6 +363,85 @@ function brokenSite(g, type) {
     beam(g, patina, 0.18, 0.023, -0.115, 0.18, 0.217, -0.115, 0.13);
     beam(g, patina, 0.18, 0.217, -0.115, -0.213, 0.095, -0.28, 0.12);
     part(g, 'cyl', clay, 0.083, 0.028, 0.083, 0.18, 0.226, -0.115);
+  } else if (type === 'turbine' || type === 'mill' || type === 'wheel') {
+    // A toppled rotor lies across the yard. One sail hangs from a broken spar.
+    const wind = type === 'turbine';
+    beam(g, wind ? chalk : pine, -0.34, 0.051, -0.25, 0.012, 0.209, 0.06, 0.077);
+    part(g, 'hex', wind ? clay : slate, 0.085, 0.071, 0.085, 0.012, 0.232, 0.06);
+    const arms = wind ? 3 : 4;
+    for (let i = 0; i < arms; i++) {
+      const put = seat(g, 0.012, 0.06, (i * 2 * Math.PI) / arms + 0.31);
+      put('box', wind ? chalk : pine, 0.054, 0.035, 0.37, 0, 0.198, 0.195).rotateX(0.29);
+      put(
+        'box',
+        wind ? clay : type === 'wheel' ? cedar : chalk,
+        wind ? 0.064 : 0.115,
+        0.043,
+        wind ? 0.062 : 0.192,
+        0,
+        0.159,
+        0.326,
+      ).rotateX(0.29);
+    }
+  } else if (type === 'plantation' || type === 'camp' || type === 'grove' || type === 'sawmill') {
+    for (let i = 0; i < 3; i++) {
+      const put = seat(g, -0.24 + 0.163 * i, -0.21 + i * 0.087, 0.52 + i * 0.32);
+      put('hex', pine, 0.065, 0.445, 0.065, 0, 0.098, 0).rotateX(1.41);
+      put('hex', linen, 0.059, 0.018, 0.059, 0, 0.133, 0.219).rotateX(1.41);
+    }
+    part(g, 'gable', type === 'sawmill' ? clay : 0x456846, 0.372, 0.129, 0.307, 0.217, 0.131, 0.164).rotation.set(0.29, 0.36, -0.34);
+  } else if (type === 'crane' || type === 'bore' || type === 'drill' || type === 'mine' || type === 'pit' || type === 'quarry') {
+    // Bent headframe and an identifiable piece of the cargo.
+    const frame = type === 'pit' || type === 'quarry' ? cedar : signal;
+    for (const z of [-0.087, 0.087]) {
+      beam(g, frame, -0.409, 0.095, z, 0.219, 0.258, z + 0.15, 0.043);
+      beam(g, iron, 0.219, 0.258, z + 0.15, 0.38, 0.061, z + 0.15, 0.034);
+    }
+    for (let i = 0; i < 4; i++)
+      beam(
+        g,
+        frame,
+        -0.407 + i * 0.148,
+        0.096 + i * 0.038,
+        -0.087 + i * 0.037,
+        -0.327 + i * 0.148,
+        0.122 + i * 0.038,
+        0.108 + i * 0.037,
+        0.023,
+      );
+    part(g, 'box', type === 'pit' ? DIORAMA.tar : type === 'quarry' ? chalk : iron, 0.218, 0.15, 0.166, 0.184, 0.148, -0.182).rotation.z =
+      -0.53;
+  } else if (type === 'factory' || type === 'greenhouse' || type === 'pub' || type === 'capture' || type === 'dam') {
+    const tint = type === 'pub' ? clay : type === 'dam' ? zinc : patina;
+    for (const sign of [-1, 1]) {
+      const put = seat(g, 0.192 * sign, 0.087 * sign, 0.41 * sign);
+      put('box', slate, 0.323, 0.237, 0.09, 0, 0.133, 0).rotateZ(sign * 0.26);
+      put('box', tint, 0.342, 0.053, 0.267, -sign * 0.017, 0.246, 0.044).rotateZ(sign * 0.26);
+      for (const x of [-0.06, 0.06])
+        put('box', type === 'pub' ? linen : 0x89b6ba, 0.08, 0.082, 0.101, x, 0.181 + x * sign * 0.25, 0).rotateZ(sign * 0.26);
+    }
+  } else if (
+    type === 'still' ||
+    type === 'well' ||
+    type === 'refinery' ||
+    type === 'cryo' ||
+    type === 'treat' ||
+    type === 'lab' ||
+    type === 'reactor'
+  ) {
+    const tint = type === 'still' ? DIORAMA.copper : type === 'well' ? DIORAMA.tar : type === 'treat' ? patina : chalk;
+    part(g, 'hex', slate, 0.173, 0.23, 0.173, -0.191, 0.123, -0.125).rotation.x = -0.209;
+    part(g, 'dome', tint, 0.19, 0.153, 0.19, -0.191, 0.212, -0.15).rotation.z = -0.553;
+    const tank = seat(g, 0.171, 0.159, 0.349);
+    tank('hex', tint, 0.102, 0.451, 0.102, 0, 0.136, 0).rotateZ(1.38);
+    for (const x of [-0.14, 0.14]) tank('hex', iron, 0.108, 0.037, 0.108, x, 0.136 - x * 0.193, 0).rotateZ(1.38);
+  } else if (type === 'pad' || type === 'fusion' || type === 'hole' || type === 'substation' || type === 'kiln') {
+    part(g, 'hex', slate, 0.223, 0.172, 0.223, 0, 0.086, 0);
+    part(g, 'hex', DIORAMA.tar, 0.187, 0.06, 0.187, 0, 0.181, 0);
+    for (const x of [-0.236, 0.236]) {
+      beam(g, type === 'kiln' ? pine : iron, x, 0.051, -0.192, x * 0.65, 0.313, -0.046, 0.058);
+      beam(g, type === 'kiln' ? cedar : DIORAMA.copper, x * 0.65, 0.313, -0.046, x * 1.46, 0.061, 0.285, 0.039);
+    }
   } else if (FAMILY[type] === 'industry' || FAMILY[type] === 'power') {
     part(g, 'cyl', iron, 0.134, 0.26, 0.134, -0.172, 0.125, -0.194);
     part(g, 'cyl', slate, 0.093, 0.269, 0.093, -0.172, 0.126, -0.194);
