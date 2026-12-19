@@ -239,6 +239,7 @@ for (const id of Object.keys(S.EVENTS)) {
     if (ty === 'rig') {
       for (const x of st.list) if (x.flooded && x.feat === 'oil') x.platform = true;
     }
+    if (ty === 'dredge') for (const x of st.list) if (x.feat === 'nodules') x.platform = true;
     if (ty === 'umine')
       S.dropStar(
         st,
@@ -2139,9 +2140,9 @@ for (const id of Object.keys(S.EVENTS)) {
   check(
     S.SOURCES.length === 8 &&
       S.DIGS.length === 6 &&
-      S.DRAINS.length === 5 &&
-      S.MACHINE.types.length === 12 &&
-      Object.keys(S.FOULS).length === 17,
+      S.DRAINS.length === 6 &&
+      S.MACHINE.types.length === 13 &&
+      Object.keys(S.FOULS).length === 18,
     'registry: the lists read off the definitions are the size they were',
   );
 }
@@ -5559,6 +5560,73 @@ for (const id of Object.keys(S.EVENTS)) {
     const st2 = mk(14),
       to = S.devOcean(st2, 'shoalMove');
     check(to && to.feat === 'shoal' && st2.events.some(e => e.type === 'shoalMoved' && e.to === to), 'devOcean: a shoal swims a tile out');
+  }
+  // Ocean step 4 (#143): nodule fields on the deep bed, charted by Deep survey, dredged from a platform, dirty
+  {
+    for (const [map, n] of Object.entries({ island: 3, archipelago: 4, crescent: 2, ridge: 2 })) {
+      const st = S.create(11, map),
+        fs = st.list.filter(t => t.feat === 'nodules');
+      check(
+        fs.length === n &&
+          fs.every(t => S.depthOf(t) >= 2 && t.ore === S.NODULES.ore && !S.nbrs(st, t).some(x => x && x.terrain !== 'sea')),
+        `nodules: ${map} has ${n} fields on the deep bed (${fs.length})`,
+      );
+    }
+    const st = mk(15);
+    st.tech.survey = false;
+    const f = st.list.find(t => t.feat === 'nodules');
+    check(S.knownFeat(st, f) === null, 'nodules: hidden until Deep survey');
+    st.tech.survey = true;
+    check(S.knownFeat(st, f) === 'nodules', 'nodules: Deep survey charts them');
+    rich(st);
+    check(/platform/.test(S.canPlace(st, 'dredge', f).why || ''), 'dredge: needs a platform over the field');
+    const plain = st.list.find(t => S.canWork(st, 'platform', t).ok && !t.feat);
+    S.work(st, 'platform', plain);
+    check(!S.canPlace(st, 'dredge', plain).ok, 'dredge: not on a platform without a field');
+    S.work(st, 'platform', f);
+    const b = S.place(st, 'dredge', f);
+    check(b && b.type === 'dredge', 'dredge: stands on a platform over a field');
+    // power from a wind turbine on a platform beside it; kelp and a reef beside it
+    const [pw, kt, rt] = S.nbrs(st, f).filter(x => x && x.terrain === 'sea' && !x.feat && !x.b);
+    rich(st);
+    S.work(st, 'platform', pw);
+    S.place(st, 'turbine', pw);
+    kt.kelp = true;
+    kt.kelpGrow = 1;
+    rt.reef = true;
+    rt.feat = 'shoal';
+    rt.stock = 1;
+    const ore0 = f.ore;
+    for (let k = 0; k < 4 * 60; k++) {
+      for (const r in st.res) st.res[r] = 200;
+      st.res.ore = 0;
+      S.tick(st, 0.25);
+    }
+    check(b.out > 0 && f.ore < ore0 - 20, `dredge: drags ore from the field (${Math.round(ore0 - f.ore)} in a minute)`);
+    check(!kt.kelp, 'dredge: kelp beside it dies');
+    check(rt.bleach && S.reefState(st, rt) === 'bleached', 'dredge: a reef beside it bleaches');
+    check(
+      S.plumeOf(st, 'dredge', f, 1).some(p => S.hexDist(p.t, f) === 2),
+      'dredge: it fouls the water two tiles round',
+    );
+    // the field runs out
+    f.ore = 1;
+    st.events.length = 0;
+    for (let k = 0; k < 40 && f.feat; k++) {
+      for (const r in st.res) st.res[r] = 200;
+      st.res.ore = 0;
+      S.tick(st, 0.25);
+    }
+    check(!f.feat && f.ore === 0, 'dredge: the field is spent in the end');
+    const back = S.deserialize(S.serialize(mk(15)));
+    check(back.list.filter(t => t.feat === 'nodules').length === 3, 'nodules: survive a save');
+    const st2 = mk(16),
+      nd = S.devOcean(st2, 'nodules'),
+      dd = S.devOcean(st2, 'dredge');
+    check(
+      nd && S.knownFeat(st2, nd) === 'nodules' && dd && dd.b && dd.b.type === 'dredge' && dd.platform,
+      'devOcean: a field and a dredge',
+    );
   }
   // the trading ship: no dock, no trade; three docks about the island land it more often than not, on every map
   {

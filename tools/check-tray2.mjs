@@ -29,7 +29,7 @@ export default async function (p, expect) {
   await p.click('.subb[data-sub="Stone and ore"]');
   await p.waitForTimeout(150);
   const stone = await tools();
-  expect(stone.join() === 'quarry,mine,crane,umine,bore,drill', `groups: Stone and ore (${stone.join()})`);
+  expect(stone.join() === 'quarry,mine,crane,umine,bore,drill,dredge', `groups: Stone and ore (${stone.join()})`);
   // the groups are centred over the panel; the buildings start at its left edge, so each slot is in one place on every tab
   const lay = await p.evaluate(() => {
     const box = document.querySelector('.tpanel').getBoundingClientRect(),
