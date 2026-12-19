@@ -3388,6 +3388,115 @@
     m.map = new THREE.CanvasTexture(c);
     return m;
   })();
+  // A single painted patch joins the regional seabed batch. Grow taller
+  // in deep water, keeping the crowns below the school in the shallows.
+  function coralGarden(d, t) {
+    const pos = [],
+      col = [],
+      tint = new THREE.Color(),
+      deep = S.depthOf(t) > 1,
+      relief = deep ? 1.9 : 0.4,
+      bed = Ground.top(deep ? 'sea3' : 'sea1');
+    function face(a, b, c) {
+      for (const [x, y, z, color, light = 1] of [a, b, c]) {
+        pos.push(x, y, z);
+        tint.setHex(color).multiplyScalar(light);
+        col.push(tint.r, tint.g, tint.b);
+      }
+    }
+    function disk(center, rim, outer) {
+      for (let i = 0; i < rim.length; i++) {
+        const j = (i + 1) % rim.length;
+        face(center, rim[i], rim[j]);
+        face(rim[i], outer[i], outer[j]);
+        face(rim[i], outer[j], rim[j]);
+      }
+    }
+
+    // Broken shell sand grades out to the local floor colour. Keep the
+    // centre clear enough for the moving silhouettes to cross it.
+    const sand = [0, 0.011, 0, 0xdcd5a7],
+      rim = [],
+      outer = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7,
+        r = 0.73 + hash(t, i + 141) * 0.113,
+        x = r * Math.sin(a),
+        z = r * Math.cos(a);
+      rim.push([x * 0.61, 0.009, z * 0.61, 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
+      outer.push([x, 0.006, z, bed]);
+    }
+    disk(sand, rim, outer);
+
+    // Overlapping scalloped cups with a dark heart and a sunlit lip.
+    function cup(x, z, r, h, color, lip) {
+      const size = 0.86 + hash(t, 231 + x) * 0.24,
+        foot = [],
+        ring = [],
+        heart = [x, h * relief * 0.65, z, color, 1.22];
+      for (let i = 0; i < 9; i++) {
+        const a = (2 * i * Math.PI) / 9 + z * 3,
+          lobe = size * (0.88 + 0.12 * Math.sin(a * 3) + 0.12 * hash(t, i + x * 110)),
+          dx = Math.sin(a) * r * lobe,
+          dz = Math.cos(a) * r * lobe;
+        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, 0x934325]);
+        const k = i % 2 ? 0.82 : 1;
+        ring.push([x + dx * k, h * relief * k, z + dz * k, i % 2 ? color : lip, i % 2 ? 1.3 : 1.45]);
+      }
+      disk(heart, ring, foot);
+      if (r < 0.15) return;
+      // Small raised polyps break the surface of the larger colonies.
+      for (const i of [0, 3, 6]) {
+        const p = ring[i],
+          u = x + (p[0] - x) * 0.4,
+          v = z + (p[2] - z) * 0.4,
+          radius = 0.034 + 0.019 * hash(t, i + 9 * x),
+          tip = [u, h * relief + 0.004, v, 0xffdb9a, 1.65],
+          edge = a => [u + radius * Math.sin(a), h * relief * 0.67, v + radius * Math.cos(a), lip];
+        for (let j = 0; j < 4; j++) face(tip, edge((j * Math.PI) / 2), edge(((j + 1) * Math.PI) / 2));
+      }
+    }
+    cup(-0.43, -0.15, 0.232, 0.067, 0xe01918, 0xff7362);
+    cup(-0.53, 0.087, 0.115, 0.051, 0xef3514, 0xff9528);
+    cup(-0.26, -0.25, 0.119, 0.044, 0xe99710, 0xffd748);
+    cup(0.37, -0.2, 0.176, 0.057, 0xd12555, 0xff83a5);
+    cup(0.505, 0.014, 0.114, 0.07, 0xe01918, 0xff7362);
+    cup(0.16, 0.424, 0.213, 0.06, 0xef3514, 0xff9528);
+    cup(-0.028, 0.52, 0.123, 0.076, 0xe01918, 0xff7362);
+
+    // A sea fan forks out of the far bank. Its tips stand highest at
+    // the edge, away from the swimming lane.
+    function branch(x0, z0, x1, z1, width, tip) {
+      // Bend the outer forks down so the branches overlap cleanly.
+      const edge = (x, z, w) => [x + w, ((z - 0.23) * 0.23 - x * x * 0.2) * relief, -z, z > 0.52 ? 0xff973c : 0xcf2732, z * 2.6],
+        a = edge(x0, z0, -width),
+        b = edge(x0, z0, width),
+        c = edge(x1, z1, tip),
+        e = edge(x1, z1, -tip);
+      face(a, b, c);
+      face(a, c, e);
+    }
+    branch(0, 0.24, 0.018, 0.51, 0.042, 0.034);
+    branch(0.018, 0.498, -0.051, 0.674, 0.037, 0.012);
+    branch(0.014, 0.498, 0.05, 0.717, 0.035, 0.015);
+    branch(0.025, 0.55, 0.093, 0.661, 0.033, 0.012);
+    for (const s of [-1, 1]) {
+      branch(0, 0.29, s * 0.196, 0.52, 0.043, 0.032);
+      branch(s * 0.087, 0.41, s * 0.147, 0.648 - 0.032 * s, 0.027, 0.009);
+      branch(s * 0.19, 0.49, s * 0.22, 0.606 + 0.027 * s, 0.036, 0.011);
+      branch(s * 0.17, 0.475, s * 0.286, 0.547, 0.037, 0.011);
+      branch(s * 0.113, 0.49, s * 0.075, 0.597, 0.022, 0.009);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.rotateY(hash(t, 188) * Math.PI * 2);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, PAINT);
+    m.receiveShadow = true;
+    m.userData.baked = true;
+    d.add(m);
+  }
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3396,7 +3505,10 @@
       bake(deck, []);
       d.add(deck);
     }
-    if (feat === 'shoal') t.v.shoal = createSchool(t);
+    if (feat === 'shoal') {
+      if (t.reef && t.terrain === 'sea') coralGarden(d, t);
+      t.v.shoal = createSchool(t);
+    }
     if (feat === 'oil') {
       // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
       const g = new THREE.Group();
