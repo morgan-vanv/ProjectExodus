@@ -3285,7 +3285,8 @@
     c.position.set(t.x, 0, t.z);
     c.renderOrder = 1;
     c.visible = false;
-    world.add(r, c);
+    // Keep the three tile masks off the scene graph until first use.
+    // Invisible children still have their matrices updated every frame.
   }
   function decorate(t) {
     dirtyMargins.delete(t);
@@ -7031,7 +7032,6 @@
         k.position.set(t.x, 0, t.z);
         k.renderOrder = 3; // always drawn over the sea, never sorted against it: its edge must not move with the camera
         k.visible = false;
-        world.add(k);
         t.v.foul = k;
       }
       registerDecor(t);
@@ -8090,6 +8090,7 @@
   let railSig = null,
     railShape = null,
     railGlow = [],
+    railAt,
     railWorld = null;
   let trains = [];
   const railMat = () => new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.3, depthWrite: false });
@@ -8128,6 +8129,7 @@
       o.mat.dispose();
     }
     railGlow = [];
+    railAt = undefined; // A rebuilt line needs a pose even during pause.
     for (const tr of trains)
       for (const c of tr.cars) {
         if (c.parent) c.parent.remove(c);
@@ -8307,6 +8309,8 @@
   }
   // the light that runs along working track: each tile brightens in turn
   function animRail(time) {
+    if (time === railAt) return;
+    railAt = time;
     for (const o of railGlow) {
       const w = Math.max(0, Math.sin(time * 3 - o.d * 0.85));
       o.mat.opacity = 0.22 + 0.78 * w * w * w;
@@ -8577,6 +8581,7 @@
     folk.forEach((f, i) => M.tunic.setColorAt(i, C.setHex(FOLK.tones[f.tone % FOLK.tones.length])));
     if (M.tunic.instanceColor) M.tunic.instanceColor.needsUpdate = true;
     M.tunic.count = M.rest.count = folk.length;
+    M.poseAt = undefined;
   }
   const _fm = new THREE.Matrix4(),
     _fp = new THREE.Vector3(),
@@ -8587,8 +8592,12 @@
     if (!folkMesh || folkMesh.tunic.parent !== world) return;
     folkMesh.rest.visible = folkMesh.tunic.visible = folk.length > 0;
     if (!folkMesh.rest.visible) return;
+    const still = folkMesh.poseAt === time;
+    let changed = false;
     folk.forEach((f, i) => {
-      let size = 0.85;
+      // A paused edit can still turn a platform or grow a station.
+      if (still && !f.station) return;
+      const size = 0.85;
       if (f.stand) {
         // standing: a shift of the weight now and then, and a nod when in talk
         _fp.set(f.x, f.station ? f.y : f.y + Math.abs(Math.sin(time * 1.3 + f.ph)) * 0.01, f.z);
@@ -8636,10 +8645,17 @@
           _fm.premultiply(v.extras.matrix).premultiply(v.g.matrix);
         }
       }
+      if (still && _fm.elements.every((x, j) => Math.fround(x) === folkMesh.tunic.instanceMatrix.array[i * 16 + j])) return;
       folkMesh.tunic.setMatrixAt(i, _fm);
       folkMesh.rest.setMatrixAt(i, _fm);
+      changed = true;
     });
-    folkMesh.tunic.instanceMatrix.needsUpdate = folkMesh.rest.instanceMatrix.needsUpdate = true;
+    folkMesh.poseAt = time;
+    if (changed) {
+      const a = folkMesh.tunic.instanceMatrix, b = folkMesh.rest.instanceMatrix;
+      a.updateRange.count = b.updateRange.count = folk.length * 16;
+      a.needsUpdate = b.needsUpdate = true;
+    }
   }
   // ---------- power, made plain: a badge over every site that is short of it, and over every site that needs it while you are placing power ----------
   const powerBadges = new Map();
@@ -14923,6 +14939,7 @@
         const eta = reach.get(t);
         v.tide.visible = eta !== undefined && !t.flooded;
         if (v.tide.visible) {
+          if (!v.tide.parent) world.add(v.tide);
           v.tide.material = tideMat[eta < 30 ? 2 : eta < 70 ? 1 : 0];
           v.tide.position.y = Math.max(topY(t), surface) + 0.051;
         }
@@ -14983,6 +15000,7 @@
           }
         }
         if (f.visible) {
+          if (!f.parent) world.add(f);
           f.material = (wet ? murkMat : stainMat)[lvl];
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
@@ -15003,7 +15021,10 @@
       }
       if (v.cap) {
         v.cap.visible = !t.flooded && wy > topY(t) && !wash;
-        if (v.cap.visible) v.cap.position.y = wy + 0.02;
+        if (v.cap.visible) {
+          if (!v.cap.parent) world.add(v.cap);
+          v.cap.position.y = wy + 0.02;
+        }
       }
       if (v.herd) graze(t, v.herd, time);
       let e = 0,

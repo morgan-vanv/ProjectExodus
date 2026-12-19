@@ -10,6 +10,7 @@ const html = readFileSync(PREVIEW, 'utf8').replace(
   'window.__tidefall = {',
   `window.__tidefall = {
     showLinks,clearLinks,showSelLinks, drainEvents,topY,
+    people:()=>[folkMesh.tunic, folkMesh.rest],
     effects:()=>[fireMesh,slickMesh?.oil,slickMesh?.sheen,plumes.cloud],
     lines:()=>[linkLines,selLines], shadow:()=>sun.shadow.map,
     hold:()=>{speed=0;camGo=null;},`,
@@ -35,10 +36,15 @@ try {
       let time = 0;
       performance.now = () => time;
       window.requestAnimationFrame = fn => queue.push(fn);
+      const pixel = new Uint8Array(4);
       window.draw = (n = 1) => {
+        const canvas = document.getElementById('view'),
+          gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
         while (n--) {
           time += 100;
           queue.splice(0).forEach(fn => fn(time));
+          // Complete synthetic frames before the next camera or quality change.
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         }
       };
     }, f.seed);
@@ -102,6 +108,32 @@ function probe({ seed, map, farm }) {
     if (arrays.has(data.buffer)) bytes += (length || data.length - offset) * data.BYTES_PER_ELEMENT;
     return upload.apply(this, args);
   };
+  // An opening commute should send just the visible pairs of matrices.
+  // Pausing keeps full frames and interactive overlays, without pose uploads.
+  const people = T.people(),
+    masks = st.list.flatMap(t => [t.v.foul, t.v.cap, t.v.tide]).filter(Boolean),
+    deferred = masks.filter(m => !m.parent).length,
+    activeBytes = people.reduce((n, m) => n + m.count * 64, 0);
+  check(deferred > 0 && masks.every(m => !m.visible || m.parent), 'mask attachment');
+  for (const m of people) arrays.add(m.instanceMatrix.array.buffer);
+  draw();
+  const moving = bytes;
+  check(activeBytes > 0 && moving === activeBytes, 'commuter upload range');
+  byId('pauseBtn').click();
+  const before = T.frames,
+    pollution = water.poll;
+  bytes = 0;
+  water.poll = 0.5;
+  draw();
+  check(water.v.foul.visible && water.v.foul.parent, 'missing paused pollution');
+  water.poll = pollution;
+  draw(3);
+  const still = bytes;
+  check(T.frames === before + 4 && !water.v.foul.visible && !still, 'paused commute');
+  byId('pauseBtn').click();
+  draw();
+  check(bytes === activeBytes, 'commuter resume');
+  arrays.clear();
   const toggle = on => {
     site.burn = water.slick = site.b.storm = on ? 1 : 0;
   };
@@ -151,5 +183,5 @@ function probe({ seed, map, farm }) {
     memory.push([geometries, textures]);
   }
   check(new Set(memory.map(String)).size === 1, 'resource drift');
-  return { issues, expected, uploads, memory, shots };
+  return { issues, expected, uploads, memory, shots, deferred, moving, still };
 }
