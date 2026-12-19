@@ -357,6 +357,7 @@
   // Extend Phong only on the upward ocean face. Keep the existing lighting,
   // fog, warming and transparent overlay order, including pollution above surf.
   function oceanSurface(shader) {
+    shader.uniforms.uDead = deadSea;
     shader.uniforms.uCoast = { value: coast };
     shader.uniforms.uTime = surfClock;
     shader.uniforms.uDetail = surfDetail;
@@ -369,7 +370,7 @@
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
-      if (uDetail == 2) {
+      if (uDetail == 2 && !uDead) {
         vec3 phase = vec3(dot(vSea,vec2(2.7,4.9)),dot(vSea,vec2(-5.3,2.2)),dot(vSea,vec2(7.4,9.1)))
           + vec3(1.65,-1.19,2.36)*uTime;
         vec3 slope = cos(phase)*vec3(0.014,0.009,0.003);
@@ -380,6 +381,7 @@
     shader.fragmentShader =
       `
       varying vec2 vSea;
+      uniform bool uDead;
       uniform sampler2D uCoast;
       uniform float uTime;
       uniform int uDetail;
@@ -395,26 +397,41 @@
       // Recover incident light so the white water cools and dims in a storm.
       vec3 lightTint = clamp((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)
         / max(diffuseColor.rgb, vec3(0.01)), 0.20, 1.15);
-      // A travelling front folds into short pale fans. Break it into
-      // separate arcs where the crests are out of phase, even on Low.
-      float pulse = sin(dot(vSea, vec2(3.1, -2.8)) + 1.85 * uTime);
-      float swell = sin(dot(vSea, vec2(6.2, 4.7)) + pulse - 1.25 * uTime);
-      float wash = coast.r + 0.052 * pulse + 0.043 * swell;
-      if (uDetail > 0) {
-        float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
-        float glitter = smoothstep(0.91, 0.995, lace);
-        float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
-        wash += 0.55 * (lace - 0.86);
-        glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
-        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+      if (uDead) {
+        // A matte, marbled film anchored to the bed. Reuse the sea map at
+        // two scales. No moving Phong highlights or breaking wave texture.
+        float bloom = texture2D(map, vSea * vec2(0.075, 0.105)).r;
+        float specks = texture2D(map, vSea.yx * vec2(0.19, 0.24)).r;
+        float scum = smoothstep(0.856, 0.934, 0.7 * bloom + 0.3 * specks);
+        vec3 film = mix(vec3(0.30,0.425,0.335), vec3(0.49,0.525,0.314), scum);
+        outgoingLight = lightTint * (film + vec3(0.11,0.10,0.045) * shore);
+        diffuseColor.a = 0.70 + 0.08 * scum;
+      } else {
+        outgoingLight += lightTint * vec3(0.15, 0.14, 0.053) * coast.b;
+        // Low has no open-water glitter. Skip the breaker math beyond shore.
+        if (uDetail > 0 || shore > 0.0) {
+          // A travelling front folds into short pale fans. Break it into
+          // separate arcs where the crests are out of phase, even on Low.
+          float pulse = sin(dot(vSea, vec2(3.1, -2.8)) + 1.85 * uTime);
+          float swell = sin(dot(vSea, vec2(6.2, 4.7)) + pulse - 1.25 * uTime);
+          float wash = coast.r + 0.052 * pulse + 0.043 * swell;
+          if (uDetail > 0) {
+            float lace = texture2D(map, vSea * vec2(0.132, 0.215) + vec2(0.006, -0.017) * uTime).r;
+            float glitter = smoothstep(0.91, 0.995, lace);
+            float wave = sin(dot(vSea, vec2(2.7, 4.9)) + 1.65 * uTime);
+            wash += 0.55 * (lace - 0.86);
+            glitter *= smoothstep(0.15, 0.9, wave) * (1.0 - 0.72 * uStorm);
+            float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+            outgoingLight += lightTint * (vec3(0.035, 0.065, 0.075) * rim * rim + vec3(0.18, 0.17, 0.12) * glitter);
+          }
+          float edge = smoothstep(0.84, 0.99, wash) * (0.68 + 0.26 * swell);
+          float fan = 1.0 - smoothstep(0.012, 0.068, abs(wash - 0.62 + 0.08 * uStorm));
+          float foam = clamp(0.35 * coast.g + edge + fan * smoothstep(-0.3, 0.65, pulse + uStorm) * 0.67, 0.0, 1.0);
+          outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore);
+          outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
+          diffuseColor.a += foam * 0.27;
+        }
       }
-      float edge = smoothstep(0.84, 0.99, wash) * (0.68 + 0.26 * swell);
-      float fan = 1.0 - smoothstep(0.012, 0.068, abs(wash - 0.62 + 0.08 * uStorm));
-      float foam = clamp(0.35 * coast.g + edge + fan * smoothstep(-0.3, 0.65, pulse + uStorm) * 0.67, 0.0, 1.0);
-      outgoingLight += lightTint * (vec3(0.09, 0.24, 0.17) * shore + vec3(0.15, 0.14, 0.053) * coast.b);
-      outgoingLight = mix(outgoingLight, lightTint * vec3(0.86, 0.99, 0.96), foam * 0.88);
-      diffuseColor.a += foam * 0.27;
     `,
       );
   }
@@ -514,7 +531,8 @@
     climT = 0,
     reach = new Map();
   const SEA0 = new THREE.Color(0x2f86a6),
-    SEA1 = new THREE.Color(0x5e7d5c),
+    SEA1 = new THREE.Color(0x67bcb7),
+    deadSea = { value: false },
     PARCH = new THREE.Color(0xc4a265);
   const tideMat = [0.28, 0.5, 0.8].map(
     o => new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: o, depthWrite: false }),
@@ -9343,11 +9361,6 @@
     // the light turns as the world warms
     const k = Math.min(1, Math.pow(W / 70, 0.8));
     heat = k;
-    for (const m of seaMats)
-      m.color
-        .copy(SEA0)
-        .lerp(SEA1, k * 0.85)
-        .multiplyScalar(m.map ? 255 / SEA_TONE.base : 1); // the base tone of the pattern is not white: give that back
     document.body.style.background = `radial-gradient(ellipse at 50% 40%,rgb(${(22 + 78 * k) | 0},${(32 + 10 * k) | 0},${(46 - 30 * k) | 0}) 0%,rgb(${(10 + 36 * k) | 0},${(14 + 4 * k) | 0},${(22 - 10 * k) | 0}) 55%,#07090e 100%)`;
     $('haze').style.opacity = Math.max(0, Math.min(1, (W - 8) / 50)).toFixed(3);
     $('haze').classList.toggle('shimmer', W >= S.TIP1);
@@ -14830,9 +14843,20 @@
     seaVis += (st.sea + st.surge - seaVis) * Math.min(1, live * 3);
     const wy = seaHeight(time);
     const waves = st.fx.calm ? 0 : time;
+    // Read the same fishery health as the simulation, including on the
+    // first frame after restoring a save. Local olive plumes draw above this.
+    const milk = (1 - S.fishHealth(st)) / 0.75;
+    deadSea.value = st.ocean > S.POLLUTE.lines[1];
+    for (const m of seaMats) {
+      m.color.copy(SEA0).lerp(SEA1, milk);
+      if (m.map) {
+        m.color.multiplyScalar(255 / SEA_TONE.base);
+        m.opacity = 0.62 + milk * 0.055;
+      }
+    }
     if (swellTex) {
       swellTex.repeat.set(4, 7.5);
-      swellTex.offset.set(waves * 0.006, 0); // the whole sheet drifts along slowly
+      swellTex.offset.set(deadSea.value ? 0 : waves * 0.006, 0); // the whole sheet drifts along slowly
     }
     // a river runs toward the middle of its tile on the way in, and away from it on the way out; in a dry spell it barely moves
     if (waterTex.out) waterTex.out.offset.y += live * (droughtOn ? 0.02 : 0.16);

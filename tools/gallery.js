@@ -45,6 +45,7 @@ function studio() {
     spring: 1,
     herd: 2,
     shoal: 2,
+    reef: 1,
     vein: 1,
     coal: 1,
     oil: 2,
@@ -106,6 +107,8 @@ function studio() {
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'uranium') states.push('peak', 'sunk', 'before Fission', 'spent', 'hidden bed');
     if (name === 'habitat') states.push('old foundations');
+    if (['sea', 'reef', 'shoal', 'kelp'].includes(name)) states.push('warming', 'dead water');
+    if (name === 'kelp') states.push('browning', 'sparse');
     if (name === 'pasture') states.push('thinned');
     if (name === 'boat') states.push('depleted');
     if (name === 'train') states.push('passengers', 'mixed');
@@ -159,12 +162,19 @@ function studio() {
     st.home = t.i;
     const sea =
       DEFS[name]?.on[0] === 'water' ||
-      ['sea', 'shoal', 'trader', 'kelp', 'platform', 'wreck'].includes(name) ||
+      ['sea', 'shoal', 'reef', 'trader', 'kelp', 'platform', 'wreck'].includes(name) ||
       ['sunk', 'hidden bed'].includes(state) ||
       (name === 'oil' && level === 2) ||
       state === 'platform';
     if (!sea) land(t, MAPCOL[name] ? name : DEFS[name]?.on[0] || 'meadow');
     if (name === 'sea') t.depth = level;
+    if (name === 'reef') Object.assign(t, { reef: true, feat: 'shoal' });
+    if (state === 'warming') st.warm = 88;
+    if (state === 'dead water') st.ocean = 0.4;
+    if (state === 'browning' || state === 'sparse') {
+      st.warm = S.TIP2;
+      st.ocean = state === 'browning' ? 0.25 : 0.38;
+    }
     if (name === 'coast') {
       // Keep a dry neighbour behind the beach when the centre goes under.
       land(left, 'forest');
