@@ -97,7 +97,11 @@ function studio() {
       Array.from({ length: catalog[name] }, (_, i) => [i + 1, special[name]?.[i] || 'Level ' + (i + 1)]),
     );
     const states = [DEFS[name] ? 'working' : 'healthy'];
-    if (DEFS[name]) states.push('idle', 'wrecked');
+    if (DEFS[name]) {
+      states.push('idle');
+      if (name === 'reactor') states.push('meltdown');
+      else states.push('wrecked', 'repaired');
+    }
     if (name === 'pad') states.push('empty', ...COMP_ORDER, 'extra seats', 'launch');
     if (S.DECK.includes(name)) states.push('platform');
     if (name === 'uranium') states.push('peak', 'sunk', 'before Fission', 'spent', 'hidden bed');
@@ -159,7 +163,7 @@ function studio() {
       ['sunk', 'hidden bed'].includes(state) ||
       (name === 'oil' && level === 2) ||
       state === 'platform';
-    if (!sea) land(t, MAPCOL[name] ? name : 'meadow');
+    if (!sea) land(t, MAPCOL[name] ? name : DEFS[name]?.on[0] || 'meadow');
     if (name === 'sea') t.depth = level;
     if (name === 'coast') {
       // Keep a dry neighbour behind the beach when the centre goes under.
@@ -246,12 +250,16 @@ function studio() {
       t.down = right.i;
       if (name === 'river' && level === 2) left.elev++;
     }
-    // Permanent flooding removes the dock. An anchored boat survives and
-    // can work the shoal again as soon as the storm passes.
-    if (DEFS[name] && !(name === 'dock' && state === 'flood')) {
+    // A drowned land site is removed. A reactor leaves a contaminated
+    // footprint, including on its neighbours. A sea site rides the rise.
+    const lost = state === 'flood' && DEFS[name] && !S.atSea({ type: name, tile: t });
+    if (name === 'reactor' && (lost || state === 'meltdown')) {
+      for (const n of st.list) Object.assign(n, { waste: true, poll: 1 });
+    }
+    if (DEFS[name] && !lost && state !== 'meltdown') {
       if (DEFS[name].drains && name !== 'umine') t.ore = 100;
       for (const key in DEFS[name].inp) st.res[key] = (st.keep[key] || 0) + 100;
-      const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || name === 'boat');
+      const active = !['idle', 'wrecked', 'storm'].includes(state) && (state !== 'flood' || sea);
       t.b = {
         id: 1,
         type: name,
@@ -302,6 +310,7 @@ function studio() {
     if (state === 'storm' || state === 'drought') st.fx[state] = true;
     if (state === 'flood') {
       t.flooded = true;
+      if (t.feat !== 'shoal' && t.feat !== 'oil') t.feat = null;
       st.sea = t.elev + 0.7;
     }
     const waterfront = name === 'coast' || name === 'dock' || name === 'boat';
@@ -391,6 +400,15 @@ function studio() {
     syncGfx();
     fixture(name, +level, $('condition').value);
     phase = 0;
+    if (state === 'repaired') {
+      // Exercise the production visibility reset on the same model.
+      const b = st.bld[0];
+      b.wreck = true;
+      draw(0);
+      b.wreck = false;
+      draw(0);
+      for (let i = 0; i < 4; i++) draw(0.09);
+    }
     const sample = draw(0);
     if (name === 'pad' && state === 'launch') startLaunch(st.pad);
     return sample;
@@ -444,6 +462,7 @@ function studio() {
     draw,
     decision: () => decisionView?.id,
     subject: () => views.get(1)?.kind,
+    damaged: () => !!views.get(1)?.rubble?.visible,
     harbor: () => {
       const v = views.get(1);
       if (v?.dock) return { rail: v.dock.rail, wall: v.dock.wall };

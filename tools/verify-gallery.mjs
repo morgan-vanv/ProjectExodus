@@ -31,17 +31,29 @@ try {
       ([name, level, state, tier]) => {
         const s = window.studio;
         s.show(name, level, state, tier);
-        return { ...s.draw(0.08), subject: s.subject(), harbor: s.harbor(), conditions: s.conditions(), decision: s.decision() };
+        return {
+          ...s.draw(0.08),
+          subject: s.subject(),
+          damaged: s.damaged(),
+          harbor: s.harbor(),
+          conditions: s.conditions(),
+          decision: s.decision(),
+        };
       },
       [name, level, state, tier],
     );
     assert(sample.triangles > 0 && sample.calls > 0, name + ' draws');
     assert.equal(sample.decision, Sim.EVENTS[state]?.decision ? state : undefined, name + ' decision ' + state);
-    if (Sim.DEFS[name]) assert.equal(sample.subject, name === 'dock' && state === 'flood' ? undefined : name);
+    if (Sim.DEFS[name]) {
+      const lost = state === 'meltdown' || (state === 'flood' && !Sim.atSea({ type: name, tile: {} }));
+      assert.equal(sample.subject, lost ? undefined : name, name + ' ' + state);
+      assert.equal(sample.damaged, state === 'wrecked', name + ' ' + state + ' rubble');
+    }
     if (errors.length) throw Error(name + ' ' + errors.join('\n'));
     return sample;
   };
-  let stages = 0,
+  let siteStates = 0,
+    stages = 0,
     variants = 0;
   for (const [name, n] of Object.entries(catalog)) {
     if (process.env.MODELS && !process.env.MODELS.split(',').includes(name)) continue;
@@ -49,6 +61,13 @@ try {
     for (let level = 1; level <= n; level++) {
       sample = await render(name, level, null, 'balanced');
       stages++;
+      if (Sim.DEFS[name] && process.env.SITES) {
+        for (const state of ['idle', ...(name === 'reactor' ? ['meltdown'] : ['wrecked', 'repaired']), 'flood', 'storm']) {
+          const changed = await render(name, level, state, 'balanced');
+          if (state === 'repaired') assert.equal(changed.subject, sample.subject, name + ' repair at ' + level);
+          siteStates++;
+        }
+      }
       if (out) await page.screenshot({ path: out + '/' + name + '-' + level + '.png' });
     }
     if (process.env.VARIANTS)
@@ -135,7 +154,7 @@ try {
     const { geometries, textures } = await render('habitat', 1, 'working', 'balanced');
     repeated.push([geometries, textures]);
   }
-  console.log({ stages, variants, repeated });
+  console.log({ stages, variants, siteStates, repeated });
   assert.deepEqual(repeated.at(-1), repeated[1], 'stable after warm-up');
   assert.equal(await page.evaluate(() => localStorage.length), 0, 'no player storage writes');
   assert.deepEqual(errors, []);
