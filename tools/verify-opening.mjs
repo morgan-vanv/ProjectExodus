@@ -58,6 +58,12 @@ try {
       await page.mouse.move(0, 0);
       const { shots, ...report } = await page.evaluate(play, { home, seed });
       for (const [name, data] of Object.entries(shots)) save(name, data);
+      if (process.env.FIXTURES) {
+        if (!process.env.SWEEP || process.env.SEEDS !== '3645') throw Error('Fixture export needs SWEEP=1 SEEDS=3645');
+        mkdirSync(process.env.FIXTURES, { recursive: true });
+        writeFileSync(process.env.FIXTURES + '/opening.json', await page.evaluate(() => window.openingSave));
+        await page.exposeFunction('exportLateSave', raw => writeFileSync(process.env.FIXTURES + '/late.json', raw));
+      }
       if (process.env.SWEEP) {
         await page.exposeFunction('stageShot', save);
         report.sweep = await page.evaluate(throughLaunch);
@@ -194,6 +200,7 @@ function play({ home, seed }) {
     window.step(12);
     verify();
     const time = st.t / 60;
+    if (time === 5) window.openingSave = S.serialize(st, []);
     shots[time + 'm'] = window.shot();
     window.aim(center, 25);
     shots[time + 'm-close'] = window.shot();
@@ -393,7 +400,10 @@ async function throughLaunch() {
   for (let n = 0; n < 120 && !S.shipReady(st); n++) {
     advance(5);
     if (pad.b?.wreck) S.rebuild(st, pad);
-    if (n === 1) await capture('assembly', pad);
+    if (n === 1) {
+      if (window.exportLateSave) await window.exportLateSave(S.serialize(st, []));
+      await capture('assembly', pad);
+    }
   }
   must(S.shipReady(st), 'readiness ' + S.readiness(st) + ' ' + st.pad?.status);
   await capture('ready', pad);
