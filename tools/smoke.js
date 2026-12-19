@@ -5635,11 +5635,21 @@ for (const id of Object.keys(S.EVENTS)) {
       S.tick(st, 0.25);
     }
     check(!f.feat && f.ore === 0, 'dredge: the field is spent in the end');
+    // a spent dredge stands idle: it no longer silts the sea, so kelp beside it lives (Codex's Ocean B finding)
+    kt.kelp = true;
+    kt.kelpGrow = 1;
+    for (let k = 0; k < 4 * 30; k++) {
+      for (const r in st.res) st.res[r] = 200;
+      S.tick(st, 0.25);
+    }
+    check(b.status === 'spent' && b.out === 0 && kt.kelp, `dredge: spent, it stands idle and kelp beside it lives (${b.status} ${b.out})`);
     const back = S.deserialize(S.serialize(mk(15)));
     check(back.list.filter(t => t.feat === 'nodules').length === 3, 'nodules: survive a save');
     const st2 = mk(16),
       nd = S.devOcean(st2, 'nodules'),
       dd = S.devOcean(st2, 'dredge');
+    const rubble = S.devOcean(st2, 'deadReef');
+    check(rubble && !S.wreckSpot(st2, rubble), 'wrecks: a storm leaves no wreck on a dead reef');
     check(
       nd && S.knownFeat(st2, nd) === 'nodules' && dd && dd.b && dd.b.type === 'dredge' && dd.platform,
       'devOcean: a field and a dredge',

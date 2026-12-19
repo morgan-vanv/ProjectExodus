@@ -2418,7 +2418,9 @@
       shoal.cycle = cycle;
       shoal.breach = t.stock >= 0.88 && hash(t, 655 + cycle) < health;
     }
-    if (t.b || t.platform || eventMotion.matches) shoal.breach = false;
+    // A migrating school must wait for a fresh leap, even if it arrives
+    // in the middle of the destination's splash window.
+    if (shoal.trip || t.b || t.platform || eventMotion.matches) shoal.breach = false;
     return shoal.breach && age < LEAP + SPRAY ? age : -1;
   }
   const swimTime = (t, time) => time * SCHOOL.pace + Math.max(0, Math.sin(time * 0.21 + t.q)) ** 12 * 2.2;
@@ -2433,6 +2435,17 @@
     fishPose.scale.set(r, 4 * u * (1 - u), r);
     fishPose.updateMatrix();
     splashes.setMatrixAt(index, fishPose.matrix);
+  }
+  // Keep the trip on the destination view. The rules redraw both ends
+  // immediately and may move the same school twice in one warming tick.
+  // Rebuilding a world (including load) drops every trip.
+  const SWIM_LEG = 2.4;
+  function migrateSchool({ from, to }) {
+    if (eventMotion.matches) return;
+    const trip = from.v.crossing || { route: [from], born: time };
+    from.v.crossing = null;
+    trip.route.push(to);
+    to.v.crossing = trip;
   }
   function drawSchools(time, wy) {
     if (!schools.size) {
@@ -2476,19 +2489,30 @@
     const [bodies, tails, gulls, splashes] = fishBatch.children,
       health = S.fishHealth(st);
     for (const shoal of schools) {
-      const { t } = shoal,
-        flock = gullsOver(shoal, health);
-      schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
-      schoolBounds.radius = flock ? 1.32 : 0.92;
+      const { t } = shoal;
+      let trip = t.v.crossing;
+      if (trip && (t.reef || eventMotion.matches || time - trip.born >= (trip.route.length - 1) * SWIM_LEG)) trip = t.v.crossing = null;
+      const flock = trip ? 0 : gullsOver(shoal, health);
+      if (trip) {
+        const leg = Math.floor((time - trip.born) / SWIM_LEG),
+          a = trip.route[leg],
+          b = trip.route[leg + 1];
+        schoolBounds.center.set((a.x + b.x) / 2, wy, (a.z + b.z) / 2);
+        schoolBounds.radius = 0.92 + Math.hypot(a.x - b.x, a.z - b.z) / 2;
+      } else {
+        schoolBounds.center.set(t.x, wy + (flock ? 0.73 : 0), t.z);
+        schoolBounds.radius = flock ? 1.32 : 0.92;
+      }
       if (!schoolFrustum.intersectsSphere(schoolBounds)) continue;
       const stock = Math.max(0, Math.min(1, t.stock ?? 1));
       const n = SCHOOL.least + Math.round((SCHOOL.most - SCHOOL.least) * stock),
-        jump = jumpPhase(shoal, time, health);
+        jump = trip ? -1 : jumpPhase(shoal, time, health);
       // A paused orbit can replace one visible school with another, or
       // repack the same school at a different offset after work on a tile.
       if (
         slots[group] !== shoal ||
         shoal.frame !== time ||
+        shoal.trip !== trip ||
         shoal.start !== count ||
         shoal.count !== n ||
         shoal.jump !== jump ||
@@ -2499,6 +2523,7 @@
         school(t, shoal.sizes, time, count, n, bodies, tails, jump);
         if (flock) bankGulls(shoal, eventMotion.matches ? 0 : time, birds, flock, gulls);
         if (jump >= LEAP) landFish(t, time, jump, spray, splashes);
+        shoal.trip = trip;
         shoal.jump = jump;
         shoal.flock = flock;
         shoal.birds = birds;
@@ -2525,22 +2550,53 @@
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
+  function blendPath(out, from, s, k) {
+    const x = out.x,
+      z = out.z;
+    schoolAt(from, s, out);
+    out.x += (x - out.x) * k;
+    out.z += (z - out.z) * k;
+  }
   function school(t, sizes, time, first, n, bodies, tails, jump) {
-    const s0 = swimTime(t, time);
+    const trip = t.v.crossing,
+      progress = trip ? (time - trip.born) / SWIM_LEG : 0,
+      leg = Math.floor(progress),
+      a = trip && trip.route[leg],
+      b = trip ? trip.route[leg + 1] : t,
+      s0 = swimTime(b, time);
     for (let i = 0; i < n; i++) {
-      const sz = sizes[i];
+      let sz = sizes[i];
       const s = s0 - i * SCHOOL.gap, // each fish is this far behind the one ahead
         side = ((i % 3) - 1) * 0.128 + Math.sin(time * 0.9 + i * 2.1) * 0.025;
-      schoolAt(t, s, _f0);
-      schoolAt(t, s + 0.05, _f1);
-      const dx = _f1.x - _f0.x,
-        dz = _f1.z - _f0.z,
+      schoolAt(b, s, _f0);
+      schoolAt(b, s + 0.05, _f1);
+      let x = b.x,
+        z = b.z,
+        vx = 0,
+        vz = 0;
+      if (trip) {
+        // Stagger the tails. Blend the two circling paths and turn into
+        // the current using the derivative of the moving school centre.
+        const u = Math.max(0, Math.min(1, (progress - leg - i * 0.034) / 0.76)),
+          k = u * u * (3 - 2 * u),
+          speed = (6 * u * (1 - u) * 0.05) / (0.76 * SWIM_LEG * SCHOOL.pace),
+          p = swimTime(a, time) - i * SCHOOL.gap;
+        x += (a.x - b.x) * (1 - k);
+        z += (a.z - b.z) * (1 - k);
+        vx = (b.x - a.x) * speed;
+        vz = (b.z - a.z) * speed;
+        blendPath(_f0, a, p, k);
+        blendPath(_f1, a, p + 0.05, k);
+        sz = 0.8 + 0.5 * ((1 - k) * hash(a, i + 90) + k * hash(b, i + 90));
+      }
+      const dx = _f1.x - _f0.x + vx,
+        dz = _f1.z - _f0.z + vz,
         L = Math.hypot(dx, dz) || 1;
       fishPose.position.set(_f0.x - (dz / L) * side, -0.02 * (i % 3), _f0.z + (dx / L) * side);
       // Leave the longest tail within the inscribed circle even on a tight turn.
       fishPose.position.clampLength(0, 0.57);
-      fishPose.position.x += t.x;
-      fishPose.position.z += t.z;
+      fishPose.position.x += x;
+      fishPose.position.z += z;
       const u = i === 1 && jump > 0 && jump < LEAP ? jump / LEAP : 0,
         lift = 4 * u * (1 - u),
         yaw = Math.atan2(dx, dz) + Math.sin(time * 7 + i * 1.7) * 0.12;
@@ -3407,7 +3463,7 @@
   })();
   // A single painted patch joins the regional seabed batch. Grow taller
   // in deep water, keeping the crowns below the school in the shallows.
-  function coralGarden(d, t) {
+  function coralGarden(d, t, bleached) {
     const pos = [],
       col = [],
       tint = new THREE.Color(),
@@ -3432,7 +3488,7 @@
 
     // Broken shell sand grades out to the local floor colour. Keep the
     // centre clear enough for the moving silhouettes to cross it.
-    const sand = [0, 0.011, 0, 0xdcd5a7],
+    const sand = [0, 0.011, 0, bleached ? 0xa59179 : 0xdcd5a7],
       rim = [],
       outer = [];
     for (let i = 0; i < 14; i++) {
@@ -3440,23 +3496,29 @@
         r = 0.73 + hash(t, i + 141) * 0.113,
         x = r * Math.sin(a),
         z = r * Math.cos(a);
-      rim.push([x * 0.61, 0.009, z * 0.61, 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
+      rim.push([x * 0.61, 0.009, z * 0.61, bleached ? 0xc4b597 : 0xffedb2, 0.95 + 0.22 * hash(t, i + 160)]);
       outer.push([x, 0.006, z, bed]);
     }
     disk(sand, rim, outer);
 
     // Overlapping scalloped cups with a dark heart and a sunlit lip.
     function cup(x, z, r, h, color, lip) {
+      // Keep the skeleton intact through bleaching. A darker foot and
+      // exposed sand keep the white lips distinct through turbid water.
+      if (bleached) {
+        color = 0xb1a9ab;
+        lip = 0xfffcf9;
+      }
       const size = 0.86 + hash(t, 231 + x) * 0.24,
         foot = [],
         ring = [],
-        heart = [x, h * relief * 0.65, z, color, 1.22];
+        heart = [x, h * relief * 0.65, z, color, bleached ? 0.61 : 1.22];
       for (let i = 0; i < 9; i++) {
         const a = (2 * i * Math.PI) / 9 + z * 3,
           lobe = size * (0.88 + 0.12 * Math.sin(a * 3) + 0.12 * hash(t, i + x * 110)),
           dx = Math.sin(a) * r * lobe,
           dz = Math.cos(a) * r * lobe;
-        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, 0x934325]);
+        foot.push([x + dx * 1.12, 0.005, z + dz * 1.12, bleached ? 0x756b6c : 0x934325]);
         const k = i % 2 ? 0.82 : 1;
         ring.push([x + dx * k, h * relief * k, z + dz * k, i % 2 ? color : lip, i % 2 ? 1.3 : 1.45]);
       }
@@ -3468,7 +3530,7 @@
           u = x + (p[0] - x) * 0.4,
           v = z + (p[2] - z) * 0.4,
           radius = 0.034 + 0.019 * hash(t, i + 9 * x),
-          tip = [u, h * relief + 0.004, v, 0xffdb9a, 1.65],
+          tip = [u, h * relief + 0.004, v, bleached ? 0xffffff : 0xffdb9a, 1.65],
           edge = a => [u + radius * Math.sin(a), h * relief * 0.67, v + radius * Math.cos(a), lip];
         for (let j = 0; j < 4; j++) face(tip, edge((j * Math.PI) / 2), edge(((j + 1) * Math.PI) / 2));
       }
@@ -3485,7 +3547,13 @@
     // the edge, away from the swimming lane.
     function branch(x0, z0, x1, z1, width, tip) {
       // Bend the outer forks down so the branches overlap cleanly.
-      const edge = (x, z, w) => [x + w, ((z - 0.23) * 0.23 - x * x * 0.2) * relief, -z, z > 0.52 ? 0xff973c : 0xcf2732, z * 2.6],
+      const edge = (x, z, w) => [
+          x + w,
+          ((z - 0.23) * 0.23 - x * x * 0.2) * relief,
+          -z,
+          bleached ? 0xfffbef : z > 0.52 ? 0xff973c : 0xcf2732,
+          z * 2.6,
+        ],
         a = edge(x0, z0, -width),
         b = edge(x0, z0, width),
         c = edge(x1, z1, tip),
@@ -3514,6 +3582,173 @@
     m.userData.baked = true;
     d.add(m);
   }
+  // A keel, a few transverse floors and the split ends of the frames.
+  // Leave gaps for the coral to grow through. All timbers and rubble
+  // below the waterline join the existing, non-shadowing seabed batch.
+  function reefTimbers(d, t) {
+    const put = seat(d, 0, 0, hash(t, 188) * Math.PI * 2);
+    put('box', 0x472814, 0.09, 0.034, 1.04, 0, 0.028, 0).castShadow = false;
+    for (let i = 0; i < 5; i++) {
+      const z = (i - 2) * 0.194,
+        w = 0.255 - z * z * 0.56;
+      for (const side of [-1, 1]) {
+        if ((i === 1 && side < 0) || (i === 4 && side > 0)) continue;
+        const wood = i % 2 ? 0x582e1c : 0x6c3923,
+          h = 0.047 + hash(t, 492 + side + 3 * i) * 0.021,
+          rib = put('box', wood, w, 0.034, 0.07, side * w * 0.5, 0.041, z),
+          end = put('box', wood, 0.107, 0.035, 0.073, side * (w + 0.043), h, z);
+        rib.castShadow = end.castShadow = false;
+        rib.rotateZ(((h - 0.061) * side) / w);
+        end.rotateZ(side * 0.46);
+        // A few pale barnacles clinging to the worn tips.
+        if (i % 2 === 1 || (i === 0 && side === 1))
+          put('puff', 0xd2bd8d, 0.036, 0.023, 0.042, side * (w + 0.056), h + 0.019, z - 0.018).castShadow = false;
+      }
+    }
+  }
+  function reefRubble(d, t) {
+    // Fractured, low ledges with a couple of tufts in the cracks.
+    const grey = [0x44414b, 0x716a69, 0x99958e, 0xb8b0a9];
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4 + hash(t, 188) * Math.PI * 2,
+        r = 0.135 + i * 0.037,
+        x = Math.sin(a) * r,
+        z = Math.cos(a) * r,
+        size = 0.254 - 0.009 * i,
+        shard = part(d, 'puff', grey[i % 4], size, 0.06 + 0.048 * hash(t, 370 + i), size * 0.74, x, 0.018, z);
+      shard.rotateY(a + hash(t, 410 + i)).rotateX(0.3);
+      shard.castShadow = false;
+      if (i !== 7 && i !== 11) continue;
+      for (let j = -1; j <= 1; j++) {
+        const blade = part(d, 'spray', j ? 0x67812b : 0xc9bb42, 0.042, 0.14, 0.043, x + j * 0.062, 0.084, z);
+        blade.rotateZ(j * -0.59);
+        blade.castShadow = false;
+      }
+    }
+  }
+  // One breaking lip along the seaward rim of each living reef. Split the
+  // white cap into tongues and leave the middle of the shoal uncovered.
+  function breakerShape() {
+    const pos = [],
+      col = [],
+      point = (a, r, y, rgba) => [r * Math.sin(a), y, r * Math.cos(a), rgba],
+      water = [0.24, 0.75, 0.85, 0],
+      foam = [1, 1, 0.97, 1],
+      ice = [0.74, 1, 1, 0.96],
+      face = (a, b, c) => {
+        for (const [x, y, z, rgba] of [a, b, c]) {
+          pos.push(x, y, z);
+          col.push(...rgba);
+        }
+      };
+    let last;
+    for (let i = 0; i <= 18; i++) {
+      const a = (i - 9) * 0.113,
+        k = Math.max(0, 1 - a * a) * (0.79 + 0.21 * Math.sin(i * 1.6)),
+        r = 0.686 + 0.023 * Math.sin(i * 4.25),
+        h = 0.141 * k,
+        row = [
+          point(a, r + 0.166 * k, 0, water),
+          point(a, r, h, ice),
+          point(a, r - 0.074 * k, h * 0.8, foam),
+          point(a, r - 0.242 * k, 0, water),
+        ];
+      if (last) {
+        for (let j = 0; j < 3; j++) {
+          if (j === 2 && i % 3 === 1) continue;
+          face(last[j], row[j], row[j + 1]);
+          face(last[j], row[j + 1], last[j + 1]);
+        }
+        if (i % 2 && k > 0.4)
+          face(point(a, r - 0.08, h * 1.31, ice), point(a + 0.07, r - 0.07, h * 1.21, foam), point(a + 0.047, r - 0.11, h * 1.65, foam));
+      }
+      last = row;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    return geo;
+  }
+  // Bias away from adjacent banks and toward the deep, then choose the
+  // nearest open face. Re-evaluate after reclamation and flooding.
+  function reefBearing(t, near) {
+    let dx = 0,
+      dz = 0;
+    for (const n of near) {
+      if (!n) continue;
+      const w = !n.flooded ? -3 : S.depthOf(n) > 1 ? 1 : 0;
+      dx += w * (n.x - t.x);
+      dz += w * (n.z - t.z);
+    }
+    if (Math.hypot(dx, dz) < 0.01) {
+      dx = t.x;
+      dz = t.z;
+    }
+    let yaw = Math.atan2(dx, dz),
+      best = -Infinity;
+    for (const n of near) {
+      if (!n?.flooded) continue;
+      const x = n.x - t.x,
+        z = n.z - t.z,
+        score = dx * x + dz * z;
+      if (score > best) {
+        yaw = Math.atan2(x, z);
+        best = score;
+      }
+    }
+    return yaw;
+  }
+  let reefSurf;
+  const surfPose = new THREE.Object3D();
+  function drawBreakers(waves, wy) {
+    if (!(st.surge > 0)) {
+      if (reefSurf?.visible) {
+        syncEffect(reefSurf, 0);
+        reefSurf.userData.slots.length = 0;
+      }
+      return;
+    }
+    if (!reefSurf) {
+      const foam = sheet(0xffffff, 1);
+      foam.vertexColors = true;
+      foam.side = THREE.DoubleSide;
+      reefSurf = new THREE.InstancedMesh(breakerShape(), foam, st.list.length);
+      reefSurf.name = 'reef breakers';
+      reefSurf.userData.baked = true;
+      reefSurf.userData.slots = [];
+      reefSurf.frustumCulled = false;
+      reefSurf.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      reefSurf.renderOrder = 2.8;
+      world.add(reefSurf);
+    }
+    const data = reefSurf.userData,
+      clock = eventMotion.matches ? 0 : waves;
+    let count = 0,
+      changed = false;
+    reefSurf.material.opacity = 0.92 * Math.sqrt(Math.min(1, st.surge / S.SURGE));
+    for (const shoal of schools) {
+      const { t, near, phase } = shoal;
+      if (S.reefState(st, t) !== 'living') continue;
+      if (coastDirty || data.slots[count] !== shoal || data.clock !== clock || data.y !== wy || !reefSurf.visible) {
+        const turn = clock * 3.4 + phase * Math.PI * 2,
+          lift = 0.75 + 0.42 * Math.sin(turn),
+          reach = 0.949 + 0.09 * Math.cos(turn);
+        if (coastDirty || data.slots[count] !== shoal) shoal.bearing = reefBearing(t, near);
+        surfPose.rotation.y = shoal.bearing;
+        surfPose.position.set(t.x, wy + 0.012, t.z);
+        surfPose.scale.set(1.05 - lift * 0.1, lift, reach);
+        surfPose.updateMatrix();
+        reefSurf.setMatrixAt(count, surfPose.matrix);
+        data.slots[count] = shoal;
+        changed = true;
+      }
+      count++;
+    }
+    if (changed || count !== reefSurf.count) syncEffect(reefSurf, count);
+    data.slots.length = count;
+    data.clock = clock;
+    data.y = wy;
+  }
   function waterSites(d, t, feat) {
     if (t.platform && !t.b) {
       // Empty decks use the same sea-relative origin as the installed turbine.
@@ -3522,10 +3757,13 @@
       bake(deck, []);
       d.add(deck);
     }
-    if (feat === 'shoal') {
-      if (t.terrain === 'sea' && S.reefState(st, t) === 'living') coralGarden(d, t);
-      t.v.shoal = createSchool(t);
+    const reef = S.reefState(st, t);
+    if (reef) {
+      if (reef === 'dead') reefRubble(d, t);
+      else coralGarden(d, t, reef === 'bleached');
+      if (t.wreckReef) reefTimbers(d, t);
     }
+    if (feat === 'shoal') t.v.shoal = createSchool(t);
     if (feat === 'oil') {
       // under water: a dark upwelling, bubbles, and two amber rings that widen and fade
       const g = new THREE.Group();
@@ -3927,48 +4165,8 @@
         }
       }
     }
-    if (t.kelp && S.kelpOf(t) < 1) {
-      // OCEAN PLACEHOLDERS (#143), for Codex to replace outright: a young or cut bed is short and sparse
-      const grow = S.kelpOf(t),
-        n = grow >= 1 ? 11 : grow >= 0.5 ? 7 : 4;
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.4,
-          r = 0.16 + hash(t, i + 111) * 0.38;
-        plants.tuft(
-          Math.cos(a) * r,
-          Math.sin(a) * r,
-          a,
-          (0.38 + hash(t, 209 + i) * 0.26) * (0.3 + 0.7 * grow),
-          i % 3 ? 0x4f823b : 0x6c984b,
-        );
-      }
-    }
-    {
-      // OCEAN PLACEHOLDERS (#143): a reef as a few coral heads on the bed, warm when living, white when bleached, grey rubble
-      // when dead. Plain on purpose: Codex draws the real thing to the contract.
-      const rs = S.reefState(st, t);
-      if (rs === 'bleached' || rs === 'dead') {
-        const tint = {
-          bleached: [0xf2efe6, 0xe8e4d8, 0xfaf8f2],
-          dead: [0x8a8780, 0x77746e, 0x9a968e],
-        }[rs];
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.05 + hash(t, i + 300),
-            r = 0.15 + hash(t, i + 310) * 0.4,
-            h = rs === 'dead' ? 0.03 : 0.06 + hash(t, i + 320) * 0.06;
-          part(d, 'box', tint[i % 3], 0.09, h, 0.09, Math.cos(a) * r, h / 2, Math.sin(a) * r).castShadow = false;
-        }
-      }
-    }
-    if (feat === 'nodules') {
-      // OCEAN PLACEHOLDERS (#143): a nodule field as dark lumps on the bed, fewer as the field is dredged
-      const n = Math.max(2, Math.round(9 * Math.min(1, t.ore / S.NODULES.ore)));
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.4 + hash(t, i + 400),
-          r = 0.12 + hash(t, i + 410) * 0.45;
-        part(d, 'box', i % 2 ? 0x2f2c2a : 0x4a4038, 0.07, 0.04, 0.07, Math.cos(a) * r, 0.02, Math.sin(a) * r).castShadow = false;
-      }
-    }
+    t.v.nodules = noduleCount(t, feat);
+    if (t.v.nodules) noduleField(d, t, t.v.nodules);
     if ((t.rail || railStop(t)) && !t.flooded) {
       const ends = trackEnds(t);
       if (feat === 'herd') {
@@ -4370,7 +4568,8 @@
 
   // One bed of folded ribbons shared by all planted tiles. Position.y is
   // relief in world units. aFrond.x carries a point from root (0) to float
-  // (1), so even a submerged shelf keeps its canopy at the surface.
+  // (1). Each plant unfurls about its root (aFrond.zw). A growing
+  // bed updates just one scalar per simulation tick in this same draw.
   const kelpUniforms = { surface: { value: 0 }, health: { value: 1 }, browning: { value: false }, clock: { value: 0 } },
     kelpPose = new THREE.Matrix4();
   let kelpMesh;
@@ -4405,11 +4604,12 @@
       const vertex = (px, py, pz, height, color, light) => {
         vertices.push(px, py, pz);
         colors.push(...tint.setHex(color).multiplyScalar(light).toArray());
-        frond.push(height, i * 2.4);
+        frond.push(height, i, root, z);
       };
       // A curved stem rises to a small air bladder. The broad blades
       // spread from that joint, folding lengthwise along a lighter rib.
-      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13);
+      const stem = u => x + (1 - u) * (0.12 * Math.sin(i + u * 5) - 0.13),
+        root = stem(0);
       ribbon(u => {
         for (const side of [-1, 0, 1])
           vertex(stem(u) + (side ? -0.016 : 0.026), -0.012 + 0.045 * u, z + side * 0.027, u, 0x396733, side ? 0.82 : 1.17);
@@ -4456,7 +4656,11 @@
     geometry.setIndex(indices);
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
+    geometry.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 4));
+    geometry.setAttribute(
+      'aGrowth',
+      new THREE.InstancedBufferAttribute(new Float32Array(st.list.length), 1).setUsage(THREE.DynamicDrawUsage),
+    );
     geometry.computeVertexNormals();
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
     paint.onBeforeCompile = shader => {
@@ -4465,16 +4669,25 @@
       shader.uniforms.uBrowning = kelpUniforms.browning;
       shader.uniforms.uClock = kelpUniforms.clock;
       shader.vertexShader =
-        'attribute vec2 aFrond; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
+        'attribute vec4 aFrond; attribute float aGrowth; uniform float uSurface, uHealth, uClock; uniform bool uBrowning;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          float along = aFrond.x;
+          // Four short crowns survive the cut. The others join one at
+          // a time as the older blades open and reach the surface.
+          float start = max(0.0, (aFrond.y - 3.0) * 0.16);
+          float growth = max(0.0, (aGrowth - start) / (1.0 - start));
+          float spread = min(1.0, 1.64 * sqrt(growth) - 0.64 * growth);
+          float along = aFrond.x * growth;
           vec3 bed = instanceMatrix[3].xyz;
-          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.23;
+          float phase = dot(bed.xz,vec2(1.17,0.72)) + aFrond.y * 0.552;
           float tide = sin(1.3 * uClock + phase - along * 0.86 - position.x * 2.8);
+          transformed.xz = mix(aFrond.zw, position.xz, spread);
           transformed.xz += along * vec2(0.064 * tide, 0.036 * sin(0.86 * uClock + phase));
-          transformed.y += along * (uSurface - bed.y + tide * 0.019);
+          transformed.y = spread * position.y + along * (uSurface - bed.y + tide * 0.019);
+          // Pale spring tips keep the folded blades legible below water.
+          float bud = (1.0 - growth) * aFrond.x;
+          vColor += vec3(0.62,0.72,0.07) * bud * smoothstep(0.30,0.62,color.g);
           float brown = uBrowning ? mix(0.69,1.0,clamp(2.0-4.0*uHealth,0.0,1.0)) : 0.0;
           vColor = mix(vColor, vec3(0.85,0.48,0.23) * (0.09 + 0.81 * color.g), brown);`,
         );
@@ -4488,13 +4701,20 @@
   }
   // Pack in tile order. Planting, loss and raising the bed can move a slot.
   // The swell and changes to health never require an instance upload.
-  function kelpAt(t, i) {
+  function kelpAt(t, i, growth) {
     const mesh = (kelpMesh ??= makeKelp()),
       a = mesh.instanceMatrix.array,
       k = i * 16,
-      bed = topY(t);
+      bed = topY(t),
+      attr = mesh.geometry.attributes.aGrowth;
+    if (attr.array[i] !== Math.fround(growth)) {
+      attr.array[i] = growth;
+      attr.updateRange.count = i + 1;
+      attr.needsUpdate = true;
+    }
     if (a[k + 15] && a[k + 12] === Math.fround(t.x) && a[k + 13] === Math.fround(bed) && a[k + 14] === Math.fround(t.z)) return;
     mesh.setMatrixAt(i, kelpPose.makeRotationY(hash(t, 118) * Math.PI * 2).setPosition(t.x, bed, t.z));
+    mesh.instanceMatrix.updateRange.count = k + 16;
     mesh.instanceMatrix.needsUpdate = true;
   }
   function finishKelp(count, wy, waves) {
@@ -4509,6 +4729,68 @@
     // Compare before uploading. A value just under 0.5 rounds up in a float uniform.
     kelpUniforms.browning.value = health < 0.5;
     kelpMesh.geometry.setDrawRange(0, health < 0.25 ? kelpMesh.userData.sparse : kelpMesh.geometry.index.count);
+  }
+
+  // One batch for floating seeds, cut blades and fragments sinking through
+  // the silt. Only the current effect per tile survives an overlapping loss.
+  const kelpDrifts = new Map(),
+    kelpChip = new THREE.Object3D(),
+    kelpTint = new THREE.Color();
+  let kelpChips, kelpDriftTime;
+  function loosenKelp(e) {
+    if (eventMotion.matches) return;
+    const spread = e.type === 'kelpSpread',
+      cut = e.type === 'kelpCut';
+    kelpDriftTime = null;
+    kelpDrifts.set(e.tile, { born: time, from: e.from, cut, dredge: e.dredge, life: spread ? 1.85 : cut ? 1.12 : 1.46 });
+  }
+  function driftKelp(wy) {
+    if (!kelpDrifts.size && !kelpChips?.visible) return;
+    if (eventMotion.matches) kelpDrifts.clear();
+    else if (time === kelpDriftTime) return;
+    kelpDriftTime = time;
+    if (!kelpChips) {
+      kelpChips = new THREE.InstancedMesh(GEO.puff, new THREE.MeshStandardMaterial({ flatShading: true }), 24 * 7);
+      kelpChips.name = 'drifting kelp';
+      // The first seeding frame has no visible flecks. Allocate instance
+      // colours at full capacity before syncEffect reduces the live count.
+      kelpChips.setColorAt(0, kelpTint);
+      kelpChips.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      kelpChips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      world.add(kelpChips);
+    }
+    let count = 0;
+    for (const [t, drift] of kelpDrifts) {
+      const { born, life, from, cut, dredge } = drift,
+        age = (time - born) / life,
+        alive = cut || !!from;
+      if (age >= 1 || t.terrain !== 'sea' || !!t.kelp !== alive) {
+        kelpDrifts.delete(t);
+        continue;
+      }
+      if (count + 7 > kelpChips.instanceMatrix.count) continue;
+      const depth = Math.max(0, wy - topY(t));
+      for (let j = 0; j < 7; j++) {
+        const u = Math.min(1, Math.max(0, age * 1.24 - j * 0.04)),
+          arc = u * (1 - u) * 4,
+          angle = j * 2.4 + t.i,
+          r = from ? 0.24 * arc : 0.17 + 0.08 * (j % 3) + u * (cut ? 0.35 : 0.19),
+          x = from ? from.x + (t.x - from.x) * u : t.x,
+          z = from ? from.z + (t.z - from.z) * u : t.z,
+          y = from ? 0.06 * arc - depth * u ** 6 : cut ? (0.19 + 0.1 * (j % 3)) * arc : 0.045 - depth * u * u,
+          w = from ? 0.063 * arc : 0.082 * (1 - u * u),
+          silt = dredge && j % 2;
+        if (w <= 0) continue;
+        kelpChip.position.set(x + r * Math.cos(angle), wy + y, z + r * Math.sin(angle));
+        kelpChip.rotation.set(angle + u * 3, angle + u * 4, arc * 0.8);
+        kelpChip.scale.set(w * (silt ? 1.36 : 2.2), w * (silt ? 0.84 : 0.33), w * 0.74);
+        kelpChip.updateMatrix();
+        kelpTint.setHex(alive ? (j % 2 ? 0xd7ed78 : 0x77c043) : silt ? 0xa66b42 : 0xb58232);
+        kelpChips.setColorAt(count, kelpTint);
+        kelpChips.setMatrixAt(count++, kelpChip.matrix);
+      }
+    }
+    syncEffect(kelpChips, count);
   }
 
   // ---- oil on the water ----
@@ -4990,6 +5272,11 @@
         m.mesh.add(ring);
         for (let j = 0; j < 16; j++)
           part(m.mesh, j < 5 ? 'cone' : 'puff', glow(j % 2 ? 0xc7f6ff : 0x81d6ef), 1, 1, 1, 0, 0, 0).castShadow = false;
+        // Splinters travel with the impact spray. The redraw already
+        // retired the actual hull, including its optional fade material.
+        if (m.shattered)
+          for (let j = 0; j < 6; j++)
+            part(m.mesh, 'box', j % 2 ? DIORAMA.pine : DIORAMA.cedar, 0.06, 0.052, 0.24 + j * 0.028, 0, 0, 0).castShadow = false;
         drawSpray(m, 0);
       } else {
         m.hit = true;
@@ -5034,6 +5321,10 @@
         drop.scale.set(w, h + 0.001, w);
         drop.position.set(Math.sin(a) * r, h * 0.43, Math.cos(a) * r);
         drop.rotation.set(0.3 * Math.cos(a), 0, -0.3 * Math.sin(a));
+      } else if (i > 16) {
+        const r = 0.16 + 0.77 * u;
+        drop.rotation.set(a + 6 * u, 2 * a, 4 * u);
+        drop.position.set(Math.sin(a) * r, (0.38 + (i % 4) * 0.17) * arc - 0.14 * u, Math.cos(a) * r);
       } else {
         const r = 0.16 + 0.9 * u,
           w = 0.103 * (1 - u);
@@ -5091,7 +5382,7 @@
       if (u === 1) skyShift = null;
     }
   }
-  function meteorFx(t, sea) {
+  function meteorFx(t, sea, shattered) {
     const mesh = new THREE.Group();
     mesh.position.set(t.x, sea ? seaHeight(time) : topY(t), t.z);
     for (let i = 0; i < 9; i++) {
@@ -5099,7 +5390,7 @@
       part(mesh, 'rock', glow(i < 2 ? 0xfff2b3 : i < 5 ? 0xffae44 : 0xdf5327), r, r, r, 0, 0, 0).castShadow = false;
     }
     world.add(mesh);
-    stars.push({ t, mesh, sea, seen: skyLight?.visible, born: time });
+    stars.push({ t, mesh, sea, shattered, seen: skyLight?.visible, born: time });
   }
   // The trading ship: a hull and two masts that follow their course over the water. With a dock to call at it puts in
   // abreast of it and lies there while the trade is open; with none it sails by.
@@ -6546,10 +6837,8 @@
       }
       addSmoke(v, g, 0.24, 0.88, -0.14);
     } else if (ty === 'dredge') {
-      // OCEAN PLACEHOLDERS (#143): a dredge as a winch house, a crane arm and a pipe down to the bed. Codex draws the real one.
-      part(g, 'box', 0x8a6a3a, 0.36, 0.2, 0.3, -0.12, 0.1, 0);
-      part(g, 'box', 0xc9a23a, 0.6, 0.04, 0.04, 0.12, 0.42, 0).rotation.z = 0.5;
-      part(g, 'cyl', 0x5a554e, 0.05, 0.5, 0.05, 0.36, 0.05, 0);
+      turn = 0; // keep the pipe clear of the platform and level pips
+      dredgeModel(v);
     } else if (ty === 'umine') {
       // a uranium mine: a concrete shaft house striped in warning yellow, a steel headframe, drums of ore that glow
       // through their lids, a vent, and a fence to keep people off
@@ -7358,6 +7647,8 @@
       }
     } else if (v.b.type === 'habitat') {
       HABITATS.homes[Math.min(HABITATS.homes.length, n) - 1](v.extras, v.b.tile);
+    } else if (v.b.type === 'dredge') {
+      dredgeUpgrade(v.extras, n);
     } else if (v.b.type === 'umine') {
       // Crushing tanks sit on the slab. A generic annex would hang off
       // a marine platform or disappear into the terraced mountain.
@@ -7455,6 +7746,7 @@
   function buildWorld() {
     refreshDiscoveries(null);
     clearSchools();
+    reefSurf = null;
     stars.length = 0;
     showIncoming(null);
     clearDecisionView();
@@ -7481,7 +7773,8 @@
         });
       world.clear();
     }
-    kelpMesh = null;
+    kelpMesh = kelpChips = null;
+    kelpDrifts.clear();
     regions.clear();
     dirtyMargins.clear();
     dirtyRegions.clear();
@@ -8214,7 +8507,7 @@
               rail: 'A tile of track goes down.',
               remediate: 'Crews begin digging out the polluted ground. Five minutes.',
               reef: 'A reef is sunk. Fish will find it.',
-              platform: 'A platform stands in the sea, ready for a rig, a turbine or a substation.',
+              platform: 'A platform stands in the sea, ready for a rig, a dredge, a uranium mine, a turbine or a substation.',
               kelp: 'Kelp goes in.',
               plant: 'Saplings go in.',
             }[e.id] || `${LW[e.id].name}.`,
@@ -8300,12 +8593,15 @@
         pulse(e.tile, 0x9be08a);
         note(e.tile.scar ? 'The ground is cleaned as far as scarred ground can be.' : 'The ground is clean again.', 'good');
       } else if (e.type === 'shoalMoved') {
-        // the redraws move the fish; only a shoal driven off by fouled water is told (a warming line has its own notice)
+        migrateSchool(e);
         if (e.why === 'foul') {
           pulse(e.to, 0x7fb8d8);
           note('A shoal leaves polluted water for cleaner water beside it.', 'warn');
         }
+      } else if (e.type === 'kelpSpread' || e.type === 'kelpCut') {
+        loosenKelp(e);
       } else if (e.type === 'kelpDied') {
+        loosenKelp(e);
         decorate(e.tile);
         note(e.dredge ? 'Silt from the dredge smothers the kelp beside it.' : 'A kelp forest dies in the polluted sea.', 'bad');
       } else if (e.type === 'poisoned') {
@@ -8368,7 +8664,7 @@
         snd(e.id); // each event its own sound, as it arrives
         if (e.tile) direct(e.tile, false, EVENTS[e.id].name);
       } else if (e.type === 'meteor') {
-        meteorFx(e.tile, e.sea);
+        meteorFx(e.tile, e.sea, e.sea && st.events.some(hit => hit.type === 'wreckLost' && hit.tile === e.tile));
         direct(e.tile, false, EVENTS.meteor.name);
         if (nudging) endNudge();
       } else if (e.type === 'incoming') {
@@ -10270,7 +10566,7 @@
       `Burns ${pm(S.DEFS.kiln.inp.timber)} timber into ${pm(S.FUEL.kiln)} fuel a minute, and more of both the better it is placed. Cheap and early; it is the forest that pays.`,
     pit: () => `Digs ${pm(S.FUEL.pit)} fuel a minute a level from a coal seam, with nothing to feed it, until the seam is gone. Dirty.`,
     well: () => `Pumps ${pm(S.OIL.well)} crude a minute a level from an oil seep on land, for a refinery. It pollutes the ground.`,
-    platform: () => 'A deck in open water. An oil rig, a dredge, a wind turbine or a substation can stand on it.',
+    platform: () => 'A deck in open water. An oil rig, a dredge, a uranium mine, a wind turbine or a substation can stand on it.',
     dredge: () =>
       `Drags ${pm(S.NODULES.rate)} ore a minute a level from a nodule field on the deep bed, until it is gone. It stands on a platform, needs power, and is the dirtiest thing at sea.`,
     rig: () =>
@@ -11968,8 +12264,15 @@
           : S.grownMarsh(t)
             ? '<p class="good">Grown. It holds the sea back half a level, cools like half a forest, and docks and boats beside it catch half as much again.</p>'
             : `<p class="dim">Taking hold: ${fmtT(S.MARSH_GROW - (t.marsh || 0))} to go.</p>`;
-    if (t.platform && t.flooded && !t.b)
-      h += `<p class="good">An offshore platform. ${S.knownFeat(st, t) === 'oil' ? 'There is oil below: an oil rig, a wind turbine or a substation can stand here.' : 'A wind turbine or a substation can stand here.'}</p>`;
+    if (t.platform && t.flooded && !t.b) {
+      const kf = S.knownFeat(st, t),
+        below = {
+          oil: 'There is oil below: an oil rig',
+          nodules: 'There is a nodule field below: a dredge',
+          uranium: 'There is a sunken star below: a uranium mine',
+        }[kf];
+      h += `<p class="good">An offshore platform. ${below ? `${below}, a wind turbine or a substation can stand here.` : 'A wind turbine or a substation can stand here.'}</p>`;
+    }
     if (S.canScrap(st, t))
       h += `<div class="row"><button class="rm" data-a="scrap">Remove platform <small>+${S.costText(Object.fromEntries(Object.entries(S.LANDWORK.platform.cost).map(([r, q]) => [r, Math.floor(q / 2)])))}</small></button></div>`;
     if (t.find === 'ruin' && !t.flooded && !t.b) h += `<p class="good">${FIND.ruin[0]}. ${FIND.ruin[1]}</p>`;
@@ -14611,8 +14914,31 @@
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, (-(ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    // On deep water a ray through the deck can meet the bed a full hex
+    // behind it. Only solid, visible parts can intercept it. Still test for
+    // a nearer cliff, and leave gaps and transparent plumes click-through.
+    const hits = [];
+    let deck = null;
+    function solid(m) {
+      if (!m.isMesh || m.material.transparent) return;
+      m.raycast(ray, hits);
+    }
+    for (const t of st.list) {
+      if (!t.platform) continue;
+      const v = t.b && views.get(t.b.id);
+      const root = v?.g || t.v.deck;
+      if (!root) continue;
+      root.traverseVisible(solid);
+      for (const hit of hits) {
+        if (hit.distance >= ray.far) continue;
+        ray.far = hit.distance;
+        deck = t;
+      }
+      hits.length = 0;
+    }
     const i = ground ? ground.pick(ray) : -1;
-    return i < 0 ? null : st.list[i];
+    ray.far = Infinity;
+    return i < 0 ? deck : st.list[i];
   }
   const pipsList = (type, t) => {
     const e = S.effect(st, type, t, 1);
@@ -15576,7 +15902,13 @@
           f.position.y = wet ? wy + 0.008 : topY(t) + 0.012;
         }
       }
-      if (t.terrain === 'sea' && S.kelpOf(t) >= 1) kelpAt(t, kelpCount++);
+      if (t.terrain === 'sea' && t.kelp) {
+        const growth = S.kelpOf(t);
+        if (growth > 0) kelpAt(t, kelpCount++, growth);
+      }
+      // Survey can reveal several fields at once. Refresh a bed only when
+      // the number of visible stones changes, never for every ore tick.
+      if ((v.nodules || (t.terrain === 'sea' && t.ore > 0)) && noduleCount(t) !== v.nodules) decorate(t);
       if (v.hulk) floatWreck(t, wy);
       if (v.deck) v.deck.position.y = wy - topY(t) + 0.02;
       if (v.seep) {
@@ -15652,6 +15984,7 @@
     }
     ground.flush();
     finishKelp(kelpCount, wy, waves);
+    driftKelp(wy);
     finishHazards('pollution', pollutionCount);
     finishHazards('cleanup', cleanupCount);
     finishHazards('railCleanup', railCleanupCount);
@@ -15685,6 +16018,7 @@
       const b = v.b,
         g = v.g;
       if (v.dying) {
+        if (v.silt) v.silt.mesh.visible = false;
         if (v.lampEnds) v.lit[0].visible = false;
         // A flood runs on world time. A demolition is a direct response
         // to a click and still clears the plot while play is paused.
@@ -15709,6 +16043,7 @@
         return;
       }
       if (b.gone) {
+        if (v.silt) v.silt.mesh.visible = false;
         v.dying = 0.001;
         return;
       }
@@ -15756,6 +16091,7 @@
         v.dock ||
         v.reef ||
         v.rocket ||
+        b.type === 'dredge' ||
         b.type === 'umine' ||
         b.type === 'habitat' ||
         b.type === 'station' ||
@@ -15784,6 +16120,7 @@
         if (b.type === 'boat') g.rotation.z = st.fx.calm ? 0 : Math.sin(time * 1.3 + b.tile.i) * 0.05;
       }
       const active = siteWorking(b);
+      if (v.dragHead) dredgePose(v, waves);
       if (
         !active &&
         !v.wrecked &&
@@ -15916,6 +16253,7 @@
     if (launching && !launching.done && started && launching.v) launchCamera(launching);
     else placeCam();
     drawSchools(time, wy);
+    drawBreakers(waves, wy);
     // The camera never changes the light projection. Refresh moving casters on
     // simulation time, and always redraw immediately after a structural change.
     // Also cap the fraction of frames spent on shadows on slower devices.
